@@ -1,6 +1,6 @@
 # SPK-5 - Error model and the Slint to service boundary
 
-Status: desk research, written 2026-12-15. Not compiled, not run (`not yet run: toolchain absent`). Companion of `spk-05-adapter-contract.md`. Code sketch: `spikes/adapter-contract/crates/ams-adapter-api/src/error.rs`, `crates/ams-viewmodel`, `crates/ams-service-api`. This document recommends; the product owner decides.
+Status: desk research written 2026-12-15, then proven hands-on on 2026-12-15 on the reference host (toolchain and crate versions in `spk-05-adapter-contract.md`, section 9A; Slint 1.19.1 for P5-14 and P5-15). Results of P5-8 to P5-16 are in section 5A. Companion of `spk-05-adapter-contract.md`. Code sketch: `spikes/adapter-contract/crates/ams-adapter-api/src/error.rs`, `crates/ams-viewmodel`, `crates/ams-service-api`. This document recommends; the product owner decides.
 
 ## 1. Questions answered
 
@@ -145,9 +145,9 @@ Read-only mode (AMS-Q41, SPK-3): the service rejects every mutating `Command` wh
 
 If SPK-3 chooses a separate worker executable for risky work (AMS-Q6), `Command` and `Event` are plain owned enums and can gain `serde` derives with no redesign, because they never held handles or references. The UI-to-service channel itself stays in process.
 
-## 5. Proofs to run when a toolchain exists
+## 5. Proof procedures
 
-All marked `not yet run: toolchain absent`.
+Each procedure ran on 2026-12-15; results in section 5A.
 
 | Id | Procedure | Expected result |
 |---|---|---|
@@ -161,6 +161,29 @@ All marked `not yet run: toolchain absent`.
 | P5-15 | Authority tests: `cargo run -p xtask -- ui-deps` fails when `ams-ui` gains `ams-platform`; clippy fails on `std::fs::read` in `ams-ui` | both fail as expected; revert |
 | P5-16 | Confirm-token test: send `ConfirmApply` with a stale or missing token | service rejects with a coded error; nothing is written (TST-32, TST-58) |
 
+## 5A. Proof results (reference host, 2026-12-15)
+
+Host and toolchain as in `spk-05-adapter-contract.md`, section 9A (Windows 11 Pro 23H2 build 22631 x64, 8-core AMD Ryzen 7 6800H, 24 GB RAM, display scale 100%; rustc 1.100.1). Tests are in `spikes/adapter-contract/crates/ams-proofs/tests/p5_errors.rs`; the Slint smoke test is `spikes/adapter-contract/crates/ams-ui`.
+
+| Proof | Command | Outcome | Observed |
+|---|---|---|---|
+| P5-8 | `cd scratch-probes; cargo clippy -- -D warnings` with `disallowed-methods = [{ path = "anyhow::Context::with_context" }, ...]` | pass | `error: use of a disallowed method anyhow::Context::with_context` on the formatted-context call; the `.context("static text")` call in the same crate is not flagged. Trait method paths work in `disallowed-methods` (anyhow 1.0.105). |
+| P5-9 | `cargo test -p ams-proofs --test p5_errors` | partial | Every one of the 8 implemented `AdapterError` variants was built. The four variants with only integers, positions and `&'static str` fields cannot carry the sentinel. The four variants with a `BoundedName` field print the sentinel when the sentinel is passed as the name: `BoundedName::new("AMS_SENTINEL_SECRET_7f3a")` keeps it unchanged, because the sentinel is within 64 characters of `[A-Za-z0-9_.@/-]`. The type bounds length and charset; it cannot tell a key from a value. With client files that hold the sentinel as an environment value, a header value or a token (Codex `env`, Kilo `environment` and `headers`), neither the `ReadOutput` Debug text nor `serde_json::to_string(&warnings)` contains it; only key names appear (`API_KEY`, `Authorization`). Seven of the 15 codes still have no variant (`SafeWarning` carries the code). |
+| P5-10 | same | pass | TOML `token = "AMS_SENTINEL_SECRET_7f3a" !` gives one warning `{"code":"SourceMalformed","subject":null,"diag":{"line":1,"column":36,"kind":"toml syntax"}}`; JSONC with a stray `?` after a value gives `{"line":2,"column":35,"kind":"jsonc syntax"}`. Neither the warning JSON nor the Debug output contains the sentinel. Control: `toml_edit::TomlError`'s `Display` does contain the whole source line with the sentinel; jsonc-parser's `ParseError` text ("Unexpected token on line 2 column 35") did not quote source in this case, but the adapter drops it anyway. |
+| P5-11 | same | pass (leak confirmed) | `serde_json::from_str::<u32>("\"AMS_SENTINEL_SECRET_7f3a\"")` fails with `invalid type: string "AMS_SENTINEL_SECRET_7f3a", expected u32 at line 1 column 26`. `toml_edit::de::from_str` on `n = "AMS_SENTINEL_SECRET_7f3a"` prints the source line, a caret under the value, and the same `invalid type: string "...", expected u32`. Both leak the value. Typed `Deserialize` on client files is banned outright. |
+| P5-12 | test `p5_12_codes_are_unique_stable_and_in_inv13_order` | pass | 15 codes `AMS-ADP-001` to `AMS-ADP-015`, unique, numbered in INV-13 order; an exhaustive `match` fails to compile when a variant is added until the list is updated. |
+| P5-13 | test `p5_13_...`; deletion check | pass | `present(ErrorCode)` returns the four texts for all 15 codes with no wildcard arm. Deleting the `ExternalChange` arm gives `error[E0004]: non-exhaustive patterns: ErrorCode::ExternalChange not covered`; restored, it builds. The INV-15 example sentence maps to `AMS-ADP-013`. |
+| P5-14 | `cargo run -p ams-ui --release` (3 runs) | partial | A real window (480x160 px at scale factor 1, software renderer, winit backend, Slint 1.19.1) animated by `animation-tick()`. Service thread produced 74.9 to 80.4 million progress events in 3.0 s at full speed through the coalescer; 92 UI closures were posted (about 30.7 per second) and 91 or 92 applied, so one closure carried about 0.8 to 0.9 million events. UI timer (4 ms interval) gaps: idle baseline mean 4.28 to 4.55 ms, p99 4.61 to 8.15 ms, max 4.75 to 9.21 ms; under the coalesced load mean 4.28 to 4.42 ms, p99 4.68 to 4.99 ms, max 5.34 to 16.43 ms; control with one closure per event for 10 000 events: mean 4.28 to 4.39 ms, p99 4.67 to 6.19 ms, max 5.02 to 18.44 ms. Not proven: frame time. `set_rendering_notifier` returns `Unsupported` with the software renderer, so frames were not counted, and the SPK-1 frame budget does not exist yet. Other builds ran on the host during the measurement. A first run in a debug build showed a 422 ms stall at window creation; the first 500 ms are excluded from the figures. |
+| P5-15 | `cargo run -p xtask -- ui-deps`; clippy on `ams-ui` | pass | Baseline `ui-deps: ok`. With `ams-registry` added to `ams-ui` (stand-in for `ams-platform`): `ams-ui: direct dependency ams-registry (Normal) is not on the UI allowlist`, exit 1. With `std::fs::read` and `slint::Image::load_from_path` added to the UI crate: two `error: use of a disallowed method` (`std::fs::read`, `slint::Image::load_from_path`), exit 1. All reverted; both pass. Slint's generated code uses `unwrap` and `panic`; the crate lints (`unwrap_used`, `expect_used`, `panic` deny) needed the generated module wrapped in `#[allow(...)]`, limited to that module. |
+| P5-16 | tests `p5_16_confirm_token_rules`, `p5_16_read_only_mode_rejects_every_mutation_in_one_place` | pass | A made-up token, a stale token (plan 1 after plan 2 was shown), a right plan with another plan's token and a replayed token each fail with `AMS-SVC-002` and the simulated write counter stays 0 (1 after the one valid confirmation). In read-only mode `BuildPlan` and `ConfirmApply` fail with `AMS-SVC-003` in one place; `ScanAll` still works. |
+
+Additional proof from section 4.5, item 5: the exhaustive `match` over `Command` (`classify`) compiles; every variant carries only opaque ids, a plan intent of ids, the confirm token, or user-typed raw text.
+
+Changes and findings:
+
+1. `BoundedName` is not secret-safe by itself (P5-9). Recommended change: construct it only from keys, identifiers and static ids (never from a value), enforced by review and by the sentinel test that drives real client files through the adapters, not by a type. An optional tightening is a second constructor `BoundedName::from_key(&str)` that is the only one adapters call, so a grep finds misuse.
+2. `McpArtifact.transport` (`url`, `args`) still carries the raw URL and argument text, which can hold a credential (`?token=...`, `--token abc`). It is internal data, not an error, but INV-17 says normalized artifacts hold credential names only. Recommended change: split credential-bearing URL parts and arguments with the fingerprint rules (SPK-6 R6, R8, L6) before the artifact leaves the adapter, or mark the fields as `Redacted<String>` until the central redactor (SPK-9) handles them. Not proven here.
+3. The service simulation used codes `AMS-SVC-002` and `AMS-SVC-003`; they are placeholders for the service layer's own enum.
 ## 6. Recommendation summary
 
 | Question | Recommendation | Confidence |
@@ -168,13 +191,18 @@ All marked `not yet run: toolchain absent`.
 | AMS-Q14 | `thiserror` enum per crate with stable `AMS-<LAYER>-<NNN>` codes; no free string in variants; parser errors reduced to position plus closed kind; user text from a four-part catalogue with an exhaustive match; `anyhow` only in the binary and `xtask`; redaction wrappers decided in SPK-9 | high on structure, medium on the lint-based parts (P5-8, P5-11) |
 | AMS-Q7 | Service thread with bounded command channel and event delivery through `upgrade_in_event_loop`; closed `Command` and `Event` enums; owned redacted view models with opaque ids; confirm token minted by the service; UI authority enforced by direct-dependency allowlist plus clippy | high on the shape, medium on queue behaviour under load (P5-14) |
 
+### 6.1 Status after the proofs
+
+| Question | Status | Proof | Detail |
+|---|---|---|---|
+| AMS-Q14 | confirmed, changed in one detail | P5-8, P5-9, P5-10, P5-11, P5-12, P5-13 | `thiserror` enums with stable codes, no free `String`, parser errors reduced to position plus closed kind, exhaustive catalogue, lint on `with_context`. Change: `BoundedName` only receives keys (finding 1 above); typed `Deserialize` on client files is banned (P5-11 confirmed the leak for serde_json and toml_edit). The `Redacted<T>` and `SafeText` decision stays with SPK-9. |
+| AMS-Q7 | confirmed on shape, frame cost unconfirmed | P5-14, P5-15, P5-16 | Bounded command channel, closed `Command` and `Event` enums, `Weak::upgrade_in_event_loop` delivery with a coalescer (about 30 closures per second under a producer of about 25 million events per second), confirm token minted by the service and single use, UI authority by direct-dependency allowlist plus clippy. Unconfirmed: frame time against the SPK-1 budget, because the software renderer offers no rendering notifier and no budget exists; timer gaps stayed near the 4 ms timer interval. Also unproven: `SharedString` sendability (the design avoids it). |
 ## 7. Proposed gate exit evidence (GT-02 and Phase 0 exit)
 
-1. P5-9, P5-10, P5-12 and P5-13 pass; the sentinel never appears.
-2. P5-15 and P5-16 pass.
-3. A one-page error-code catalogue file exists and the product owner approves the code scheme and the four-part texts for the first ten codes.
-4. P5-14 result recorded against the SPK-1 frame budget.
-
+1. P5-9, P5-10, P5-12 and P5-13 pass; the sentinel never appears. Holds for P5-10, P5-12, P5-13; P5-9 is partial (the sentinel does not appear for client values, but a `BoundedName` fed a secret-shaped name prints it; finding 1).
+2. P5-15 and P5-16 pass. Holds.
+3. A one-page error-code catalogue file exists and the product owner approves the code scheme and the four-part texts for the first ten codes. Not yet: the catalogue exists as `ams-proofs/src/catalogue.rs` (all 15 codes, four texts each); approval is a product decision.
+4. P5-14 result recorded against the SPK-1 frame budget. Partial: timer-gap numbers recorded; no frame-time measurement and no SPK-1 budget to compare with.
 ## 8. Sources (all read 2026-12-15)
 
 - Slint Rust API, threading and event loop: https://docs.slint.dev/latest/docs/rust/slint/

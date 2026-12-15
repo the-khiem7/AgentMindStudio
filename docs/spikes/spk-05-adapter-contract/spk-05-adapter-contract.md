@@ -1,6 +1,6 @@
 # SPK-5 - Adapter and capability contract in Rust
 
-Status: desk research, written 2026-12-15. Nothing in this spike was compiled or run: the reference host had no Rust toolchain at research time and no MSVC Build Tools (`not yet run: toolchain absent`). The sketch is in `spikes/adapter-contract/`. Companion document: `spk-05-error-model-and-ui-boundary.md` (AMS-Q7, AMS-Q14). This document recommends; the product owner decides.
+Status: desk research written 2026-12-15, then proven hands-on on 2026-12-15 on the reference host (rustc 1.100.1, cargo 1.100.1, clippy 0.1.100, cargo-deny 0.22.3, MSVC Build Tools 2022). The code is in `spikes/adapter-contract/` and builds with `cargo build`, passes `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -D warnings`. Results of every proof are in section 9A; each recommendation in section 10 carries its status. Companion document: `spk-05-error-model-and-ui-boundary.md` (AMS-Q7, AMS-Q14). This document recommends; the product owner decides.
 
 ## 1. Questions answered
 
@@ -198,7 +198,7 @@ The pack's TST-50 names the pair: a shared TOML source with three consumer surfa
 
 Both expose `register()`; neither is referenced by `ams-registry`. A third adapter from a different family would strengthen the proof at low cost: Kiro (plain JSON, `settings/mcp.json`, no comments, plus Markdown steering with optional front matter) or Copilot in VS Code (`servers` plus `inputs`, `${input:...}` placeholders). It is not required by TST-50.
 
-Field names in the sketch come from the pack's client section and are illustrative until SPK-7 probes the installed clients. The jsonc-parser accessor names that are not in the docs read today are marked as guesses in the sketch header.
+Field names in the sketch come from the pack's client section and are illustrative until SPK-7 probes the installed clients. The jsonc-parser accessor names that were guesses in the desk version (`as_string_lit`, `decoded_value`, `as_boolean_lit`, `elements`) all compiled unchanged against jsonc-parser 0.34.2 (P5-1).
 
 Findings from writing the sketch that affect the design:
 
@@ -207,9 +207,9 @@ Findings from writing the sketch that affect the design:
 3. `CstRootNode` must stay alive while any descendant is used; the docs warn that dropping it can panic (https://docs.rs/jsonc-parser/latest/jsonc_parser/cst/struct.CstRootNode.html, read 2026-12-15). The adapter keeps the root in scope for the whole function. This is the kind of detail that makes "total, never panics" (the `Reader` contract) a tested property, not an assumption.
 4. A BOM must be split before parsing and put back after writing (both adapters do; rules in SPK-6).
 
-## 9. Proofs to run when a toolchain exists
+## 9. Proof procedures
 
-All marked `not yet run: toolchain absent`. Each needs: Rust stable pinned by SPK-2 (Slint 1.19.1 declares MSRV 1.95 on crates.io, read 2026-12-15, so the pin must be at least that if the same workspace builds the UI), MSVC Build Tools, a clean checkout.
+Each procedure ran on 2026-12-15 (results in section 9A). Each needs: Rust stable pinned by SPK-2 (Slint 1.19.1 declares MSRV 1.95 on crates.io, read 2026-12-15, so the pin must be at least that if the same workspace builds the UI), MSVC Build Tools, a clean checkout.
 
 | Id | Procedure | Expected result |
 |---|---|---|
@@ -224,6 +224,42 @@ All marked `not yet run: toolchain absent`. Each needs: Rust stable pinned by SP
 | P5-6 | Third-adapter smoke: stub a plain-JSON adapter (Kiro shape) with no edits to `ams-registry` | registry accepts it unchanged; `git diff --stat` touches no core crate |
 | P5-7 | `cargo semver-checks` evaluation on `ams-adapter-api` (optional) | tool runs on the crate or the idea is dropped |
 
+P5-8 to P5-16 are in `spk-05-error-model-and-ui-boundary.md`, section 5.
+
+## 9A. Proof results (reference host, 2026-12-15)
+
+Host: Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM, display scale 100% (scale factor 1). Toolchain: `stable-x86_64-pc-windows-msvc`, rustc 1.100.1 (2026-11-25), cargo 1.100.1, clippy 0.1.100, edition 2024, resolver 3. Crates as pinned in `spikes/adapter-contract/Cargo.lock`: toml_edit 0.25.21+spec-1.1.0, jsonc-parser 0.34.2 (feature `cst`), serde 1.0.230, serde_json 1.0.157, thiserror 2.0.21, anyhow 1.0.105, cargo_metadata 0.23.1, cargo-deny 0.22.3. The commit id is the one that records this folder.
+
+| Proof | Command | Outcome | Observed |
+|---|---|---|---|
+| P5-1 | `cargo build --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` | pass | First `cargo build` succeeded with no source change: every guessed jsonc-parser accessor, `toml_edit::de::from_str` and the thiserror format arguments were correct. Clippy with `-D warnings` then needed six slips fixed (below). Final: build, clippy and `cargo test --workspace` exit 0. |
+| P5-2 | `cargo run -p xtask -- purity`; `cargo deny check bans` | pass | `purity: ok` on the first run. The normal-dependency closure of the adapter crates holds only serde, serde_core, serde_derive, serde_spanned, thiserror, thiserror-impl, toml_edit, toml_datetime, toml_parser, toml_writer, winnow, indexmap, hashbrown, equivalent, jsonc-parser, proc-macro2, quote, syn, unicode-ident: no OS, process or network crate, so the forbidden list needed no tuning. `cargo deny check bans` failed on the desk `deny.toml` (see changes) and passes after: `bans ok`, 8 `unused-wrapper` warnings because no `ams-platform` crate exists yet. |
+| P5-2a | `std::fs::read_to_string`, `Path::exists`, `std::env::var` added to `ams-adapter-codex`, `cargo clippy -p ams-adapter-codex -- -D warnings` | pass | Three `error: use of a disallowed method` (`std::fs::read_to_string`, `std::path::Path::exists`, `std::env::var`), exit 1. Reverted, clippy clean. |
+| P5-2b | `tokio = "1"` added to `ams-adapter-kilo`, `xtask purity` and `cargo deny check bans` | pass | `purity`: "direct dependency `tokio` is not on the adapter allowlist" and "closure contains capability-bearing crate `tokio`", exit 1. deny: `error[banned]: crate 'tokio = 1.54.2' is explicitly banned`, exit 2. Reverted, both pass. |
+| P5-2c | `std::collections::HashMap` used twice in an adapter (same run as P5-2a) | pass | Two `error: use of a disallowed type std::collections::HashMap`. |
+| P5-3 | tests `p5_3_kilo_instruction_globs_through_read_followup`, `p5_3_skill_directory_through_bytes_in` | pass | Kilo `instructions` (file, glob, missing file) leave `read` as three ordered follow-ups; the test plays core, resolves the glob and returns bytes; `read_followup` returns one parse state per file (valid, not found, valid, valid). A skill directory (SKILL.md plus `references/note.md`) is read through the same `Reader` trait from an `ObservationSet` of two sources. No handle was needed: option A holds. |
+| P5-4 | `cargo test -p ams-proofs --test p5_contract` (17 tests) | pass | Tests 1, 2, 3, 4, 5, 6, 9 of the list, plus one test that makes each of V01, V03 to V05, V09 to V17 fire alone (exact rule set compared), plus contract-version and descriptor tests. Mutation check: deleting the V02, V06, V07 or V08 check from `ams-registry` makes exactly the matching test fail (`t3_v02`, `t5_v06`, `t6_v07`, `t4_v08`), 16 passed 1 failed each time; the file was restored and 17 pass. Tests 7 and 8 of the list are P5-5 and P5-9. |
+| P5-5 | `cargo test -p ams-proofs --test p5_contract` (debug) and `cargo test --release ...` | pass | `read` called 1000 times on each of 6 Codex and 8 Kilo fixtures, `apply` 1000 times per adapter: identical output every time. Debug 1.7 s for the file, release 0.41 s. The candidate re-reads as valid and contains the added server; every original comment survives; the adapter's own envelope admits its candidate with exactly one hunk. |
+| P5-6 | test `p5_6_third_adapter_registers_without_touching_core` | pass | A Kiro-shaped plain-JSON adapter defined inside the test file registers next to Codex and Kilo through the same `Registry::new`; lookup of `kiro-cli` is `Known`; it reads the fixture `binding-diff` into two artifacts. No core crate was edited for it. `git grep -n -i -E "codex|kilo" -- crates/ams-registry crates/ams-service-api crates/ams-viewmodel` returns nothing. |
+| P5-7 | `cargo semver-checks` | blocked | The tool is not installed, and it compares against a baseline (a published release or a git revision) that does not exist yet for the unpublished crate. Unblocked by: installing `cargo-semver-checks`, then running it with `--baseline-rev` once the contract crate has a first tagged commit. Optional proof; no recommendation depends on it. |
+
+Changes to the procedures and the code, all found by running them:
+
+1. Workspace lint `missing_docs = "warn"` produced 242 warnings that fail `-D warnings`; set to `allow` for the spike.
+2. `serde_json` was an unused normal dependency of `ams-adapter-api`; it is now a dev-dependency (used by the sentinel tests).
+3. Clippy `single_range_in_vec_init` on `vec![0..len]` in both adapters; replaced by `std::iter::once(0..len).collect()`. Clippy `collapsible_if` in `xtask/src/purity.rs`; collapsed with a let chain.
+4. The `license` key in `[workspace.package]` produced a cargo warning (unused workspace field); removed. The jsonc-parser `serde` feature is unused (`to_serde_value` needs `serde_json`); removed.
+5. The desk adapters wrote placeholder `0:0` parse positions and a whole-file envelope. Added `line_col` (byte offset to 1-based line and column, clamped, never panics) and real positions; the Codex and Kilo `apply` now produce a real insertion envelope for `InsertNode` edits (Codex: end of file; Kilo: from the end of the last `mcp` property to the closing brace, from the jsonc-parser AST). Other edit kinds still return the whole-file stub envelope.
+6. Codex `apply` returned `toml_edit`'s rendering directly, which turns CRLF into LF and adds a missing final newline (SPK-6 findings T1, T6, T7). It now calls `ams_adapter_api::text::restore`; a test proves CRLF and the missing final newline survive.
+7. `deny.toml` as written failed on the whole workspace. `wildcards = "deny"` rejected path dependencies between workspace members (`allow-wildcard-paths = true` fixes it) and the ban list matched Slint (UI crate), proptest and a wasm-only edge of tokio. Fix: `[graph] exclude = ["ams-ui", "ams-proofs", "xtask"]`, so the bans cover the crates that must stay pure; the UI crate has its own direct-dependency check (`xtask ui-deps`, P5-15).
+8. Kilo `read` now returns the `instructions` entries as `FollowUp` values and implements `read_followup` (needed by P5-3).
+9. New helper `xtask clippy-copies` checks that the per-crate `clippy.toml` files are identical (section 6.1 asked for it); it reports `ok (3 crates)`.
+
+Findings that change or qualify the design:
+
+- The registry rules V01 to V17 each fire alone on a valid base row, so the rule ids are independent. V15 fires together with V08 on a read-only instruction row with a write table (two rules, one cause).
+- Reading two Kilo sources (`kilo.jsonc` and `kilo.json` both present) produces no warning and no state: the adapter reads one silently. The contract has no code or parse state for an ambiguous source (TST-39). Recommendation: add a closed `Ambiguous` parse state or a warning code; owner decision, tracked with SPK-7.
+- Kilo's reader accepts a missing `mcp` object and a wrong-typed `instructions` value silently (returns what it can). Whether that should be a warning belongs to SPK-7.
 ## 10. Recommendation summary
 
 | Question | Recommendation | Confidence |
@@ -233,14 +269,23 @@ All marked `not yet run: toolchain absent`. Each needs: Rust stable pinned by SP
 | AMS-Q12 | Compiled-in crates (one per harness) registered through `register()`; descriptors embedded; dynamic libraries rejected; WASM kept as upgrade path | high |
 | AMS-Q13 | Embedded TOML parsed into serde structs, `deny_unknown_fields`, validated at startup and in CI by rules V01 to V17; missing row is `Lookup::Unknown` | medium-high |
 
+### 10.1 Status after the proofs
+
+| Question | Status | Proof | Detail |
+|---|---|---|---|
+| AMS-Q10 | confirmed | P5-1, P5-3, P5-4, P5-5, P5-6 | Three dyn-compatible synchronous traits, embedded-TOML descriptor, bytes in and candidate bytes out, `major` equal and `minor` not newer. Bytes-in (option A) holds for instruction globs (`read_followup`) and skill directories (P5-3); option B (read-only handle) is not needed. Refinement: the candidate envelope must be derived per edit kind (done for inserts); the whole-file envelope is only a stub. |
+| AMS-Q11 | confirmed, changed in detail | P5-2, P5-2a, P5-2b, P5-2c, P5-8 | The layers work as written: allowlist plus closure check, per-crate clippy lists, `cargo-deny` wrappers. Changes: `deny.toml` must scope its graph to the pure crates (`[graph] exclude`) and allow path wildcards; `xtask clippy-copies` keeps the per-crate `clippy.toml` files identical. The forbidden-crate list needed no tuning (no OS crate in the adapter closure). |
+| AMS-Q12 | confirmed | P5-6 | Compiled-in crates registered through `register()`: a third adapter registers with no core edit. The rejected options (dynamic libraries, WASM) were desk reasoning and were not tried; they are not needed for MVP. |
+| AMS-Q13 | confirmed | P5-4 | Embedded TOML with `deny_unknown_fields`, rules V01 to V17 each proven, rules V02, V06, V07, V08 proven by deletion, missing row is `Lookup::Unknown`. |
+
+The two questions of the companion document are in its section 6.
 ## 11. Proposed gate exit evidence (GT-02)
 
-1. P5-1 to P5-6 results recorded with toolchain version, date and commit.
-2. TST-50 run: Codex and Kilo adapters through one `Registry` built from `register()` functions; `git grep -n -i -E "codex|kilo" crates/ams-registry crates/ams-service-api crates/ams-viewmodel` returns nothing.
-3. Validator tests for V02, V06, V07, V08 fail when the rule is deleted.
-4. Error serialization test with a sentinel secret passes (companion document, section 5).
-5. The product owner approves the trait set and the contract version rule (roadmap Phase 0 exit: "The adapter interface and compatibility states are approved").
-
+1. P5-1 to P5-6 results recorded with toolchain version and date (section 9A). Holds. The commit id is added by the commit that records this folder.
+2. TST-50 run: Codex and Kilo adapters through one `Registry` built from `register()` functions; `git grep -n -i -E "codex|kilo" -- crates/ams-registry crates/ams-service-api crates/ams-viewmodel` returns nothing. Holds (P5-4 test 1, P5-6).
+3. Validator tests for V02, V06, V07, V08 fail when the rule is deleted. Holds (mutation check in P5-4).
+4. Error serialization test with a sentinel secret passes (companion document, section 5). Holds with one qualification: the sentinel never reaches a warning or an error when client files go through the adapters, but `BoundedName` does not filter a secret-shaped identifier (P5-9).
+5. The product owner approves the trait set and the contract version rule (roadmap Phase 0 exit: "The adapter interface and compatibility states are approved"). Not yet: a product decision, not a proof.
 ## 12. Sources (all read 2026-12-15)
 
 - Rust Reference, traits and dyn compatibility: https://doc.rust-lang.org/reference/items/traits.html
