@@ -1,0 +1,124 @@
+// Page state frames: loading, empty, error, busy, conflict, stale. Every screen wraps its body in
+// StateFrame so the seven states are designed once and behave the same everywhere.
+//   ready     children shown
+//   loading   skeleton rows, polite "Scanning" status, Cancel offered (FR-INV-7)
+//   empty     explains why it is empty and what to do; a missing client is a fact, not an error
+//   error     SCR-8 four-part panel; heading takes focus, announced assertively once (A11Y-2)
+//   busy      children stay visible but inert, with a progress banner and Cancel
+//   conflict  children shown with a warning banner naming the unresolved choice
+//   stale     "Changed externally" banner, pending plan invalidated, Rescan and compare (FLOW-15)
+import { Tokens } from "tokens.slint";
+import { PageState, ButtonKind } from "data.slint";
+import { Nav } from "state.slint";
+import { AmsButton, Callout, Skeleton, Glyph, Label, Panel } from "parts.slint";
+import { ProgressIndicator } from "std-widgets.slint";
+
+export component EmptyState inherits VerticalLayout {
+    in property <string> title;
+    in property <string> body;
+    in property <string> action;
+    callback act();
+    alignment: center;
+    spacing: Tokens.s3;
+    padding: Tokens.s6;
+    accessible-role: text;
+    accessible-label: root.title + ". " + root.body;
+    // an empty socket: the Patchbay's empty state
+    Rectangle {
+        height: 64px; width: 64px; accessible-role: none;
+        Rectangle { width: 40px; height: 40px; border-radius: Tokens.r-lamp; border-width: 4px; border-color: Tokens.line-strong; }
+    }
+    Text { text: root.title; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; horizontal-alignment: center; wrap: word-wrap; }
+    Text { text: root.body; color: Tokens.text-2; font-size: Tokens.t-body; horizontal-alignment: center; wrap: word-wrap; }
+    if root.action != "": HorizontalLayout { alignment: center; AmsButton { text: root.action; kind: ButtonKind.secondary; clicked => { root.act(); } } }
+}
+
+// SCR-8. What failed, what was protected, the cause, the safe next action. No stack, no environment,
+// no config content (FLOW-7, section 4 of the user contract).
+export component ErrorPanel inherits Panel {
+    in property <string> title: "Skills runner incompatible";
+    in property <string> protection: "No target was changed. Your client files are exactly as before.";
+    in property <string> cause: "Expected runner version 1.4.2 (pinned). Observed: version string not recognised, exit code 0, output shape unexpected.";
+    in property <bool> retry-available: true;
+    callback retry();
+    callback diagnostics();
+    callback copy-report();
+    callback cancel();
+    border-color: Tokens.danger;
+    border-width: 2px;
+    accessible-role: text;
+    accessible-label: root.title + ". " + root.protection + " " + root.cause;
+    accessible-live-region: AccessibleLiveness.assertive;
+    VerticalLayout {
+        padding: Tokens.s5; spacing: Tokens.s4;
+        HorizontalLayout { spacing: Tokens.s3;
+            Glyph { d: "M 8 2 L 14.5 13.5 L 1.5 13.5 Z M 8 6.5 L 8 9.5 M 8 11.5 L 8 11.6"; tone: Tokens.danger; size: 24px; }
+            Text { text: root.title; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        VerticalLayout { spacing: Tokens.s1;
+            Label { text: "WHAT WAS PROTECTED"; }
+            Text { text: root.protection; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+        }
+        VerticalLayout { spacing: Tokens.s1;
+            Label { text: "CAUSE"; }
+            Text { text: root.cause; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+        }
+        HorizontalLayout { spacing: Tokens.s3; alignment: start;
+            if root.retry-available: AmsButton { text: "Retry check"; kind: ButtonKind.primary; clicked => { root.retry(); } }
+            AmsButton { text: "Open diagnostics"; clicked => { root.diagnostics(); } }
+            AmsButton { text: "Copy issue report"; hint: "Copies a redacted summary"; clicked => { root.copy-report(); } }
+            AmsButton { text: "Cancel"; kind: ButtonKind.quiet; clicked => { root.cancel(); } }
+        }
+    }
+}
+
+export component StateFrame inherits Rectangle {
+    in property <PageState> st: PageState.ready;
+    in property <string> empty-title: "Nothing to show yet";
+    in property <string> empty-body: "";
+    in property <string> empty-action: "";
+    in property <string> conflict-title: "A choice is still open";
+    in property <string> conflict-body: "";
+    in property <string> busy-text: "Working";
+    in property <float> progress: -1;      // -1 = indeterminate
+    callback empty-act();
+    callback cancel();
+    callback rescan();
+
+    // body is inert while busy (focus scopes use `enabled` through Nav in the real component set)
+    VerticalLayout {
+        spacing: Tokens.s3;
+        if root.st == PageState.busy: Rectangle {
+            preferred-height: 72px; background: Tokens.link-tint; border-width: 1px; border-color: Tokens.link; border-radius: Tokens.r-panel;
+            accessible-role: text; accessible-label: root.busy-text; accessible-live-region: AccessibleLiveness.polite;
+            HorizontalLayout { padding: Tokens.s3; spacing: Tokens.s4;
+                VerticalLayout { alignment: center; spacing: Tokens.s2; horizontal-stretch: 1;
+                    Text { text: root.busy-text; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-strong; }
+                    ProgressIndicator { progress: root.progress; indeterminate: root.progress < 0; }
+                }
+                AmsButton { text: "Cancel"; clicked => { root.cancel(); } }
+            }
+        }
+        if root.st == PageState.stale: Callout {
+            kind: "warn"; title: "Changed externally"; assertive: false;
+            body: "A source changed after the last scan, so the pending plan was invalidated. Nothing was written. Rescan and compare, then review a new plan.";
+            AmsButton { text: "Rescan and compare"; kind: ButtonKind.primary; clicked => { root.rescan(); } }
+        }
+        if root.st == PageState.conflict: Callout { kind: "warn"; title: root.conflict-title; body: root.conflict-body; }
+
+        if root.st == PageState.loading: VerticalLayout {
+            spacing: Tokens.s3;
+            accessible-role: text; accessible-label: "Scanning known global locations"; accessible-live-region: AccessibleLiveness.polite;
+            for i in 5: Skeleton { height: 56px; }
+            AmsButton { text: "Cancel scan"; clicked => { root.cancel(); } }
+        }
+        if root.st == PageState.empty: EmptyState { title: root.empty-title; body: root.empty-body; action: root.empty-action; act => { root.empty-act(); } }
+        if root.st == PageState.error: ErrorPanel { cancel => { root.cancel(); } }
+        if root.st == PageState.ready || root.st == PageState.busy || root.st == PageState.conflict || root.st == PageState.stale: Rectangle {
+            vertical-stretch: 1;
+            opacity: root.st == PageState.busy ? 0.6 : 1.0;
+            animate opacity { duration: Tokens.d-base; }
+            @children
+        }
+    }
+}

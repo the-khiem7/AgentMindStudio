@@ -1,0 +1,216 @@
+// Apply review (side sheet), restore review, and the small confirmations. Sketch, not built.
+// Decision (AMS-Q15, apply review placement): the final apply review is an in-window MODAL SIDE
+// SHEET over the comparison, not a PopupWindow and not a separate window:
+//  - the evidence (the diff) stays on screen to the left while the user confirms
+//  - an in-window overlay avoids the popup accessibility-tree issue (SPK-1, upstream 15057)
+//  - the focus trap is explicit: Tab and Shift+Tab cycle inside the sheet, Cancel is first
+//  - below 720 px the sheet takes the whole window (narrow layout, 400% scale)
+import { Tokens } from "tokens.slint";
+import { Nav } from "state.slint";
+import { Sample, Target, Step, Compat, ButtonKind, Operation, SheetKind, Mark, DiffLayout } from "data.slint";
+import { AmsButton, GuardedButton, Callout, Label, Mono, KV, Glyph, StateWords, Chip, Panel } from "parts.slint";
+import { RawDiff, MarkBadge } from "diff.slint";
+import { CheckBox, ScrollView } from "std-widgets.slint";
+
+export component SheetFrame inherits Rectangle {
+    in property <string> title;
+    in property <string> sub;
+    in property <bool> open: false;
+    in property <bool> dismiss-on-scrim: false;
+    callback escape();
+    // true = Shift+Tab, false = Tab. Return true when the sheet moved focus itself (wrap), so default traversal is skipped.
+    callback tab-wrap(bool) -> bool;
+    property <length> w: Nav.narrow ? parent.width : min(Tokens.sheet-w, parent.width);
+    visible: root.open || panel.x < parent.width;
+    // scrim blocks the pointer for everything behind the sheet
+    Rectangle {
+        background: Tokens.scrim;
+        opacity: root.open ? 1.0 : 0.0;
+        animate opacity { duration: Tokens.d-sheet; easing: ease-out; }
+        TouchArea { clicked => { if (root.dismiss-on-scrim) { root.escape(); } } }
+    }
+    panel := Rectangle {
+        width: root.w;
+        height: parent.height;
+        x: root.open ? parent.width - self.width : parent.width;
+        animate x { duration: Tokens.d-sheet; easing: ease-out; }
+        background: Tokens.raised;
+        border-width: 1px;
+        border-color: Tokens.line-strong;
+        // The sheet is a named region so a screen reader announces entry and exit.
+        accessible-role: region;
+        accessible-label: root.title;
+        // The trap must be an ANCESTOR of every focusable control: capture-key-pressed only visits
+        // elements between the window and the focused element (FocusScope docs, key event delivery).
+        trap := FocusScope {
+            capture-key-pressed(e) => {
+                if (e.text == Key.Escape) { root.escape(); return accept; }
+                if (e.text == Key.Tab && root.tab-wrap(e.modifiers.shift)) { return accept; }
+                return reject;
+            }
+            VerticalLayout {
+                padding: Tokens.s5; spacing: Tokens.s4;
+                VerticalLayout {
+                    spacing: Tokens.s1;
+                    Text { text: root.title; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; color: Tokens.text; wrap: word-wrap; }
+                    if root.sub != "": Text { text: root.sub; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                }
+                @children
+            }
+        }
+    }
+}
+
+// ---- Final apply review (FLOW-6, SCR-6) ---------------------------------------------------------
+export component ApplyReview inherits SheetFrame {
+    in property <[Target]> targets: Sample.targets;
+    in property <[Step]> steps: Sample.steps;
+    in property <string> operation: "AddBinding: local-tool";
+    in property <int> dropped-fields: 1;
+    in property <int> comments-kept: 3;
+    property <bool> ack-loss: false;
+    property <bool> ack-targets: false;
+    property <bool> needs-loss-ack: root.dropped-fields > 0;
+    property <bool> can-apply: (!root.needs-loss-ack || root.ack-loss) && root.ack-targets && Nav.phase == 0;
+    property <bool> show-raw: false;
+
+    open: Nav.sheet == SheetKind.apply;
+    title: Nav.phase == 0 ? "Review before writing"
+         : Nav.phase == 1 ? "Writing, do not close the app"
+         : Nav.phase == 2 ? "Change applied and verified" : "Nothing was changed";
+    sub: Nav.phase == 0 ? "Nothing has been written yet. This is the last step before files change." : "";
+    escape => { if (Nav.phase == 0) { Nav.close-sheet(); } }   // Escape cancels only before execution
+    changed open => { if (root.open) { cancel.focus-me(); } }
+    tab-wrap(back) => {
+        if (back && cancel.has-focus) { apply.focus-me(); }
+        else if (!back && apply.has-focus) { cancel.focus-me(); }
+    }
+
+    ScrollView {
+        VerticalLayout {
+            spacing: Tokens.s4;
+            // risk-first: material warnings come before the routine facts
+            if root.dropped-fields > 0 && Nav.phase == 0: Callout {
+                kind: "warn";
+                title: "1 field will not be carried over";
+                body: "Copilot CLI tool policy (tools) has no Kilo equivalent. Kilo gets the server without it.";
+            }
+            if Nav.phase == 1: Callout { kind: "info"; title: "Applying"; body: "Each target is written atomically, then re-read. Cancel is not available while files change."; }
+            if Nav.phase == 2: Callout { kind: "ok"; title: "2 of 2 targets verified"; body: "Snapshot snap-0008 was created before the change. You can restore it from Activity."; }
+            if Nav.phase == 3: Callout { kind: "danger"; assertive: true; title: "Kilo changed after this plan was created";
+                body: "Nothing was written. Rescan the target and review a new plan."; }
+
+            Label { text: "WHAT WILL CHANGE"; }
+            KV { k: "Operation"; v: root.operation; }
+            KV { k: "Summary"; v: "1 server added to 2 targets, " + root.comments-kept + " comments and the file layout kept, credential bindings untouched"; }
+            for t[i] in root.targets: Panel {
+                visible: t.chosen;
+                height: t.chosen ? t-col.preferred-height + Tokens.s3 * 2 : 0px;
+                t-col := VerticalLayout {
+                    padding: Tokens.s3; spacing: Tokens.s1;
+                    HorizontalLayout { spacing: Tokens.s3;
+                        Text { text: t.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; horizontal-stretch: 1; wrap: word-wrap; }
+                        Text { text: StateWords.compat-word(t.compat); color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; }
+                    }
+                    Mono { text: t.path; overflow: elide; }
+                    Text { text: t.layer + ". Reload: " + t.reload; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                    Text { text: t.note; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                }
+            }
+            raw-toggle := AmsButton { text: root.show-raw ? "Hide raw diff" : "Show raw diff"; kind: ButtonKind.quiet; clicked => { root.show-raw = !root.show-raw; } }
+            if root.show-raw: Rectangle { height: 220px; RawDiff { lines: Sample.raw-lines; layout: DiffLayout.unified; } }
+
+            Label { text: "WHAT HAPPENS, IN ORDER"; }
+            for s in root.steps: HorizontalLayout {
+                spacing: Tokens.s3; height: 28px;
+                accessible-role: text;
+                accessible-label: (s.done ? "Done: " : s.active ? "In progress: " : "Pending: ") + s.text;
+                Glyph { d: s.done ? "M 3 8.5 L 6.5 12 L 13 4" : s.active ? "M 5 3 L 12 8 L 5 13 Z" : "M 4 8 L 12 8";
+                        tone: s.done ? Tokens.ok : s.active ? Tokens.accent : Tokens.text-muted; y: 6px; }
+                Text { text: s.text; color: Tokens.text; font-size: Tokens.t-body; vertical-alignment: center; wrap: word-wrap; }
+            }
+            Label { text: "ROLLBACK"; }
+            Text { text: "If a write or its re-read fails, every touched file is restored automatically from the snapshot. After success the same snapshot stays available in Activity, and restoring it is itself reviewed and recorded.";
+                   color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+
+            if Nav.phase == 0: VerticalLayout {
+                spacing: Tokens.s2;
+                if root.needs-loss-ack: CheckBox { text: "I reviewed the field that is not carried over"; checked <=> root.ack-loss; }
+                CheckBox { text: "Write to Kiro and Kilo, the two targets listed above"; checked <=> root.ack-targets; }
+            }
+        }
+    }
+    // Footer. Cancel first in focus order (FLOW-6), Apply last and primary, reason beside it when disabled.
+    HorizontalLayout {
+        spacing: Tokens.s3;
+        alignment: end;
+        cancel := AmsButton {
+            text: Nav.phase == 0 ? "Cancel" : "Close";
+            enabled: Nav.phase != 1;
+            hint: Nav.phase == 1 ? "Cannot close while files change" : "";
+            clicked => { Nav.close-sheet(); }
+        }
+        if Nav.phase == 2: AmsButton { text: "Review restore"; kind: ButtonKind.secondary; clicked => { Nav.open-sheet(SheetKind.restore); } }
+        apply := GuardedButton {
+            text: Nav.phase == 3 ? "Rescan and compare" : "Apply to 2 targets";
+            visible: Nav.phase == 0 || Nav.phase == 3;
+            enabled: Nav.phase == 3 || root.can-apply;
+            reason: !root.ack-targets ? "Confirm the targets to enable Apply." : "Confirm the dropped field to enable Apply.";
+            clicked => { if (Nav.phase == 3) { Nav.scan(); } else { Nav.phase = 1; } }
+        }
+    }
+}
+
+// ---- Restore review (FLOW-16, SCR-10) -----------------------------------------------------------
+export component RestoreReview inherits SheetFrame {
+    in property <Operation> op: Sample.operations[0];
+    in property <bool> changed-since: false;   // file changed externally after the operation
+    open: Nav.sheet == SheetKind.restore;
+    title: "Restore " + root.op.id;
+    sub: "Restoring is an audited operation. The record of " + root.op.id + " stays.";
+    escape => { Nav.close-sheet(); }
+    tab-wrap(back) => { return false; }
+
+    ScrollView {
+        VerticalLayout {
+            spacing: Tokens.s4;
+            if root.changed-since: Callout {
+                kind: "warn"; title: "A target changed after this operation";
+                body: "Resolve the external change first: rescan and compare, then choose keep the external change or restore anyway on a fresh plan.";
+            }
+            KV { k: "Original fingerprint"; v: "sha256 1f3c...a90e (before)"; mono: true; }
+            KV { k: "Current fingerprint"; v: root.changed-since ? "sha256 77d2...04bb (changed)" : "sha256 8be1...c2d7 (matches the written result)"; mono: true; }
+            KV { k: "Snapshot"; v: root.op.snapshot; }
+            Label { text: "RESTORE DIFF"; }
+            Rectangle { height: 240px; RawDiff { lines: Sample.raw-lines; layout: DiffLayout.unified; left-title: "Current"; right-title: "After restore"; } }
+            Text { text: "After restore AMS re-reads each file and reports whether the adapter still parses it."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+        }
+    }
+    HorizontalLayout {
+        spacing: Tokens.s3; alignment: end;
+        AmsButton { text: "Cancel"; clicked => { Nav.close-sheet(); } }
+        GuardedButton { text: "Restore snapshot"; kind: ButtonKind.danger; enabled: !root.changed-since;
+            reason: "Resolve the external change first."; clicked => { Nav.close-sheet(); } }
+    }
+}
+
+// ---- Small confirmation (link aliases, remove from this client) ----------------------------------
+// Removal family stays four separate commands (FR-MCP-11); this sheet only confirms one of them.
+export component ConfirmSheet inherits SheetFrame {
+    in property <string> body;
+    in property <string> confirm-text: "Confirm";
+    in property <[string]> lists: [];
+    callback confirmed();
+    escape => { Nav.close-sheet(); }
+    tab-wrap(back) => { return false; }
+    open: Nav.sheet == SheetKind.confirm-link || Nav.sheet == SheetKind.confirm-remove;
+    VerticalLayout {
+        spacing: Tokens.s3;
+        Text { text: root.body; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+        for l in root.lists: Text { text: "- " + l; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+        HorizontalLayout { spacing: Tokens.s3; alignment: end;
+            AmsButton { text: "Cancel"; clicked => { Nav.close-sheet(); } }
+            AmsButton { text: root.confirm-text; kind: ButtonKind.primary; clicked => { root.confirmed(); Nav.close-sheet(); } }
+        }
+    }
+}

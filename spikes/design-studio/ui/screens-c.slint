@@ -1,0 +1,143 @@
+// Screens SCR-10 to SCR-12: Activity / History, Settings, Raw Config. Sketch, not built.
+import { Tokens } from "tokens.slint";
+import { Nav } from "state.slint";
+import { Sample, PageState, Route, SheetKind, ButtonKind, Operation, CellState } from "data.slint";
+import { AmsButton, GuardedButton, Callout, Chip, Label, Mono, KV, Panel, PageHeading, StateBadge } from "parts.slint";
+import { StateFrame } from "frames.slint";
+import { Segmented } from "diff.slint";
+import { ListView, Switch, TextEdit, CheckBox } from "std-widgets.slint";
+
+// ---- SCR-10 Activity / History (FLOW-16) -------------------------------------------------------
+// Rollback is reached from three places, all ending in the same restore review sheet:
+//  1. this list, per operation ("Review restore")
+//  2. the status strip chip "Last change: op-0007. Undo..." after a successful apply
+//  3. the apply review's own "Review restore" after success
+export component ActivityScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    in-out property <int> cur: 0;
+    callback review-restore(int);
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Activity"; sub: "Every write, its snapshot and its result. Restoring is recorded here too." }
+    StateFrame {
+        st: Nav.page-state; vertical-stretch: 1;
+        empty-title: "No changes yet"; empty-body: "AMS has not written anything. Every future write will appear here with a snapshot you can restore.";
+        HorizontalLayout { spacing: Tokens.s5;
+            ListView { horizontal-stretch: 3;
+                for op[i] in Sample.operations: Rectangle {
+                    height: 88px; background: i == root.cur ? Tokens.hover : Tokens.panel; border-width: 1px; border-color: Tokens.line;
+                    accessible-role: list-item; accessible-item-index: i; accessible-item-count: Sample.operations.length;
+                    accessible-label: op.id + ", " + op.when + ", " + op.what + " to " + op.targets + ", " + op.result + ", snapshot " + op.snapshot;
+                    accessible-action-default => { root.cur = i; }
+                    TouchArea { clicked => { root.cur = i; } }
+                    fs := FocusScope { focus-on-tab-navigation: i == root.cur;
+                        changed has-focus => { if (self.has-focus) { root.cur = i; } }
+                        key-pressed(e) => {
+                            if (e.text == Key.DownArrow && i < Sample.operations.length - 1) { root.cur = i + 1; return accept; }
+                            if (e.text == Key.UpArrow && i > 0) { root.cur = i - 1; return accept; }
+                            if (e.text == Key.Return) { root.review-restore(i); return accept; }
+                            return reject;
+                        } }
+                    VerticalLayout { padding: Tokens.s3; spacing: 2px;
+                        HorizontalLayout { spacing: Tokens.s3;
+                            Text { text: op.what; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; horizontal-stretch: 1; }
+                            StateBadge { state: op.result == "Succeeded" ? CellState.present : op.result == "Recovered" ? CellState.linked : CellState.conflict; text: op.result; }
+                        }
+                        Text { text: op.when + ". " + op.targets; color: Tokens.text-2; font-size: Tokens.t-small; }
+                        Mono { text: op.id + "  " + op.snapshot; font-size: Tokens.t-small; }
+                    }
+                    Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
+                        border-width: Tokens.focus-width; border-color: Tokens.focus; visible: fs.has-focus; }
+                }
+            }
+            Panel { horizontal-stretch: 2;
+                VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3; alignment: start;
+                    Label { text: "SELECTED OPERATION"; }
+                    Text { text: Sample.operations[root.cur].what; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+                    KV { k: "Result"; v: Sample.operations[root.cur].result; }
+                    KV { k: "Snapshot"; v: Sample.operations[root.cur].snapshot; }
+                    KV { k: "Targets"; v: Sample.operations[root.cur].targets; }
+                    GuardedButton { text: "Review restore"; kind: ButtonKind.secondary; enabled: Sample.operations[root.cur].restorable && !Nav.read-only;
+                        reason: !Sample.operations[root.cur].restorable ? "This operation wrote nothing, so there is nothing to restore." : "Read-only mode.";
+                        clicked => { root.review-restore(root.cur); Nav.open-sheet(SheetKind.restore); } }
+                }
+            }
+        }
+    }
+}
+
+// ---- SCR-11 Settings ---------------------------------------------------------------------------
+export component SettingsScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    in-out property <int> density-idx: 0;
+    in-out property <int> theme-idx: 0;
+    callback density-changed(int);
+    callback theme-changed(int);
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Settings"; sub: "Mode, paths, appearance, telemetry, diagnostics." }
+    StateFrame {
+        st: Nav.page-state; vertical-stretch: 1;
+        VerticalLayout { spacing: Tokens.s4; alignment: start;
+            Panel { preferred-height: m.preferred-height;
+                m := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                    Label { text: "MODE"; }
+                    Segmented { label: "Mode"; options: ["Read-only", "Standard"]; current: Nav.read-only ? 0 : 1; changed-to(i) => { Nav.read-only = i == 0; } }
+                    Text { text: "Read-only: discover and compare only. Standard: plans can be reviewed and applied, always with a snapshot."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                } }
+            Panel { preferred-height: a.preferred-height;
+                a := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                    Label { text: "APPEARANCE"; }
+                    HorizontalLayout { spacing: Tokens.s5;
+                        Segmented { label: "Theme"; options: ["Follow system", "Light", "Dark"]; current <=> root.theme-idx; changed-to(i) => { root.theme-changed(i); } }
+                        Segmented { label: "Density"; options: ["Comfortable", "High density"]; current <=> root.density-idx; changed-to(i) => { root.density-changed(i); } }
+                    }
+                    Switch { text: "Reduce motion"; checked <=> Tokens.reduce-motion; accessible-description: "Also follows the Windows animation setting"; }
+                    Text { text: "High contrast follows the Windows contrast theme automatically."; color: Tokens.text-2; font-size: Tokens.t-small; }
+                } }
+            Panel { preferred-height: p.preferred-height;
+                p := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                    Label { text: "CUSTOM GLOBAL PATHS"; }
+                    Text { text: "Added paths extend the built-in discovery. Nothing is searched recursively."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                    AmsButton { text: "Add a folder"; }
+                } }
+            Panel { preferred-height: d.preferred-height;
+                d := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                    Label { text: "DIAGNOSTICS"; }
+                    GuardedButton { text: "Export diagnostics"; kind: ButtonKind.secondary; enabled: false; reason: "Unavailable until its redaction tests pass."; }
+                } }
+        }
+    }
+}
+
+// ---- SCR-12 Raw Config editor (FLOW-14) ----------------------------------------------------------
+// Same safety pipeline as every write: the Save button only produces a plan and opens the same
+// apply review sheet. Instruction sources are refused (FLOW-14, FR-RAW-3).
+export component RawScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    in property <bool> instruction-source: false;
+    in-out property <bool> reveal: false;
+    in-out property <string> body: "{\n  // comment above the first server must survive a no-op round trip\n  \"mcp\": {\n    \"second\": { \"type\": \"local\", \"command\": [\"ams-fake-tool\"] }\n  }\n}";
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Raw Config: kilo.jsonc"; sub: "Advanced. Stronger warnings than the guided form. Same snapshot, audit and rollback." }
+    if root.instruction-source: Callout { kind: "info"; title: "Instruction files cannot be edited here";
+        body: "Instructions are read-only in this version. Open the comparison instead."; AmsButton { text: "Open comparison"; clicked => { Nav.navigate(Route.instructions); } } }
+    if !root.instruction-source: StateFrame {
+        st: Nav.page-state; vertical-stretch: 1;
+        conflict-title: "Syntax error on line 4"; conflict-body: "Expected a comma or a closing brace. The adapter cannot parse this file, so Save is unavailable.";
+        VerticalLayout { spacing: Tokens.s3;
+            Callout { kind: "warn"; title: "Unverified version"; body: "Kilo is outside the verified range. You can read and edit, and a snapshot is taken first."; }
+            HorizontalLayout { spacing: Tokens.s3;
+                // reveal is per source and resets on leave; redacted by default (A11Y-4)
+                Switch { text: "Reveal sensitive values for this edit"; checked <=> root.reveal; }
+                Rectangle { horizontal-stretch: 1; }
+                Chip { text: root.reveal ? "Values visible" : "Values redacted"; tone: root.reveal ? Tokens.warn : Tokens.pin; tint: root.reveal ? Tokens.warn-tint : Tokens.pin-tint; }
+            }
+            // TextEdit: Tab must leave the editor (no keyboard trap, A11Y-1); proof 4 verifies the default
+            TextEdit { text <=> root.body; font-size: Tokens.t-mono; vertical-stretch: 1; accessible-label: "Raw configuration text"; }
+            HorizontalLayout { alignment: end; spacing: Tokens.s3;
+                AmsButton { text: "Discard changes"; kind: ButtonKind.quiet; }
+                GuardedButton { text: "Review changes"; kind: ButtonKind.primary; enabled: !Nav.read-only;
+                    reason: "Read-only mode."; clicked => { Nav.phase = 0; Nav.open-sheet(SheetKind.apply); } }
+            }
+        }
+    }
+}

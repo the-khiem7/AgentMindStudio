@@ -1,0 +1,243 @@
+// Diff and preview components. Sketch, not built.
+// Engine split (AMS-Q24): Rust computes everything; Slint only draws rows.
+//  - semantic rows: own differ over the normalized model (never a text diff)
+//  - raw rows: line diff from `similar` 3.3.0, word spans from its inline changes, then comments and
+//    formatting that survive are marked `preserved` by the parser's span map (SPK-6), then redaction
+//    runs BEFORE the model reaches Slint (TST-56). Slint never sees a secret value.
+import { Tokens } from "tokens.slint";
+import { Mark, DiffLine, SemanticRow, DiffLayout, DiffTab, Seg } from "data.slint";
+import { Glyph, Label, Mono } from "parts.slint";
+import { ListView } from "std-widgets.slint";
+
+export global MarkWords {
+    public pure function word(m: Mark) -> string {
+        if (m == Mark.added) { return "Added"; }
+        if (m == Mark.removed) { return "Removed"; }
+        if (m == Mark.changed) { return "Changed"; }
+        if (m == Mark.preserved) { return "Kept"; }
+        if (m == Mark.redacted) { return "Value differs, redacted"; }
+        return "Unchanged";
+    }
+    public pure function sign(m: Mark) -> string {
+        if (m == Mark.added) { return "+"; }
+        if (m == Mark.removed) { return "-"; }
+        if (m == Mark.changed || m == Mark.redacted) { return "~"; }
+        if (m == Mark.preserved) { return "="; }
+        return " ";
+    }
+}
+
+export component MarkBadge inherits Rectangle {
+    in property <Mark> mark: Mark.same;
+    preferred-width: lay.preferred-width;
+    preferred-height: 24px;
+    accessible-role: text;
+    accessible-label: MarkWords.word(root.mark);
+    lay := HorizontalLayout {
+        spacing: Tokens.s2;
+        alignment: start;
+        Glyph {
+            y: (parent.height - self.height) / 2;
+            size: 14px;
+            d: root.mark == Mark.added ? "M 8 3 L 8 13 M 3 8 L 13 8"
+             : root.mark == Mark.removed ? "M 3 8 L 13 8"
+             : root.mark == Mark.changed ? "M 2 9 L 5 5 L 8 9 L 11 5 L 14 9"
+             : root.mark == Mark.preserved ? "M 4 2 L 12 2 L 12 14 L 8 11 L 4 14 Z"
+             : root.mark == Mark.redacted ? "M 3 4.5 L 13 4.5 M 3 8 L 13 8 M 3 11.5 L 9 11.5"
+             : "M 3 6 L 13 6 M 3 10 L 13 10";
+            tone: root.mark == Mark.added ? Tokens.ok : root.mark == Mark.removed ? Tokens.danger
+                : root.mark == Mark.changed ? Tokens.warn : root.mark == Mark.preserved ? Tokens.link
+                : root.mark == Mark.redacted ? Tokens.pin : Tokens.text-muted;
+        }
+        Text { text: MarkWords.word(root.mark); color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; vertical-alignment: center; }
+    }
+}
+
+// Segmented control = radio group. Left/Right move the choice, the choice is announced as checked.
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> current: 0;
+    in property <string> label;
+    callback changed-to(int);
+    preferred-height: Tokens.button-h;
+    preferred-width: row.preferred-width;
+    border-width: 1px;
+    border-color: Tokens.line-strong;
+    border-radius: Tokens.r-control;
+    background: Tokens.inset;
+    accessible-role: radio-group;
+    accessible-label: root.label;
+    row := HorizontalLayout {
+        padding: 2px;
+        spacing: 2px;
+        for opt[i] in root.options: Rectangle {
+            property <bool> on: i == root.current;
+            min-width: 96px;
+            preferred-width: max(96px, t.preferred-width + Tokens.s5);
+            background: self.on ? Tokens.accent : ta.has-hover ? Tokens.hover : transparent;
+            border-radius: Tokens.r-control - 1px;
+            animate background { duration: Tokens.d-fast; easing: ease-out; }
+            accessible-role: radio-button;
+            accessible-label: opt;
+            accessible-checkable: true;
+            accessible-checked: self.on;
+            accessible-action-default => { root.current = i; root.changed-to(i); }
+            ta := TouchArea { clicked => { fs.focus(); root.current = i; root.changed-to(i); } }
+            fs := FocusScope {
+                focus-on-tab-navigation: self.on;
+                key-pressed(e) => {
+                    if (e.text == Key.RightArrow && i < root.options.length - 1) { root.current = i + 1; root.changed-to(i + 1); return accept; }
+                    if (e.text == Key.LeftArrow && i > 0) { root.current = i - 1; root.changed-to(i - 1); return accept; }
+                    return reject;
+                }
+            }
+            t := Text { text: opt; color: self.on ? Tokens.on-accent : Tokens.text; font-size: Tokens.t-body;
+                        font-weight: Tokens.w-strong; horizontal-alignment: center; vertical-alignment: center; }
+            Rectangle {
+                x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px;
+                border-width: Tokens.focus-width; border-color: Tokens.focus; border-radius: Tokens.r-control + 2px;
+                visible: fs.has-focus;
+            }
+        }
+    }
+}
+
+// One drawn line. `pane` 0 = unified (both numbers), 1 = old side, 2 = new side.
+component DiffRow inherits Rectangle {
+    in property <DiffLine> line;
+    in property <int> pane: 0;
+    in property <bool> show-tag: true;
+    property <bool> pad: (root.pane == 1 && root.line.mark == Mark.added) || (root.pane == 2 && root.line.mark == Mark.removed);
+    height: Tokens.row-h - 8px;   // 24 px mono rows; the row itself is not a primary target
+    background: root.pad ? Tokens.inset
+        : root.line.mark == Mark.added ? Tokens.diff-add
+        : root.line.mark == Mark.removed ? Tokens.diff-del
+        : root.line.mark == Mark.changed ? Tokens.diff-chg
+        : root.line.mark == Mark.redacted ? Tokens.pin-tint
+        : root.line.mark == Mark.preserved ? Tokens.link-tint : transparent;
+    accessible-role: list-item;
+    accessible-label: root.pad ? "No line on this side"
+        : MarkWords.sign(root.line.mark) + " " + MarkWords.word(root.line.mark)
+          + (root.line.new-no != "" ? ", new line " + root.line.new-no : ", old line " + root.line.old-no)
+          + (root.line.note != "" ? ", " + root.line.note : "");
+    // hatched padding on the side with no line (alignment without losing meaning)
+    if root.pad: Path {
+        commands: "M 0 24 L 24 0 M 12 24 L 36 0 M 24 24 L 48 0 M 36 24 L 60 0";
+        stroke: Tokens.line; stroke-width: 1px; width: parent.width; height: parent.height;
+        viewbox-width: 60; viewbox-height: 24; clip: true;
+    }
+    if !root.pad: HorizontalLayout {
+        spacing: Tokens.s2;
+        padding-left: Tokens.s2; padding-right: Tokens.s2;
+        if root.pane != 2: Text { text: root.line.old-no; width: 32px; horizontal-alignment: right; color: Tokens.text-muted; font-family: Tokens.font-mono; font-size: Tokens.t-small; vertical-alignment: center; }
+        if root.pane != 1: Text { text: root.line.new-no; width: 32px; horizontal-alignment: right; color: Tokens.text-muted; font-family: Tokens.font-mono; font-size: Tokens.t-small; vertical-alignment: center; }
+        // the sign is text, so the mark survives greyscale, forced colours and screen readers
+        Text { text: MarkWords.sign(root.line.mark); width: 14px; color: Tokens.text; font-family: Tokens.font-mono; font-size: Tokens.t-mono; font-weight: Tokens.w-heavy; vertical-alignment: center; }
+        for seg in root.line.segs: Rectangle {
+            property <bool> skip: (root.pane == 1 && seg.emph && !seg.old-only) || (root.pane == 2 && seg.old-only);
+            visible: !self.skip;
+            width: self.skip ? 0px : st.preferred-width;
+            background: seg.emph ? Tokens.text.with-alpha(0.18) : transparent;
+            st := Text { text: seg.text; color: Tokens.text; font-family: Tokens.font-mono; font-size: Tokens.t-mono; vertical-alignment: center; }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if root.show-tag && root.line.note != "": Text {
+            text: root.line.note; color: Tokens.text-2; font-size: Tokens.t-caption; font-weight: Tokens.w-strong; vertical-alignment: center;
+        }
+    }
+}
+
+component RawPane inherits Rectangle {
+    in property <[DiffLine]> lines;
+    in property <int> pane: 0;
+    in property <string> title;
+    in-out property <length> vy;
+    background: Tokens.inset;
+    border-width: 1px; border-color: Tokens.line;
+    border-radius: Tokens.r-panel;
+    accessible-role: list;
+    accessible-label: root.title;
+    VerticalLayout {
+        Rectangle { height: 28px; background: Tokens.panel; Label { text: root.title; x: Tokens.s3; } }
+        // Horizontal scroll: raw lines never wrap, so line numbers stay meaningful.
+        lv := ListView {
+            viewport-y <=> root.vy;
+            for l in root.lines: DiffRow { line: l; pane: root.pane; show-tag: root.pane != 1; }
+        }
+    }
+}
+
+export component RawDiff inherits Rectangle {
+    in property <[DiffLine]> lines;
+    in property <DiffLayout> layout: DiffLayout.side-by-side;
+    in property <string> left-title: "Current file";
+    in property <string> right-title: "After write";
+    property <length> shared-y: 0px;
+    if root.layout == DiffLayout.unified: RawPane { lines: root.lines; pane: 0; title: "Unified: current file to after write"; }
+    if root.layout == DiffLayout.side-by-side: HorizontalLayout {
+        spacing: Tokens.s2;
+        RawPane { lines: root.lines; pane: 1; title: root.left-title; vy <=> root.shared-y; }
+        RawPane { lines: root.lines; pane: 2; title: root.right-title; vy <=> root.shared-y; }
+    }
+}
+
+export component SemanticTable inherits Rectangle {
+    in property <[SemanticRow]> rows;
+    accessible-role: list;
+    accessible-label: "Semantic changes. Each item names the field, both values and what the change means.";
+    VerticalLayout {
+        Rectangle {
+            height: Tokens.row-h; background: Tokens.inset;
+            HorizontalLayout {
+                padding-left: Tokens.s3; spacing: Tokens.s3;
+                Label { text: "FIELD"; width: 190px; vertical-alignment: center; }
+                Label { text: "SOURCE"; width: 190px; vertical-alignment: center; }
+                Label { text: "AFTER WRITE"; width: 190px; vertical-alignment: center; }
+                Label { text: "WHAT IT MEANS"; vertical-alignment: center; horizontal-stretch: 1; }
+            }
+        }
+        ListView {
+            for r in root.rows: Rectangle {
+                min-height: 64px;
+                preferred-height: max(64px, lay.preferred-height + Tokens.s3);
+                background: r.mark == Mark.removed ? Tokens.diff-del : r.mark == Mark.added ? Tokens.diff-add
+                    : r.mark == Mark.redacted ? Tokens.pin-tint : transparent;
+                border-width: 1px; border-color: Tokens.line;
+                accessible-role: list-item;
+                accessible-label: r.section + ", " + r.field + ". " + MarkWords.word(r.mark)
+                    + ". Source: " + r.left + ". After write: " + r.right + ". " + r.explain;
+                lay := HorizontalLayout {
+                    padding: Tokens.s3; spacing: Tokens.s3;
+                    VerticalLayout {
+                        width: 190px; spacing: Tokens.s1;
+                        Text { text: r.section; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-strong; wrap: word-wrap; }
+                        Text { text: r.field; color: Tokens.text-muted; font-family: Tokens.font-mono; font-size: Tokens.t-small; wrap: word-wrap; }
+                        MarkBadge { mark: r.mark; }
+                    }
+                    Text { text: r.left; width: 190px; color: Tokens.text; font-family: Tokens.font-mono; font-size: Tokens.t-small; wrap: word-wrap; }
+                    Text { text: r.right; width: 190px; color: Tokens.text; font-family: Tokens.font-mono; font-size: Tokens.t-small; wrap: word-wrap; }
+                    Text { text: r.explain; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; horizontal-stretch: 1; }
+                }
+            }
+        }
+    }
+}
+
+// The comparison surface: tabs, layout toggle, summary, body. Never mutates (FLOW-5).
+export component DiffView inherits VerticalLayout {
+    in property <[SemanticRow]> semantic;
+    in property <[DiffLine]> raw;
+    in property <string> summary;
+    in-out property <int> tab: 0;      // 0 semantic (default), 1 raw
+    in-out property <int> layout-idx: 0;
+    spacing: Tokens.s3;
+    HorizontalLayout {
+        spacing: Tokens.s4;
+        Segmented { label: "Diff view"; options: ["Semantic", "Raw"]; current <=> root.tab; }
+        if root.tab == 1: Segmented { label: "Raw layout"; options: ["Side by side", "Unified"]; current <=> root.layout-idx; }
+        Rectangle { horizontal-stretch: 1; }
+        Text { text: root.summary; color: Tokens.text-2; font-size: Tokens.t-small; vertical-alignment: center; wrap: word-wrap; }
+    }
+    if root.tab == 0: SemanticTable { rows: root.semantic; }
+    if root.tab == 1: RawDiff { lines: root.raw; layout: root.layout-idx == 0 ? DiffLayout.side-by-side : DiffLayout.unified; }
+}

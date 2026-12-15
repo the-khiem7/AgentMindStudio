@@ -1,0 +1,273 @@
+// View-model types and sample data for the design sketches.
+// Every string here is already redacted: the real view model carries only redacted strings
+// (TST-56). Values are shaped from fixtures/clients/**; where a cell state is illustrative
+// (a conflict needs two layers or roots) the comment says so.
+
+export enum CellState { present, missing, linked, conflict, incompatible, intentional }
+export enum Compat { exact, convertible, partial, unsupported, blocked }
+export enum PageState { ready, loading, empty, error, busy, conflict, stale }
+export enum Health { ready, not-configured, partial, unverified, blocked, not-detected }
+export enum Mark { same, added, removed, changed, preserved, redacted }
+export enum ButtonKind { primary, secondary, danger, quiet }
+export enum Route { overview, clients, inventory, coverage, compare, plan, skills, activity, settings, raw, instructions }
+export enum SheetKind { none, apply, restore, confirm-remove, confirm-link }
+export enum DiffLayout { side-by-side, unified }
+export enum DiffTab { semantic, raw }
+
+export struct Surface {
+    id: string,
+    name: string,
+    harness: string,
+    version: string,
+    evidence: string,
+    health: Health,
+    layers: int,
+    note: string,
+}
+
+// One global layer inside a source. `depth` 0 is the nearest-to-the-client (highest precedence).
+export struct Layer {
+    depth: int,
+    name: string,
+    path: string,
+    format: string,
+    owner: string,
+    writable: bool,
+    reload: string,
+    parse: string,
+    consumers: string,
+}
+
+export struct Cell {
+    state: CellState,
+    text: string,    // short visible word next to the glyph
+    detail: string,  // accessible description and tooltip: alias, credential note
+}
+
+export struct CoverageRow {
+    label: string,
+    sub: string,
+    credential-differs: bool, // separate indicator (FR-COV-3)
+    cells: [Cell],            // always 5, in the column order below
+}
+
+// emph: highlighted changed span inside a line. old-only: shown in the old pane only.
+export struct Seg { text: string, emph: bool, old-only: bool }
+
+export struct DiffLine {
+    mark: Mark,
+    old-no: string,
+    new-no: string,
+    segs: [Seg],
+    note: string, // e.g. "comment preserved", "value differs, redacted"
+}
+
+export struct SemanticRow {
+    section: string,
+    field: string,
+    left: string,
+    right: string,
+    mark: Mark,
+    explain: string,
+}
+
+export struct Step { done: bool, active: bool, text: string }
+
+export struct Target {
+    name: string,
+    path: string,
+    compat: Compat,
+    layer: string,
+    reload: string,
+    note: string,
+    chosen: bool,
+}
+
+export struct Operation {
+    id: string,
+    when: string,
+    what: string,
+    targets: string,
+    result: string,
+    snapshot: string,
+    restorable: bool,
+}
+
+export struct Skill {
+    name: string,
+    source: string,
+    desc: string,
+    clients: string,
+    state: string,
+    warn: string,
+}
+
+export struct InvNode {
+    depth: int,
+    expandable: bool,
+    expanded: bool,
+    label: string,
+    kind: string,
+    status: string,
+    selected: bool,
+}
+
+export global Sample {
+    out property <[string]> columns: ["Copilot CLI", "Copilot VS Code", "Codex", "Kiro", "Kilo"];
+
+    out property <[Surface]> surfaces: [
+        { id: "copilot-cli", name: "Copilot CLI", harness: "GitHub Copilot", version: "unknown, config-marker only",
+          evidence: "config marker", health: Health.ready, layers: 3, note: "user layer readable" },
+        { id: "copilot-vscode", name: "Copilot in VS Code", harness: "GitHub Copilot", version: "profile resolved by VS Code",
+          evidence: "active-profile query", health: Health.partial, layers: 3, note: "2 profiles, 1 without its own mcp.json" },
+        { id: "codex", name: "Codex", harness: "Codex", version: "CLI, desktop and IDE share one file",
+          evidence: "config marker", health: Health.ready, layers: 3, note: "AGENTS.md is a reparse point" },
+        { id: "kiro", name: "Kiro", harness: "Kiro", version: "IDE and CLI share one root",
+          evidence: "executable", health: Health.unverified, layers: 3, note: "version outside verified range" },
+        { id: "kilo", name: "Kilo Code", harness: "Kilo", version: "not detected",
+          evidence: "none", health: Health.not-detected, layers: 0, note: "kilo.json and kilo.jsonc both present" },
+    ];
+
+    // MCP coverage. Columns: CLI, VS Code, Codex, Kiro, Kilo.
+    out property <[CoverageRow]> mcp-rows: [
+        { label: "collision", sub: "remote https://one.example.invalid/mcp", credential-differs: false, cells: [
+            { state: CellState.present, text: "Present", detail: "token reference AMS_FAKE_TOKEN_ONE" },
+            { state: CellState.present, text: "Present", detail: "input reference ams-fake-token-one" },
+            { state: CellState.present, text: "Present", detail: "bearer_token_env_var AMS_FAKE_TOKEN_ONE" },
+            // illustrative: the Kiro workspace fixture layer points the same name at two.example.invalid
+            { state: CellState.conflict, text: "Name collision", detail: "same name, endpoint https://two.example.invalid/mcp differs" },
+            { state: CellState.present, text: "Present", detail: "env reference AMS_FAKE_TOKEN_ONE" } ] },
+        { label: "primary-alias", sub: "remote https://shared.example.invalid/mcp", credential-differs: true, cells: [
+            { state: CellState.present, text: "Present", detail: "header X-Fake-Header, token A" },
+            { state: CellState.present, text: "Present", detail: "input ams-fake-token-a" },
+            { state: CellState.present, text: "Present", detail: "bearer_token_env_var AMS_FAKE_TOKEN_A" },
+            { state: CellState.linked, text: "Linked aliases", detail: "also named secondary-alias, same endpoint, token B" },
+            { state: CellState.present, text: "Present", detail: "env reference AMS_FAKE_TOKEN_A" } ] },
+        { label: "local-tool", sub: "local ams-fake-tool --mode read", credential-differs: false, cells: [
+            { state: CellState.present, text: "Present", detail: "env AMS_FAKE_LOCAL_TOKEN" },
+            { state: CellState.present, text: "Present", detail: "stdio, input ams-fake-local-token" },
+            { state: CellState.intentional, text: "Intentional override", detail: "extra env AMS_FAKE_MODE kept on purpose" },
+            { state: CellState.missing, text: "Missing", detail: "present in Copilot CLI, missing in Kiro" },
+            { state: CellState.missing, text: "Missing", detail: "present in Copilot CLI, missing in Kilo" } ] },
+        { label: "remote-beta", sub: "remote transport, unsupported by Codex file shape", credential-differs: false, cells: [
+            { state: CellState.present, text: "Present", detail: "" },
+            { state: CellState.present, text: "Present", detail: "" },
+            { state: CellState.incompatible, text: "Incompatible", detail: "client cannot represent a field of this definition" },
+            { state: CellState.missing, text: "Missing", detail: "" },
+            { state: CellState.missing, text: "Missing", detail: "" } ] },
+    ];
+
+    out property <[CoverageRow]> skill-rows: [
+        { label: "ams-valid-skill", sub: "license MIT, metadata author example-org", credential-differs: false, cells: [
+            { state: CellState.present, text: "Present", detail: "$COPILOT_HOME/skills" },
+            { state: CellState.present, text: "Present", detail: "$HOME/.copilot/skills" },
+            { state: CellState.present, text: "Present", detail: "$HOME/.agents/skills" },
+            { state: CellState.present, text: "Present", detail: "$KIRO_HOME/skills" },
+            { state: CellState.present, text: "Present", detail: "$HOME/.kilo/skills" } ] },
+        { label: "ams-dup-skill", sub: "same name, two roots", credential-differs: false, cells: [
+            { state: CellState.conflict, text: "Name collision", detail: "copilot skills and shared agents root both define it" },
+            { state: CellState.conflict, text: "Name collision", detail: "copilot and agents roots both define it" },
+            { state: CellState.present, text: "Present", detail: "agents root only" },
+            { state: CellState.present, text: "Present", detail: "" },
+            { state: CellState.missing, text: "Missing", detail: "" } ] },
+    ];
+
+    // Instructions: informational only (FR-COV: instruction coverage is informational, no sync).
+    out property <[CoverageRow]> instruction-rows: [
+        { label: "Global guidance", sub: "AGENTS.md, copilot-instructions.md, steering, kilo instructions", credential-differs: false, cells: [
+            { state: CellState.present, text: "Present", detail: "copilot-instructions.md, always on" },
+            { state: CellState.present, text: "Present", detail: "user-profile instructions, glob applyTo" },
+            { state: CellState.present, text: "Present", detail: "AGENTS.override.md selected over AGENTS.md" },
+            { state: CellState.present, text: "Present", detail: "steering, 4 activation modes" },
+            { state: CellState.present, text: "Present", detail: "ordered references in kilo.jsonc" } ] },
+    ];
+
+    // Layer stack of Codex MCP (valid-layers fixture): nearest first.
+    out property <[Layer]> codex-layers: [
+        { depth: 0, name: "Project layer", path: "<repo>/.codex/config.toml", format: "TOML", owner: "project (out of MVP scope)",
+          writable: false, reload: "new session", parse: "valid", consumers: "CLI, desktop, IDE" },
+        { depth: 1, name: "User layer", path: "$CODEX_HOME/config.toml", format: "TOML", owner: "you",
+          writable: true, reload: "restart extension or new session", parse: "valid", consumers: "CLI, desktop, IDE" },
+        { depth: 2, name: "Managed policy", path: "not present", format: "none", owner: "organization",
+          writable: false, reload: "not applicable", parse: "not found", consumers: "none" },
+    ];
+
+    out property <[InvNode]> inventory: [
+        { depth: 0, expandable: true, expanded: true, label: "MCP servers", kind: "group", status: "4 logical, 17 bindings", selected: false },
+        { depth: 1, expandable: true, expanded: true, label: "primary-alias", kind: "mcp", status: "Linked aliases in Kiro", selected: true },
+        { depth: 2, expandable: false, expanded: false, label: "Codex, user layer", kind: "binding", status: "Present, token A", selected: false },
+        { depth: 2, expandable: false, expanded: false, label: "Kiro, user layer (secondary-alias)", kind: "binding", status: "Present, token B", selected: false },
+        { depth: 1, expandable: true, expanded: false, label: "local-tool", kind: "mcp", status: "Missing in 2 clients", selected: false },
+        { depth: 0, expandable: true, expanded: false, label: "Skills", kind: "group", status: "2 logical", selected: false },
+        { depth: 0, expandable: true, expanded: false, label: "Instructions (read-only)", kind: "group", status: "5 sources", selected: false },
+    ];
+
+    // Planned write: add local-tool to Kilo (kilo.jsonc, comments fixture shape).
+    out property <[SemanticRow]> semantic: [
+        { section: "Command", field: "command", left: "ams-fake-tool", right: "[\"ams-fake-tool\", \"--mode\", \"read\"]",
+          mark: Mark.changed, explain: "Kilo stores command and arguments as one list. Same program, same arguments." },
+        { section: "Arguments", field: "args", left: "--mode read", right: "(merged into command)",
+          mark: Mark.changed, explain: "Converted without loss." },
+        { section: "Transport", field: "type", left: "stdio", right: "local",
+          mark: Mark.changed, explain: "Kilo calls a stdio server local." },
+        { section: "Credential binding", field: "AMS_FAKE_LOCAL_TOKEN", left: "${AMS_FAKE_LOCAL_TOKEN}", right: "{env:AMS_FAKE_LOCAL_TOKEN}",
+          mark: Mark.redacted, explain: "Name is kept. Value never read. Value differs, redacted." },
+        { section: "Enabled state", field: "enabled", left: "not stated", right: "true",
+          mark: Mark.added, explain: "Kilo needs an explicit flag. Added as enabled." },
+        { section: "Client-only fields", field: "tools", left: "[\"*\"]", right: "not supported",
+          mark: Mark.removed, explain: "Copilot CLI tool policy has no Kilo equivalent. Dropped, so this target is Convertible with 1 loss." },
+        { section: "Source layer", field: "layer", left: "Copilot CLI user layer", right: "Kilo global layer",
+          mark: Mark.same, explain: "Both are user-owned and writable." },
+    ];
+
+    out property <[DiffLine]> raw-lines: [
+        { mark: Mark.preserved, old-no: "1", new-no: "1", segs: [{ text: "{", emph: false }], note: "" },
+        { mark: Mark.preserved, old-no: "2", new-no: "2", segs: [{ text: "  // comment above the first server must survive a no-op round trip", emph: false }], note: "Comment kept" },
+        { mark: Mark.same, old-no: "3", new-no: "3", segs: [{ text: "  \"mcp\": {", emph: false }], note: "" },
+        { mark: Mark.same, old-no: "4", new-no: "4", segs: [{ text: "    \"first\": { \"type\": \"remote\", \"url\": \"https://one.example.invalid/mcp\" }, // trailing comment", emph: false }], note: "Comment kept" },
+        { mark: Mark.preserved, old-no: "5", new-no: "5", segs: [{ text: "    /* block comment between servers */", emph: false }], note: "Comment kept" },
+        { mark: Mark.changed, old-no: "6", new-no: "6", segs: [{ text: "    \"second\": { \"type\": \"local\", \"command\": [\"ams-fake-tool\"] }", emph: false }, { text: ",", emph: true }], note: "Comma added" },
+        { mark: Mark.added, old-no: "", new-no: "7", segs: [{ text: "    \"local-tool\": {", emph: true }], note: "" },
+        { mark: Mark.added, old-no: "", new-no: "8", segs: [{ text: "      \"type\": \"local\",", emph: true }], note: "" },
+        { mark: Mark.added, old-no: "", new-no: "9", segs: [{ text: "      \"command\": [\"ams-fake-tool\", \"--mode\", \"read\"],", emph: true }], note: "" },
+        { mark: Mark.redacted, old-no: "", new-no: "10", segs: [{ text: "      \"environment\": { \"AMS_FAKE_LOCAL_TOKEN\": \"", emph: false }, { text: "Redacted value", emph: true }, { text: "\" },", emph: false }], note: "Value differs, redacted" },
+        { mark: Mark.added, old-no: "", new-no: "11", segs: [{ text: "      \"enabled\": true", emph: true }], note: "" },
+        { mark: Mark.added, old-no: "", new-no: "12", segs: [{ text: "    }", emph: true }], note: "" },
+        { mark: Mark.same, old-no: "7", new-no: "13", segs: [{ text: "  }", emph: false }], note: "" },
+        { mark: Mark.same, old-no: "8", new-no: "14", segs: [{ text: "}", emph: false }], note: "" },
+    ];
+
+    out property <[Target]> targets: [
+        { name: "Kiro (IDE and CLI)", path: "$KIRO_HOME/settings/mcp.json", compat: Compat.exact, layer: "User layer",
+          reload: "IDE applies on save, CLI watches the file", note: "No comments in this file. Nothing to preserve.", chosen: true },
+        { name: "Kilo (CLI, VS Code, JetBrains)", path: "$HOME/.config/kilo/kilo.jsonc", compat: Compat.convertible, layer: "Global layer",
+          reload: "reconnect or reload if stale", note: "1 field dropped: tools. 3 comments preserved.", chosen: true },
+        { name: "Codex", path: "$CODEX_HOME/config.toml", compat: Compat.partial, layer: "User layer",
+          reload: "new session", note: "Existing intentional override kept. Choose fields.", chosen: false },
+        { name: "Copilot in VS Code", path: "active profile mcp.json", compat: Compat.blocked, layer: "Profile unresolved",
+          reload: "restarts affected servers", note: "Profile not resolved. Open VS Code or pick a profile.", chosen: false },
+    ];
+
+    out property <[Step]> steps: [
+        { done: true, active: false, text: "Plan generated against observed hashes" },
+        { done: false, active: true, text: "Re-check that target files did not change" },
+        { done: false, active: false, text: "Snapshot will be created immediately before change" },
+        { done: false, active: false, text: "Write each target atomically" },
+        { done: false, active: false, text: "Re-read and re-validate through the adapter" },
+    ];
+
+    out property <[Operation]> operations: [
+        { id: "op-0007", when: "Today 09:41", what: "Add local-tool", targets: "Kiro, Kilo", result: "Succeeded", snapshot: "snap-0007, verified", restorable: true },
+        { id: "op-0006", when: "Yesterday 17:03", what: "Install ams-valid-skill", targets: "Codex", result: "Recovered", snapshot: "snap-0006, verified", restorable: true },
+        { id: "op-0005", when: "Yesterday 16:50", what: "Update collision", targets: "Kilo", result: "Failed, nothing written", snapshot: "none created", restorable: false },
+    ];
+
+    out property <[Skill]> skills: [
+        { name: "ams-valid-skill", source: "owner/repository (example)", desc: "Synthetic skill with a valid name and description.",
+          clients: "5 clients", state: "Installed", warn: "" },
+        { name: "ams-colon-skill", source: "owner/repository (example)", desc: "front matter fails to parse: colon in value",
+          clients: "0 clients", state: "Invalid manifest", warn: "Not installable until the manifest parses" },
+        { name: "ams-bom-skill", source: "local folder", desc: "A byte-order mark precedes the front matter.",
+          clients: "1 client", state: "Warning", warn: "Some clients may miss this skill (ASM-10)" },
+    ];
+}

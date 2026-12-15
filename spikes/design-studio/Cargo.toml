@@ -1,0 +1,13 @@
+[package]
+name = "ams-design-studio"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "SPK-10 design sketch: Slint sources for the Patchbay direction. Not built, not part of the product."
+
+[dependencies]
+# Versions found on crates.io on 2026-12-15: slint and slint-build 1.19.1.
+slint = { version = "=1.19.1", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"

@@ -1,0 +1,231 @@
+// Screens SCR-5 to SCR-9: Comparison, Plan, Skills catalog, Instruction comparison. Sketch, not built.
+import { Tokens } from "tokens.slint";
+import { Nav } from "state.slint";
+import { Sample, PageState, Route, SheetKind, ButtonKind, CellState, Compat, Skill } from "data.slint";
+import { AmsButton, GuardedButton, Callout, Chip, Label, Mono, KV, Panel, PageHeading, StateBadge, Glyph, StateWords, Skeleton } from "parts.slint";
+import { RouteMap } from "layers.slint";
+import { DiffView, Segmented } from "diff.slint";
+import { StateFrame, ErrorPanel } from "frames.slint";
+import { LineEdit, ComboBox, CheckBox, ListView, Switch } from "std-widgets.slint";
+
+component BindingCard inherits Panel {
+    in property <string> surface;
+    in property <string> alias;
+    in property <string> transport: "Remote HTTP";
+    in property <string> fingerprint;
+    in property <string> layer: "User layer";
+    in property <string> credential;
+    in property <string> side;       // "Left" or "Right", spoken, so no meaning rests on position (A11Y)
+    accessible-role: text;
+    accessible-label: root.side + " binding. " + root.surface + ", alias " + root.alias + ", " + root.transport + ", endpoint " + root.fingerprint
+        + ", " + root.layer + ", credential binding " + root.credential + ".";
+    VerticalLayout { padding: Tokens.s4; spacing: Tokens.s2;
+        Label { text: root.side.to-uppercase() + " BINDING"; }
+        Text { text: root.surface; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+        KV { k: "Alias"; v: root.alias; mono: true; }
+        KV { k: "Transport"; v: root.transport; }
+        KV { k: "Endpoint"; v: root.fingerprint; mono: true; }
+        KV { k: "Layer"; v: root.layer; }
+        KV { k: "Credential"; v: root.credential + " (kept, never copied)"; mono: true; }
+    }
+}
+
+// ---- SCR-5 Comparison workspace (FLOW-3, FLOW-4, FLOW-5) ----------------------------------------
+// scenario 0 = name collision, 1 = alias candidate, 2 = plain difference
+export component CompareScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    in-out property <int> scenario: 0;
+    spacing: Tokens.s4;
+    heading := PageHeading {
+        text: root.scenario == 0 ? "collision: Kiro and Copilot CLI" : root.scenario == 1 ? "primary-alias and secondary-alias" : "local-tool: Copilot CLI and Kilo";
+        sub: "Comparison never writes. The next step is Review plan.";
+    }
+    StateFrame {
+        st: Nav.page-state; vertical-stretch: 1;
+        conflict-title: root.scenario == 0 ? "Same name, different endpoint" : "Different name, same endpoint";
+        conflict-body: "Choose how to relate these bindings. No file changes until you review a plan.";
+        empty-title: "These two match"; empty-body: "No semantic or raw difference was found between these bindings.";
+        VerticalLayout {
+            spacing: Tokens.s4;
+            if root.scenario == 0: Callout { kind: "warn"; title: "Name collision"; body: "Endpoints identify different MCP servers, so these cannot be linked."; }
+            if root.scenario == 1: Callout { kind: "info"; title: "Linked aliases candidate";
+                body: "Same endpoint under two names. Linking changes AMS metadata only. No client file is rewritten."; }
+            HorizontalLayout {
+                spacing: Tokens.s4;
+                BindingCard { side: "Left"; surface: "Copilot CLI"; alias: root.scenario == 1 ? "primary-alias" : "collision";
+                              fingerprint: "https://one.example.invalid/mcp"; credential: "AMS_FAKE_TOKEN_ONE"; }
+                BindingCard { side: "Right"; surface: root.scenario == 1 ? "Kiro" : "Kiro, extra root"; alias: root.scenario == 1 ? "secondary-alias" : "collision";
+                              fingerprint: root.scenario == 1 ? "https://one.example.invalid/mcp" : "https://two.example.invalid/mcp"; credential: "AMS_FAKE_TOKEN_ONE"; }
+            }
+            // conflict actions: every disabled one carries its reason as text beside it (cross-flow rule)
+            Panel { preferred-height: act.preferred-height + Tokens.s4 * 2;
+                act := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                    Label { text: "WHAT YOU CAN DO"; }
+                    HorizontalLayout { spacing: Tokens.s4; alignment: start;
+                        if root.scenario == 0: AmsButton { text: "Keep both"; }
+                        if root.scenario == 0: AmsButton { text: "Rename one binding"; }
+                        if root.scenario == 0: GuardedButton { text: "Use left endpoint in right"; kind: ButtonKind.secondary; enabled: !Nav.read-only;
+                            reason: "Read-only mode. The preview would not replace credentials."; }
+                        if root.scenario == 0: GuardedButton { text: "Use right endpoint in left"; kind: ButtonKind.secondary; enabled: false;
+                            reason: "Kilo's adapter has no verified write row for this change."; }
+                        if root.scenario == 1: AmsButton { text: "Link as one logical MCP"; kind: ButtonKind.primary; clicked => { Nav.open-sheet(SheetKind.confirm-link); } }
+                        if root.scenario == 1: AmsButton { text: "Keep separate"; }
+                        if root.scenario == 1: AmsButton { text: "Rename target alias"; }
+                    }
+                }
+            }
+            DiffView { semantic: Sample.semantic; raw: Sample.raw-lines; vertical-stretch: 1;
+                       summary: "3 changed, 1 added, 1 dropped, 3 comments kept, 1 value redacted"; }
+            HorizontalLayout { alignment: end; spacing: Tokens.s3;
+                // the only forward action is Review plan, never Apply (FLOW-5, FLOW-6)
+                GuardedButton { text: "Review plan"; kind: ButtonKind.primary; enabled: !Nav.read-only;
+                    reason: "Read-only mode. Switch in Settings to plan changes."; clicked => { Nav.navigate(Route.plan); } }
+            }
+        }
+    }
+}
+
+// ---- SCR-6 Plan review (page) then final apply review (sheet) (FLOW-11, FLOW-13) ----------------
+export component PlanScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Plan: add local-tool"; sub: "Choose targets, resolve each choice, then continue to the final review." }
+    StateFrame {
+        st: Nav.page-state; vertical-stretch: 1;
+        empty-title: "No targets selected"; empty-body: "Pick at least one target surface. Nothing is selected for you.";
+        busy-text: "Building the plan against current file hashes";
+        conflict-title: "2 choices still need you"; conflict-body: "A name collision in Kilo and a missing credential name in Codex.";
+        VerticalLayout {
+            spacing: Tokens.s4;
+            HorizontalLayout { spacing: Tokens.s5;
+                Panel { horizontal-stretch: 3;
+                    VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                        Label { text: "TARGETS (CHOSEN BY YOU)"; }
+                        for t in Sample.targets: HorizontalLayout { spacing: Tokens.s3; min-height: Tokens.row-h + 24px;
+                            CheckBox { checked: t.chosen; enabled: t.compat != Compat.blocked && t.compat != Compat.unsupported; text: ""; accessible-label: "Target " + t.name; }
+                            VerticalLayout { horizontal-stretch: 1; spacing: 2px;
+                                Text { text: t.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+                                Text { text: StateWords.compat-word(t.compat) + ". " + t.note; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                            }
+                            ComboBox { visible: t.chosen; model: ["Keep target", "Overwrite target", "Create renamed copy", "Merge supported fields", "Skip"]; current-index: 3;
+                                       accessible-label: "Conflict action for " + t.name; }
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 2; min-width: 280px; RouteMap { source: "Copilot CLI"; targets: Sample.targets; } }
+            }
+            Panel { preferred-height: dep.preferred-height + Tokens.s4 * 2;
+                dep := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s2;
+                    Label { text: "SECRET DEPENDENCIES (NAMES ONLY)"; }
+                    Text { text: "AMS_FAKE_LOCAL_TOKEN must exist where Kilo runs. AMS does not copy or check its value. Missing before apply: none."; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+                }
+            }
+            DiffView { semantic: Sample.semantic; raw: Sample.raw-lines; vertical-stretch: 1; summary: "Kilo: 3 changed, 1 added, 1 dropped, 3 comments kept"; }
+            HorizontalLayout { alignment: end; spacing: Tokens.s3;
+                AmsButton { text: "Back to comparison"; clicked => { Nav.navigate(Route.compare); } }
+                GuardedButton { text: "Continue to final review"; kind: ButtonKind.primary; enabled: !Nav.read-only;
+                    reason: "Read-only mode."; clicked => { Nav.phase = 0; Nav.open-sheet(SheetKind.apply); } }
+            }
+        }
+    }
+}
+
+// ---- SCR-7 Skills catalog (FLOW-12, FLOW-13, FLOW-7) --------------------------------------------
+export component SkillsScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    in-out property <int> tab: 0;           // 0 Discover, 1 Installed, 2 Initialize
+    in-out property <bool> telemetry-chosen: false;
+    in-out property <bool> telemetry-on: false;
+    in property <bool> runtime-ok: true;
+    in property <bool> runner-incompatible: false;   // gallery: shows FLOW-7 four-part error
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Skills"; sub: "Find, inspect, install and update skills. No script runs because a package was previewed or installed." }
+    Segmented { label: "Skills area"; options: ["Discover", "Installed", "Initialize"]; current <=> root.tab; }
+    if root.runner-incompatible || Nav.page-state == PageState.error: ErrorPanel { }
+    if !(root.runner-incompatible || Nav.page-state == PageState.error): StateFrame {
+        st: Nav.page-state; vertical-stretch: 1;
+        empty-title: "No skills installed yet"; empty-body: "Skill folders in the known global roots appear here. Search a source to find some.";
+        empty-action: "Search a source"; empty-act => { root.tab = 0; }
+        busy-text: "Installing ams-valid-skill into a staging area, then verifying"; progress: 0.45;
+        HorizontalLayout { spacing: Tokens.s5;
+            VerticalLayout { horizontal-stretch: 2; spacing: Tokens.s3;
+                LineEdit { placeholder-text: "owner/repository"; accessible-label: "Skills source"; height: Tokens.button-h; }
+                ListView {
+                    for sk[i] in Sample.skills: Rectangle {
+                        height: 84px; border-width: 1px; border-color: Tokens.line; background: i == 0 ? Tokens.hover : Tokens.panel;
+                        accessible-role: list-item; accessible-item-index: i; accessible-item-count: Sample.skills.length;
+                        accessible-label: sk.name + ", " + sk.state + ". " + sk.desc + (sk.warn != "" ? " Warning: " + sk.warn : "");
+                        VerticalLayout { padding: Tokens.s3; spacing: 2px;
+                            HorizontalLayout { spacing: Tokens.s2;
+                                Text { text: sk.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; horizontal-stretch: 1; overflow: elide; }
+                                StateBadge { state: sk.warn == "" ? CellState.present : CellState.conflict; text: sk.state; }
+                            }
+                            Text { text: sk.desc; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; overflow: elide; }
+                            if sk.warn != "": Text { text: sk.warn; color: Tokens.warn; font-size: Tokens.t-small; }
+                        }
+                    }
+                }
+            }
+            Panel { horizontal-stretch: 3;
+                VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3; alignment: start;
+                    Text { text: "ams-valid-skill"; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; }
+                    KV { k: "Source"; v: "owner/repository, revision pinned"; }
+                    KV { k: "Files"; v: "SKILL.md, references/note.md. No executable content."; }
+                    KV { k: "Manifest"; v: "name matches folder. license MIT. Client extension x-ams-unknown-field kept."; }
+                    Label { text: "TARGETS (CHOSEN BY YOU)"; }
+                    HorizontalLayout { spacing: Tokens.s4; alignment: start;
+                        CheckBox { text: "Codex"; } CheckBox { text: "Kiro"; checked: true; } CheckBox { text: "Kilo"; } CheckBox { text: "Copilot"; }
+                    }
+                    Label { text: "EXACT OPERATION"; }
+                    Mono { text: "npm exec --yes --package=skills@<pinned> -- skills add owner/repository\nworking directory: staging area (own HOME)\ndestination after review: $KIRO_HOME/skills"; wrap: word-wrap; }
+                    // telemetry choice is visible before first run (FR-MKT-5)
+                    HorizontalLayout { spacing: Tokens.s3;
+                        Switch { text: "Allow the skills tool's anonymous telemetry"; checked <=> root.telemetry-on; toggled => { root.telemetry-chosen = true; } }
+                    }
+                    GuardedButton { text: "Install to 1 client"; kind: ButtonKind.primary;
+                        enabled: root.runtime-ok && root.telemetry-chosen && !Nav.read-only;
+                        reason: !root.runtime-ok ? "The Node.js runtime was not found. Install it, then retry the check."
+                              : Nav.read-only ? "Read-only mode." : "Choose the telemetry setting to continue."; }
+                }
+            }
+        }
+    }
+}
+
+// ---- SCR-9 Instruction comparison, read-only (FLOW-8) --------------------------------------------
+// No callback below mutates anything. The only outputs are copy-summary and open-location (TST-54).
+export component InstructionScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    callback copy-summary();     // redacted summary only
+    callback open-location();    // reveal in Explorer, when permitted
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Instructions: Codex and Kiro"; sub: "Read-only. These files are compared, never edited, synced or converted." }
+    // Persistent badge, then the explanation, before any comparison content (FLOW-8).
+    HorizontalLayout { spacing: Tokens.s3; alignment: start;
+        Chip { text: "Read-only"; glyph: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7"; tone: Tokens.link; tint: Tokens.link-tint; }
+        Text { text: "AMS shows how each client activates these files. It does not claim they mean the same thing."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; vertical-alignment: center; }
+    }
+    StateFrame {
+        st: Nav.page-state; vertical-stretch: 1;
+        empty-title: "No instruction files in these clients"; empty-body: "An empty or missing instruction file is a warning, not a failure.";
+        HorizontalLayout { spacing: Tokens.s4;
+            Panel { VerticalLayout { padding: Tokens.s4; spacing: Tokens.s2; alignment: start;
+                Label { text: "CODEX, USER LAYER"; }
+                KV { k: "Selected file"; v: "AGENTS.override.md (replaces AGENTS.md in this folder)"; }
+                KV { k: "Activation"; v: "Override selection. Loaded first, project guidance is appended later."; }
+                KV { k: "Precedence"; v: "Global before project, override wins inside one directory"; }
+                KV { k: "Path note"; v: "AGENTS.md is a reparse point. Not followed blindly."; }
+            } }
+            Panel { VerticalLayout { padding: Tokens.s4; spacing: Tokens.s2; alignment: start;
+                Label { text: "KIRO, STEERING"; }
+                KV { k: "Files"; v: "4 with inclusion modes: always, file match, manual, auto"; }
+                KV { k: "Activation"; v: "Per file. A file match without a pattern is malformed: warning \"missing activation field\"."; }
+                KV { k: "Precedence"; v: "Workspace over global. Order inside one scope is not promised."; }
+            } }
+        }
+    }
+    HorizontalLayout { spacing: Tokens.s3; alignment: start;
+        AmsButton { text: "Copy redacted summary"; clicked => { root.copy-summary(); } }
+        AmsButton { text: "Open source location"; kind: ButtonKind.quiet; clicked => { root.open-location(); } }
+    }
+}

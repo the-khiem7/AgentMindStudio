@@ -1,0 +1,28 @@
+// Shell state shared by every screen: current route, open sheet, page state, mode.
+// Kept in one global so the router, the sheet focus trap and the gallery switcher agree.
+// Actions are public functions (callable from any screen and from Rust through the generated API),
+// not callbacks, so the sketch does not depend on in-.slint callback handlers for globals.
+import { Route, SheetKind, PageState } from "data.slint";
+
+export global Nav {
+    in-out property <Route> route: Route.overview;
+    in-out property <SheetKind> sheet: SheetKind.none;
+    // Gallery override: each screen draws this state in place of live data (design review only).
+    in-out property <PageState> page-state: PageState.ready;
+    // First launch is read-only (FR-SAFE-5). Switching to standard mode is a Settings action.
+    in-out property <bool> read-only: true;
+    in-out property <bool> narrow: false;
+    // 0 review, 1 applying, 2 done, 3 failed-and-restored (apply sheet phases)
+    in-out property <int> phase: 0;
+    // polite status text announced by the shell live region
+    in-out property <string> announce: "";
+    // bumped when a sheet closes so the shell moves focus back (exact invoker restore: proof 5)
+    in-out property <int> focus-return-tick: 0;
+    out property <bool> modal: root.sheet != SheetKind.none;
+
+    public function navigate(r: Route) { root.route = r; }
+    public function open-sheet(k: SheetKind) { root.sheet = k; }
+    public function close-sheet() { root.sheet = SheetKind.none; root.focus-return-tick += 1; }
+    public function scan() { root.page-state = PageState.busy; root.announce = "Scan started"; }
+    public function cancel-scan() { root.page-state = PageState.ready; root.announce = "Scan cancelled"; }
+}

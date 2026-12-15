@@ -1,0 +1,117 @@
+// SPK-10 design tokens for the "Patchbay" direction. Sketch, not built (toolchain absent).
+// Three colour sets: dark, light, high-contrast. Contrast ratios for every text/surface
+// pair used here are computed in docs/spikes/spk-10-slint-design/tokens.md (WCAG 2.x formula).
+// One rule: no component hard-codes a colour, a size, or a duration. Everything reads Tokens.
+import { Palette } from "std-widgets.slint";
+
+export enum Density { comfortable, compact }
+
+export global Tokens {
+    // ---- inputs the Rust side may set (all optional) -------------------------------------
+    // Windows contrast theme active (SPI_GETHIGHCONTRAST); the Rust side also overwrites the
+    // few `hc-*` colours below with system colours when it has them. SPK-1: Slint has no signal.
+    in-out property <bool> high-contrast: false;
+    // System "animation effects" off, or the user's own choice in Settings.
+    in-out property <bool> reduce-motion: false;
+    in-out property <Density> density: Density.comfortable;
+    // Windows text size factor (1.0 to 2.25). Multiplies every font size.
+    in-out property <float> text-scale: 1.0;
+    // Developer gallery switcher (screens x states). Off in a release build.
+    in-out property <bool> gallery: true;
+
+    // 0 follow system, 1 force light, 2 force dark. Standard widgets read Palette, so whoever sets this
+    // must also set Palette.color-scheme (the Settings handler and the gallery switcher both do).
+    in-out property <int> scheme-override: 0;
+    out property <bool> dark: root.scheme-override == 2 ? true : root.scheme-override == 1 ? false : Palette.color-scheme == ColorScheme.dark;
+
+    // ---- surfaces: the "panel stack" ----------------------------------------------------
+    out property <color> base:   high-contrast ? #000000 : dark ? #10151A : #F3F0E8; // window floor
+    out property <color> panel:  high-contrast ? #000000 : dark ? #161C23 : #FFFFFF; // cards, nav
+    out property <color> raised: high-contrast ? #000000 : dark ? #1E2630 : #FAF8F3; // sheets, popups
+    out property <color> inset:  high-contrast ? #000000 : dark ? #0B0F13 : #E7E3D8; // wells, code, jacks
+    out property <color> hover:  high-contrast ? #2B2B2B : dark ? #262F3B : #EDE9DE;
+    out property <color> scrim:  high-contrast ? #000000E6 : #000000B3;
+
+    // ---- lines ----------------------------------------------------------------------------
+    out property <color> line:        high-contrast ? #FFFFFF : dark ? #2C3642 : #CFC9BA; // decorative only
+    out property <color> line-strong: high-contrast ? #FFFFFF : dark ? #6C7B89 : #77838F; // control edges, >= 3:1
+
+    // ---- text ----------------------------------------------------------------------------
+    out property <color> text:       high-contrast ? #FFFFFF : dark ? #E9EEF3 : #14191E;
+    out property <color> text-2:     high-contrast ? #FFFFFF : dark ? #B4C0CB : #3C4853;
+    out property <color> text-muted: high-contrast ? #FFFFFF : dark ? #97A5B2 : #55616D;
+
+    // ---- signal colours (always paired with a glyph and a word; never colour alone) --------
+    out property <color> accent:     high-contrast ? #FFFF00 : dark ? #5BC0F8 : #0A5C9E; // interactive, selection
+    out property <color> on-accent:  high-contrast ? #000000 : dark ? #06202F : #FFFFFF;
+    out property <color> ok:         high-contrast ? #00FF7F : dark ? #56D68F : #126A3A; // present
+    out property <color> warn:       high-contrast ? #FFB000 : dark ? #F3BE55 : #7F5300; // collision, pending
+    out property <color> danger:     high-contrast ? #FF7070 : dark ? #FF8585 : #A02020; // blocked, failed
+    out property <color> pin:        high-contrast ? #E0B0FF : dark ? #C8AAFF : #5A36A0; // intentional
+    out property <color> link:       high-contrast ? #00FFFF : dark ? #8DB8FF : #1550B8; // linked alias
+
+    out property <color> ok-tint:     high-contrast ? #000000 : dark ? #12301F : #DDF0E3;
+    out property <color> warn-tint:   high-contrast ? #000000 : dark ? #33290F : #F8EACB;
+    out property <color> danger-tint: high-contrast ? #000000 : dark ? #3A1717 : #F7DADA;
+    out property <color> pin-tint:    high-contrast ? #000000 : dark ? #2A2040 : #E6DDF5;
+    out property <color> link-tint:   high-contrast ? #000000 : dark ? #14253F : #DCE6F8;
+
+    // Focus ring: drawn 2 px outside the control with a 2 px gap, so it never sits on an accent fill.
+    out property <color> focus: high-contrast ? #00FFFF : dark ? #FFD84D : #003E9C;
+    out property <length> focus-width: high-contrast ? 3px : 2px;
+    out property <length> focus-gap: 2px;
+
+    // diff row backgrounds (marks also carry a sign and a word)
+    out property <color> diff-add: ok-tint;
+    out property <color> diff-del: danger-tint;
+    out property <color> diff-chg: warn-tint;
+    out property <color> diff-keep: inset;
+
+    // ---- type ------------------------------------------------------------------------------
+    // Segoe UI Variable ships with Windows 11; Slint falls back to its default family if absent.
+    out property <string> font-ui:   "Segoe UI Variable Text";
+    out property <string> font-head: "Segoe UI Variable Display";
+    out property <string> font-mono: "Cascadia Mono";
+    // Scale 1.2 (minor third) around a 14 px body; text-scale applies Windows text size.
+    out property <length> t-caption: 12px * text-scale;
+    out property <length> t-small:   13px * text-scale;
+    out property <length> t-body:    14px * text-scale;
+    out property <length> t-lead:    16px * text-scale;
+    out property <length> t-title:   20px * text-scale;
+    out property <length> t-display: 28px * text-scale;
+    out property <length> t-mono:    13px * text-scale;
+    out property <int> w-regular: 400;
+    out property <int> w-strong:  600;
+    out property <int> w-heavy:   700;
+
+    // ---- spacing: 4 px unit ---------------------------------------------------------------
+    out property <length> s1: 4px;
+    out property <length> s2: 8px;
+    out property <length> s3: 12px;
+    out property <length> s4: 16px;
+    out property <length> s5: 24px;
+    out property <length> s6: 32px;
+    out property <length> s7: 48px;
+
+    // Target sizes (A11Y-5): rows >= 32 px, primary actions 44 px where the layout permits.
+    out property <length> row-h:    density == Density.compact ? 32px : 40px;
+    out property <length> button-h: density == Density.compact ? 36px : 44px;
+    out property <length> cell-h:   density == Density.compact ? 36px : 48px;
+    out property <length> nav-w: 216px;
+    out property <length> sheet-w: 560px;
+
+    // ---- radius: hardware, not bubbles -------------------------------------------------------
+    out property <length> r-panel:   4px;
+    out property <length> r-control: 3px;
+    out property <length> r-lamp:    999px;
+
+    // ---- motion ----------------------------------------------------------------------------
+    // Durations collapse to 0 under reduce-motion. Easing is written inline at each animate
+    // block (ease-out for entrances, ease-in for exits): an easing-typed property is not relied on.
+    out property <duration> d-instant: 0ms;
+    out property <duration> d-fast:  reduce-motion ? 0ms : 90ms;   // hover, press, ring
+    out property <duration> d-base:  reduce-motion ? 0ms : 160ms;  // badge, expand
+    out property <duration> d-sheet: reduce-motion ? 0ms : 220ms;  // side sheet slide
+    out property <duration> d-slow:  reduce-motion ? 0ms : 320ms;  // route cable draw, toast
+    out property <duration> d-loop:  reduce-motion ? 0ms : 1400ms; // skeleton sweep (off when reduced)
+}
