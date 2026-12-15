@@ -1,0 +1,39 @@
+# SPK-1 hybrid-GPU probe: which GPU renders a Slint window on a machine with an integrated and a
+# discrete GPU. Standalone on purpose: the empty [workspace] table keeps it out of any root workspace.
+[workspace]
+
+[package]
+name = "gpu-probe"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+authors = ["AgentMindStudio contributors"]
+description = "Slint probe that reports GL_RENDERER and frame gaps, for the hybrid-GPU proof"
+license = "LicenseRef-Slint-Royalty-free-2.0"
+default-run = "gpu-probe"
+
+[dependencies]
+# Default features of slint 1.19.1 (winit, FemtoVG, software renderer) plus the Skia renderer.
+slint = { version = "=1.19.1", features = ["renderer-skia", "unstable-wgpu-30"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+# Two binaries share the library in src/lib.rs. gpu-probe is the default build and exports nothing.
+# gpu-probe-nv is the test binary that exports NvOptimusEnablement = 1; never ship it.
+[[bin]]
+name = "gpu-probe"
+path = "src/main.rs"
+
+[[bin]]
+name = "gpu-probe-nv"
+path = "src/bin/gpu-probe-nv.rs"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+

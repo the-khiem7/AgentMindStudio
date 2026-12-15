@@ -1,0 +1,25 @@
+import { ListView } from "std-widgets.slint";
+
+export component ProbeWindow inherits Window {
+    title: "AMS GPU probe";
+    preferred-width: 900px;
+    preferred-height: 600px;
+    in property <[string]> lines;
+    in-out property <length> scroll-y <=> lv.viewport-y;
+    in-out property <string> info;
+    VerticalLayout {
+        Text { text: root.info; font-size: 14px; }
+        lv := ListView {
+            for line[i] in root.lines: Text {
+                text: line;
+                font-size: 13px;
+                color: Math.mod(i, 3) == 0 ? #3fb950 : Math.mod(i, 3) == 1 ? #f85149 : #8b949e;
+            }
+        }
+    }
+}
+
+
+
+
+

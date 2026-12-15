@@ -1,0 +1,143 @@
+== G1/G2/G4 default api='' exe=gpu-probe.exe SLINT_BACKEND='winit-femtovg' runs=5
+
+Run FirstFrameMs GlRenderer              GraphicsApi SlintMode                            Notifier  WorkingSetMB GapMedianMs GapP95Ms Mem[AMD Radeon(TM) Graphics]MB
+--- ------------ ----------              ----------- ---------                            --------  ------------ ----------- -------- ------------------------------
+  1 471          AMD Radeon(TM) Graphics             FemtoVG renderer with OpenGL backend installed        151.4 16.31       16.64                               1.8
+  2 473          AMD Radeon(TM) Graphics             FemtoVG renderer with OpenGL backend installed        143.5 16.32       17.43                                 3
+  3 475          AMD Radeon(TM) Graphics             FemtoVG renderer with OpenGL backend installed        144.6 16.28       17.33                               0.8
+  4 484          AMD Radeon(TM) Graphics             FemtoVG renderer with OpenGL backend installed          144 16.27       16.73                               9.8
+  5 434          AMD Radeon(TM) Graphics             FemtoVG renderer with OpenGL backend installed        142.9 16.25       17.35                                 3
+
+
+
+MEDIAN: FirstFrameMs=473; WorkingSetMB=144; GapMedianMs=16.28; GapP95Ms=17.33; Mem[AMD Radeon(TM) Graphics]MB=3; Eng[AMD Radeon(TM) Graphics]%=3; GlRenderer=AMD Radeon(TM) Graphics; GraphicsApi=; Notifier=installed; SlintMode=FemtoVG renderer with OpenGL backend
+== G1/G2/G4 default api='' exe=gpu-probe.exe SLINT_BACKEND='winit-skia-opengl' runs=5
+
+Run FirstFrameMs GlRenderer              GraphicsApi SlintMode                                            Notifier  WorkingSetMB GapMedianMs GapP95Ms Mem[AMD Radeon(TM) Graphics]MB
+--- ------------ ----------              ----------- ---------                                            --------  ------------ ----------- -------- ------------------------------
+  1 204          AMD Radeon(TM) Graphics             Skia renderer (skia backend opengl; surface: 32 bpp) installed        154.7 16.28       16.90                               2.1
+  2 180          AMD Radeon(TM) Graphics             Skia renderer (skia backend opengl; surface: 32 bpp) installed          140 16.31       17.05                               6.4
+  3 231          AMD Radeon(TM) Graphics             Skia renderer (skia backend opengl; surface: 32 bpp) installed        140.9 16.31       16.91                               0.6
+  4 167          AMD Radeon(TM) Graphics             Skia renderer (skia backend opengl; surface: 32 bpp) installed        139.7 16.31       16.87                               7.1
+  5 190          AMD Radeon(TM) Graphics             Skia renderer (skia backend opengl; surface: 32 bpp) installed        139.5 16.30       16.74                               6.4
+
+
+
+MEDIAN: FirstFrameMs=190; WorkingSetMB=140; GapMedianMs=16.31; GapP95Ms=16.9; Mem[AMD Radeon(TM) Graphics]MB=6.4; Eng[AMD Radeon(TM) Graphics]%=2.4; GlRenderer=AMD Radeon(TM) Graphics; GraphicsApi=; Notifier=installed; SlintMode=Skia renderer (skia backend opengl; surface: 32 bpp)
+== G1/G2/G4 default api='' exe=gpu-probe.exe SLINT_BACKEND='winit-skia' runs=5
+
+Run FirstFrameMs GlRenderer GraphicsApi SlintMode                                              Notifier  WorkingSetMB GapMedianMs GapP95Ms Mem[AMD Radeon(TM) Graphics]MB
+--- ------------ ---------- ----------- ---------                                              --------  ------------ ----------- -------- ------------------------------
+  1                                     Skia renderer (skia backend software; surface: 24 bpp) installed         48.7                                                   0
+  2                                     Skia renderer (skia backend software; surface: 24 bpp) installed         49.2                                                   0
+  3                                     Skia renderer (skia backend software; surface: 24 bpp) installed         48.8                                                   0
+  4                                     Skia renderer (skia backend software; surface: 24 bpp) installed         49.1                                                   0
+  5                                     Skia renderer (skia backend software; surface: 24 bpp) installed         48.8                                                   0
+
+
+
+MEDIAN: FirstFrameMs=; WorkingSetMB=48.8; GapMedianMs=; GapP95Ms=; Mem[AMD Radeon(TM) Graphics]MB=0; Eng[AMD Radeon(TM) Graphics]%=0; Mem[Microsoft Basic Render Driver]MB=0; Eng[Microsoft Basic Render Driver]%=0; Mem[NVIDIA GeForce RTX 3050 Laptop GPU]MB=0; Eng[NVIDIA GeForce RTX 3050 Laptop GPU]%=0; GlRenderer=; GraphicsApi=; Notifier=installed; SlintMode=Skia renderer (skia backend software; surface: 24 bpp)
+== G1/G2/G4 default api='d3d' exe=gpu-probe.exe SLINT_BACKEND='winit-skia' runs=5
+
+Run FirstFrameMs GlRenderer GraphicsApi                                                                         SlintMode                                          Notifier  WorkingSetMB GapMedianMs GapP95Ms Mem[AMD Radeon(TM) Graphics]MB
+--- ------------ ---------- -----------                                                                         ---------                                          --------  ------------ ----------- -------- ------------------------------
+  1 1392                    wgpu backend=Dx12 adapter=AMD Radeon(TM) Graphics device_type=IntegratedGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed        254.5 16.44       17.59                               2.9
+  2 1288                    wgpu backend=Dx12 adapter=AMD Radeon(TM) Graphics device_type=IntegratedGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed          253 16.47       17.37                               2.9
+  3 1297                    wgpu backend=Dx12 adapter=AMD Radeon(TM) Graphics device_type=IntegratedGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed        249.9 16.55       17.48                               2.9
+  4 1271                    wgpu backend=Dx12 adapter=AMD Radeon(TM) Graphics device_type=IntegratedGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed        252.6 16.60       17.48                               2.9
+  5 1216                    wgpu backend=Dx12 adapter=AMD Radeon(TM) Graphics device_type=IntegratedGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed        254.5 16.50       18.03                               2.9
+
+
+
+MEDIAN: FirstFrameMs=1288; WorkingSetMB=253; GapMedianMs=16.5; GapP95Ms=17.48; Mem[AMD Radeon(TM) Graphics]MB=2.9; Eng[AMD Radeon(TM) Graphics]%=0.8; Mem[Microsoft Basic Render Driver]MB=0; Eng[Microsoft Basic Render Driver]%=0; Mem[NVIDIA GeForce RTX 3050 Laptop GPU]MB=0; Eng[NVIDIA GeForce RTX 3050 Laptop GPU]%=0; GlRenderer=; GraphicsApi=wgpu backend=Dx12 adapter=AMD Radeon(TM) Graphics device_type=IntegratedGpu driver=; Notifier=installed; SlintMode=Skia renderer (skia backend wgpu; surface: 32 bpp)
+== G3a per-app GpuPreference=2 api='' exe=gpu-probe.exe SLINT_BACKEND='winit-femtovg' runs=5
+
+Run FirstFrameMs GlRenderer                                   GraphicsApi SlintMode                            Notifier  WorkingSetMB GapMedianMs GapP95Ms Mem[AMD Radeon(TM) Graphics]MB
+--- ------------ ----------                                   ----------- ---------                            --------  ------------ ----------- -------- ------------------------------
+  1 4511         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             FemtoVG renderer with OpenGL backend installed        157.2 16.34       16.83                               0.8
+  2 1152         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             FemtoVG renderer with OpenGL backend installed         89.1 16.33       16.95                               4.2
+  3 1151         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             FemtoVG renderer with OpenGL backend installed           89 16.35       17.24                               4.2
+  4 1140         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             FemtoVG renderer with OpenGL backend installed         99.8 16.36       16.99                               4.2
+  5 1125         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             FemtoVG renderer with OpenGL backend installed         99.8 16.38       16.93                               4.2
+
+
+
+MEDIAN: FirstFrameMs=1151; WorkingSetMB=99.8; GapMedianMs=16.35; GapP95Ms=16.95; Mem[AMD Radeon(TM) Graphics]MB=4.2; Eng[AMD Radeon(TM) Graphics]%=0; Mem[NVIDIA GeForce RTX 3050 Laptop GPU]MB=37.1; Eng[NVIDIA GeForce RTX 3050 Laptop GPU]%=0; GlRenderer=NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2; GraphicsApi=; Notifier=installed; SlintMode=FemtoVG renderer with OpenGL backend
+== G3a per-app GpuPreference=2 api='' exe=gpu-probe.exe SLINT_BACKEND='winit-skia-opengl' runs=5
+
+Run FirstFrameMs GlRenderer                                   GraphicsApi SlintMode                                            Notifier  WorkingSetMB GapMedianMs GapP95Ms Mem[AMD Radeon(TM) Graphics]MB
+--- ------------ ----------                                   ----------- ---------                                            --------  ------------ ----------- -------- ------------------------------
+  1 2691         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             Skia renderer (skia backend opengl; surface: 32 bpp) installed        152.1 47.39       171.37                              0.9
+  2 1305         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             Skia renderer (skia backend opengl; surface: 32 bpp) installed         97.3 16.32       17.09                               0.9
+  3 1101         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             Skia renderer (skia backend opengl; surface: 32 bpp) installed         97.5 16.25       17.01                               0.9
+  4 1110         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             Skia renderer (skia backend opengl; surface: 32 bpp) installed         99.1 16.27       17.05                               0.9
+  5 1197         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             Skia renderer (skia backend opengl; surface: 32 bpp) installed         99.2 16.27       16.89                               0.9
+
+
+
+MEDIAN: FirstFrameMs=1197; WorkingSetMB=99.1; GapMedianMs=16.27; GapP95Ms=17.05; Mem[AMD Radeon(TM) Graphics]MB=0.9; Eng[AMD Radeon(TM) Graphics]%=0; Mem[NVIDIA GeForce RTX 3050 Laptop GPU]MB=38.1; Eng[NVIDIA GeForce RTX 3050 Laptop GPU]%=0.1; GlRenderer=NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2; GraphicsApi=; Notifier=installed; SlintMode=Skia renderer (skia backend opengl; surface: 32 bpp)
+== G3a per-app GpuPreference=2 api='d3d' exe=gpu-probe.exe SLINT_BACKEND='winit-skia' runs=5
+
+Run FirstFrameMs GlRenderer GraphicsApi                                                                                  SlintMode                                          Notifier  WorkingSetMB GapMedianMs GapP95Ms Mem[AMD Radeon(TM) Graphics]MB
+--- ------------ ---------- -----------                                                                                  ---------                                          --------  ------------ ----------- -------- ------------------------------
+  1 1484                    wgpu backend=Dx12 adapter=NVIDIA GeForce RTX 3050 Laptop GPU device_type=DiscreteGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed        171.6 16.57       17.14                                 1
+  2 470                     wgpu backend=Dx12 adapter=NVIDIA GeForce RTX 3050 Laptop GPU device_type=DiscreteGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed        167.1 16.50       17.33                                 1
+  3 1233                    wgpu backend=Dx12 adapter=NVIDIA GeForce RTX 3050 Laptop GPU device_type=DiscreteGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed        167.4 16.50       36.62                                 1
+  4 1904                    wgpu backend=Dx12 adapter=NVIDIA GeForce RTX 3050 Laptop GPU device_type=DiscreteGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed        175.5 17.32       35.45                               0.3
+  5 1261                    wgpu backend=Dx12 adapter=NVIDIA GeForce RTX 3050 Laptop GPU device_type=DiscreteGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed        167.7 16.44       17.19                                 1
+
+
+
+MEDIAN: FirstFrameMs=1261; WorkingSetMB=167.7; GapMedianMs=16.5; GapP95Ms=17.33; Mem[AMD Radeon(TM) Graphics]MB=1; Eng[AMD Radeon(TM) Graphics]%=0; Mem[Microsoft Basic Render Driver]MB=0; Eng[Microsoft Basic Render Driver]%=0; Mem[NVIDIA GeForce RTX 3050 Laptop GPU]MB=112.2; Eng[NVIDIA GeForce RTX 3050 Laptop GPU]%=0; GlRenderer=; GraphicsApi=wgpu backend=Dx12 adapter=NVIDIA GeForce RTX 3050 Laptop GPU device_type=DiscreteGpu driver=; Notifier=installed; SlintMode=Skia renderer (skia backend wgpu; surface: 32 bpp)
+== G3a per-app GpuPreference=2 api='' exe=gpu-probe.exe SLINT_BACKEND='winit-skia' runs=5
+
+Run FirstFrameMs GlRenderer GraphicsApi SlintMode                                              Notifier  WorkingSetMB GapMedianMs GapP95Ms Mem[AMD Radeon(TM) Graphics]MB
+--- ------------ ---------- ----------- ---------                                              --------  ------------ ----------- -------- ------------------------------
+  1                                     Skia renderer (skia backend software; surface: 24 bpp) installed          147                                                   0
+  2                                     Skia renderer (skia backend software; surface: 24 bpp) installed        121.2                                                   0
+  3                                     Skia renderer (skia backend software; surface: 24 bpp) installed        121.6                                                   0
+  4                                     Skia renderer (skia backend software; surface: 24 bpp) installed        121.5                                                   0
+  5                                     Skia renderer (skia backend software; surface: 24 bpp) installed        121.2                                                   0
+
+
+
+MEDIAN: FirstFrameMs=; WorkingSetMB=121.5; GapMedianMs=; GapP95Ms=; Mem[AMD Radeon(TM) Graphics]MB=0; Eng[AMD Radeon(TM) Graphics]%=0; Mem[Microsoft Basic Render Driver]MB=0; Eng[Microsoft Basic Render Driver]%=0; Mem[NVIDIA GeForce RTX 3050 Laptop GPU]MB=6.1; Eng[NVIDIA GeForce RTX 3050 Laptop GPU]%=0; GlRenderer=; GraphicsApi=; Notifier=installed; SlintMode=Skia renderer (skia backend software; surface: 24 bpp)
+== G3b NvOptimusEnablement=1 export api='' exe=gpu-probe-nv.exe SLINT_BACKEND='winit-femtovg' runs=5
+
+Run FirstFrameMs GlRenderer                                   GraphicsApi SlintMode                            Notifier  WorkingSetMB GapMedianMs GapP95Ms Mem[AMD Radeon(TM) Graphics]MB
+--- ------------ ----------                                   ----------- ---------                            --------  ------------ ----------- -------- ------------------------------
+  1 2481         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             FemtoVG renderer with OpenGL backend installed        157.4 16.33       17.82                               4.2
+  2 1250         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             FemtoVG renderer with OpenGL backend installed         93.5 16.35       17.43                               4.2
+  3 1146         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             FemtoVG renderer with OpenGL backend installed         89.2 16.33       17.32                               0.8
+  4 1144         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             FemtoVG renderer with OpenGL backend installed         89.7 16.35       17.13                               4.2
+  5 1156         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             FemtoVG renderer with OpenGL backend installed         99.4 16.44       41.31                               4.2
+
+
+
+MEDIAN: FirstFrameMs=1156; WorkingSetMB=93.5; GapMedianMs=16.35; GapP95Ms=17.43; Mem[AMD Radeon(TM) Graphics]MB=4.2; Eng[AMD Radeon(TM) Graphics]%=0; Mem[NVIDIA GeForce RTX 3050 Laptop GPU]MB=37.1; Eng[NVIDIA GeForce RTX 3050 Laptop GPU]%=0.3; GlRenderer=NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2; GraphicsApi=; Notifier=installed; SlintMode=FemtoVG renderer with OpenGL backend
+== G3b NvOptimusEnablement=1 export api='' exe=gpu-probe-nv.exe SLINT_BACKEND='winit-skia-opengl' runs=5
+
+Run FirstFrameMs GlRenderer                                   GraphicsApi SlintMode                                            Notifier  WorkingSetMB GapMedianMs GapP95Ms Mem[AMD Radeon(TM) Graphics]MB
+--- ------------ ----------                                   ----------- ---------                                            --------  ------------ ----------- -------- ------------------------------
+  1 1662         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             Skia renderer (skia backend opengl; surface: 32 bpp) installed        156.7 16.33       17.16                               0.9
+  2 1154         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             Skia renderer (skia backend opengl; surface: 32 bpp) installed         97.7 16.32       16.74                               0.9
+  3 1099         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             Skia renderer (skia backend opengl; surface: 32 bpp) installed         97.2 16.33       17.00                               0.9
+  4 1117         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             Skia renderer (skia backend opengl; surface: 32 bpp) installed         97.5 16.25       17.25                               0.9
+  5 1112         NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2             Skia renderer (skia backend opengl; surface: 32 bpp) installed         97.5 16.31       17.35                               0.9
+
+
+
+MEDIAN: FirstFrameMs=1117; WorkingSetMB=97.5; GapMedianMs=16.32; GapP95Ms=17.16; Mem[AMD Radeon(TM) Graphics]MB=0.9; Eng[AMD Radeon(TM) Graphics]%=0; Mem[NVIDIA GeForce RTX 3050 Laptop GPU]MB=38.1; Eng[NVIDIA GeForce RTX 3050 Laptop GPU]%=0; GlRenderer=NVIDIA GeForce RTX 3050 Laptop GPU/PCIe/SSE2; GraphicsApi=; Notifier=installed; SlintMode=Skia renderer (skia backend opengl; surface: 32 bpp)
+== G3b NvOptimusEnablement=1 export api='d3d' exe=gpu-probe-nv.exe SLINT_BACKEND='winit-skia' runs=5
+
+Run FirstFrameMs GlRenderer GraphicsApi                                                                                  SlintMode                                          Notifier  WorkingSetMB GapMedianMs GapP95Ms Mem[AMD Radeon(TM) Graphics]MB
+--- ------------ ---------- -----------                                                                                  ---------                                          --------  ------------ ----------- -------- ------------------------------
+  1 1332                    wgpu backend=Dx12 adapter=NVIDIA GeForce RTX 3050 Laptop GPU device_type=DiscreteGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed        176.8 16.52       17.19                                 1
+  2 1244                    wgpu backend=Dx12 adapter=NVIDIA GeForce RTX 3050 Laptop GPU device_type=DiscreteGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed        162.5 16.61       17.37                                 1
+  3 1315                    wgpu backend=Dx12 adapter=NVIDIA GeForce RTX 3050 Laptop GPU device_type=DiscreteGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed          163 16.55       17.24                                 1
+  4 1287                    wgpu backend=Dx12 adapter=NVIDIA GeForce RTX 3050 Laptop GPU device_type=DiscreteGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed        162.2 16.56       17.30                                 1
+  5 1239                    wgpu backend=Dx12 adapter=NVIDIA GeForce RTX 3050 Laptop GPU device_type=DiscreteGpu driver= Skia renderer (skia backend wgpu; surface: 32 bpp) installed        167.3 16.62       17.38                                 1
+
+
+
+MEDIAN: FirstFrameMs=1287; WorkingSetMB=163; GapMedianMs=16.56; GapP95Ms=17.3; Mem[AMD Radeon(TM) Graphics]MB=1; Eng[AMD Radeon(TM) Graphics]%=0; Mem[Microsoft Basic Render Driver]MB=0; Eng[Microsoft Basic Render Driver]%=0; Mem[NVIDIA GeForce RTX 3050 Laptop GPU]MB=115.3; Eng[NVIDIA GeForce RTX 3050 Laptop GPU]%=0; GlRenderer=; GraphicsApi=wgpu backend=Dx12 adapter=NVIDIA GeForce RTX 3050 Laptop GPU device_type=DiscreteGpu driver=; Notifier=installed; SlintMode=Skia renderer (skia backend wgpu; surface: 32 bpp)
