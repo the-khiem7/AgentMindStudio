@@ -1,6 +1,6 @@
 # SPK-9 (Slint part) - Accessibility support in Slint 1.19.1
 
-Date: 2026-12-15. Answers AMS-Q17 for the Slint side only (secrets, redaction, diagnostics and logging parts of SPK-9, AMS-Q30 and AMS-Q50, are covered in the SPK-9 documents). Status: desk research; nothing here has been observed in a running window (toolchain absent). All sources were read on 2026-12-15; tags below are listed in section 8.
+Date: 2026-12-15. Answers AMS-Q17 for the Slint side only (secrets, redaction, diagnostics and logging parts of SPK-9, AMS-Q30 and AMS-Q50, are covered in the SPK-9 documents). Status: desk research plus a hands-on pass on 2026-12-15 (section 9): the UI Automation tree, focus order, live region and editor focus were observed in the running probe; Narrator, NVDA, high contrast and text-size checks were not run. All sources were read on 2026-12-15; tags below are listed in section 8.
 
 ## 1. How the bridge works
 
@@ -57,11 +57,11 @@ Summary: the keyboard and live-region sub-items are achievable with Slint primit
 
 Recommendation (AMS-Q17): adopt the layered method above. Treat Slint accessibility as "usable with workarounds, grid semantics blocked upstream". Decide before GT-07 whether the matrix ships as a custom grid with list semantics plus the required plain-table alternative, or whether to wait for upstream issue 14965. Confidence: medium (primitives verified in source; behaviour in Narrator and NVDA not observed).
 
-## 5. Probe plan (not yet run: toolchain absent)
+## 5. Probe plan (run on 2026-12-15; results in section 9)
 
 Use `spikes/hello-window/` (it already carries `accessible-id` values, a live region and landmark roles).
 
-1. Install Accessibility Insights for Windows (read-only tool, installs outside the repo; owner approves the install). Launch `hello-window` (release build, default features).
+1. Launch `hello-window` (release build, default features) and inspect it with the .NET `System.Windows.Automation` client (`scripts/uia-tree.ps1`) and a Rust UI Automation client (`uia-probe/`); Accessibility Insights was not installed (no system software was installed for this pass).
 2. Live region: trigger a status text change; observe the UIA LiveRegionChanged event in Accessibility Insights events view; then listen with Narrator and with NVDA; record whether polite and assertive differ.
 3. Cards and focus: add the custom expandable card from the design-system spike; check Enter/Space, `accessible-expanded`, and absence of nested interactive elements in the tree.
 4. Raw editor: verify Tab leaves `TextEdit` (no trap) and that text, caret and selection reach Narrator (1.18.0 feature).
@@ -106,3 +106,23 @@ Everything in section 5. In particular: live region behaviour in Narrator and NV
 | A13 | https://raw.githubusercontent.com/slint-ui/slint/v1.19.1/docs/astro/src/content/docs/guide/development/ui-testing.mdx |
 
 Claims not backed by a source are marked "unknown", "to verify" or "expected" in the text. The `SystemParametersInfoW(SPI_GETHIGHCONTRAST)` approach is the standard Win32 call and is named from general knowledge; confirm it on Microsoft Learn when the workaround is built.
+
+## 9. Results of the hands-on pass (2026-12-15)
+
+Host and versions: the reference host (Windows 11 Pro 23H2, build 22631, one 1920x1080 display at 115 percent), Rust 1.100.1, Slint 1.19.1 with `accesskit` 0.25.2, `accesskit_windows` 0.35.3, `accesskit_winit` 0.34.3. Tools: `spikes/hello-window/scripts/uia-tree.ps1`, `uia-editor-tab.ps1` (PowerShell with `System.Windows.Automation`) and `spikes/hello-window/uia-probe/` (Rust, `windows` 0.101.0, `IUIAutomation`).
+
+| Probe | Command | Outcome | Observed |
+|---|---|---|---|
+| A1 tree, roles, names, focus order | `scripts/uia-tree.ps1` | pass | Window (`WindowPattern`, `TransformPattern`) holds a Group (the `banner` HorizontalBox, empty name; the UIA landmark type was not queried) with Text "AMS hello window", Text with the scale line, Button "About" (id `probe-about`, `InvokePattern`). Then a Tab element (`SelectionPattern`) with four TabItem children (names Table, List, Editor, Markdown; `SelectionItemPattern`) and a Pane named after the selected tab. Below: Text with the status, Text "scheme: dark", Buttons "Change status", "Toggle theme", "Quit" with their `accessible-id` as AutomationId. Button names come from `text`. Tab order from window focus: About, TabItem "Table", Table (`probe-table`), Change status, Toggle theme, Quit, then back to About. The Table reports `IsKeyboardFocusable=False` but takes keyboard focus. Status and title texts are not focusable |
+| A2 live region | `uia-probe <pid>` (invokes "Change status" twice) | partial | LiveSetting property of the status Text is 1 (Polite). Each text change raised a `LiveRegionChanged` event (event id 20024) whose sender name is the new text ("status update number 1", then "2"). The invoke call took about 2 s to return each time (includes the cross-process call). Not run: Narrator and NVDA announcements, assertive against polite |
+| A3 cards, Enter and Space | none | not run | no expandable card in the probe |
+| A4 raw editor | `scripts/uia-editor-tab.ps1` | pass | the `TextEdit` is an Edit element with `ValuePattern` and `TextPattern`; the value length stayed 18 after four Tab presses, focus moved to the next buttons (Copy, Open file dialog, Change status, Toggle theme): no keyboard trap and no tab character inserted |
+| A5 dialog and popup | `scripts/capture.ps1 -ClickId probe-about` | partial | the About window is a separate top-level window named "About AMS hello window" with a Close button (`about-close`). Focus return to the invoker and reachability of the background window were not checked |
+| A6 high contrast | none | blocked | needs the Windows contrast theme switched on (a system setting not changed here). Unblock: a throwaway Windows profile or VM |
+| A7 scaling | `SLINT_SCALE_FACTOR=2` | partial | 200 percent emulation lays out without overlap in the visible region. 400 percent, Windows text size and text spacing overrides not run |
+| A8 table tree | `scripts/uia-tree.ps1` | pass | `StandardTableView` gives a Table (id `probe-table`) with three Text header cells and a List (`SelectionPattern`) that holds nine Text cells in reading order; no Row, Cell, Header, `GridPattern` or `TablePattern` element. Confirms issues 14965 and 15291 on 1.19.1. The List tab gives a List with ListItem elements named "item 1", "item 2" (focusable) |
+| A9 disabled actions | none | not run | no disabled control in the probe |
+
+Other findings: a `StyledText` element (Markdown tab, id `probe-markdown`) has an empty Name and no text pattern, so its content is invisible to assistive technology unless an `accessible-label` is set; `accessible-id` needs an `accessible-role` on the same element; the `accessible-role: banner` element is exposed as a Group.
+
+State changes against section 3: A11Y-2 live announcement moves from "achievable, unverified" to "achievable, event observed (screen reader output unverified)"; A11Y-1 no keyboard trap in the raw view is confirmed on the UIA side; the grid row is confirmed as "blocked for grid semantics" (A8).
