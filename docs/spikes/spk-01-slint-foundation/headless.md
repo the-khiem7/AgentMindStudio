@@ -1,0 +1,24 @@
+# SPK-1 - Slint headless proofs (Markdown, grid keyboard, `@tr()`)
+
+Date: 2026-12-16. Procedure steps 6 and 7 of `README.md` section 10 and AMS-Q25 and AMS-Q27, run on the Slint testing backend with the software renderer: no window, no real input. Code: `spikes/design-studio/tests/spk1_markdown_tr.rs` (Markdown, `@tr()`), `tests/keyboard_walk.rs` (grid). Transcripts: `docs/spikes/spk-10-slint-design/evidence/headless-spk1-*.txt`, `headless-walk-a-shell-coverage.txt`. Host: the reference host. Slint 1.19.1, `pulldown-cmark` 0.13.6 (the version already in `Cargo.lock` through Slint), rustc 1.100.1; command `cargo test --test spk1_markdown_tr` and `--test keyboard_walk` in `spikes/design-studio/`.
+
+## Results
+
+| Proof | Outcome | Key numbers |
+|---|---|---|
+| P1.7 Markdown transform on three skill files | pass | the fixture skill files are 93 to 216 bytes; all four tried (kilo valid, kilo shell-placeholder, copilot-vscode user-invocable-flags, kiro bom-prefixed) are rejected by `StyledText::from_markdown` as they are (heading, and the `---` front matter read as a horizontal rule) and accepted after the transform |
+| P1.7 generated 200 KB file | pass | 205,296 bytes with headings, lists, a nested list, tables, fenced blocks, quotes, rules and links; raw `from_markdown` fails with 1,580 messages in 5 kinds; transform 5 to 9 ms to 204,522 bytes; `from_markdown` on the result 4 to 9 ms and accepted; first software render of the whole text in a 720 x 480 `ScrollView` 73 to 234 ms over runs; 10 wheel notches each with a render, median 3 to 5 ms |
+| P1.6 custom grid, arrow keys | pass | the `CoverageGrid` of SPK-10 (a `ListView` of per-cell `FocusScope`s, one roving tab stop): Tab enters at one cell, the next Tab leaves, Shift+Tab returns; Right, Down, End, Home, Ctrl+End, Ctrl+Home move as specified and Up at the top stays; Enter opens the comparison |
+| `@tr()` in a build | pass | `@tr("...")`, the plural form and the context form compile with `slint!` on 1.19.1 and return the source strings with no catalogue loaded ("3 files will change", "1 file will change", "Apply") |
+
+## What the transform does and what StyledText accepts
+
+Slint 1.19.1 `StyledText::from_markdown` accepts bold, italic, inline code, links, ordered and unordered lists (also nested), tables (accepted as text) and hard breaks. It rejects, with one message line per occurrence: headings ("Markdown headings are not supported", followed by "Paragraph not started"), fenced code ("Markdown code blocks are not supported"), block quotes, horizontal rules, images and HTML blocks (the message names the block). The first message of an error is the first unsupported construct, so a document with one heading fails as a whole: the transform must run first.
+
+The transform (`pulldown-cmark` events to a safe subset): heading to a bold paragraph; fenced or indented code to non-breaking-space-indented plain lines joined by hard breaks, characters escaped; table rows to plain rows with escaped bars; block quote, image and HTML to escaped text; rule to an em-dash line; link kept as `[text](url)` with `)` and spaces percent-encoded in the target; soft break to a space. Findings: a leading YAML front matter block reads as a rule plus text, so the application should strip front matter before the transform and show it as key/value lines; a byte-order mark is removed before parsing; link targets pass through unchanged, so the allowlist before opening anything (AMS-Q25) still has to be built.
+
+## Recommendations
+
+- AMS-Q25 (`pulldown-cmark` transform, then `StyledText::from_markdown`): confirmed by P1.7 on the fixture skill files and a generated 200 KB document. Limits that stay: the fixture files contain no headings, tables or fences, so the three-file proof exercised the front matter and bold only; the generated document carries the unsupported blocks. Scrolling a 200 KB preview is cheap in the software renderer (median 3 to 5 ms per notch); the first layout of the full text costs 73 to 234 ms, so build the styled text off the UI thread or in chunks above about 200 KB. The `StyledText` element still has an empty accessible name (SPK-1 finding), so the preview wraps it in a labelled element. Not measured: the GPU renderers, and a preview with images.
+- AMS-Q27 (English only, `@tr()` everywhere): confirmed for the build side by the `@tr()` harness; not confirmed for catalogues (no `.po` file or `gettext` feature was built), and the SPK-10 sketch itself uses plain string literals in 0 of its 14 `.slint` files, so the "`@tr()` from day one" rule has to be applied when the production screens are written.
+- Custom grid with arrow-key navigation: confirmed by the SPK-10 walk steps 7 and 8; `StandardTableView` was not retested here.
