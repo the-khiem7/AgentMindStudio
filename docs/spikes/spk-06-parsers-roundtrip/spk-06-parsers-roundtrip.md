@@ -1,6 +1,6 @@
 # SPK-6 - Parsers and format-preserving writers
 
-Status: desk research, written 2026-12-15. Nothing was compiled or run: the reference host had no Rust toolchain at research time (`not yet run: toolchain absent`). Companion documents: `spk-06-fingerprint-and-path-tokens.md` (AMS-Q20, AMS-Q22) and `spk-06-proof-procedure.md` (exact procedures). This document recommends; the product owner decides.
+Status: desk research written 2026-12-15, then proven hands-on on 2026-12-15 on the reference host (rustc 1.100.1; results in section 7, recommendation status in section 6.1). Companion documents: `spk-06-fingerprint-and-path-tokens.md` (AMS-Q20, AMS-Q22) and `spk-06-proof-procedure.md` (exact procedures). This document recommends; the product owner decides.
 
 ## 1. Question answered
 
@@ -252,28 +252,97 @@ Each case is a fixture pair plus an expected property. "Golden" means an exact e
 
 The method (section 2) matters more than any one crate: it turns "the library claims to preserve" into "the diff proves it", and it keeps working if a crate is replaced.
 
-## 7. What still needs a hands-on proof
+### 6.1 Status after the proofs (AMS-Q21)
 
-All in `spk-06-proof-procedure.md`, marked `not yet run: toolchain absent`:
+| Part | Status | Proof | Detail |
+|---|---|---|---|
+| JSON: `serde_json` strict read, `jsonc-parser` CST write | confirmed, changed in detail | P6-1, P6-5, P6-6, P6-7 | J1 to J15 hold. Change: the file is validated with `serde_json` before the CST edit, because `allow_comments: false` is not enforced by the CST parser. `serde_json::Value` re-serialisation loses large-number digits (J11), so it stays read-only. |
+| JSONC: `jsonc-parser` with explicit strict options | confirmed | P6-2, P6-5, P6-7 | C1 to C12; second opinion from `json-strip-comments` agrees on 8 of 8. Open owner policy: C6 (comment above a removed property). Open contract point: C12 (two sources). |
+| TOML: `toml_edit` plus envelope check, TOML 1.0 syntax only | confirmed, changed | P6-3, P6-5, P6-6, P6-7 | Required additions: `restore()` for CRLF, final newline and BOM; decor-preserving value replacement. The documented dotted-key limitation was not observed. The writer emits standard tables; the parser accepts TOML 1.1 syntax in input (T10). Confidence in "TOML 1.0 only" stays medium until SPK-7 shows the client's parser. |
+| YAML front matter: own splitter plus `saphyr` `MarkedYaml` | confirmed | P6-4 | Y1 to Y15; marker unit is characters; duplicate keys and alias bombs rejected; size cap proven. The splitter agrees with `pulldown-cmark` on every comparable fixture. |
+| Markdown: `pulldown-cmark` read, no writer | confirmed | P6-4 | Cross-check on 89 fixtures; BOM-prefixed files are not recognised by `pulldown-cmark`, so the splitter (which handles the BOM) is the source of truth. |
+| Method: byte-diff envelope, model comparison, idempotence, BOM and EOL restore | confirmed, changed | P6-5, P6-6, P6-7 | The envelope is checked by exact segment matching, not by a positional diff (section 7.2). Model comparison catches the in-envelope value change. |
 
-- P6-1 to P6-4: the corpus of section 5 against `jsonc-parser`, `toml_edit`, `serde_json` and `saphyr`.
-- P6-5: `saphyr` marker unit (char versus byte) and alias behaviour.
-- P6-6: BOM and EOL handling for each engine (J3, T7, Y1, Y2).
-- P6-7: differential parsers and the envelope check implemented and exercised with injected faults.
-- P6-8: property-based fuzzing of no-op identity and one-edit minimality (`proptest` 1.12.0).
-- P6-9 and P6-10: fingerprint and path-token suites (other document).
-- A probe on the installed clients (SPK-7): which JSONC extensions each accepts, whether a BOM before front matter breaks discovery, whether `.json` or `.jsonc` wins for Kilo.
+Performance qualification (P6-8): parse plus render of a 1 MiB JSONC file takes 465 ms in release; a 16 MiB file would take about 7 s. Not a fault of the method; a parse-time or size cap for editable formats belongs to AMS-Q57.
+## 7. Proof results (reference host, 2026-12-15)
 
+Host: Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM. Toolchain: rustc 1.100.1 (2026-11-25), cargo 1.100.1, edition 2024. Crates as locked in `spikes/adapter-contract/Cargo.lock`: jsonc-parser 0.34.2, toml_edit 0.25.21+spec-1.1.0, serde_json 1.0.157 (`preserve_order`), saphyr 0.4.1, pulldown-cmark 0.13.6, similar 3.3.0, json-strip-comments 3.1.3, proptest 1.12.0. The corpus of section 5 is embedded in the test sources (`crates/ams-proofs/tests/p6_json.rs`, `p6_toml.rs`, `p6_yaml.rs`, `p6_props.rs`) with `.invalid` hosts and placeholder values only, plus the Markdown, JSONC and TOML files under `fixtures/clients/`. The reference implementations are `envelope.rs`, `frontmatter.rs` and `ams_adapter_api::text`. Commands: `cargo test -p ams-proofs --test <file>`; the exact procedure per proof is in `spk-06-proof-procedure.md` (results there too).
+
+### 7.1 Cases
+
+| Case | Outcome | Observed |
+|---|---|---|
+| J1 to J4 | pass | No-op identity for LF, CRLF, tab indentation and BOM (BOM split before parsing and put back after). A BOM handed to `serde_json` is rejected, which is why it must be split first. |
+| J5 | pass | Adding a server is one hunk after `a`'s closing brace, comma added, new lines indented like `a`; `a` byte-identical. |
+| J6 | pass | Setting `command` is one hunk and the changed bytes are the literal's content only. |
+| J7 | pass | Removing the last or the first of two servers: at most two hunks, valid JSON, the other server unchanged. |
+| J8, J12 | pass | Unknown field `"x-foo": {"n": 1}` and both spellings of `é` (`\u00e9` and raw) byte-identical after an edit. |
+| J9 | pass | Duplicate key: explicit check blocks the write (`serde_json` would silently keep the last value). |
+| J10 | pass | Non-alphabetical key order kept; the new key goes last. |
+| J11 | pass | CST edit keeps `123456789012345678901234567890`. `serde_json::Value` round trip prints `1.2345678901234568e+29` (digits changed). With `serde_json` feature `arbitrary_precision` the digits survive (`scratch-probes`). |
+| J13 | pass | `{}` plus an added server gives a 2-space, LF document. `CstRootNode::parse("")` succeeds. |
+| J14, J15 | pass with a finding | Wrong type (`"servers": []`) blocks (`WrongType`, nothing overwritten). The comment in a JSON-only file: the CST parser accepted it with `allow_comments: false`; the AST parser rejected it; `allow_trailing_commas: false` is honoured by both. A JSON-only file must be validated by `serde_json` first (the differential rule); the test helper does this. |
+| C1, C2, C5, C7 | pass | Header, trailing, block and footer comments survive a no-op and a one-field edit; `"n": 2, // keep me` kept its comment. |
+| C3, C4 | pass | The appended property follows the file's trailing-comma habit in both directions (trailing commas appear inside the new object too when the file uses them). |
+| C6 | observed, owner policy | Removing a property whose two comment lines sit above it: the comment lines are kept, orphaned inside the object, and the previous property loses its trailing comma. Two hunks (the comma, the property). Policy decision still needed: keep the comments (library behaviour) or remove them with the property and show that in the preview. |
+| C8, C9 | pass | Single quotes and a missing comma are malformed under the strict options; `ParseOptions::default()` accepts both, and also hexadecimal numbers. |
+| C10, C11 | pass | `inputs` array and `${input:token}` placeholders byte-identical; Kilo `instructions` array byte-identical after an MCP add. |
+| C12 | finding | Both `kilo.jsonc` and `kilo.json` present: the adapter reads one silently, no warning, no state. The contract needs an ambiguity signal (TST-39). |
+| Cross-check | pass | `json-strip-comments` 3.1.3 then `serde_json` gives the same model as the CST for 8 of 8 valid JSONC inputs (3 constructed, 5 fixtures). |
+| T1 | pass after `restore()` | Identity holds for LF files with a final newline. `toml_edit` renders CRLF input with LF and adds a missing final newline, so parse and render is not identity for those two shapes; `ams_adapter_api::text::restore` (dominant EOL, final-newline state, BOM) restores byte identity for both. |
+| T2 | pass | Comments above, between and after survive a value change. Finding: replacing an `Item` drops the trailing comment of that value (`url = "a" # note` becomes `url = "b"`); a decor-preserving replacement keeps it. |
+| T3 | pass | A new table is one hunk at the end of the file, preceded by a blank line, original bytes an exact prefix. |
+| T4 | pass | Inline-table style and its trailing comment kept, one hunk. |
+| T5 | pass (limitation not observed) | Dotted keys `zeta.b`, `alpha.a`, `mid.c` in non-alphabetical order: unchanged by an unrelated edit, by editing `alpha.a`, and by inserting `alpha.z` (placed next to `alpha.a`). The documented limitation did not appear in these shapes; the envelope check stays as the safety net. |
+| T6 | pass after `restore()` | With no final newline `toml_edit` adds one even for a no-op; `restore()` removes it and the envelope check passes (without `restore()` the check rejects the extra byte). |
+| T7 | pass after `restore()` | `toml_edit` output for a CRLF file has no carriage returns at all (not only for the inserted table). After `restore()` every line, inserted ones included, ends with CRLF and the insertion is one hunk at the end. A file with mixed EOLs cannot be written without touching other lines: the envelope check blocks it (`OutsideEnvelope`). |
+| T8 | pass | Array-of-tables order kept; editing the second entry changes only that value. |
+| T9 | pass | Fixture error span 19..19 gives line 1, column 20; the raw `Display` does contain source text (control). The adapters report position and closed kind only (P5-10). |
+| T10 | finding | `toml_edit` 0.25.21 (TOML 1.1 spec) accepts the 1.1-only inline table with a newline and a trailing comma. A table built through the API is written as a standard table (1.0 syntax). Whether a client's parser rejects 1.1 syntax in a user's file is SPK-7. |
+| T11 | pass | Env values never reach `ReadOutput`; names only. |
+| Y1 to Y5 | pass | BOM before `---` parsed with `bom: true` (warning `bom_before_front_matter` raised from the flag); CRLF gives the same values and `eol_dominant: Crlf`; `...` closes; no closing line is `Unterminated`; `---` directly followed by `---` is an empty block; a leading blank line, `--- x` and a bare `---` are no front matter. |
+| Y6 | pass | `applyTo: **` fails in saphyr (`while parsing node, found unknown anchor at byte 9 line 1 column 10`); `applyTo: "**"` parses. |
+| Y7 | pass | Extension block inside the front matter present in the copy, bytes identical. |
+| Y8 | pass | The `saphyr` marker index counts characters, not bytes: for `name: café` after a line with three multi-byte characters the scalar starts at 27 (character index) while the byte offset is 30. Splicing needs a character-to-byte conversion; with it the splice is one hunk with correct bytes. |
+| Y9 | pass | A line comment and a trailing comment survive a scalar splice. |
+| Y10 | pass | `saphyr` rejects a duplicate top-level key by itself (`duplicated key in mapping at byte 8 line 2 column 1`). |
+| Y11 | pass | `name: on` and `yes` are strings under saphyr's YAML 1.2 core schema; `true` is a boolean. |
+| Y12 | pass | A small alias resolves to its value. An alias bomb (570 bytes, ten levels of ten-fold references) is rejected in 89 ms by saphyr's default alias budget (100 000 nodes). The own rule (reject any `*name` token before parsing, quotes and comments excluded) is implemented as a conservative scan and also fires on both inputs. |
+| Y13 | pass | Block of 65 535 and 65 536 bytes parses; 65 537 bytes is `TooLarge`; an unterminated block longer than the cap is `TooLarge`, not `Unterminated`. Size counts from the opening `---` to the end of the closing delimiter, EOL excluded. |
+| Y14, Y15 | pass | Fenced `---` in the body is not read as front matter; steering with `inclusion: fileMatch` and no pattern exposes the missing field. |
+| pulldown-cmark cross-check | pass | 89 Markdown fixtures under `fixtures/clients/`: 84 agree with the splitter (the same block, or no block). The 5 BOM-prefixed fixtures with front matter are parsed by the splitter and not recognised by `pulldown-cmark` (no metadata block event). `pulldown-cmark` reports the whole block from the opening `---` to the end of the closing delimiter; the splitter reports the content between. |
+
+### 7.2 Procedures
+
+| Proof | Outcome | Observed |
+|---|---|---|
+| P6-1 | pass | J1 to J15 as above; 15 of 15 as expected, J11 outcome recorded, J15 finding recorded. |
+| P6-2 | pass | C1 to C12 and the cross-check; C6 policy to decide; C12 needs a contract addition. |
+| P6-3 | pass with changes | T1 to T11; `restore()` and decor-preserving replacement are required parts of the TOML writer. |
+| P6-4 | pass | Y1 to Y15, marker unit measured, alias and size limits proven, cross-check 84 of 84 comparable files agree. |
+| P6-5 | pass with a change | The envelope check rejects every injected fault: a changed byte outside the envelope (`OutsideEnvelope`), an extra hunk (`TooManyHunks`), and a change inside the envelope that stays valid is caught by the model comparison (a different `command` value), not by the envelope. No false rejection on the corpus or on 10 000 generated documents per format. Change: the positional line diff that the desk design used to measure hunks is not reliable as an envelope test. For J5 the Myers line diff aligned the unchanged `    }` line with the new server's closing brace and reported the insertion before the original closing brace, outside the envelope. The check now matches the fixed segments between envelope ranges exactly (leftmost) and reports a hunk per changed range; `changed_ranges` (line diff) remains for reporting only. Idempotence (apply twice, equal bytes) holds. |
+| P6-6 | pass | BOM kept and inserted lines use CRLF for JSON and JSONC; for TOML after `restore()`; BOM-before-front-matter and CRLF for Y1 and Y2. A mixed-EOL TOML file is blocked by the envelope. C7 was exercised without a BOM; the BOM path is the same code as J3 and the Kilo `bom-prefixed` fixture reads as valid. |
+| P6-7 | pass | `proptest` 1.12.0, 10 000 cases each for JSON, JSONC and TOML: random servers (1 to 4 names, commands, 0 to 2 arguments), indentation of 2 spaces, 4 spaces or a tab, LF or CRLF, final newline or none, comments and trailing commas on or off. Properties: no-op identity, add-server within one hunk, set-one-field within one hunk, idempotence, remove within two hunks, strict re-parse of the candidate, EOL of inserted lines. No failing case; no seed file to keep. |
+| P6-8 | pass, with a number to note | Release build, 1 MiB documents: JSONC parse and render 465 ms, TOML parse and render 225 ms, JSONC add-server edit 446 ms, TOML edit 211 ms, JSONC edit plus envelope check 553 ms. 2 MiB: JSONC 653 ms, TOML 405 ms; doubling ratios 1.40 (JSONC) and 1.80 (TOML), below 2.5, so no quadratic behaviour. Debug build: 930 ms and 812 ms at 1 MiB, ratios 1.53 and 1.40. A linear extrapolation to the working read ceiling of 16 MiB gives about 7 s for JSONC and 3.6 s for TOML: real configuration files are some KiB, but a hostile 16 MiB file would hold a worker for seconds, so the scan budget (AMS-Q57) should cap parse time or use a smaller cap for formats that are edited. |
+
+Changes to the algorithm and the procedure, all from running it:
+
+1. `check_envelope` matches fixed segments, not positional diff hunks (P6-5).
+2. `restore()` is a required step for TOML (CRLF, final newline) and harmless for the others; it lives in `ams_adapter_api::text` so the Codex adapter uses it.
+3. JSON-only files are validated with `serde_json` before the CST edit, because the CST does not enforce `allow_comments: false`.
+4. TOML value replacement must keep the value's decor (prefix and suffix) or the trailing comment is lost.
+5. The marker index of `saphyr` counts characters; byte offsets need a conversion.
+6. Front-matter size limit is defined from the opening `---` to the end of the closing delimiter, EOL excluded.
+7. Property tests need to skip Windows reserved device names (`con`, `nul`, `com1`) as random path segments (token tests, `spk-06-fingerprint-and-path-tokens.md`).
 ## 8. Proposed gate exit evidence
 
 For AMS-Q21 (feeds GT-02 for the contract, GT-04 for fixtures, Phase 3 for each write row via INV-7 and TST-41):
 
-1. The corpus of section 5 exists as fixtures with no secret hit, and every case has a recorded result with crate versions and the date.
-2. For each of JSON, JSONC and TOML: PR-1 to PR-6 pass on the corpus; every failure is either fixed or mapped to a blocked write with `AMS-ADP-010`.
-3. The differential and envelope checks reject injected faults (a candidate with an extra changed byte outside the envelope, a candidate that reparses to a different model).
-4. YAML front matter: Y1 to Y15 recorded; the crate choice confirmed or replaced.
-5. The product owner accepts the policy points flagged here: comment-with-removed-property policy (C6), blocking on dotted-key reorder (T5), 64 KiB front-matter cap, new files written with LF and 2 spaces.
-
+1. The corpus of section 5 exists as fixtures with no secret hit, and every case has a recorded result with crate versions and the date. Partly holds: every case has a result, crate versions and a date (section 7); the corpus is embedded in test sources, not stored as fixture files, and the GT-04 secret scan was not run over it (all values are placeholders and hosts use `.invalid`).
+2. For each of JSON, JSONC and TOML: PR-1 to PR-6 pass on the corpus; every failure is either fixed or mapped to a blocked write with `AMS-ADP-010`. Holds: TOML PR-1 fails raw for CRLF and no-final-newline files and passes after `restore()`; mixed EOL maps to a blocked write.
+3. The differential and envelope checks reject injected faults (a candidate with an extra changed byte outside the envelope, a candidate that reparses to a different model). Holds (P6-5).
+4. YAML front matter: Y1 to Y15 recorded; the crate choice confirmed or replaced. Holds: `saphyr` confirmed.
+5. The product owner accepts the policy points flagged here: comment-with-removed-property policy (C6, observed: comments are kept), blocking on dotted-key reorder (T5, not observed, keep as a safety net), 64 KiB front-matter cap (proven), new files written with LF and 2 spaces (J13 proven). Not yet: product decisions.
 ## 9. Sources (all read 2026-12-15)
 
 - crates.io API for every version, licence, MSRV, download and date quoted: serde_json, jsonc-parser, json-strip-comments, json5, json-five, biome_json_parser, rowan, tree-sitter-json, toml_edit, toml, serde_yaml, serde_yml, serde_yaml_ng, serde_norway, saphyr, serde-saphyr, yaml-rust2, pulldown-cmark, comrak, markdown, similar, proptest.

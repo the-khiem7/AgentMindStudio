@@ -1,6 +1,6 @@
 # SPK-6 - Endpoint fingerprint rules and path token rules
 
-Status: desk research, written 2026-12-15. The algorithms below are specifications with hand-derived test expectations. Nothing was run (`not yet run: toolchain absent`), except the four SHA-256 vectors in section 2.6, which were computed with the .NET `SHA256` class on the reference host. Sketch of the token resolver: `spikes/adapter-contract/crates/ams-adapter-api/src/tokens.rs`. This document recommends; the product owner decides.
+Status: desk research written 2026-12-15, then proven hands-on on 2026-12-15 on the reference host (rustc 1.100.1). The algorithms below are specifications; their reference implementations are `spikes/adapter-contract/crates/ams-proofs/src/fingerprint.rs` and `spikes/adapter-contract/crates/ams-adapter-api/src/tokens.rs`, and the cases F1 to F35, K1 to K25 and the four SHA-256 vectors all pass (section 4). Spec corrections found while implementing are listed in section 4.3. This document recommends; the product owner decides.
 
 ## 1. Questions answered
 
@@ -148,6 +148,8 @@ Property tests to add (P6-10): idempotence (`canonical(parse(canonical)) == cano
 
 Adopt rules R1 to R10 and L1 to L7 as the written specification (the recommendation of AMS-Q20 asks for it in the introduction), implemented as a pure function in the domain crate with the two data lists (`CRED_PARAMS`, `CRED_FLAGS`) and the launcher table as versioned data. Use the `url` crate for parsing (not hand-written URL code) and add R7's percent step on top. Confidence: medium on the URL rules, low-medium on the launcher table until SPK-7 shows what real configs contain; the table is deliberately data.
 
+Status: confirmed by P6-9 and P6-10 (F1 to F35, the four vectors, six properties at 10 000 cases), with the spec corrections of section 4.3 applied. The launcher table and `CRED_*` lists remain proposals until SPK-7 shows real configurations (unconfirmed, as stated above).
+
 Owner decisions needed: the transport sub-kind exclusion (2.2), the `CRED_PARAMS` and `CRED_FLAGS` lists, version stripping, and dropping server arguments that look like credentials.
 
 ## 3. Path tokens and environment overrides (AMS-Q22)
@@ -230,17 +232,48 @@ Snapshot S: `home = C:\Users\test`, `appdata = C:\Users\test\AppData\Roaming`, n
 
 The platform layer fills a deterministic `EnvSnapshot`; adapters and the fingerprint function use the pure resolver; override variable names are recorded, values are not; unresolved is a state, never a guess. Confidence: high on the structure, medium on rules T3 (empty override) and T5 (reserved names), low on `$HOME` semantics until SPK-7.
 
-## 4. What still needs a hands-on proof
+Status: confirmed by P6-11 (K1 to K25, the `tokenize` law, three properties at 10 000 cases) for the resolver, the injected snapshot and the lexical rules, with `short_name` added to the result (section 4.3). Unconfirmed: which home directory and override variable each installed client honours on Windows (P6-12, SPK-7), and the empty-override rule T3 per client.
 
-`spk-06-proof-procedure.md`: P6-9 (`url` behaviours of section 2.4 and test cases F1 to F18), P6-10 (local rules, F19 to F35, property tests), P6-11 (token suite K1 to K25 and the `tokenize` law), P6-12 (probe on the reference host via SPK-7 of which home path each client reads).
+## 4. Proof results (reference host, 2026-12-15)
+
+Host: Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, 24 GB RAM. rustc 1.100.1, cargo 1.100.1. Crates as locked: url 2.5.9 (with idna 1.1.0), sha2 0.11.3, unicode-normalization 0.1.26, proptest 1.12.0. Commands: `cargo test -p ams-proofs --test p6_fingerprint`, `cargo test -p ams-proofs --test p6_tokens`.
+
+### 4.1 SHA-256 vectors
+
+The four hand-computed vectors of section 2.6 (computed with the .NET `SHA256` class) were recomputed with `sha2` 0.11.3 over `"ams.endpoint.v1\n" + canonical` (UTF-8, no trailing newline), both directly and through `fingerprint_remote` and `fingerprint_local` from the raw inputs F1, F19, F14 and F30. All four match; no side was wrong.
+
+| Canonical | Hash (lowercase hex), identical on both sides |
+|---|---|
+| `["remote","https://example.invalid/mcp"]` | `795b43c551cce13868afa601c1df586c7a8357bd5dc5f553b99fbcbc552eb798` |
+| `["local","npx",["@example/docs-mcp"]]` | `d49b91645534d353a3b7287cb0e172339d7d551ea978a9ca1efea4758fc4131d` |
+| `["remote-t","https://${MCP_HOST}/mcp"]` | `683a05e152e9afa18c76bce06eef2724298602bb4cc4cc948824859781d6a051` |
+| `["local","docker",["run","example/mcp"]]` | `9b0286a01f370273287b95eca52910e494bdaa1625a1e05b9733cf7fc0622933` |
+
+### 4.2 Cases and properties
+
+| Proof | Outcome | Observed |
+|---|---|---|
+| P6-9 | pass | F1 to F18 give the expected canonical strings. `url` 2.5.9 behaviour measured before R7: host lower-cased and converted to punycode (`bücher.invalid` becomes `xn--bcher-kva.invalid`), IPv6 compressed and lower-cased inside brackets, default port elided, dot segments removed including the percent-encoded `%2e%2e`, empty path becomes `/`; percent escapes are left as written (`/%7Euser/%2f` stays `/%7Euser/%2f`), so R7 is needed and works (`/~user/%2F`). F8 sets `credential_in_url`. Composed and decomposed `é` give the same hash (N0). |
+| P6-10 | pass | F19 to F35 give the expected canonical strings, including `cmd /c npx` unwrapping (F21), version stripping (F22, F25), `C:\Users\test\Docs` to `$HOME/docs` (F24), both `--token abc` and `--token=abc` dropped (F28), the URL argument of `mcp-remote` normalised (F29) and the Docker image tag removed with `-e API_KEY` dropped (F30). F33 and F34 hold by construction (environment values and server names are not inputs). Properties, 10 000 cases each, no failure: idempotence of the normalized URL form, query-pair order independence, adding any `CRED_PARAMS` entry (either case) never changes the hash, adding any `CRED_FLAGS` entry (with `=` or as a separate value) never changes the hash, no panic on arbitrary UTF-8 for both functions, case independence of scheme and host. The property "swapping two unrelated environment values never changes the hash" is true by signature: `fingerprint_local` takes no environment values, only the `HOME` and `APPDATA` bases. |
+| P6-11 | pass | K1 to K25 pass as unit tests with `tokens.rs`, plus UNC long form `\\?\UNC\server\share\x`, `nul.txt` as reserved stem, a relative `HOME` (`NotAbsolute`) and a template without `$` (`BadTemplate`). `tokenize` with the longest prefix gives `$CODEX_HOME/config.toml` for `C:\Users\TEST\.codex\config.toml` (K21). The law `resolve(tokenize(p))` equals `normalize(p)` holds when compared by dedupe key (the base spelling comes from the snapshot, not from `p`). Properties, 10 000 cases each: `resolve`, `normalize_abs` and `tokenize` never panic on arbitrary text; resolved paths start with `C:\`, hold no `.` or `..` segment and no doubled separator; the tokenize law holds for random sub-paths. K24 and K25 hold at the lexical level; the real-path step is core's and belongs to SPK-3. |
+| P6-12 | not mine | Belongs to SPK-7 (home semantics per client); not run here. `$HOME` semantics stay unconfirmed. |
+
+### 4.3 Spec corrections found by implementing
+
+1. L3 says to lower-case "the whole string" after replacing a token base; F24 expects `$HOME/docs`, not `$home/docs`. Implemented and specified as: the token stays as written, the remainder is lower-cased.
+2. R2 detects `%NAME%` placeholders. A percent-encoded UTF-8 sequence such as `%e2%82%ac` contains `%e2%` and would be classified `Templated`. Rule added: a `%NAME%` match whose NAME is exactly two hexadecimal digits is a percent escape, not a placeholder. Tested on `/%e2%82%ac/mcp`, `/%7Euser/%2f` and `/a%20b%20c` (all Normalized), and on `%HOST%`, `{env:HOST}`, `{{host}}` and `$HOST` (all Templated).
+3. The canonical string escapes control characters as `\u00XX`; the case of the hex digits was unspecified. Implemented in lower case (`\u0009` for a tab, `\u0000` for NUL in a Raw endpoint) and now specified.
+4. `%USERPROFILE%` and `%APPDATA%` as arguments are recognised as absolute paths by L7 but are not rewritten to `$HOME` and `$APPDATA`; they are lower-cased as written. Whether to map them is an owner decision.
+5. L5 leaves several Docker options unspecified. Implemented: `-i`, `-t`, `-it`, `--rm`, `--init` dropped; `-e` and `--env` dropped with their value; `-v`, `-p`, `--name`, `-w`, `--workdir`, `--network` kept with their value; the first remaining non-option argument after `run` is the image. For `pnpm` and `yarn`, only the `dlx` form is processed.
+6. Property tests over random path segments generate Windows reserved device names (`con`, `nul`, `com1`); `normalize_abs` rejects them (rule T5), so the tokenize law is only checked for segments that normalize.
+7. T9 asks for a warning on 8.3 short names. Implemented as `ResolvedPath.short_name: bool`.
 
 ## 5. Proposed gate exit evidence
 
-1. F1 to F35 and K1 to K25 pass as unit tests in the domain and adapter-api crates, with the four hash vectors.
-2. Property tests of section 2.6 pass for at least 10 000 cases each.
-3. The `CRED_PARAMS`, `CRED_FLAGS` and launcher tables are recorded as data with an owner decision, and the fingerprint rules are written into the introduction as a specification (the AMS-Q20 recommendation).
-4. SPK-7 records which override variables and home locations each installed client honours (feeds GT-03).
-
+1. F1 to F35 and K1 to K25 pass as unit tests in the proof crate and the adapter-api crate, with the four hash vectors. Holds. The fingerprint implementation lives in the proof crate for now; it moves to the domain crate when that exists.
+2. Property tests of section 2.6 pass for at least 10 000 cases each. Holds (six fingerprint properties and three token properties).
+3. The `CRED_PARAMS`, `CRED_FLAGS` and launcher tables are recorded as data with an owner decision, and the fingerprint rules are written into the introduction as a specification (the AMS-Q20 recommendation). Not yet: `CRED_PARAMS` and `CRED_FLAGS` are Rust constants in the proof crate; the owner decision and the introduction text are open.
+4. SPK-7 records which override variables and home locations each installed client honours (feeds GT-03). Not yet: belongs to SPK-7.
 ## 6. Sources (all read 2026-12-15)
 
 - crates.io API: url 2.5.9, sha2 0.11.3, unicode-normalization 0.1.26, windows 0.101.0, dirs 7.0.0, known-folders 1.4.2, proptest 1.12.0.
