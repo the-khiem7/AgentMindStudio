@@ -71,7 +71,6 @@ Phase 0 closes when the research is written, every proof has run and every Phase
 | Proof | Needs | Unblock step |
 |---|---|---|
 | SPK-1 P1.5 renderer fallback without a GPU and in a remote session | A VM without GPU acceleration or a remote desktop session | Start a Windows VM with a basic display adapter, or open an RDP loop-back session from a second account, then run `spikes/hello-window/scripts/run-renderer.ps1` |
-| SPK-1 P1.1 Qt build (optional, Qt is not chosen) | A Qt installation | Install Qt on a build host and build with `--features qt` |
 | SPK-1 A6 and SPK-10 proof 6.3 high contrast | Windows contrast themes switched on | In a throwaway Windows profile or VM, switch Settings, Accessibility, Contrast themes to Aquatic, Desert, Dusk and Night sky and re-run the UIA and render probes |
 | SPK-1 A2 and SPK-10 proof 4 Narrator and NVDA transcripts for the coverage grid and the apply sheet | A screen reader driven interactively with a listener; NVDA is system software, a Narrator session speaks on the shared desktop | Install NVDA in a VM and run Narrator and NVDA on the gallery window (`spikes/design-studio/`) while a person records the announcements, or record events with Accessibility Insights |
 | SPK-1 P1.4, A7 and SPK-10 proof 7 real display scale 100, 150, 200 percent and Windows text size 150 and 225 percent | Changing system display and text-size settings | Change them in a throwaway VM and re-run the capture scripts at each setting |
@@ -90,7 +89,7 @@ Phase 0 closes when the research is written, every proof has run and every Phase
 | SPK-7 TST-40 file symbolic link fixture | Developer Mode or elevation | Enable Developer Mode in a VM, then run `spk-07-client-probes/scripts/reparse-proof.ps1` and the Rust harness |
 | SPK-5 P5-7 `cargo semver-checks` (optional) | The tool and a tagged baseline revision | Install `cargo-semver-checks` in a scratch folder and run it with `--baseline-rev` once the contract crate has a first tagged commit |
 
-Proofs of SPK-11 that the decisions made unnecessary: standard-user MSI run and the `HKLM` entry (P3), MSIX virtualization (P6), the Artifact Signing chain (P7) and the Velopack feed and rollback (P5) no longer block anything, because no MSI, MSIX, signing or self-update ships (AMS-D24, AMS-D25, AMS-D41).
+Proofs of SPK-11 that the decisions made unnecessary: standard-user MSI run and the `HKLM` entry (P3), MSIX virtualization (P6), the Artifact Signing chain (P7) and the Velopack feed and rollback (P5) no longer block anything, because no MSI, MSIX, signing or self-update ships (AMS-D24, AMS-D25, AMS-D41). The SPK-1 P1.1 Qt build is dropped for the same reason: the Qt backend of Slint is rejected (AMS-D34), so its build proof decides nothing.
 
 ### Proofs not yet run on the reference host
 
