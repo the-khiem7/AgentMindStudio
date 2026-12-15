@@ -1,6 +1,6 @@
 # SPK-4 proof procedure
 
-Status: run on 2026-12-15 on the reference host with rustc 1.100.1 (results, numbers and the corrections made to this procedure are in `results.md`; the proof code is `spikes/platform-store/crates/metadata-store/`, with the first step in `steps/0001_core.sql`). The SQL and Rust below are the sketches that were executed, with the changes listed in `results.md` section "Procedure corrections made while running"; they are proof code, not product code. All proofs use a scratch directory and never the real AMS data root (INV-37).
+Status: H1 to H10 run on 2026-12-15 and the addenda (H8 at 100,000 files, H11, H12) on 2026-12-16 on the reference host with rustc 1.100.1 (results, numbers and the corrections made to this procedure are in `results.md`; the proof code is `spikes/platform-store/crates/metadata-store/`, with the first step in `steps/0001_core.sql`). The SQL and Rust below are the sketches that were executed, with the changes listed in `results.md` section "Procedure corrections made while running"; they are proof code, not product code. All proofs use a scratch directory and never the real AMS data root (INV-37).
 
 ## 0. Setup
 
@@ -191,6 +191,18 @@ Round-trip 1,000 random epoch-millisecond values through `OffsetDateTime::from_u
 ## H10 Identifiers
 
 Generate 1,000,000 UUID v7 values through one `ContextV7`: assert strictly increasing order within the process, uniqueness, and the version and variant bits. Simulate a clock step back (use the explicit timestamp constructor, not the system clock) and record that `seq`, not the identifier, is the order. Round-trip a UUID as a 16-byte `BLOB` through `rusqlite` with and without the `uuid` feature. Generate a UUID v5 from a fixed namespace and a path token and assert it is stable across runs.
+
+## H8 addendum: the 100,000-file run (2026-12-16)
+
+Run `tests/h8_100k.rs` (ignored by default): generate 100,000 files with the SPK-3 P10 generator (about 1 GiB, depth 6), create the snapshot, record the entries in `snapshot_entry` in one transaction, restore into an empty folder with the full verification, and print time, size, CPU and peak working set. The first run found a restore ordering bug for more than 9,999 entries (see `results.md` H8); the restore now orders the index rows by the numeric part of the entry key.
+
+## H11 Content-reference half of the deletion guard
+
+Step 3 (`steps/0003_content_reference.sql`) adds `installed_content`, `binding` and `content_reference` (both foreign keys `ON DELETE RESTRICT`) and the trigger `installed_content_retained`. Run `tests/h11_content_guard.rs`. Pass: content with one or more references cannot be deleted; a binding that holds a reference cannot be deleted; deleting the references first makes both deletable; the content trigger also holds with `foreign_keys` off (the binding side then needs `PRAGMA foreign_key_check`); a populated database written by the first two steps is upgraded by step 3 without loss; a changed step 3 text is refused by the checksum.
+
+## H12 Settings in the database
+
+Run `tests/h12_settings.rs` against `src/settings.rs`. Pass: declared defaults before any write; values of every kind round trip across close and reopen; invalid values (enum member outside the set, kind mismatch, drive-letter path, URL with credentials, parent segment, `@`, empty path token, unknown key) are refused and leave no row; the `CHECK` on `kind` refuses other kinds in direct SQL; an uncommitted transaction leaves the old values; a second WAL connection reads the committed value.
 
 ## Cleanup
 

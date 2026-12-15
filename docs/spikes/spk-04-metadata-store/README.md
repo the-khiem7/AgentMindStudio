@@ -1,8 +1,8 @@
 # SPK-4 - Metadata store, schema steps, snapshot format, app-data layout, hashes, identifiers, time (desk research)
 
-Status: research complete and hands-on proofs H1 to H10 run on 2026-12-15 on the reference host (Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM) with rustc 1.100.1 and bundled SQLite 3.55.0: 9 pass, 1 partial (H9, the reference host's time zone has no daylight saving); H8 at 100,000 files is an extrapolation. Results, numbers and per-recommendation status are in `results.md`; the proof code is in `spikes/platform-store/`. Where a proof contradicts a statement below, the recommendation table in section 11 and `results.md` take precedence. Tags: **documented**, **source-read**, **inference** as in SPK-3. Date of research: 2026-12-15. Crate versions are the crates.io `max_stable_version` on that date.
+Status: research complete and hands-on proofs H1 to H12 run on 2026-12-15 and 2026-12-16 on the reference host (Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM) with rustc 1.100.1 and bundled SQLite 3.55.0: 11 pass, 1 partial (H9, the reference host's time zone has no daylight saving). On 2026-12-16 H8 was measured at 100,000 files (1.00 GiB, snapshot 236 to 340 s, restore 281 s), the content-reference half of the deletion guard was proven (H11) and settings in the database were proven (H12). Results, numbers and per-recommendation status are in `results.md`; the proof code is in `spikes/platform-store/`. Where a proof contradicts a statement below, the recommendation table in section 11 and `results.md` take precedence. Tags: **documented**, **source-read**, **inference** as in SPK-3. Date of research: 2026-12-15. Crate versions are the crates.io `max_stable_version` on that date.
 
-Companion files: `proof-procedure.md` (schema sketch, runner sketch and proofs H1 to H10) and `results.md` (results of the runs).
+Companion files: `proof-procedure.md` (schema sketch, runner sketch and proofs H1 to H12) and `results.md` (results of the runs).
 
 ## 1. Questions answered
 
@@ -96,7 +96,7 @@ Schema design principles (the schema content part of AMS-Q28; the full ER diagra
 - Operation order is an explicit `seq INTEGER PRIMARY KEY` (rowid alias) in the journal tables. Never rely on sorting by identifier text for order (section 9).
 - State machine enforced in the database: a small `operation_transition(from_state, to_state)` table seeded by the first step, a trigger on `operation` that aborts an update whose pair is absent, and a `CHECK` on the state column listing the pack's states. Terminal states have no outgoing rows (TST-52 "valid and invalid operation transitions").
 - Startup classification (pack): a single `UPDATE` sets operations in `snapshotting`, `applying`, `verifying` or `recovering` to `recovery_required` with code `process_interrupted`, increments nothing yet; the attempt counter increments when recovery starts.
-- Retained content cannot be deleted: a `content_reference` table with `ON DELETE RESTRICT` from bindings (TST-52, INV-28).
+- Retained content cannot be deleted: a `content_reference` table with `ON DELETE RESTRICT` from bindings (TST-52, INV-28). Proven in H11 (step 3: `installed_content`, `binding`, `content_reference` and a delete trigger on `installed_content` that also holds when `foreign_keys` is off).
 
 A sketch of the first step and the runner is in `proof-procedure.md`; it is a proposal to be proven, not product code.
 
@@ -207,7 +207,7 @@ Recommendation: store **`INTEGER` UTC milliseconds since the Unix epoch**; in co
 | AMS-Q28 pragmas | WAL, `synchronous=FULL`, `foreign_keys=ON`, `busy_timeout=5000`, `trusted_schema=OFF`, STRICT tables, one writer connection, `application_id` | medium-high | **confirmed** by proof H2, H4 |
 | AMS-Q29 snapshot format | Plain per-operation directory of byte-exact copies with opaque names and a manifest written last, hash-verified; archive, dedup and compression deferred | medium-high | **confirmed** by proof H7 (verbatim paths for long targets) |
 | AMS-Q29 retention | Owner decision; starting proposal given in section 6 | low | **unconfirmed** (owner decision; arithmetic in H8) |
-| AMS-Q31 layout | `directories` 6.0.0 `data_local_dir()` only (never Roaming), settings in the database, injected `AppPaths`, no ambient override in libraries, portable marker read only by `main` | medium | **confirmed** by proof H6, changed: the library adds a `data` level below `data_local_dir()` |
+| AMS-Q31 layout | `directories` 6.0.0 `data_local_dir()` only (never Roaming), settings in the database, injected `AppPaths`, no ambient override in libraries, portable marker read only by `main` | medium | **confirmed** by proofs H6 and H12, changed: the library adds a `data` level below `data_local_dir()` (settings in the database proven by H12; the data root and portable marker stay outside) |
 | AMS-Q32 hash | SHA-256 (`sha2` 0.11.3), algorithm name stored, BLAKE3 only on measured need | high | **confirmed** by proof H3 (budget comparison unconfirmed: no NFR-2 budget set) |
 | AMS-Q32 identifiers | UUID v7 via `ContextV7`, order by integer `seq`; UUID v5 for reproducible domain keys | high / medium | **confirmed** by proof H10 |
 | AMS-Q32 time | `INTEGER` UTC milliseconds, `time` 0.3.55 in code (alternative `jiff` 1.1.1) | medium | **confirmed** by proof H9 for storage and local offset; daylight-saving display **unconfirmed** |
@@ -223,7 +223,9 @@ Recommendation: store **`INTEGER` UTC milliseconds since the Unix epoch**; in co
 | H5 | Operation state machine in SQL: all valid and invalid transitions, startup classification, deletion guard | TST-52 | pass |
 | H6 | `ProjectDirs` actual Windows result for the chosen names; portable marker under a non-writable folder | AMS-Q31 | pass |
 | H7 | Snapshot create, verify and restore (byte-exact), ACL of `snapshots\` via `icacls`, orphan detection, junction inside a skill folder recorded not followed | AMS-Q29, TST-S2 | pass |
-| H8 | Snapshot size and time for realistic skill folders; fixes retention arithmetic for the owner | retention numbers | pass (100,000 files extrapolated) |
+| H8 | Snapshot size and time for realistic skill folders; fixes retention arithmetic for the owner | retention numbers | pass (100,000 files measured, 2026-12-16) |
+| H11 | Content-reference half of the deletion guard (`content_reference` table, delete order, trigger with `foreign_keys` off) | TST-52, INV-28 | pass |
+| H12 | Settings in the database: typed API, defaults, reopen, rollback, invalid values | AMS-Q31 | pass |
 | H9 | `time` local offset on Windows, round trip of epoch milliseconds through SQLite, DST edge case display | AMS-Q32 time | partial (no daylight saving on the reference host) |
 | H10 | UUID v7 monotonic generation under 1 million calls and across a simulated clock step back; `BLOB` round trip through `rusqlite` | AMS-Q32 identifiers | pass |
 
@@ -232,10 +234,10 @@ Recommendation: store **`INTEGER` UTC milliseconds since the Unix epoch**; in co
 1. TST-47 and TST-52 implemented as automated tests against the chosen runner, all passing non-elevated, results recorded with crate and SQLite versions.
 2. Written closed decisions for AMS-Q28, AMS-Q29 (format), AMS-Q31 and AMS-Q32, with the owner's retention numbers recorded separately.
 3. The ER diagram for the approved schema added to the pack by the folding step, plus the first schema step file under version control with its recorded SHA-256.
-4. H1 to H10 result table.
+4. H1 to H12 result table.
 5. A check that no column or table can hold a credential value or snapshot content (a test that scans `sqlite_master` against a deny list and the allowed types).
 
-Status after the proofs of 2026-12-15 (details in `results.md`): item 1 holds (TST-47 and TST-52 as automated tests against the chosen runner, non-elevated, SQLite 3.55.0); item 4 holds (H1 to H10 table; H8 at 100,000 files and the daylight-saving part of H9 are open); item 5 holds (deny-list scan with two reviewed exceptions); item 3 holds in part (step files and their stored checksums exist, the ER diagram is for the folding step); item 2 is open (decision records and the owner's retention numbers).
+Status after the proofs of 2026-12-15 and 2026-12-16 (details in `results.md`): item 1 holds (TST-47 and TST-52 as automated tests against the chosen runner, non-elevated, SQLite 3.55.0, now including the content-reference half of the deletion guard, H11); item 4 holds (H1 to H12 table; H8 is measured at 100,000 files; only the daylight-saving part of H9 is open); item 5 holds (deny-list scan with three reviewed exceptions: `snapshot_entry.target_token`, `binding.target_token`, `setting.value`); item 3 holds in part (step files and their stored checksums exist, the ER diagram is for the folding step); item 2 is open (decision records and the owner's retention numbers).
 
 ## 14. Sources (all read 2026-12-15)
 
