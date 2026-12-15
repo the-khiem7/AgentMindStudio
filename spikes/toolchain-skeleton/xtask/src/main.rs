@@ -1,7 +1,11 @@
-//! Single automation entry: `cargo xtask check [--fast]` and `cargo xtask layering`.
+//! Single automation entry: `cargo xtask check [--fast]`, `cargo xtask layering` and\n//! `cargo xtask fixtures [--root <dir>]`.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
+mod fixtures;
+mod secrets;
+
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
 /// Allowed internal edges: crate -> internal crates it may depend on (normal and build edges).
@@ -70,6 +74,20 @@ fn layering() -> Result<(), String> {
     }
 }
 
+/// Fixtures verifier plus secret scan (AMS-Q59, GT-04).
+fn fixtures_cmd(root: Option<PathBuf>) -> Result<(), String> {
+    let root = root
+        .or_else(fixtures::default_root)
+        .ok_or("no fixtures folder found (use --root <dir>)")?;
+    let report = fixtures::verify(&root);
+    print!("{}", report.render());
+    if report.findings.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{} fixture findings", report.findings.len()))
+    }
+}
+
 fn run(step: &str, args: &[&str], env: &[(&str, &str)]) -> Result<(), String> {
     println!("== {step}: cargo {}", args.join(" "));
     let mut c = Command::new("cargo");
@@ -112,6 +130,8 @@ fn check(fast: bool) -> Result<(), String> {
     if !fast {
         run("deny", &["deny", "--locked", "check"], &[])?;
     }
+    println!("== fixtures");
+    fixtures_cmd(None).map_err(|e| format!("step 'fixtures' failed: {e}"))?;
     println!("== layering");
     layering().map_err(|e| format!("step 'layering' failed:\n{e}"))
 }
@@ -121,7 +141,15 @@ fn main() -> ExitCode {
     let r = match args.first().map(String::as_str) {
         Some("check") => check(args.iter().any(|a| a == "--fast")),
         Some("layering") => layering().map_err(|e| format!("step 'layering' failed:\n{e}")),
-        _ => Err("usage: cargo xtask check [--fast] | layering".into()),
+        Some("fixtures") => {
+            let root = args
+                .iter()
+                .position(|a| a == "--root")
+                .and_then(|i| args.get(i + 1))
+                .map(PathBuf::from);
+            fixtures_cmd(root).map_err(|e| format!("step 'fixtures' failed: {e}"))
+        }
+        _ => Err("usage: cargo xtask check [--fast] | layering | fixtures [--root <dir>]".into()),
     };
     match r {
         Ok(()) => {

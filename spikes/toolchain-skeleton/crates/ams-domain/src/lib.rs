@@ -12,6 +12,11 @@ mod tests {
         assert_eq!(super::NAME, "ams-domain");
     }
 
+    #[test]
+    fn name_snapshot() {
+        insta::assert_snapshot!(super::NAME);
+    }
+
     proptest! {
         #[test]
         fn add_commutes(a in 0u32..1000, b in 0u32..1000) {

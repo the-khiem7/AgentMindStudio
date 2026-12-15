@@ -28,7 +28,10 @@ wildcards = "deny"
 allow-wildcard-paths = true
 external-default-features = "allow"
 workspace-default-features = "warn"
-deny = []
+deny = [
+  { crate = "windows@0.101.0", wrappers = ["ams-platform"], reason = "only the platform layer calls Win32 (AMS-Q8)" },
+  { crate = "slint", wrappers = ["ams-ui"], reason = "only the UI crate depends on Slint (AMS-Q8)" },
+]
 
 [bans.workspace-dependencies]
 duplicates = "deny"
