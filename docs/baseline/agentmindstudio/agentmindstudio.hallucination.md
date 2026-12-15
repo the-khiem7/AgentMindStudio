@@ -3,13 +3,13 @@ baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "hallucination"
 status: "active"
-updated: "2026-12-15"
-code_ref: "41c24fd"
+updated: "2026-12-16"
+code_ref: "e8582ba"
 ---
 
 # AgentMindStudio (AMS) - Decisions, open questions and rejected options
 
-The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D46 record the product decisions and the Phase 0 spike results accepted as decisions; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
+The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D57 record the product decisions and the Phase 0 spike results accepted as decisions; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
 
 ## Entry index
 
@@ -50,7 +50,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D33 | Toolchain, workspace layout, check command and dependency policy | closed | AMS-Q3, AMS-Q8, AMS-Q42, AMS-Q43, AMS-Q59 |
 | AMS-D34 | Renderer is winit with FemtoVG | closed | AMS-Q2, AMS-Q60 |
 | AMS-D35 | Bounded filesystem, atomic replace and locks | closed | AMS-Q33 |
-| AMS-D36 | Process execution, concurrency and read-only enforcement | closed | AMS-Q5, AMS-Q34, AMS-Q41 |
+| AMS-D36 | Process execution, concurrency and read-only enforcement | closed; the clause "runtime `ModeGate` is not built" reversed by AMS-D48 | AMS-Q5, AMS-Q34, AMS-Q41, AMS-D48 |
 | AMS-D37 | Limits and timeouts policy | closed | AMS-Q57, AMS-Q61 |
 | AMS-D38 | Linked config files and skill folders are read-only and never written through | closed | AMS-D35 |
 | AMS-D39 | Endpoint fingerprint and path tokens | closed | AMS-Q20, AMS-Q22, AMS-D8 |
@@ -62,22 +62,29 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D45 | Raw diff engine and renderer | closed | AMS-Q24, AMS-Q64 |
 | AMS-D46 | Check box, switch and progress bar are own components | closed | AMS-D26 |
 | AMS-D47 | Render on the default GPU and never export a high-performance GPU request | closed | AMS-D34 |
+| AMS-D48 | Platform ports as generic traits with fake and real implementations; runtime `ModeGate` | closed | AMS-Q9, AMS-Q41, AMS-D35, AMS-D36 |
+| AMS-D49 | Fixtures verifier, snapshot and temporary-tree test tools, `windows` and `slint` edge exclusivity | closed | AMS-Q59, AMS-Q42, AMS-Q43, AMS-Q8, AMS-D33 |
+| AMS-D50 | UI proofs run headless on the Slint testing backend | closed | AMS-Q17, AMS-Q42, AMS-D49 |
+| AMS-D51 | The app gates skills packages before and after the runner | closed | AMS-D42, AMS-D53, AMS-Q69 |
+| AMS-D52 | Kilo and Copilot read skills from the shared agents folder and are shown as its readers | closed | AMS-D42, AMS-D51 |
+| AMS-D53 | Gateway output parsing, redaction and cancel | closed | AMS-Q37, AMS-Q39, AMS-D13, AMS-D42 |
+| AMS-D54 | Snapshot index rows carry an ordinal column | closed | AMS-D30, AMS-D43 |
+| AMS-D55 | Landmark types deferred; the page behind a sheet is disabled | closed | AMS-Q17, AMS-Q58, AMS-D46 |
+| AMS-D56 | Markdown preview is a transform to the Slint styled-text subset | closed | AMS-Q25, AMS-D45 |
+| AMS-D57 | Lesson: first-pass facts the second pass disproved | lesson | AMS-D35, AMS-D36, AMS-D54, AMS-D42, AMS-Q65 |
 | AMS-Q4 | Application shell and lifecycle | open | - |
 | AMS-Q6 | Process model | open | AMS-D36 |
-| AMS-Q9 | How platform ports are expressed | open | AMS-D36 |
-| AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46 |
-| AMS-Q17 | Accessibility implementation and test method in Slint | open | - |
+| AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
+| AMS-Q17 | Accessibility implementation and test method in Slint | open | AMS-D50, AMS-D55, AMS-Q65, AMS-Q66, AMS-Q67 |
 | AMS-Q18 | May version detection launch client processes in read-only mode | open | AMS-D10 |
 | AMS-Q19 | How to resolve the active VS Code profile paths | open | - |
 | AMS-Q23 | Table, matrix and large-list implementation | open | - |
 | AMS-Q64 | Semantic differ and side-by-side scroll sync | open | AMS-D45 |
-| AMS-Q25 | Markdown and skill preview in Slint | open | - |
 | AMS-Q26 | UI platform helpers (clipboard, open in explorer, file dialogs, notifications) | open | - |
 | AMS-Q27 | Localization | open | - |
 | AMS-Q36 | Which roots Raw Config and custom paths may open | open | - |
-| AMS-Q37 | Gateway output parsing and prerequisite detection | open | AMS-D13, AMS-D42 |
 | AMS-Q38 | Is MCP connection testing in MVP | open | AMS-Q39 |
-| AMS-Q39 | Network, download and staging if AMS fetches skills itself | open | AMS-D42, AMS-Q38 |
+| AMS-Q39 | Network, download and staging if AMS fetches skills itself | open | AMS-D42, AMS-D53, AMS-Q38 |
 | AMS-Q40 | File watching versus recheck-only drift detection | open | - |
 | AMS-Q44 | Are there seven drift types | open | - |
 | AMS-Q45 | Client and surface status vocabulary | open | - |
@@ -87,12 +94,16 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q49 | How duplicate, export, create and edit map onto the operation vocabulary | open | - |
 | AMS-Q51 | How the effective view is produced when only global scope is read | open | - |
 | AMS-Q55 | Uninstall behaviour and data retention | open | AMS-D41 |
-| AMS-Q58 | Apply-review placement | open | AMS-D26 |
-| AMS-Q59 | Fixtures verifier and the unused parts of the test stack | open | AMS-D33 |
+| AMS-Q58 | Apply-review placement | open | AMS-D26, AMS-D55 |
 | AMS-Q60 | Renderer fallback on a GPU-less host and a remote session | open | AMS-D34 |
 | AMS-Q61 | Parse-time or size cap for editable formats | open | AMS-D37, AMS-D40 |
 | AMS-Q62 | C runtime linkage of the release build | open | AMS-D41 |
 | AMS-Q63 | Log queue policy | open | AMS-D44 |
+| AMS-Q65 | WCAG text spacing: redesign or accepted limitation | open | AMS-Q17, AMS-Q66, AMS-D57 |
+| AMS-Q66 | Text size 2.25 collisions on six routes | open | AMS-Q17, AMS-Q65 |
+| AMS-Q67 | Keyboard scrolling of the raw diff pane | open | AMS-Q17, AMS-D45 |
+| AMS-Q68 | Snapshots at display scale other than 1.0 | open | AMS-D50 |
+| AMS-Q69 | Skills package size and file count caps | open | AMS-D51 |
 
 ## Closed decisions
 
@@ -277,7 +288,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: it fits the coverage matrix, which is the primary screen, and the safe apply flow. [user]
 - What breaks if ignored: a direction that gives the matrix no identity (Ledger) or has no story for cross-client flows (Strata) leaves the main screen undesigned.
 - Rejected: Ledger (the five-column comparison looks like a spreadsheet) and Strata (explains one client's layers and says nothing about portability); both compared in SPK-10. [agent]
-- Evidence: `docs/spikes/spk-10-slint-design/README.md` section 1. SPK-10 proofs are partial (`docs/spikes/spk-10-slint-design/results.md`: sketches compile, 252 renders, keyboard walk 22 of 22 after fixes, 129 contrast pairs pass, TST-54 to TST-56 pass) and GT-07 (screens, accessibility and redaction acceptance) is open; this decision fixes the direction only.
+- Evidence: `docs/spikes/spk-10-slint-design/README.md` section 1. SPK-10 proofs are partial (`docs/spikes/spk-10-slint-design/results.md`: sketches compile, keyboard walk 22 of 22 after fixes, 129 contrast pairs pass, TST-54 to TST-56 pass; the second pass of 2026-12-16 re-ran them headless, fixed the layout defects and re-rendered 61 images) and GT-07 (screens, accessibility and redaction acceptance) is open; this decision fixes the direction only.
 
 ### AMS-D27: Installed-client probe matrix and unverified surfaces
 
@@ -310,7 +321,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided by: product owner, 2026-12-15
 - Why: enough for rollback on a personal tool with bounded disk use. [user]
 - What breaks if ignored: unbounded snapshots fill the disk (SPK-4 H8: about 100 MiB per operation for a 10,000-file skill folder, so 20 retained operations of such a folder are about 2 GiB; estimate from the H8 arithmetic of 5 GiB for 50 operations).
-- Evidence: SPK-4 H7 (54 files restored byte-exact, 2 links not followed, 4 fault injections refused, orphan detection) and H8 in `docs/spikes/spk-04-metadata-store/results.md`; SPK-9 S8 (`max_log_files(n)` keeps n files including the current day) in `docs/spikes/spk-09-secrets-logging/results.md`. Archive, deduplication and compression are deferred.
+- Evidence: SPK-4 H7 (54 files restored byte-exact, 2 links not followed, 4 fault injections refused, orphan detection) and H8 in `docs/spikes/spk-04-metadata-store/results.md`; H8 at 100,000 files was measured on 2026-12-16: 236 to 340 s to snapshot 1.00 GiB, 22.1 MiB manifest, verified restore 281 s (index ordering: AMS-D54); SPK-9 S8 (`max_log_files(n)` keeps n files including the current day) in `docs/spikes/spk-09-secrets-logging/results.md`. Archive, deduplication and compression are deferred.
 
 ### AMS-D31: Adapter contract, capability data, purity and delivery
 
@@ -335,7 +346,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided by: product owner, 2026-12-15
 - Why: P4 injected formatting, clippy, test, licence, forbidden-edge and disallowed-call faults and the check command failed at the right step each time; P7 passed from a clean copy at a short path and at a path with spaces. [user]
 - What breaks if ignored: `unsafe_code = "forbid"` on the UI crate does not compile (`E0453`); the desk `deny.toml` fails on the real graph.
-- Evidence: P1 to P8 in `docs/spikes/spk-02-toolchain-workspace/README.md` sections 10 to 12. Not shown: the `/STACK` link argument in a debug Slint build, `insta` snapshots, `assert_fs`, `i-slint-backend-testing`, the fixtures verifier and exclusivity of the `windows` and `slint` edges (follow-up AMS-Q59).
+- Evidence: P1 to P8 in `docs/spikes/spk-02-toolchain-workspace/README.md` sections 10 to 12. Second pass (section 13, P9 to P13b, 2026-12-16): fixtures verifier, `insta`, `assert_fs`, exclusivity of the `windows` and `slint` edges and `cargo-deny` wrappers confirmed (AMS-D49); the step list of `cargo xtask check` now includes `fixtures`. Not shown: the `/STACK` link argument in a debug Slint build (the Slint testing backend is used by the UI tests, AMS-D50).
 
 ### AMS-D34: Renderer is winit with FemtoVG
 
@@ -361,7 +372,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided by: product owner, 2026-12-15
 - Why: P1 to P8 gave 0 sentinel leaks in every variant and 10,000 swap iterations; `ReplaceFileW` keeps the DACL, creation time and stream and `MoveFileExW` and `persist` fail with OS error 5 whenever another handle is open. [user]
 - What breaks if ignored: string containment checks let a junction escape the root; a rename fallback loses the DACL.
-- Evidence: `docs/spikes/spk-03-platform-primitives/results.md` P1 to P8 and the recommendation status. Unconfirmed: long paths with `LongPathsEnabled` = 0, case-sensitive directory detection, the rename fallback with an ACL copy, the partial states 1176 and 1177.
+- Evidence: `docs/spikes/spk-03-platform-primitives/results.md` P1 to P8 and the recommendation status. Second pass (P15, P16): the rename fallback with an ACL copy and case-sensitive directory detection are confirmed (fallback keeps the DACL, explicit ACE and creation time, loses the named stream, so `ReplaceFileW` stays primary and the fallback needs the stream loss accepted; a directory is asked for its case flag before two names differing by case are treated as one entry). Unconfirmed: long paths with `LongPathsEnabled` = 0, the partial states 1176 and 1177, a failing ACL write in the fallback.
 
 ### AMS-D36: Process execution, concurrency and read-only enforcement
 
@@ -369,7 +380,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided by: product owner, 2026-12-15
 - Why: P9 killed the process tree on timeout in 507 ms, on cancel in 211 ms and on an output cap in 30 ms; P11 per-file events took 61.6 s with a queue of 2,569 against 7.5 s and 21 when coalesced; abort of blocking tasks does not work; P12 left the tree hash unchanged with 0 process and 0 network calls. [user]
 - What breaks if ignored: a child process tree outlives a timeout; per-file UI events flood the event loop.
-- Evidence: P9, P11, P12 in `docs/spikes/spk-03-platform-primitives/results.md`. `std` quotes `&` in an argument and returns `InvalidInput` only for a newline. AMS-Q6 (process model) and AMS-Q9 (ports) stay open.
+- Evidence: P9, P11, P12 in `docs/spikes/spk-03-platform-primitives/results.md`. `std` quotes `&` in an argument and returns `InvalidInput` only for a newline. AMS-Q6 (process model) stays open; the ports and the runtime `ModeGate` are AMS-D48.
 
 ### AMS-D37: Limits and timeouts policy
 
@@ -418,7 +429,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: the contract checks of SPK-8 section 11 passed from Rust and the real profile entry counts (53 shared agents root, 59 Kiro root) were unchanged. [user]
 - What breaks if ignored: an unpinned runner changes output shape; an unisolated one writes the real profile.
 - Rejected: bundling Node (the user chose a prerequisite). [user]
-- Evidence: `docs/spikes/spk-08-skills-runner/README.md` sections 11 to 13 and `spikes/skills-runner/`. Observed: the `add --agent codex kiro-cli kilo github-copilot` network run wrote only the shared agents and Kiro roots, with no Kilo or Copilot folder (reason not found). Text parsers for `find`, `check`, `update`, `remove` and `use`, the search endpoint and private repositories are unproven (AMS-Q37, AMS-Q39 stay open).
+- Evidence: `docs/spikes/spk-08-skills-runner/README.md` sections 11 to 13 and `spikes/skills-runner/`. Observed: the `add --agent codex kiro-cli kilo github-copilot` network run wrote only the shared agents and Kiro roots, with no Kilo or Copilot folder; the cause is found (AMS-D52). Second pass (`docs/spikes/spk-08-skills-runner/results.md`): cancel and rollback, redaction, text parsers, `update` and the hostile package suite ran (AMS-D51, AMS-D52, AMS-D53). Private repositories and archive and well-known sources are unproven (AMS-Q39 stays open).
 
 ### AMS-D43: Metadata store engine, layout, hashes, identifiers and time
 
@@ -427,7 +438,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: H4 ran 200 forced kills with 0 damaged databases, FULL costs about 0.55 ms per commit; H5 accepted 18 of 18 allowed transitions and rejected 92 of 92 invalid ones; H10 produced 1,000,000 strictly increasing unique v7 ids. [user]
 - What breaks if ignored: a checksum drift or a newer database opened silently; v7 ids alone do not give a stable order (H10.2b).
 - Rejected: the rusqlite-based schema-upgrade crate compared in SPK-4 (fails INV-31); `refinery` 0.10.0 is the second choice. [agent]
-- Evidence: H1 to H10 in `docs/spikes/spk-04-metadata-store/results.md`. Unconfirmed: daylight-saving display, SHA-256 against the NFR-2 scan budget (no budget set), settings-in-database beyond the deny-list scan, the content-reference half of the deletion guard (no such table in the first step). The ER diagram is not yet in this pack.
+- Evidence: H1 to H10 in `docs/spikes/spk-04-metadata-store/results.md`. Second pass (H8, H11, H12): the 100,000-file snapshot is measured, the content-reference half of the deletion guard (step 3 `content_reference`, `ON DELETE RESTRICT` on both sides plus the trigger `installed_content_retained`; every connection must go through `configure` so `foreign_keys` is on) and the settings API over the `setting` table (5 declared settings, 7 invalid values refused, unknown key refused) pass; settings needed before the database opens (data root, portable marker) stay outside it. Unconfirmed: daylight-saving display, SHA-256 against the NFR-2 scan budget (no budget set). The ER diagram is not yet in this pack.
 
 ### AMS-D44: Secret handling, redaction, logging, crashes and diagnostics
 
@@ -448,11 +459,93 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 ### AMS-D46: Check box, switch and progress bar are own components
 
-- Decision: `CheckBox`, `Switch` and `ProgressIndicator` are replaced by own components styled from `Tokens.accent`; the fluent `ComboBox` stays. The design then has 43 building blocks plus 5 globals (`Tokens`, `Nav`, `Sample`, `StateWords`, `MarkWords`).
+- Decision: `CheckBox`, `Switch` and `ProgressIndicator` are replaced by own components styled from `Tokens.accent`; the fluent `ComboBox` stays. The design then has 43 building blocks plus 6 globals (`Tokens`, `Nav`, `Sample`, `StateWords`, `MarkWords` and `Probe`, a test probe that mirrors the scroll offset of each raw pane).
 - Decided by: product owner, 2026-12-15
 - Why: the stock widgets take the Windows accent colour (`#F5B203` in dark and high contrast, `#8F5100` in light on the reference host, whose accent is `#FFB900`) instead of `Tokens.accent` (`#5BC0F8` dark, `#0A5C9E` light), ignore the high-contrast token set, and the fluent accent cannot be set from `.slint` in 1.19.1, so the stock widgets break the Patchbay palette and its contrast checks. [user]
 - What breaks if ignored: a check box and a switch in a colour the contrast tests never covered, and a state that is not visible in the high-contrast set.
+- Built and tested on 2026-12-16 (`ui/controls.slint`: `AmsCheckBox`, `AmsSwitch`, `AmsProgress`; `tests/controls.rs`, 3 tests pass): role, label, checked state or value, Space and Enter and the default action, drawn tick and knob so state does not rest on colour, and a fill pixel equal to `Tokens.accent` in dark (91,192,248), light (10,92,158) and high contrast (255,255,0).
 - Evidence: SPK-10 proof 9 in `docs/spikes/spk-10-slint-design/results.md` (`CheckBox` fill sampled; `Switch` and `ProgressIndicator` read the same accent in the fluent sources and were not sampled). The estimate in SPK-1 was about 12 custom components; SPK-10 designed 38 and counted 40 after compile.
+### AMS-D48: Platform ports as generic traits with fake and real implementations; runtime ModeGate
+
+- Decision: platform behaviour is expressed as traits in the application layer (`FsPort`, `RunPort`, `NetPort`) taken by generics in services (forwarding impls for `&P` and `Arc<P>`; `Box<dyn LockGuard>` is the only trait object), with a `cfg(windows)` implementation (`RealFs`, `RealRun` over the job-object runner) and fakes (`FakeFs`, `FakeRun`, `FakeNet`). Each security test body (TST-44, TST-45, TST-46, TST-48) is one generic function run unchanged against the fake and the real implementation, and each has a negative control that makes the body fail. A runtime `ModeGate` wraps the ports: it starts read-only, refuses `write_new`, `replace`, `lock_exclusive`, `run` and `get` with `ReadOnly` before the wrapped implementation is reached, lets `read`, `list` and scans through, allows writes only after `allow_writes(&WriteAuthority)`, and `deny_writes()` takes effect for every thread. Capability types with the tree-hash test remain the primary enforcement of AMS-D36; the gate is defence in depth. Closes AMS-Q9.
+- Decided by: product owner, 2026-12-16
+- Why: P13.1 to P13.4 pass with the fake and with the real ports (8 runs); P13.5 shows a fake or real implementation without the lexical check fails the TST-44 body (a read that climbs out of the root returns `NotFound` or `Io(-1)` instead of the stable `Escape`); P14.1 shows 0 calls reaching the wrapped implementation and an unchanged tree digest in read-only mode over both stacks; P14.2 wrote 35 files from 4 writer threads in 300 ms, called `deny_writes()`, and 0 writes landed in the next 300 ms. [user]
+- What breaks if ignored: a body that cannot fail proves nothing, and a fake that accepts what the real filesystem refuses hides escapes; the gate is only as strong as the rule that no raw implementation escapes the composition root, and a write already inside the inner call at the flip is allowed to finish.
+- Evidence: P13 and P14 in `docs/spikes/spk-03-platform-primitives/results.md` section "Second pass"; code `spikes/platform-store/crates/platform-primitives/src/ports.rs` and `port_bodies.rs`, tests `p13_ports.rs` and `p14_modegate.rs`. Limits: `NetPort` has only a fake (the only network use, the update check, is SPK-11); the fake filesystem is case-sensitive while NTFS is not (no body depends on case); `FakeRun` understands only the `echo-args` helper; `RealFs::list` hides only lock files, so a crashed replace can leave a `.ams-tmp-*` file that the caller must clean up.
+
+### AMS-D49: Fixtures verifier, snapshot and temporary-tree test tools, `windows` and `slint` edge exclusivity
+
+- Decision: `cargo xtask fixtures [--root <dir>]` verifies every manifest under `fixtures/clients/` and runs the secret scan over every file; it is also the step `fixtures` of `cargo xtask check`. It fails with a finding code per condition: `matrix-missing`, `dir-unlisted`, `case-dir-missing`, `case-no-files`, `file-missing`, `file-unlisted`, `scenario-missing`, `case-tags-missing`, `case-tag-unknown`, `case-id-duplicate`, `expected-missing`, `expected-field`, `no-positive-case`, `no-failure-case`, `unparseable-unmarked`, `manifest-field`, `manifest-identity`, `manifest-unreadable`, `unknown-row`, `stray-file` and `secret:<rule>` (rules `bearer-header`, `connection-string-url`, `credential-key-value`, `long-token-run`, `private-key`, `real-user-path`, `vendor-token`). The test stack is nextest, `insta` snapshots (a missing snapshot fails the nextest step with exit 100 until accepted; `INSTA_UPDATE=no` in the check) and `assert_fs` trees for verifier tests; UI tests use the Slint testing backend (AMS-D50). The exclusivity of the `windows` crate (only `ams-platform`) and the `slint` crate (only `ams-ui`) is enforced twice: by `cargo xtask layering` and by `cargo-deny` `[bans] deny` entries `windows@0.101.0` with `wrappers = ["ams-platform"]` and `slint` with `wrappers = ["ams-ui"]` (the version suffix keeps the transitive `windows` 0.62.2 out of the ban). Closes AMS-Q59.
+- Decided by: product owner, 2026-12-16
+- Why: P9 on the real `fixtures/` folder reports `16 manifests, 123 cases, 155 case files, 102 parsed, 171 scanned, 0 findings` (exit 0) with 19 unit tests; P9b shows a clean copy exit 0, five secret-shaped lines give exit 1 with seven rule hits, and a removed manifest, an unlisted case directory, an unlisted file and a file broken but marked valid give `matrix-missing`, `dir-unlisted`, `file-unlisted`, `unparseable-unmarked`; P12 and P13b fail on `ams-domain -> windows`, `ams-store -> windows` and `ams-core -> slint` with the crate pair named and pass after the revert; P10 fails the check with a diff when a stored snapshot is edited; P4 repeat exits 0 on every step in 10.0 s warm. [user]
+- What breaks if ignored: a fixture added without a manifest entry, a case with no scenario, or a secret-shaped line passes unnoticed; a domain or core crate gains a `windows` or `slint` dependency with only one control watching.
+- Rules fixed by the first run on the real fixtures (32 findings, no real secret among them; the verifier rules changed, the fixtures did not): the scenario vocabulary accepts the assumption ids `ASM-<n>`; instruction fixtures have no `malformed` parse state, so their failure fixtures are marked by a warning finding such as `warning: invalid front matter`, which also counts as the failure mark for an unparseable file; the manifest field `secret_policy` is free text and the key of a placeholder reference (`${AMS_FAKE_TOKEN_A:-fake-default}`) is not a credential carrier, so the key-value rule skips both; a byte-order mark is stripped before parsing.
+- Evidence: P4, P9 to P13b in `docs/spikes/spk-02-toolchain-workspace/README.md` sections 11 to 13; code `xtask/src/fixtures.rs`, `xtask/src/secrets.rs` and `scripts/fixtures-fault-demo.ps1` in `spikes/toolchain-skeleton/`. Limits: the required scenario table (by artefact and client) is written from the scenario list of the pack and the SPK-7 coverage statement, so a scenario added to the pack needs an edit in `required_tags`; `TST-37` to `TST-39` are accepted as tags but not required per row; `TST-11` is a property of the manifest `surfaces`; the generated link fixtures of `TST-40` do not exist yet and are not checked; the verifier checks that expected outputs exist and are well formed, not that adapter output equals them; the secret scan is heuristic, so zero hits is evidence and not proof. Not run: a debug Slint window with the `/STACK` argument.
+
+### AMS-D50: UI proofs run headless on the Slint testing backend
+
+- Decision: UI proofs (keyboard walks, focus checks, sheet traps, accessibility-tree reads, layout checks, diff scroll, screenshots) run headless with `cargo test` on `i-slint-backend-testing` 1.19.1 using the software renderer (`TestingBackend` with `renderer_name: "software"`), `WindowEvent` key events, `ElementHandle` reads and `Window::take_snapshot`. Tests and render scripts never drive real operating-system input and never create, show or focus a window or bring one to the front. The render script installs the testing backend before any window exists.
+- Decided by: product owner, 2026-12-16
+- Why: tests can run while the developer works, and CI has no desktop. [user]
+- What breaks if ignored: a test that sends keys or takes the foreground steals the developer's input and cannot run on a machine with no desktop.
+- Rejected: the first-pass method of keys sent with `SendKeys` to a shown gallery window and focus read through UI Automation (the window appeared for a moment, 252 renders took 320 s, and it cannot run in CI). [user]
+- Evidence: `docs/spikes/spk-10-slint-design/results.md` second pass item 1: 26 tests, 0 failed, about 12 s of test time; keyboard walk 22 of 22 steps; 12 of 12 focus-return cases; 61 renders in about 8 s; `docs/spikes/spk-01-slint-foundation/headless.md` and `docs/spikes/spk-09-secrets-logging/slint-a11y.md`. The headless run exposed two defects that are fixed (the apply sheet kept its acknowledgements from the previous opening; the raw diff pane has no tab stop, AMS-Q67). Limits that stay outside headless: the UI Automation properties AccessKit computes (landmark type, heading level, dialog flag, inherited live setting) and Narrator and NVDA speech need a Windows UI Automation client on a real window; GPU frame pacing and working set need the real renderer (first-pass numbers stand: median 16.4 ms, p95 19.6 ms, 135 to 150 MB); display scale other than 1.0 panics the testing-backend snapshot (AMS-Q68); contrast themes and the animation setting are system settings. Layout numbers depend on the installed fonts (the reference host has Segoe UI Variable and Cascadia Mono). The testing backend lists only items inside the viewport, so tests that read a whole page use a tall window (1,700 to 3,200 logical px); TST-56 then scans 31,807 strings over 231 trees.
+
+### AMS-D51: The app gates skills packages before and after the runner
+
+- Decision: AMS gates every skills package itself, on the source folder before the runner call and on the staged result after it, because the runner is not a security boundary. The gate: blocks path traversal in names, absolute and drive-letter names and Windows reserved device names (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`), and a name that sanitizes to a fallback; blocks link entries (junctions, directory symlinks and any reparse point that is not AMS's own, scanned in source and staged result); caps total size, per-file size and file count; refuses a name collision inside the source and against the installed set (shared root and every client root), including a pair that differs only by case; keys everything by the folder name the runner created (one path segment under the skills root) and keeps raw names (the JSON `name`, the lock key) out of the UI; flags executable files, `hooks` and `scripts` keys, `allowed-tools` shell patterns and command lines in the body for review; treats "installed but untracked" (exit 1 while the JSON says `installed`) as a failed mutation and rolls the staging back. `update` is a GitHub-source operation only; for local and git sources AMS treats update as add-again of the stored source, an explicit user action with a diff preview of the staged result against the installed folder and a warning when the installed folder was edited locally. The cap values are AMS-Q69.
+- Decided by: product owner, 2026-12-16
+- Why: the runner blocks only link entries and overwrites silently (SPK-8 item 6): a name with five parent-directory segments installed at `.agents/skills/pwned-traversal` with the raw name as lock key; a second source with an installed name replaced the body with exit 0 and no code; `Twin` after `twin` made one folder and two lock keys; a 512 MiB file was copied in full (536,871,527 staged bytes); 20,000 files were copied and the lock write failed with `EMFILE` (exit 1, JSON still `installed`); the `SKILLS_SYMLINK_OUTSIDE_SKILL` code is a warning on a successful install; package scripts, `hooks` and `curl | sh` lines were copied verbatim and never executed. `update` of a local git source changed nothing and a GitHub-sourced update replaced a locally edited `SKILL.md` without a prompt or backup (item 5). [user]
+- What breaks if ignored: a hostile or merely careless package overwrites an installed skill, fills the disk, or leaves an installed-but-untracked folder; a raw name reaches the UI or a path.
+- Evidence: SPK-8 `results.md` items 5 and 6 and section 8 in `docs/spikes/spk-08-skills-runner/`; the decoy folder outside staging was unchanged and no `pwned` entry appeared in `%TEMP%`. The gate is a design rule that is not yet code or a test (remaining for GT-08); `--prune` and `--discover` were not run.
+
+### AMS-D52: Kilo and Copilot read skills from the shared agents folder and are shown as its readers
+
+- Decision: Kilo, GitHub Copilot and the other shared-root readers (Codex, Gemini CLI, Cursor, Amp, OpenCode and the rest of the 24 agents the runner classifies that way) read skills from the shared `%USERPROFILE%\.agents\skills` folder. AMS shows them as readers of that folder in one shared target whose confirmation text names every reader, and not as targets of their own. Clients with their own roots (Kiro `%USERPROFILE%\.kiro\skills`, Claude `%USERPROFILE%\.claude\skills`, Antigravity `%USERPROFILE%\.gemini\config\skills`) get their own plan line. AMS does not use the runner's agent list as its client list: it runs the runner with one shared-root reader to produce the canonical copy and builds its own per-client plan from the SPK-7 facts and the adapter contract. A skill visible to Kilo only is written by AMS to `%USERPROFILE%\.kilo\skills\<name>` through the atomic-write layer from the staged copy. A contract test re-runs the target table on every runner pin change.
+- Decided by: product owner, 2026-12-16
+- Why: in `skills` 1.11.0 `getAgentBaseDir` returns the canonical folder for every agent whose `skillsDir` is `.agents/skills` (24 of 79 agents; only `antigravity` and `antigravity-cli` opt out), so the `globalSkillsDir` values `.kilo/skills` and `.copilot/skills` are dead data on a global install; `add -g --agent <id>` with every agent home pre-created wrote `.agents\skills\demo-skill` for `kilo`, `github-copilot`, `codex`, `gemini-cli` and `cursor`, `.kiro\skills` for `kiro-cli`, `.claude\skills` for `claude-code` and `.gemini\config\skills` for `antigravity`; Copilot CLI documents both `~/.copilot/skills` and `~/.agents/skills`, and the Kilo documentation (read 2026-12-15) says it discovers `~/.agents/skills/<name>/SKILL.md` by default. [user]
+- What breaks if ignored: a "Kilo only" or "Copilot only" request is not expressible through the runner, and an uninstall from the shared folder silently affects every reader.
+- Evidence: SPK-8 `results.md` item 3 in `docs/spikes/spk-08-skills-runner/`; the reader set changes between runner releases (`globalReadsCanonical` was added for two agents in this version).
+
+### AMS-D53: Gateway output parsing, redaction and cancel
+
+- Decision: typed results behind the gateway trait: JSON for `add` and `ls` and for the search endpoint `https://skills.sh/api/search?q=` (requires the `skills` array and the five fields `id`, `source`, `skill_id`, `name` and `installs`, ignores extra keys, a missing key is a contract error); guarded text parsers for `find`, `check`, `update`, `remove` and `use` that read redacted text, strip ANSI and cursor codes, tolerate the ASCII glyph fallback and return a contract error when an anchor line is missing (updates listed with exit 0 is a contract error); the error code read from stderr; a filesystem check after every mutation because exit code, JSON status and filesystem can disagree. Runner messages are redacted before they leave the gateway: roots are registered with a token in every spelling a Windows path takes (as printed, canonical, 8.3 short form, forward slashes, JSON-escaped double backslashes, case-insensitive), then a generic pass replaces any remaining drive path, UNC path or user-name path segment; `Gateway::skills*` is the only way to run the CLI and returns redacted text only. Cancel sets a flag polled every 5 ms and calls `TerminateJobObject` on the job holding Node and its git children; nothing is read from staging until the process ended with exit 0 and the filesystem check passed; the UI shows "cancelled" at once and wipes the staging in the background. A contract test runs the captured outputs against the pinned CLI on every pin change. Closes AMS-Q37.
+- Decided by: product owner, 2026-12-16
+- Why: 21 captured outputs of real runs parse in 14 integration tests and 7 unit tests (`cargo test --release`); 13 strings from 6 runs plus one AMS-side error string have 0 leaks over 13 substitutions while the raw text of one run held 4 leak kinds; the cancel request returned in 24 to 82 ms over three runs with 0 processes left and an empty staging home; the lock file never appeared. [user]
+- What breaks if ignored: the UI depends on CLI text and breaks on a runner update; a message shows the user's profile path or a sentinel user name.
+- Evidence: SPK-8 `results.md` items 1, 2, 4 and 7 in `docs/spikes/spk-08-skills-runner/`; code `spikes/skills-runner/` (`src/runner.rs`, `src/redact.rs`, `src/parsers.rs`, `captures/`). Limits: each parser matches one pinned version; the cancel was measured on a clone of one large public repository only, not during the copy step; the partial clone was 119 to 132 MB on disk after the kill and wiping took 67 to 1,222 ms. AMS-Q39 keeps archive, well-known and private-repository sources.
+
+### AMS-D54: Snapshot index rows carry an ordinal column
+
+- Decision: `snapshot_entry` rows carry an integer `ordinal` column (creation order) and restore reads and verifies entries ordered by it; the entry key text is opaque and is never an ordering source.
+- Decided by: product owner, 2026-12-16
+- Why: ordering by key text broke above 9,999 entries: keys `e0001`, `e0002` and so on gain digits from the 10,000th entry (`e10000`, `e100000`), text order differs from creation order, and the verified restore of a 100,000-file snapshot failed with `IndexMismatch` (the 54-file restore of H7 could not show it). The proof code was fixed with `ORDER BY CAST(substr(entry_key, 2) AS INTEGER)`; after it the restore of all 100,000 files passed with every hash equal (281.0 s). [user]
+- What breaks if ignored: a restore of a large snapshot fails verification or restores in a different order than the manifest.
+- Rejected: fixed-width keys wide enough for the entry limit (the second option named in the SPK-4 finding; the ordinal column does not depend on a width choice). [agent]
+- Evidence: SPK-4 H8 in `docs/spikes/spk-04-metadata-store/results.md`; test `tests/h8_100k.rs`; fix in `snapshot.rs`.
+
+### AMS-D55: Landmark types deferred; the page behind a sheet is disabled
+
+- Decision: landmark types are deferred until the Slint Windows accessibility adapter supports them; until then the shell uses named groups, the Skip link and heading focus on each route change. While a sheet is open, the page behind it is disabled: every interactive part (buttons, navigation items, breadcrumb crumbs, grid cells, segmented options, cards, list rows, check boxes, switches, combo boxes, line and text inputs) reports itself disabled and is not a focus stop. The invoker takes focus again when the sheet closes, with a 60 ms fallback timer that focuses the main region when no invoker took it. Re-test both on every Slint minor release.
+- Decided by: product owner, 2026-12-16
+- Why: Slint 1.19.1 maps `banner`, `navigation`, `main` and `region` to the AccessKit roles Banner, Navigation, Main and Region and the headless tree holds all five landmark elements with those roles and labels, but `accesskit_windows` 0.35.3 maps them to the UI Automation Group control type and contains no landmark-type code, so UI Automation clients see a named group (`LandmarkType` 0 on all 161 elements). Slint builds each accessibility node from the element's own properties only (disabled from `accessible-enabled`, hidden from the element's own visibility, no modal or inert flag, no `Dialog` role), so the page subtree cannot be hidden without hiding it on screen. [user]
+- What breaks if ignored: waiting on landmarks blocks the design; hiding the page by removing its interactive parts removes the evidence the sheet is meant to keep visible.
+- Rejected: removing the page's interactive parts while `Nav.modal` is true (also removes the evidence the sheet shows); `PopupWindow` for the sheet (upstream issue 15057, AMS-Q58). [agent]
+- Evidence: SPK-10 `results.md` second pass item 3 and SPK-9 `slint-a11y.md`: 0 controls outside the four sheets (apply, restore, confirm, About) report enabled and 19 to 28 stay in the tree as disabled; focus returns to the invoker in 12 of 12 cases (6 invokers by Escape and Cancel or Close) and a sheet open from the start returns to "Page content". A screen reader's review cursor can still read the disabled page controls as unavailable; whether Narrator or NVDA announces the disabled state or the reason is unverified. Upstream issues: 15291 (landmarks).
+
+### AMS-D56: Markdown preview is a transform to the Slint styled-text subset
+
+- Decision: a skill or instruction preview runs `pulldown-cmark` 0.13.6 events through a transform to a safe subset, then `StyledText::from_markdown`: heading to a bold paragraph; fenced or indented code to non-breaking-space-indented plain lines joined by hard breaks, characters escaped; table rows to plain rows with escaped bars; block quote, image and HTML block to escaped text; horizontal rule to a line of dash characters; link kept as `[text](url)` with `)` and spaces percent-encoded in the target; soft break to a space. A leading YAML front matter block is stripped before the transform and shown as key and value lines, and a byte-order mark is removed. The styled text sits in a labelled element because `StyledText` has an empty accessible name. Link targets pass an allowlist before anything is opened. Above about 200 KB the styled text is built off the UI thread or in chunks. Closes AMS-Q25.
+- Decided by: product owner, 2026-12-16
+- Why: `StyledText::from_markdown` of Slint 1.19.1 rejects headings, fenced code, block quotes, horizontal rules, images and HTML blocks with one message line per occurrence, so one heading fails the whole document and the front matter reads as a rule plus text; all four fixture skill files tried (93 to 216 bytes: Kilo valid, Kilo shell-placeholder, Copilot VS Code user-invocable flags, Kiro BOM-prefixed) are rejected as they are and accepted after the transform; a generated 205,296-byte file with headings, nested lists, tables, fences, quotes, rules and links fails raw with 1,580 messages in 5 kinds, the transform takes 5 to 9 ms to 204,522 bytes, `from_markdown` on the result takes 4 to 9 ms and is accepted, the first software render of the whole text in a 720 x 480 `ScrollView` takes 73 to 234 ms and a wheel notch with a render has a median of 3 to 5 ms. [user]
+- What breaks if ignored: a skill file with one heading shows no preview; raw Markdown with HTML or images reaches the element unfiltered.
+- Evidence: `docs/spikes/spk-01-slint-foundation/headless.md` (P1.7, `tests/spk1_markdown_tr.rs`). Limits: the fixture files contain no headings, tables or fences, so the four-file proof exercised the front matter and bold only and the generated file carries the unsupported blocks; the GPU renderers and a preview with images were not measured; the link allowlist is not built. `@tr()` compiles in a build and returns the source strings with no catalogue (AMS-Q27 stays open).
+
+### AMS-D57: Lesson: first-pass facts the second pass disproved
+
+- Believed: (1) Slint `Text` has no line-height property, so text spacing (proof 7.4) could not be tested until tokens existed. Disproved: Slint 1.19.1 `Text` has `letter-spacing` and `line-height-factor` and has no word-spacing property; tokens `letter`, `line-factor` and `space-scale` were added and proof 7.4 ran and failed (AMS-Q65). (2) A case-sensitive directory flag needs elevation (the documentation says so), so the proof was written to stop if the host refused. Disproved: `fsutil file setCaseSensitiveInfo <empty dir> enable` and `SetFileInformationByHandle(FileCaseSensitiveInfo)` both succeeded with a standard token on an empty directory the user owns (SPK-3 P16.2); the rule stays "ask the directory". (3) The 100,000-file snapshot is an extrapolation of about 598 s and 1.0 GiB. Disproved: measured 236 to 340 s, 1.00 GiB, verified restore 281 s, the per-file cost was 0.39 to 0.57 times that of the 10,000-file run, and the size held; only the 100,000-file run found the ordering defect of AMS-D54. (4) The runtime `ModeGate` is not built (AMS-D36). Disproved as a scope limit: it was built and proved as defence in depth (AMS-D48). (5) The Kilo and Copilot runner targets produced no files for an unknown reason. Disproved: the runner treats the shared agents folder as their root (AMS-D52).
+- Why it looked reasonable: each rested on documentation or a first-pass reading (the runner's documentation table lists `~/.kilo/skills/` and `~/.copilot/skills/`; the first pass had no spacing tokens to raise and had run only 10,000 files). [agent]
+- Evidence: SPK-10 `results.md` item 4, SPK-3 `results.md` P16.2, SPK-4 `results.md` H8, SPK-8 `results.md` item 3.
 ## Open questions
 
 ### AMS-Q4: Application shell and lifecycle
@@ -469,27 +562,23 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Evidence so far: SPK-3 P9 shows a runner child under a job object works.
 - Missing: this is a design choice with no proof that distinguishes the options.
 
-### AMS-Q9: How platform ports are expressed
-
-- Options: Traits in the application layer plus cfg-gated implementation modules or crates; feature flags; generics versus trait objects
-- Recommendation: Traits in the application layer, a `cfg(windows)` implementation crate, generics in services.
-- Evidence so far: SPK-3 P12 used fake process and network ports.
-- Missing: the same test bodies run unchanged against both a fake and the real implementation (TST-44 to TST-46, TST-48).
-
 ### AMS-Q16: Slint component set and enforcing the component API rules
 
 - Options: Standard widgets with one built-in style; fully custom components; mixed; a shared design-system module; separate components with no mutation callbacks for the instruction screen; view-model structs that carry only redacted strings; tests that enumerate a component callbacks
 - Recommendation: Standard widgets for basics (the fluent `ComboBox`, `LineEdit`, `TextEdit`, `ListView`, `ScrollView`), own components for the rest (including check box, switch and progress bar, AMS-D46), a design-system module, redaction by crate graph.
 - Evidence so far: the sketches compile (SPK-10 proof 1: 13 files, 11 kinds of fix, no construct dropped) with 40 building blocks and 5 globals, 43 after AMS-D46; the crate-graph half is shown (SPK-2 P4 fault e, SPK-5 P5-15); TST-54 (Instructions offers only "Copy redacted summary" and "Open source location"), TST-55 (6 states, glyph paths distinct) and TST-56 (231 trees, 28,557 strings, no value-like string) pass (SPK-10 proof 8).
-- Missing: the three replacement components and a check of the remaining standard widgets in the high-contrast set; run-time enumeration lists buttons, not callbacks, because Slint has no run-time list of a component's callbacks; the screen review of GT-07.
+- Second pass (2026-12-16, headless, AMS-D50): the three replacement components are built and tested (AMS-D46; 43 building blocks and 6 globals); TST-56 now scans 31,807 strings over 231 trees; the per-screen proposal in `docs/spikes/spk-10-slint-design/results.md` is Keep for 10 rows (Compare with one Discuss), Revise for Clients, Inventory, Skills and Settings, and Revise (shared) for the breadcrumb and text spacing.
+- Missing: a check of the remaining standard widget (the fluent `ComboBox`) in the high-contrast set; run-time enumeration lists buttons, not callbacks, because Slint has no run-time list of a component's callbacks; the owner's per-screen review of the proposal table (GT-07).
 
 ### AMS-Q17: Accessibility implementation and test method in Slint
 
 - Options: Slint accessibility properties over the platform bridge to UI Automation; manual checks with Narrator and NVDA; Accessibility Insights for Windows; keyboard-only scripts; custom grid navigation code
 - Recommendation: Slint accessibility properties with a custom grid that has list semantics plus a plain-table alternative, own high-contrast detection and token set, UIA-tree tests in the check command and a manual pass per Slint minor release; fix or defer, with a recorded reason, the findings below.
 - Evidence so far (Slint 1.19.1): SPK-1 UIA tree, live region event, no keyboard trap in the raw editor. SPK-10: keyboard walk 22 of 22 passes after fixes; the grid cell is a `ListItem` with a full sentence name and `PositionInSet` 1 to 24 of 24; live settings polite (1) and assertive (2) exist; high-contrast flag read by `SystemParametersInfoW(SPI_GETHIGHCONTRAST)` is implemented and reads false on the reference host.
-- Findings to fix or defer: `LandmarkType` is 0 on all 161 elements (no landmarks for NVDA D or Narrator landmark navigation); headings have no level; the page behind a sheet stays in the UIA tree and enabled, and Slint 1.19.1 cannot hide a subtree; focus returns to the main region and not to the invoker; an assertive panel passes its setting to every descendant; the reason of a disabled button is a separate text and not its description; a conflict `ComboBox` reports no expanded state; text size 2.25 clips because `row-h`, `cell-h` and `button-h` do not scale with `text-scale`; text spacing cannot be tested because no spacing tokens exist.
-- Missing: Narrator and NVDA transcripts (blocked by the host), Windows contrast themes (blocked), real display scale changes (blocked).
+- Second pass (headless, AMS-D50; SPK-10 `results.md` second pass, SPK-9 `slint-a11y.md`): fixed: focus returns to the invoker in 12 of 12 cases; the page behind a sheet reports disabled (0 enabled controls outside four sheets); `row-h`, `cell-h`, `button-h` and eight more tokens scale with `text-scale` (grid cell 108.0 px and button 99.0 px at 2.25); a disabled action reports `accessible-enabled` false with its reason in the description and as visible text; cards toggle on Enter, Space and the accessible actions. Spacing tokens `letter`, `line-factor` and `space-scale` exist (the first pass wrongly said Slint has no line-height property, AMS-D57).
+- Decided: landmark types are deferred and the page behind a sheet is disabled, not hidden (AMS-D55).
+- Findings still open: headings have no UIA level and the dialog flag and inherited live setting were not re-read in the second pass (they need a Windows UIA client on a real window); an assertive panel passes its setting to every descendant; a conflict `ComboBox` reports no expanded state (stays false while the popup is open); WCAG text spacing fails on all routes (AMS-Q65); text size 2.25 leaves 108 collisions on six routes (AMS-Q66); the raw diff pane is not keyboard-scrollable (AMS-Q67).
+- Missing: Narrator and NVDA transcripts (blocked by the host), Windows contrast themes (blocked), real display scale changes (blocked), a snapshot at display scale other than 1.0 (AMS-Q68).
 
 ### AMS-Q18: May version detection launch client processes in read-only mode
 
@@ -510,14 +599,8 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Options: StandardTableView; ListView with a custom row; a custom grid; a paged model
 - Recommendation: A custom grid for the matrix with a plain-table alternative; `StandardTableView` only for plain lists.
 - Evidence so far: `StandardTableView` exposes no row, cell or header elements (SPK-1 P1.6, A8). The custom grid is built (SPK-10): roving focus with Tab entering at one cell, arrows, Home, End, Ctrl+Home and Ctrl+End pass (proof 3 steps 7 and 8), each cell is a `ListItem` with `PositionInSet` and `SizeOfSet`, narrow layouts fall back to a list with surface headings at 640 logical px.
+- Second pass: the grid keys and the roving tab stop (Tab enters at one cell, the next Tab leaves, Shift+Tab returns, Right, Down, End, Home, Ctrl+End, Ctrl+Home, Up at the top, Enter opens the comparison) pass headless (SPK-10 steps S7 to S9; `docs/spikes/spk-01-slint-foundation/headless.md` P1.6); `StandardTableView` was not retested.
 - Missing: a screen reader reading the cells (blocked by the host); at 320 logical px the banner clips the breadcrumb and chips.
-
-### AMS-Q25: Markdown and skill preview in Slint
-
-- Options: Convert Markdown to styled Slint text with pulldown-cmark; plain text with light structure; open in the default editor; an embedded web view is not an option for this product
-- Recommendation: A `pulldown-cmark` transform, then `StyledText::from_markdown`, with an `accessible-label` on the element.
-- Evidence so far: `StyledText::from_markdown` accepts bold, italic, inline code, strikethrough, `<u>`, list and link, and returns the error `Markdown headings are not supported` for a heading (SPK-1 P1.7).
-- Missing: the transform on the three real skill files and the 200 KB file.
 
 ### AMS-Q26: UI platform helpers (clipboard, open in explorer, file dialogs, notifications)
 
@@ -530,20 +613,13 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 - Options: Slint translation macro with gettext catalogues; English only for MVP; a string table in Rust
 - Recommendation: English only for the MVP, `@tr()` for every UI literal, strings built in Rust go through one `strings` module.
-- Evidence so far: none; risk is low (Slint supports `@tr()` behind the `gettext` feature).
-- Missing: a run of `@tr()` in a build, and confirmation of English-only.
+- Evidence so far: `@tr()` (plain, plural and context forms) compiles with `slint!` on 1.19.1 and returns the source strings with no catalogue loaded (`docs/spikes/spk-01-slint-foundation/headless.md`); the SPK-10 sketch uses plain string literals in 0 of its 14 `.slint` files, so the `@tr()` rule has to be applied when production screens are written.
+- Missing: a catalogue build (no `.po` file or `gettext` feature was built) and confirmation of English-only.
 
 ### AMS-Q36: Which roots Raw Config and custom paths may open
 
 - Options: Adapter-declared roots only; adapter roots plus user-approved custom roots recorded in settings; an explicit allow-list per surface
 - Recommendation: Recommendation: adapter-declared roots plus custom roots the user approves once and AMS records; confirm with the owner.
-
-### AMS-Q37: Gateway output parsing and prerequisite detection
-
-- Options: Typed results behind a trait; a parser per runner version; structured output where offered plus guarded text parsing; contract tests per version; process-layer version queries; PATH search; none if the runner is native
-- Recommendation: Typed results behind a trait, JSON for `add` and `ls`, guarded text parsing elsewhere, the code read from stderr, a filesystem check after every mutation; the UI never depends on CLI text.
-- Evidence so far: the JSON key lists of `add` and `ls`, the stderr code on a JSON failure and filesystem verification were confirmed (SPK-8 section 11, AMS-D42).
-- Missing: text parsers for `find`, `check`, `update`, `remove` and `use` (only exit code and first line were read).
 
 ### AMS-Q38: Is MCP connection testing in MVP
 
@@ -554,8 +630,8 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 - Options: HTTP client choice (reqwest, ureq, hyper); git via gix or git2; archive crates with path-traversal checks; TLS and redirect policy; size limits
 - Recommendation: No direct fetching while the CLI wrapper is kept (AMS-D42); the search endpoint is a candidate.
-- Evidence so far: `ureq` 3.6.0 with rustls works for the update check (SPK-11 11.1).
-- Missing: the skills search endpoint was not called.
+- Evidence so far: `ureq` 3.6.0 with rustls works for the update check (SPK-11 11.1); the search endpoint shape was captured (100 hits) and parsed with a contract error on a missing key (SPK-8 item 4, AMS-D53); AMS does not fetch skill content itself while the CLI is kept.
+- Missing: archive, well-known and private-repository sources, and `update --prune` and `--discover`.
 
 ### AMS-Q40: File watching versus recheck-only drift detection
 
@@ -609,15 +685,8 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Options: A modal in-window side sheet (560 px wide, full window below 720 px, focus trap, Cancel before Apply, initial focus on Cancel); a dialog; a `PopupWindow`; a separate window
 - Recommendation: Keep the in-window side sheet and fix the two failures below; not a `PopupWindow` (upstream issue 15057: the rest of the window is not hidden from assistive technology while a popup is open).
 - Evidence so far (SPK-10 proofs 3 and 5): the modal side sheet passes the Tab trap in all four sheets (apply, restore, confirm link, About) after fixes, Escape works before execution and does nothing while applying, Cancel comes first in focus order. It fails screen-reader isolation: the page behind stays in the UIA tree, enabled and not offscreen, so a review cursor can reach it. It fails focus return: Escape, Cancel and Close land on the main region, not on the invoker.
-- Fix targets: make the page behind inert for assistive technology (Slint 1.19.1 has no property that hides a subtree; removing the page's interactive parts while the sheet is open also removes the evidence the sheet shows), and restore focus to the invoker (the `invoker` pattern in `docs/spikes/spk-10-slint-design/proofs.md` proof 5).
-- Missing: a screen-reader session on the sheet (blocked by the host) and the fixes above. Split from AMS-Q15 when AMS-D26 closed the design direction.
-
-### AMS-Q59: Fixtures verifier and the unused parts of the test stack
-
-- Options: A verifier in `xtask` over `fixtures/clients/` manifests that fails on a case with no manifest entry, a manifest case with no directory, a missing scenario or a secret scan hit; `insta` snapshots; `assert_fs`; the Slint testing backend (`i-slint-backend-testing`)
-- Recommendation: Build the verifier as an `xtask` command in Phase 1 and run it inside `cargo xtask check`; add `insta`, `assert_fs` and the testing backend when the first test needs them.
-- Evidence so far: two ad hoc checks ran (every case directory is in a manifest and every manifest parses; the secret scan returned zero hits) (SPK-7 section 9); nextest ran the proptest tests of `ams-domain`.
-- Missing: the verifier, and a run of `insta`, `assert_fs` and the testing backend. Split from AMS-Q42 and AMS-Q43 when AMS-D33 closed them.
+- Fixed in the second pass (headless, AMS-D50, AMS-D55): focus returns to the invoker in 12 of 12 cases through the `Nav.invoker` handshake; the page behind the sheet reports disabled (0 enabled controls outside the four sheets) but stays in the tree because Slint 1.19.1 has no property that hides a subtree.
+- Missing: a screen-reader session on the sheet (blocked by the host), which decides whether a disabled page behind the sheet is acceptable or whether the sheet needs another form. Split from AMS-Q15 when AMS-D26 closed the design direction.
 
 ### AMS-Q60: Renderer fallback on a GPU-less host and a remote session
 
@@ -651,5 +720,40 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 - Options: An own semantic differ over the normalized MCP and skill models that speaks in fields; side-by-side panes over one model with hatched padding and bound scroll positions, or unified only
 - Recommendation: Own semantic differ plus the raw `similar` diff of AMS-D45; side-by-side with bound scroll positions after the Compare page layout gives the diff more than one row.
-- Evidence so far: the raw diff scrolls smoothly at 5,000 lines in the unified pane (AMS-D45).
-- Missing: no proof covers the semantic differ itself; the two-pane scroll sync was not measured because the Compare diff `ListView` is squeezed to one row at 1280 x 800 logical px (SPK-10 proof 2). Split from AMS-Q24 when AMS-D45 closed it.
+- Evidence so far: the raw diff scrolls smoothly at 5,000 lines in the unified pane (AMS-D45). The Compare page layout is fixed (semantic list 372 px high at 1280 x 800), and the side-by-side scroll sync passes headless: on Compare, Raw, side by side, 400 synthetic lines, the right pane's `content-y` equals the left's at all 12 notches (-120 to -1,440 px), scrolling the right pane moves both, both stop at the same end position, and 25 rows are laid out per pane (SPK-10 second pass item 4). Row height is 32 px at 100 percent text.
+- Missing: no proof covers the semantic differ itself; GPU frame pacing of the side-by-side panes. Split from AMS-Q24 when AMS-D45 closed it.
+
+### AMS-Q65: WCAG text spacing: redesign or accepted limitation
+
+- Options: redesign fixed-width cells, chips and the banner row so text wraps and `cell-h` follows `line-factor`, for letter spacing, line height and paragraph spacing, and document word spacing as unsupported; accept the failure as a documented limitation of the UI toolkit for all four spacing properties
+- Recommendation: redesign for letter spacing, line height and paragraph spacing (the collisions come from fixed widths and heights, which are design choices), and document word spacing as an accepted limitation because Slint 1.19.1 `Text` has no word-spacing property; the product owner confirms.
+- Evidence so far: proof 7.4 with the WCAG 1.4.12 values (letter spacing 2.4 px, line height 1.5, spacing scale 2 as the paragraph stand-in) fails on all nine routes tested; new collisions net of the design values: Overview 10, Clients 7, Inventory 7, Coverage 14, Compare 9, Plan 8, Skills 15, Activity 12, Settings 4, and Compare has 37 boxes wider than the window; causes seen in the renders: cell words elided to "Pres...", the coverage sub-line clipped, the breadcrumb collapsed to "Ov", state tabs overlapping in the gallery bar (`docs/spikes/spk-10-slint-design/results.md` second pass item 4, `shots/proof74-wcag-spacing-*.png`).
+- Missing: a word-spacing test (not possible in 1.19.1); the decision, and a re-run of the same box-collision check after any redesign. Related to A11Y-7.
+
+### AMS-Q66: Text size 2.25 collisions on six routes
+
+- Options: reflow the banner crumb row, the Compare page content, and the skills and activity list rows so they wrap or scroll; accept horizontal scroll for those pages at large text sizes; state a maximum supported text scale
+- Recommendation: reflow the banner (two rows) and the list rows, and let Compare scroll horizontally at large text sizes; the owner confirms the supported maximum.
+- Evidence so far: the scaling tokens fixed Overview, Coverage and Settings (no new overlaps and nothing wider than the window at 2.25); the other six routes still show 108 new collisions or over-wide boxes at 2.25 and 100 at 1.5, mostly the Compare page content wider than the window, the banner crumb row and the skills and activity list rows (SPK-10 `results.md` item 3).
+- Missing: the reflow, a re-run of the collision check, and a real Windows text-size setting run (blocked by the host).
+
+### AMS-Q67: Keyboard scrolling of the raw diff pane
+
+- Options: a focusable pane (one tab stop, arrows, Page Up, Page Down, Home and End scroll it, a visible focus ring, a name that says it is a scrollable diff); a copy-out action only (the redacted diff is copied and read elsewhere); both
+- Recommendation: a focusable pane, because A11Y-1 needs the raw view operable by keyboard, with the copy-out action of A11Y-4 kept as the second way.
+- Evidence so far: the raw diff has no tab stop, so a keyboard user cannot scroll it (no trap, but no keyboard scrolling); rows are virtualised and the pane's UIA subtree stays at 44 elements; the review table marks Compare as Keep with one Discuss (SPK-10 `results.md` proof 3 step 10 and second pass item 7).
+- Missing: the decision and the focusable pane; a keyboard test that scrolls 5,000 lines.
+
+### AMS-Q68: Snapshots at display scale other than 1.0
+
+- Options: keep the headless snapshots at scale 1.0 and take one real-window capture per scale in a throwaway session; work around the testing backend by sizing the window to the scaled size; wait for an upstream fix and re-test at each Slint patch release
+- Recommendation: keep headless snapshots at 1.0, take one real-window capture per scale in a throwaway session (the first-pass 200 percent crop stands), and re-test the testing backend at each Slint release.
+- Evidence so far: at a scale factor other than 1.0 the testing backend of Slint 1.19.1 sizes the snapshot buffer from the unscaled window and the software renderer panics (`buffer of size 1024000 with 1280 pixels per line is too small to handle a window of size 2560x1600`); layout, keys and the tree work at any scale (SPK-10 `results.md` second pass item 1).
+- Missing: a real-display capture at 150 and 200 percent (blocked in the blocked-by-host table) or an upstream fix.
+
+### AMS-Q69: Skills package size and file count caps
+
+- Options: fixed numbers set from the failure points seen (a 512 MiB file copied in full; 20,000 files installed with a failed lock write); numbers taken from the sizes of real published skills; a user setting with a default
+- Recommendation: fixed numbers well below the failure points, set from a survey of real skill packages in Phase 4, with the cap shown in the refusal text; the product owner confirms the numbers.
+- Evidence so far: the runner installs a 512 MiB file in 1.8 to 1.9 s with no limit and fails the lock write at 20,000 files (`EMFILE`, 10.5 to 39.8 s); the gate itself is AMS-D51 (SPK-8 item 6).
+- Missing: the numbers; a survey of real packages.
