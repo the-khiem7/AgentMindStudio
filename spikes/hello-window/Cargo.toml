@@ -1,0 +1,30 @@
+# SPK-1 / SPK-9 probe: a minimal Slint window. Source only; not yet built (toolchain absent).
+# Standalone on purpose: the empty [workspace] table keeps it out of any future root workspace.
+[workspace]
+
+[package]
+name = "hello-window"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"  # Slint 1.19.1 declares rust-version 1.95 on crates.io
+publish = false
+
+[dependencies]
+# Default features of slint 1.19.1: accessibility, backend-default (winit), compat-1-2,
+# renderer-femtovg, renderer-software, std, system-tray.
+slint = "=1.19.1"
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+[features]
+# Renderer and backend probes for AMS-Q2. Each one adds to the defaults; select at run time
+# with SLINT_BACKEND (winit-femtovg, winit-skia, winit-skia-software, winit-software, qt).
+skia = ["slint/renderer-skia"]
+qt = ["slint/backend-qt"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

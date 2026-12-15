@@ -1,0 +1,120 @@
+import {
+    Button, TabWidget, StandardTableView, StandardListView, TextEdit, LineEdit,
+    VerticalBox, HorizontalBox, GroupBox, Palette, AboutSlint
+} from "std-widgets.slint";
+
+// Probe window for SPK-1 (inventory, renderer, DPI) and SPK-9 (accessibility tree).
+// Every interactive probe has an accessible-id so the tree can be inspected by name.
+export component MainWindow inherits Window {
+    title: "AMS hello window";
+    preferred-width: 960px;
+    preferred-height: 640px;
+    min-width: 640px;
+    min-height: 480px;
+
+    in property <string> info-text;
+    in property <string> status-text;
+    in property <styled-text> preview;
+    in-out property <string> editor-text: "line one\nline two\n";
+    in property <[StandardListViewItem]> list-items;
+    callback copy-clicked();
+    callback open-dialog-clicked();
+    callback quit-clicked();
+
+    VerticalBox {
+        // Landmark roles exist in 1.19.1 (banner, navigation, main, search, region, ...).
+        HorizontalBox {
+            accessible-role: banner;
+            Text {
+                text: "AMS hello window";
+                font-size: 20px;
+                // No heading role exists in 1.19.1; this is the closest available stand-in.
+                accessible-role: text;
+            }
+            Text { text: root.info-text; }
+        }
+
+        TabWidget {
+            vertical-stretch: 1;
+
+            Tab {
+                title: "Table";
+                StandardTableView {
+                    accessible-id: "probe-table";
+                    columns: [
+                        { title: "Name" },
+                        { title: "Scope" },
+                        { title: "State" },
+                    ];
+                    rows: [
+                        [{ text: "server-a" }, { text: "user" }, { text: "Present" }],
+                        [{ text: "server-b" }, { text: "user" }, { text: "Missing" }],
+                        [{ text: "skill-c" }, { text: "user" }, { text: "Name collision" }],
+                    ];
+                }
+            }
+
+            Tab {
+                title: "List";
+                StandardListView {
+                    accessible-id: "probe-list";
+                    model: root.list-items;
+                }
+            }
+
+            Tab {
+                title: "Editor";
+                VerticalBox {
+                    TextEdit {
+                        accessible-id: "probe-editor";
+                        text <=> root.editor-text;
+                        font-family: "Cascadia Mono";
+                    }
+                    HorizontalBox {
+                        Button {
+                            text: "Copy (redacted payload)";
+                            accessible-id: "probe-copy";
+                            clicked => { root.copy-clicked(); }
+                        }
+                        Button {
+                            text: "Open file dialog";
+                            accessible-id: "probe-dialog";
+                            clicked => { root.open-dialog-clicked(); }
+                        }
+                    }
+                }
+            }
+
+            Tab {
+                title: "Markdown";
+                StyledText {
+                    accessible-id: "probe-markdown";
+                    text: root.preview;
+                    link-clicked(link) => { debug("link clicked: ", link); }
+                }
+            }
+
+            Tab {
+                title: "About";
+                // Needed for the Royalty-free licence attribution option (a): an About screen.
+                AboutSlint { }
+            }
+        }
+
+        // Live region probe: a screen reader should announce status changes politely.
+        Text {
+            accessible-role: text;
+            accessible-live-region: polite;
+            text: root.status-text;
+        }
+
+        HorizontalBox {
+            alignment: end;
+            Button {
+                text: "Quit";
+                accessible-id: "probe-quit";
+                clicked => { root.quit-clicked(); }
+            }
+        }
+    }
+}
