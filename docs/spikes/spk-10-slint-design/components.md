@@ -1,0 +1,114 @@
+# SPK-10 - Custom components and the accessibility limits they work within
+
+Date: 2026-12-15. Sources: `spikes/design-studio/ui/*.slint`; the SPK-1 limits in `docs/spikes/spk-01-slint-foundation/accessibility.md` and `widget-inventory.md` (Slint 1.19.1: no grid, row, cell, heading, dialog, alert, status or link roles; `StandardTableView` has no cell focus and reads as flat text, upstream issues 14965 and 15291; popup tree work open, issue 15057; no high-contrast signal). Design intent; none of it has been built or run.
+
+## 1. The SPK-1 limits and the design's answer
+
+| SPK-1 limit | Design answer |
+|---|---|
+| No grid, row, cell roles; `StandardTableView` has no cell focus | `CoverageGrid` is a `list` of `list-item` cells with `accessible-item-index` and `-item-count`, one roving tab stop, arrow-key movement, and full-sentence labels; `PlainTable` is the required plain alternative and the narrow layout |
+| No heading role | `PageHeading` is focusable text labelled "<title>, heading"; focus moves to it on each route change; landmarks (banner, navigation, main, region) give the structure |
+| No dialog or alert role | the sheet is a `region` with a label; alerts are `Callout`s with `accessible-live-region` (assertive once for a blocking error, polite otherwise) |
+| No skip-link role | `Skip to content` is the first button in the banner and moves focus into `main` |
+| Popup accessibility tree gaps (issue 15057) | blocking dialogs are in-window overlays (`SheetFrame`), not `PopupWindow`; the open question is whether a screen reader can still reach the page behind (proof 5) |
+| No high-contrast signal | `Tokens.high-contrast` token set, driven by the host from the Windows flag |
+| Tree role "not provided yet" | `TreeInventory` is a flattened list with depth, `accessible-expandable` and `-expanded` on each item, and the level in the label |
+| Text editor has no highlighting or line numbers | Raw Config uses plain `TextEdit` (accepted by SPK-1); diffs are separate components |
+| Live-region behaviour unobserved | all announcements are single text changes in a `Callout`, `Toast` or the status chip; proof 4 observes them |
+
+## 2. Component inventory
+
+38 building blocks plus 12 screens plus the window. Files are in `spikes/design-studio/ui/`.
+
+### Foundation (`tokens.slint`, `parts.slint`, `state.slint`, `data.slint`)
+
+| Component | Role in the design | Accessibility handling |
+|---|---|---|
+| `Tokens` (global) | all colour, type, space, radius, motion | n/a; contrast table in tokens.md |
+| `Nav` (global) | route, open sheet, page state, mode, narrow flag, sheet phase | n/a |
+| `Glyph`, `StateGlyph`, `LockGlyph` | drawn icons from `Path` commands | decorative; the word beside them is the accessible name |
+| `StateBadge` | glyph plus word for the six coverage states | `accessible-role: text`, label is the word plus the detail |
+| `Chip` | Read-only, Redacted, mode labels | text role with the visible text |
+| `AmsButton`, `GuardedButton` | four kinds (primary, secondary, danger, quiet); a disabled button carries its reason | role button; `FocusScope` for Enter and Space; own 2 px focus ring outside the fill; `accessible-enabled`; default action; reason in the description |
+| `PageHeading` | page title, route focus target | text role labelled ", heading"; focus ring |
+| `Label`, `Mono`, `KV`, `Panel` | text roles, key/value line, tile | text role |
+| `Callout` | info, warn, danger, ok banner | live region, polite by default, assertive when `assertive` is set (once) |
+| `Skeleton` | loading placeholder | role none; the surrounding region announces "Scanning" |
+| `Toast` | supplemental message | polite live region; never the only carrier of a result |
+| `StateWords`, `MarkWords` (globals) | one place for the words, so label and visible text are the same string | testable: TST-55 reads them |
+
+### Structure (`layers.slint`, `frames.slint`, app shell in `app.slint`)
+
+| Component | Role in the design | Accessibility handling |
+|---|---|---|
+| `NavItem` | left navigation item | list item, selectable, selected, index and count; lit bar plus weight, not colour only |
+| `Breadcrumb` | context trail | navigation landmark labelled "Breadcrumb"; each crumb a button |
+| `SurfaceCard` | collapsible card per client surface (SCR-1) | list item with `accessible-expandable` and `-expanded`; one interactive target (the header), no nested interactive element; Enter and Space toggle, Right and Left expand and collapse |
+| `LayerStack` | the layers of one client, nearest first, with a precedence arrow (SCR-2) | list of selectable items, Up and Down move, "Layer 2 of 3, ..." labels; the arrow is drawn with `Path` and the order is also in text |
+| `TreeInventory` | inventory with bindings beneath (SCR-3) | flattened list; level in the label; Up, Down, Left, Right, Enter; expand action wired to the accessible expand action |
+| `RouteMap` | cable drawing of a sync plan | role none; the same information is the target list next to it |
+| `StateFrame`, `EmptyState`, `ErrorPanel` | the seven page states | see tokens/screens; error panel assertive once, empty state read as one block |
+
+### Grid and tables (`grid.slint`)
+
+| Component | Role in the design | Accessibility handling |
+|---|---|---|
+| `GridCell` | one cell or row header | list item; label "row, column, state, credential binding differs, detail"; only the active cell is in the Tab order (`focus-on-tab-navigation`); a focus ring inside the edge, 3 px |
+| `CoverageGrid` | SCR-4 matrix | A11Y-1: Tab enters once and leaves once; arrows move; Home and End within a row; Ctrl+Home and Ctrl+End to the bounds; Enter and Space open the comparison; focused row is scrolled into view; legend of glyph and word |
+| `PlainTable` | the plain table alternative and the stacked narrow layout | list of items whose label names every client and its state in order; no position meaning |
+
+### Diff and preview (`diff.slint`)
+
+| Component | Role in the design | Accessibility handling |
+|---|---|---|
+| `Segmented` | radio group for Semantic or Raw, layout, mode, theme | `radio-group` with `radio-button` children, checked state, Left and Right keys, roving tab stop |
+| `MarkBadge` | mark glyph and word | text role |
+| `DiffRow`, `RawPane`, `RawDiff` | raw rows, one pane, side by side or unified | each row a list item with sign, word, line number, note; padding rows labelled; no focus trap because there is no focusable text inside |
+| `SemanticTable`, `DiffView` | semantic rows, tab and layout controls | rows read as sentences; controls reachable by Tab |
+
+### Sheets (`sheets.slint`)
+
+| Component | Role in the design | Accessibility handling |
+|---|---|---|
+| `SheetFrame` | modal side sheet frame | `region` with a label; scrim blocks pointer; a `FocusScope` ancestor handles Escape and Tab wrap through `capture-key-pressed`; background removal from the tree is the open question (proof 5) |
+| `ApplyReview` | final apply review | Cancel before Apply, initial focus on Cancel, acknowledgement checkboxes before both; phase-correct text; the live callout announces done or failed |
+| `RestoreReview` | restore review | same frame; restore disabled with reason when a target changed |
+| `ConfirmSheet` | link and removal confirmations | same frame |
+
+### Screens (`screens-a.slint`, `-b`, `-c`)
+
+12 screens plus `BindingCard` (screen-private). Each screen declares `public function focus-heading()` and the shell calls it from the screen's `init`.
+
+## 3. Mapping to A11Y-1 to A11Y-7
+
+State words as in SPK-1: achievable, workaround, blocked, unknown. "Designed" means the sketch contains the mechanism; the run is in `proofs.md`.
+
+| Criterion | Mechanism in the design | State | Proof |
+|---|---|---|---|
+| A11Y-1 skip, then navigation, page context, content | first button "Skip to content"; landmarks banner, navigation, main | workaround, designed | 3 |
+| A11Y-1 cards expand with Enter and Space, no nested targets | `SurfaceCard` | achievable, designed | 3 |
+| A11Y-1 coverage grid keys | `CoverageGrid` | workaround for keys, blocked for grid semantics upstream | 3, 4 |
+| A11Y-1 plain table alternative | `PlainTable`, also auto at narrow width | workaround, designed | 4 |
+| A11Y-1 no keyboard trap in the raw view | `TextEdit` default Tab behaviour (unknown); diff panes have no focusable text | unknown | 3 |
+| A11Y-2 visible focus indicator | `Tokens.focus` ring on every custom control; at least 7.55:1 | achievable, designed | 6 |
+| A11Y-2 focus to the new page heading | `PageHeading.focus-heading()` from `init` | workaround, designed | 3 |
+| A11Y-2 close restores focus to invoker | `Nav.focus-return-tick`; exact invoker needs a host helper | unknown | 5 |
+| A11Y-2 error heading gets focus; announcements | `ErrorPanel` assertive; scan status polite | achievable, unverified | 4 |
+| A11Y-3 icon, word, accessible name | `StateGlyph` plus `StateWords`; raw rows signs and words | achievable, designed | 2, 8 |
+| A11Y-4 redaction | strings redacted before the view model; Raw reveal is the one switch | achievable, designed | 8 |
+| A11Y-5 contrast and targets | tokens.md; 32 px rows, 44 px buttons (36 px compact exception) | achievable, designed | 6 |
+| A11Y-6 plain language beside client terms | copy in the sketches; no screen implies instruction equivalence | design | review |
+| A11Y-7 high contrast | `Tokens.high-contrast` and host detection | workaround, designed | 6 |
+| A11Y-7 200 and 400 percent, text spacing | `text-scale`, no fixed text heights, 320 px minimum width, stacked layouts | unknown | 7 |
+
+## 4. Tests the design makes expressible (AMS-Q16, TST-54 to TST-56)
+
+- TST-54 (instruction routes expose no mutation): `InstructionScreen` declares exactly `copy-summary` and `open-location`; a test using the testing backend enumerates the callbacks of that component and of every component it instantiates and asserts the set.
+- TST-55 (state has icon, word, accessible name): iterate `CellState` and `Mark` values, read the `accessible-label` of a `StateBadge` or `MarkBadge` and assert it is non-empty and equals `StateWords` or `MarkWords`; assert the glyph path differs per state.
+- TST-56 (no secret in any accessible string): load every sample view model, walk all items with `i-slint-backend-testing` 1.19.1 and scan `accessible-label`, `-description`, `-value` and `accessible-id` for the planted fake token values (all fake, from the fixtures).
+- Contrast test from tokens.md section 6.
+- Grid key test: dispatch arrow, Home, End, Ctrl+Home, Ctrl+End events at a `CoverageGrid` and assert the focused item index.
+
+## 5. Std widgets still used
+
+`LineEdit`, `ComboBox`, `CheckBox`, `Switch`, `TextEdit`, `ListView`, `ScrollView`, `ProgressIndicator` from `std-widgets.slint` with the `fluent` style. They are not re-skinned; their accent follows the style palette, not `Tokens.accent`, so a small colour mismatch is expected (proof 9). `ComboBox` default action on a screen reader is an open upstream issue (15203, SPK-1).
