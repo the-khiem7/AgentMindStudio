@@ -1,6 +1,6 @@
 # SPK-6 - Endpoint fingerprint rules and path token rules
 
-Status: desk research, written 2026-12-15. The algorithms below are specifications with hand-derived test expectations. Nothing was run (`not yet run: toolchain absent`), except the four SHA-256 vectors in section 2.6, which were computed with the .NET `SHA256` class on this machine. Sketch of the token resolver: `spikes/adapter-contract/crates/ams-adapter-api/src/tokens.rs`. This document recommends; the product owner decides.
+Status: desk research, written 2026-12-15. The algorithms below are specifications with hand-derived test expectations. Nothing was run (`not yet run: toolchain absent`), except the four SHA-256 vectors in section 2.6, which were computed with the .NET `SHA256` class on the reference host. Sketch of the token resolver: `spikes/adapter-contract/crates/ams-adapter-api/src/tokens.rs`. This document recommends; the product owner decides.
 
 ## 1. Questions answered
 
@@ -176,7 +176,7 @@ TOKEN      := "HOME" | "APPDATA" | adapter-declared (CODEX_HOME, KIRO_HOME, COPI
 segment    := any text without "/" 
 ```
 
-A token appears only at the start. Adapters declare override tokens as data: `{ token, env_var, default_under, default_dir }`, where the default directory is a dot-folder named after the client under `default_under` (for the three clients the pack gives: a dot-folder named `codex`, `kiro` or `copilot` under `$HOME`; the sketch spells the Codex one `.codex`).
+A token appears only at the start. Adapters declare override tokens as data: `{ token, env_var, default_under, default_dir }`, where the default directory is a dot-folder named after the client under `default_under` (for the three clients the pack gives: the folders `.codex`, `.kiro` or `.copilot` under `$HOME`; the sketch spells the Codex one `.codex`).
 
 ### 3.3 Resolution algorithm (T1 to T9)
 
@@ -196,7 +196,7 @@ Inverse, for display and diagnostics (so a user name never appears in a log): `t
 
 ### 3.4 Test cases
 
-Snapshot S: `home = C:\Users\test`, `appdata = C:\Users\test\AppData\Roaming`, no override variables unless stated. `<dot>kiro` means a folder named `kiro` with a leading dot.
+Snapshot S: `home = C:\Users\test`, `appdata = C:\Users\test\AppData\Roaming`, no override variables unless stated.
 
 | Id | Template and snapshot change | Expected |
 |---|---|---|
@@ -210,7 +210,7 @@ Snapshot S: `home = C:\Users\test`, `appdata = C:\Users\test\AppData\Roaming`, n
 | K8 | same, `CODEX_HOME = \\server\share\codex` | `\\server\share\codex\config.toml` |
 | K9 | same, `CODEX_HOME = \\?\C:\codex` | `C:\codex\config.toml` |
 | K10 | same, `CODEX_HOME = C:\a\..\b` | `EscapesRoot` |
-| K11 | `$KIRO_HOME/settings/mcp.json` | `C:\Users\test\` + `<dot>kiro` + `\settings\mcp.json`, `Default` |
+| K11 | `$KIRO_HOME/settings/mcp.json` | `C:\Users\test\.kiro\settings\mcp.json`, `Default` |
 | K12 | `$COPILOT_HOME/mcp-config.json`, `COPILOT_HOME = E:\cp` | `E:\cp\mcp-config.json`, `EnvOverride("COPILOT_HOME")` |
 | K13 | `$APPDATA/Code/User/mcp.json` | `C:\Users\test\AppData\Roaming\Code\User\mcp.json` (a candidate only: AMS-Q19 forbids assuming the default profile) |
 | K14 | same, `appdata` absent | `Unresolved` |
@@ -232,7 +232,7 @@ The platform layer fills a deterministic `EnvSnapshot`; adapters and the fingerp
 
 ## 4. What still needs a hands-on proof
 
-`spk-06-proof-procedure.md`: P6-9 (`url` behaviours of section 2.4 and test cases F1 to F18), P6-10 (local rules, F19 to F35, property tests), P6-11 (token suite K1 to K25 and the `tokenize` law), P6-12 (probe on this machine via SPK-7 of which home path each client reads).
+`spk-06-proof-procedure.md`: P6-9 (`url` behaviours of section 2.4 and test cases F1 to F18), P6-10 (local rules, F19 to F35, property tests), P6-11 (token suite K1 to K25 and the `tokenize` law), P6-12 (probe on the reference host via SPK-7 of which home path each client reads).
 
 ## 5. Proposed gate exit evidence
 

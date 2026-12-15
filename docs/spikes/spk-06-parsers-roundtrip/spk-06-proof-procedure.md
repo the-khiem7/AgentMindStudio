@@ -1,6 +1,6 @@
 # SPK-6 - Proof procedure (ready to run, not yet run)
 
-Status: `not yet run: toolchain absent`. Every command below is written for a Windows machine with the Rust toolchain pinned by SPK-2 and MSVC Build Tools installed. Nothing here was executed on the research machine. Expected results come from `spk-06-parsers-roundtrip.md` (cases J, C, T, Y) and `spk-06-fingerprint-and-path-tokens.md` (cases F, K).
+Status: `not yet run: toolchain absent`. Every command below is written for a Windows machine with the Rust toolchain pinned by SPK-2 and MSVC Build Tools installed. Nothing here was executed on the reference host. Expected results come from `spk-06-parsers-roundtrip.md` (cases J, C, T, Y) and `spk-06-fingerprint-and-path-tokens.md` (cases F, K).
 
 ## 1. Preconditions
 
@@ -132,7 +132,7 @@ Implement L1 to L7 and the launcher table; assert the cases; run the property te
 
 Run the unit tests of `tokens.rs` plus the remaining cases; implement `tokenize` and the law `resolve(tokenize(p)) == normalize(p)`. K24 and K25 need the core's real-path step; they are integration tests for SPK-3.
 
-### P6-12 Home semantics on this machine (belongs to SPK-7)
+### P6-12 Home semantics on the reference host (belongs to SPK-7)
 
 For each installed client, record which home directory and override variable it honours, using only its documentation and metadata-only checks that read no config bytes and print no resolved user path (GT-03 rules). Pass: a table of client, variable, default location, source (documentation URL or observed behaviour).
 

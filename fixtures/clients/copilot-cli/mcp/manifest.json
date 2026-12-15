@@ -10,13 +10,13 @@
   "provenance": "official-example-derived (client absent)",
   "sanitised_on": "2026-12-15",
   "docs_reviewed_on": "2026-12-15",
-  "source_client_version": "not installed on this host: no copilot binary on PATH, no global npm package, no gh extension. Only a partial home directory exists (state file, IDE-integration folder, logs). Version not verifiable",
+  "source_client_version": "not installed on the reference host: no copilot binary on PATH, no global npm package, no gh extension. Only a partial home directory exists (state file, IDE-integration folder, logs). Version not verifiable",
   "docs": [
     "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference",
     "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills"
   ],
   "path_tokens": {
-    "COPILOT_HOME": "defaults to a copilot dot-folder under the user profile; override not set on the probe host"
+    "COPILOT_HOME": "defaults to a `.copilot` folder under the user profile; override not set on the reference host"
   },
   "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
   "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",

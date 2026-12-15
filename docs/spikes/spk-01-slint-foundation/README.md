@@ -1,6 +1,6 @@
 # SPK-1 - Slint foundation: licence, backend, renderer, shell lifecycle, helpers
 
-Status: desk research complete; hands-on proofs not yet run (toolchain absent on the research machine). Date of research: 2026-12-15. Author: Phase 0 research worker. The product owner decides; every recommendation below is advice.
+Status: desk research complete; hands-on proofs not yet run (toolchain absent at research time). Date of research: 2026-12-15. Author: spike SPK-1. The product owner decides; every recommendation below is advice.
 
 Companion files: `widget-inventory.md` (AMS screens against Slint controls), `accessibility.md` (the Slint part of SPK-9), the probe project `spikes/hello-window/`.
 

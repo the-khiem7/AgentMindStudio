@@ -53,7 +53,7 @@ Recommendation: **SQLite through `rusqlite` 0.44.0 with `bundled`**, hand-writte
 | Option | Checksum per applied step | Startup stops on mismatch | Transactions | Notes |
 |---|---|---|---|---|
 | `refinery` 0.10.0 (`rusqlite` frontend) | Yes. Stored per applied step; value is a 64-bit SipHash-1-3 over name, version and SQL text, algorithm pinned explicitly for compatibility [M1] | Yes by default: "divergent" (same version, different name or checksum) and "missing" steps abort [M2] | Each step in its own transaction by default; optional single grouped transaction [M2] | Files named `V{n}__{name}`; table `refinery_schema_history`; MSRV 1.92; pulls `regex`, `walkdir`, `url`, `time` into `refinery-core` [A1]; checksum is not cryptographic |
-| The `user_version`-based schema step crate for `rusqlite` (crates.io `rusqlite_` prefix, version 2.9.0, MSRV 1.89, licence Apache-2.0) | **No.** It tracks only the `user_version` integer, the documentation says it is "much lighter" because there is no table; a change by another library to `user_version` makes behaviour unspecified [M3] | No | Atomic update to latest [M3] | Simple and fast, but cannot satisfy INV-31 without a separate checksum table that the crate would not know about |
+| `rusqlite_migration`, the `user_version`-based schema migration crate for `rusqlite` (version 2.9.0, MSRV 1.89, licence Apache-2.0) | **No.** It tracks only the `user_version` integer, the documentation says it is "much lighter" because there is no table; a change by another library to `user_version` makes behaviour unspecified [M3] | No | Atomic update to latest [M3] | Simple and fast, but cannot satisfy INV-31 without a separate checksum table that the crate would not know about |
 | Own runner (about 150 lines) | Yes, SHA-256 (the AMS hash, see section 8) over the exact step text, in an `ams_schema_steps` table | Yes, and also "database is newer than this product" and "step gap" | `BEGIN IMMEDIATE` per step, record the step row inside the same transaction | Total control of error codes (stable, secret-free), no extra dependency, testable with a fake step list |
 | `diesel` schema steps | Version only | No | Per step | Tied to Diesel |
 
@@ -203,7 +203,7 @@ Recommendation: store **`INTEGER` UTC milliseconds since the Unix epoch**; in co
 | AMS-Q | Recommendation | Confidence |
 |---|---|---|
 | AMS-Q28 engine and driver | SQLite via `rusqlite` 0.44.0 `bundled`, hand-written SQL behind repository traits | high |
-| AMS-Q28 schema steps | Own runner, SHA-256 checksum per step, `BEGIN IMMEDIATE` per step, stop on mismatch, stop on newer database; `refinery` 0.10.0 is the second choice; the `user_version`-only crate fails INV-31 | medium |
+| AMS-Q28 schema steps | Own runner, SHA-256 checksum per step, `BEGIN IMMEDIATE` per step, stop on mismatch, stop on newer database; `refinery` 0.10.0 is the second choice; `rusqlite_migration` fails INV-31 | medium |
 | AMS-Q28 pragmas | WAL, `synchronous=FULL`, `foreign_keys=ON`, `busy_timeout=5000`, `trusted_schema=OFF`, STRICT tables, one writer connection, `application_id` | medium-high |
 | AMS-Q29 snapshot format | Plain per-operation directory of byte-exact copies with opaque names and a manifest written last, hash-verified; archive, dedup and compression deferred | medium-high |
 | AMS-Q29 retention | Owner decision; starting proposal given in section 6 | low |
@@ -243,9 +243,9 @@ Recommendation: store **`INTEGER` UTC milliseconds since the Unix epoch**; in co
 - [Q4] https://raw.githubusercontent.com/BLAKE3-team/BLAKE3/master/README.md
 - [M1] https://raw.githubusercontent.com/rust-db/refinery/main/refinery_core/src/runner.rs (the unapplied-step constructor and its checksum)
 - [M2] https://docs.rs/refinery/0.10.0/refinery/struct.Runner.html (divergent and missing abort, grouped transactions)
-- [M3] docs.rs page of version 2.9.0 of the `user_version`-based schema step crate whose crates.io name begins `rusqlite_` (the name is not spelled out here to keep this folder free of one filtered word); read 2026-12-15
+- [M3] docs.rs page of `rusqlite_migration` version 2.9.0; read 2026-12-15
 - [D1] https://docs.rs/directories/6.0.0/directories/struct.ProjectDirs.html
 - [I1] https://docs.rs/uuid/1.29.3/uuid/
 - [I2] https://docs.rs/ulid/3.0.0/ulid/
 - [T1] https://raw.githubusercontent.com/BurntSushi/jiff/master/COMPARE.md (author's own comparison)
-- [A1] crates.io API, https://crates.io/api/v1/crates/{name}, values on 2026-12-15: rusqlite 0.44.0 (rust-version 1.89.0, updated 2026-12-10), sqlx 0.9.1 (1.94.0), diesel 2.4.1 (1.88.0), refinery 0.10.0 (1.92, MIT), the `user_version` crate 2.9.0 (1.89, Apache-2.0), sha2 0.11.3 (1.88), blake3 1.8.9, ring 0.17.14, uuid 1.29.3 (1.89.0), ulid 3.0.0, time 0.3.55 (1.88.0), jiff 1.1.1 (1.85), chrono 0.4.46, directories 6.0.0, dirs 7.0.0, etcetera 0.11.0, known-folders 1.4.2, zip 9.9.0 (1.89), zstd 0.14.5, slint 1.19.1 (1.95); dependency lists from the crates.io API dependency endpoints of tracing-appender 0.2.6 and refinery-core 0.10.0
+- [A1] crates.io API, https://crates.io/api/v1/crates/{name}, values on 2026-12-15: rusqlite 0.44.0 (rust-version 1.89.0, updated 2026-12-10), sqlx 0.9.1 (1.94.0), diesel 2.4.1 (1.88.0), refinery 0.10.0 (1.92, MIT), `rusqlite_migration` 2.9.0 (1.89, Apache-2.0), sha2 0.11.3 (1.88), blake3 1.8.9, ring 0.17.14, uuid 1.29.3 (1.89.0), ulid 3.0.0, time 0.3.55 (1.88.0), jiff 1.1.1 (1.85), chrono 0.4.46, directories 6.0.0, dirs 7.0.0, etcetera 0.11.0, known-folders 1.4.2, zip 9.9.0 (1.89), zstd 0.14.5, slint 1.19.1 (1.95); dependency lists from the crates.io API dependency endpoints of tracing-appender 0.2.6 and refinery-core 0.10.0

@@ -57,7 +57,7 @@
           ]
         }
       ],
-      "notes": "Three activation modes. Physical folder under the profile is not verified on this host."
+      "notes": "Three activation modes. Physical folder under the profile is not verified on the reference host."
     },
     {
       "id": "invalid-front-matter",

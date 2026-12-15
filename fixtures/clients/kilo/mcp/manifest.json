@@ -165,7 +165,7 @@
           "findings": []
         }
       ],
-      "notes": "Comment above the first server, trailing comment and block comment survive a no-op round trip. The probe host file has comments."
+      "notes": "Comment above the first server, trailing comment and block comment survive a no-op round trip. The file on the reference host has comments."
     },
     {
       "id": "trailing-commas",
@@ -204,7 +204,7 @@
           ]
         }
       ],
-      "notes": "Both files exist in the global directory. Observed on the probe host."
+      "notes": "Both files exist in the global directory. Observed on the reference host."
     },
     {
       "id": "json-only",

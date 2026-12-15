@@ -17,7 +17,7 @@ export component OverviewScreen inherits VerticalLayout {
     spacing: Tokens.s4;
     heading := PageHeading {
         text: "Overview";
-        sub: Nav.read-only ? "Read-only scan. Nothing on this machine is created, changed or tested." : "Standard mode";
+        sub: Nav.read-only ? "Read-only scan. Nothing on this PC is created, changed or tested." : "Standard mode";
     }
     // Before scanning: the exact list of places that will be looked at (FLOW-1).
     Panel {

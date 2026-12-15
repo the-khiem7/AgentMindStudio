@@ -186,7 +186,7 @@ For the folders measured in SPK-3 P10 (10,000 and 100,000 files), snapshot time 
 
 ## H9 Time
 
-Round-trip 1,000 random epoch-millisecond values through `OffsetDateTime::from_unix_timestamp_nanos` and the `INTEGER` column. `OffsetDateTime::now_local()` and `UtcOffset::current_local_offset()` on this machine: record whether they return a value or an error when called from a non-main thread, and across a DST date if the machine zone has one (change nothing on the system; compute with a fixed historic instant and the machine's current zone rules). If the local offset is unreliable, display times as UTC with an offset label or switch to `jiff` and repeat.
+Round-trip 1,000 random epoch-millisecond values through `OffsetDateTime::from_unix_timestamp_nanos` and the `INTEGER` column. `OffsetDateTime::now_local()` and `UtcOffset::current_local_offset()` on the reference host: record whether they return a value or an error when called from a non-main thread, and across a DST date if the reference host zone has one (change nothing on the system; compute with a fixed historic instant and that zone's current rules). If the local offset is unreliable, display times as UTC with an offset label or switch to `jiff` and repeat.
 
 ## H10 Identifiers
 

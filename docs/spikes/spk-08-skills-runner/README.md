@@ -1,6 +1,6 @@
 # SPK-8: Skills runner compatibility (official `skills` CLI through Node)
 
-Status: compatibility evidence collected for one pinned version on this machine; Rust-side invocation is written but not yet run (toolchain absent).
+Status: compatibility evidence collected for one pinned version on the reference host; Rust-side invocation is written but not yet run (toolchain absent).
 Date of runs and documentation reads: 2026-12-15.
 Pack documents read: roadmap (SPK-8, GT-08), hallucination (AMS-D13, AMS-Q35, AMS-Q37, AMS-Q38, AMS-Q39), introduction (4.8, FR-MKT-1 to FR-MKT-13), sourcecode (TST-46, TST-51).
 
@@ -37,7 +37,7 @@ All runs used a temporary sandbox folder under the system temp directory (`%TEMP
 
 - `USERPROFILE`, `HOME`, `APPDATA`, `LOCALAPPDATA` pointed at sandbox folders; `npm_config_cache` and `npm_config_userconfig` pointed into the sandbox; `TEMP` and `TMP` in the sandbox for the strict runs.
 - The runner reads its home from Node's `os.homedir()`, which on Windows follows `USERPROFILE`. Confirmed by observation: installs landed only under the sandbox home.
-- Isolation by those four variables alone was not enough. The runner also reads agent-specific home variables (found by reading the 1.11.0 source): `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `HERMES_HOME`, `AUTOHAND_HOME`, `GROK_HOME`, `SARVAM_HOME`, `VIBE_HOME`, `REASONIX_HOME`, `ASTRBOT_ROOT`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME` (moves the global lock file), `FLATPAK_XDG_CONFIG_HOME`. On this machine one of them (`HERMES_HOME`) is set, and a global listing in the "isolated" environment returned a path outside the sandbox. After clearing the list the same command returned an empty list. Lesson for AMS: do not inherit the environment; pass an allowlist.
+- Isolation by those four variables alone was not enough. The runner also reads agent-specific home variables (found by reading the 1.11.0 source): `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `HERMES_HOME`, `AUTOHAND_HOME`, `GROK_HOME`, `SARVAM_HOME`, `VIBE_HOME`, `REASONIX_HOME`, `ASTRBOT_ROOT`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME` (moves the global lock file), `FLATPAK_XDG_CONFIG_HOME`. On the reference host one of them (`HERMES_HOME`) is set, and a global listing in the "isolated" environment returned a path outside the sandbox. After clearing the list the same command returned an empty list. Lesson for AMS: do not inherit the environment; pass an allowlist.
 - Strict run: the child received an environment cleared to `SystemRoot`, `PATH` (Node and Git folders and System32), `PATHEXT`, `USERPROFILE`, `HOME`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `DISABLE_TELEMETRY=1`, `NO_COLOR=1`, `GIT_TERMINAL_PROMPT=0`. A GitHub install, a listing and a cleanup worked. This is the environment AMS should use.
 - Read-only commands on the real profile: only `ls -g --json` was run against the real profile, using the sandbox-installed pinned package (so the real npm cache was never touched) and `DISABLE_TELEMETRY=1`. Result: exit 0, 192 ms, 62 entries, keys `name, path, scope, agents, source, sourceUrl, sourceType, renamedFrom, status`; statuses tracked 30, untracked 30, missing 2; locations: shared agents root 49, Kiro root 9, Claude root 1, a third-party agent folder 1, two missing. Three skill manifests were skipped with `[SKILLS_SKILL_SKIPPED]` warnings (strict YAML failure on an unquoted colon, see SPK-7 fixture `yaml-invalid-colon`); the warning text went to the terminal and contained real paths, so a gateway must redact paths before display.
 - No install, update or remove ran against the real profile.
@@ -80,7 +80,7 @@ With `-g` and agents Codex, Kiro CLI, Kilo Code, GitHub Copilot selected, the ru
 | Location (sandbox home) | Content | By |
 |---|---|---|
 | `.agents\skills\<name>\` | the canonical copy | Codex, Kilo Code, GitHub Copilot (shared root; they get no folder of their own) |
-| Kiro home skills folder, entry `<name>` | a junction to the canonical copy (symlink mode) or a full copy (copy mode) | Kiro CLI |
+| `%USERPROFILE%\.kiro\skills\` folder, entry `<name>` | a junction to the canonical copy (symlink mode) or a full copy (copy mode) | Kiro CLI |
 | `.agents\.skill-lock.json` | lock file, version 3, one entry per skill (source, sourceType, sourceUrl, skillPath, skillFolderHash, commit, timestamps) | all |
 
 Pre-creating the Kilo and Copilot home folders changed nothing. So with 1.11.0 a "write to Kilo" or "write to Copilot" request does not produce a file in the Kilo or Copilot folders. The runner's own docs table lists `~/.kilo/skills` and `~/.copilot/skills` as global directories for those agents, but the observed installs did not use them (not yet explained; a source read of the install path and a run with those agents alone is the proof still needed).
@@ -166,7 +166,7 @@ Option A for MVP, with the gateway written so D or E can replace it later (AMS-D
 4. Convert to a target plan for the real client roots and review it in the UI; AMS writes the real files itself through the atomic-write layer. The runner never receives the real profile for a mutation.
 5. Delete the staging folder only after verifying it is the child of the staging root.
 
-Consequence of the observed layout: the staged `.agents\skills` folder is the canonical copy for Codex, Kilo and Copilot; the staged Kiro folder is a second copy. The plan converter needs a per-client target map built from SPK-7 (for Kilo the real primary root differs from the runner's canonical folder on this machine).
+Consequence of the observed layout: the staged `.agents\skills` folder is the canonical copy for Codex, Kilo and Copilot; the staged Kiro folder is a second copy. The plan converter needs a per-client target map built from SPK-7 (for Kilo the real primary root differs from the runner's canonical folder on the reference host).
 
 ### 6.4 Search without the CLI (AMS-Q39, optional)
 
@@ -185,7 +185,7 @@ Not yet run: toolchain absent. Written from the observed behaviour.
 - Redaction: runner messages contain full paths, including real ones for warnings about skipped skills. Redact before display.
 - Telemetry: set `DISABLE_TELEMETRY=1` by default.
 
-Ready-to-run isolated procedure (commands run on this machine, 2026-12-15) is in `procedure.md`.
+Ready-to-run isolated procedure (commands run on the reference host, 2026-12-15) is in `procedure.md`.
 
 ## 8. What still needs a hands-on proof
 

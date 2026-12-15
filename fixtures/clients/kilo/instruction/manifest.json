@@ -145,7 +145,7 @@
           "target": "ams-older-rule.md",
           "parse_state": "valid",
           "findings": [
-            "older extension-specific rules directory; observed on this host; whether any current Kilo build reads it is not verified"
+            "older extension-specific rules directory; observed on the reference host; whether any current Kilo build reads it is not verified"
           ]
         }
       ],

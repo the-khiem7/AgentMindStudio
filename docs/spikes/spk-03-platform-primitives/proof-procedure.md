@@ -6,7 +6,7 @@ Rules for every proof: run non-elevated; use only the scratch directory created 
 
 ## 0. Setup (after SPK-2 installs the toolchain)
 
-PowerShell, from `RustSlint/`:
+PowerShell, from the repository root:
 
 ```powershell
 # scratch root for all proofs; removed at the end

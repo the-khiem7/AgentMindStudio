@@ -1,4 +1,4 @@
-// Probe program for SPK-1 and SPK-9. Not yet built: toolchain absent on the research machine.
+// Probe program for SPK-1 and SPK-9. Not yet built: toolchain absent at research time.
 // Release builds use the Windows GUI subsystem so no console window opens (Slint Windows guide).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 

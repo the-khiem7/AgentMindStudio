@@ -19,7 +19,7 @@
     "https://learn.chatgpt.com/docs/build-skills"
   ],
   "path_tokens": {
-    "CODEX_HOME": "defaults to a codex dot-folder under the user profile; override not set on the probe host"
+    "CODEX_HOME": "defaults to a `.codex` folder under the user profile; override not set on the reference host"
   },
   "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
   "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
@@ -141,7 +141,7 @@
           ]
         }
       ],
-      "notes": "Observed on this host: an unquoted colon inside a description value fails a strict YAML parser. Lenient clients may still load it."
+      "notes": "Observed on the reference host: an unquoted colon inside a description value fails a strict YAML parser. Lenient clients may still load it."
     },
     {
       "id": "no-front-matter",

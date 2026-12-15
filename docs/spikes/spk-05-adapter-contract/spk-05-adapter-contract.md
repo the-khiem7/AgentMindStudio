@@ -1,6 +1,6 @@
 # SPK-5 - Adapter and capability contract in Rust
 
-Status: desk research, written 2026-12-15. Nothing in this spike was compiled or run: the machine has no Rust toolchain and no MSVC Build Tools (`not yet run: toolchain absent`). The sketch is in `spikes/adapter-contract/`. Companion document: `spk-05-error-model-and-ui-boundary.md` (AMS-Q7, AMS-Q14). This document recommends; the product owner decides.
+Status: desk research, written 2026-12-15. Nothing in this spike was compiled or run: the reference host had no Rust toolchain at research time and no MSVC Build Tools (`not yet run: toolchain absent`). The sketch is in `spikes/adapter-contract/`. Companion document: `spk-05-error-model-and-ui-boundary.md` (AMS-Q7, AMS-Q14). This document recommends; the product owner decides.
 
 ## 1. Questions answered
 

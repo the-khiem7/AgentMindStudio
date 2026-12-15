@@ -11,15 +11,15 @@
   "provenance": "sanitized local shape plus official example",
   "sanitised_on": "2026-12-15",
   "docs_reviewed_on": "2026-12-15",
-  "source_client_version": "kiro-cli 3.10.3 (--version); IDE binary not located on this host, IDE version not verifiable",
+  "source_client_version": "kiro-cli 3.10.3 (--version); IDE binary not located on the reference host, IDE version not verifiable",
   "docs": [
     "https://kiro.dev/docs/mcp/configuration/",
     "https://kiro.dev/docs/skills/",
     "https://kiro.dev/docs/steering/"
   ],
   "path_tokens": {
-    "layer-workspace": "stands for the workspace-level dot-folder named after the client",
-    "KIRO_HOME": "set on the probe host and equal to the default dot-folder under the user profile"
+    "layer-workspace": "stands for the workspace-level `.kiro` folder",
+    "KIRO_HOME": "set on the reference host and equal to the default `.kiro` folder under the user profile"
   },
   "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
   "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",

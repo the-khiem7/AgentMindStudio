@@ -140,7 +140,7 @@
           ]
         }
       ],
-      "notes": "Observed on this host: an unquoted colon inside a description value fails a strict YAML parser. Lenient clients may still load it."
+      "notes": "Observed on the reference host: an unquoted colon inside a description value fails a strict YAML parser. Lenient clients may still load it."
     },
     {
       "id": "no-front-matter",

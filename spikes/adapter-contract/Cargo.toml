@@ -1,4 +1,4 @@
-# SPK-5 sketch. SOURCE ONLY. NOT BUILT: no Rust toolchain on the research machine
+# SPK-5 sketch. SOURCE ONLY. NOT BUILT: no Rust toolchain on the reference host at research time
 # (status: not yet run: toolchain absent). Versions are the ones found on crates.io on 2026-12-15.
 [workspace]
 resolver = "3"

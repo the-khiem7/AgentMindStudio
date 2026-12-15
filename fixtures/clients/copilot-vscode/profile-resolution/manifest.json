@@ -83,7 +83,7 @@
           ]
         }
       ],
-      "notes": "Matches the shape seen on the probe host (a profile folder without an MCP file)."
+      "notes": "Matches the shape seen on the reference host (a profile folder without an MCP file)."
     },
     {
       "id": "storage-malformed",

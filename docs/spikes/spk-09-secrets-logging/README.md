@@ -2,7 +2,7 @@
 
 Status: research complete, no hands-on proof run (`not yet run: toolchain absent`). Tags: **documented**, **source-read**, **inference**. Date of research: 2026-12-15. Crate versions are the crates.io `max_stable_version` on that date.
 
-Scope note: the roadmap lists AMS-Q17 (accessibility implementation and test method in Slint) under SPK-9. This worker was told to leave the Slint accessibility part out. **AMS-Q17 is not answered here** and remains open for the SPK-9 remainder. The one overlap is that accessible names and the clipboard are redaction sinks (section 4).
+Scope note: the roadmap lists AMS-Q17 (accessibility implementation and test method in Slint) under SPK-9. The Slint accessibility part is out of scope for this document. **AMS-Q17 is not answered here** and remains open for the SPK-9 remainder. The one overlap is that accessible names and the clipboard are redaction sinks (section 4).
 
 Companion file: `proof-procedure.md` (proofs S1 to S10).
 

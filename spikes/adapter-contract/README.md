@@ -1,6 +1,6 @@
 # adapter-contract (SPK-5 sketch)
 
-Source only. Nothing here was compiled: the research machine has no Rust toolchain and no MSVC Build Tools (`not yet run: toolchain absent`). Treat every file as a design sketch that must survive its first `cargo check` before it counts as evidence. The written reasoning is in `docs/spikes/spk-05-adapter-contract/`.
+Source only. Nothing here was compiled: the reference host had no Rust toolchain at research time and no MSVC Build Tools (`not yet run: toolchain absent`). Treat every file as a design sketch that must survive its first `cargo check` before it counts as evidence. The written reasoning is in `docs/spikes/spk-05-adapter-contract/`.
 
 ## What it shows
 

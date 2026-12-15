@@ -140,7 +140,7 @@
           ]
         }
       ],
-      "notes": "Observed on this host: an unquoted colon inside a description value fails a strict YAML parser. Lenient clients may still load it."
+      "notes": "Observed on the reference host: an unquoted colon inside a description value fails a strict YAML parser. Lenient clients may still load it."
     },
     {
       "id": "no-front-matter",
@@ -193,11 +193,11 @@
           "target": "ams-older-root-skill",
           "parse_state": "valid",
           "findings": [
-            "source root: older extension-specific root; observed on this host; not in the pack"
+            "source root: older extension-specific root; observed on the reference host; not in the pack"
           ]
         }
       ],
-      "notes": "The probe host holds skills under an older extension-specific root, not under the documented primary root."
+      "notes": "The reference host holds skills under an older extension-specific root, not under the documented primary root."
     },
     {
       "id": "compat-roots",

@@ -1,6 +1,6 @@
 # SPK-6 - Parsers and format-preserving writers
 
-Status: desk research, written 2026-12-15. Nothing was compiled or run: the machine has no Rust toolchain (`not yet run: toolchain absent`). Companion documents: `spk-06-fingerprint-and-path-tokens.md` (AMS-Q20, AMS-Q22) and `spk-06-proof-procedure.md` (exact procedures). This document recommends; the product owner decides.
+Status: desk research, written 2026-12-15. Nothing was compiled or run: the reference host had no Rust toolchain at research time (`not yet run: toolchain absent`). Companion documents: `spk-06-fingerprint-and-path-tokens.md` (AMS-Q20, AMS-Q22) and `spk-06-proof-procedure.md` (exact procedures). This document recommends; the product owner decides.
 
 ## 1. Question answered
 

@@ -2,7 +2,7 @@
 
 Date: 2026-12-15. Answers AMS-Q15 (visual design and exploration method), AMS-Q24 (diff engine and renderer) and supplies the evidence for the open design gate GT-07. Inputs: the pack introduction and use guide (flows FLOW-1 to FLOW-17, screens SCR-1 to SCR-12, accessibility criteria A11Y-1 to A11Y-7), `docs/spikes/spk-01-slint-foundation/` (widget inventory, accessibility limits, theming) and `fixtures/clients/` (the data the screens show).
 
-Status: desk design. Nothing here has been compiled or rendered: the machine has no Rust toolchain and no MSVC Build Tools. The deliverable is a design plus Slint sources written by hand in `spikes/design-studio/` (not built). Every claim about how it will look or behave is a design intent until the proofs in `proofs.md` run. Recommend only; the product owner decides.
+Status: desk design. Nothing here has been compiled or rendered: the reference host had no Rust toolchain at research time and no MSVC Build Tools. The deliverable is a design plus Slint sources written by hand in `spikes/design-studio/` (not built). Every claim about how it will look or behave is a design intent until the proofs in `proofs.md` run. Recommend only; the product owner decides.
 
 Files in this spike
 

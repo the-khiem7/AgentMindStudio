@@ -5,7 +5,7 @@ Status: proposal text only. Nothing here is written into the repository root and
 ## 1. Proposed repository layout
 
 ```
-RustSlint/
+./
   Cargo.toml                 workspace manifest
   Cargo.lock                 committed
   rust-toolchain.toml

@@ -1,6 +1,6 @@
 # SPK-3 - Platform primitives (desk research)
 
-Status: research complete, no hands-on proof run. Reason: `not yet run: toolchain absent` (no Rust toolchain and no MSVC Build Tools on this machine). Every behaviour below is tagged **documented** (a cited page says so), **source-read** (read in a crate's or the standard library's source on the date given) or **inference** (derived from documented behaviour and not yet observed). Inference items are the first proofs to run (section 8).
+Status: research complete, no hands-on proof run. Reason: `not yet run: toolchain absent` (no Rust toolchain and no MSVC Build Tools on the reference host). Every behaviour below is tagged **documented** (a cited page says so), **source-read** (read in a crate's or the standard library's source on the date given) or **inference** (derived from documented behaviour and not yet observed). Inference items are the first proofs to run (section 8).
 
 Date of research: 2026-12-15. Crate versions are the `max_stable_version` returned by the crates.io API on that date.
 
@@ -240,7 +240,7 @@ See `proof-procedure.md`. Ordered by risk:
 
 | Id | Proof | Settles |
 |---|---|---|
-| P1 | Junction, symlink and file-symlink escape against `cap-std` on this machine, follow off and on | AMS-Q33 bounded fs, TST-S7 junction escape |
+| P1 | Junction, symlink and file-symlink escape against `cap-std` on the reference host, follow off and on | AMS-Q33 bounded fs, TST-S7 junction escape |
 | P2 | Component validation: `NUL`, `aux.txt`, `a:b`, trailing dot and space, 8.3 alias, long path, composed and decomposed Unicode, spaces and non-ASCII root | TST-44 |
 | P3 | Reparse tag survey: which tags `is_symlink` and the attribute check see (junction, symlink, OneDrive placeholder if present) | policy for unknown tags |
 | P4 | Case-sensitive directory flag detection and behaviour of the comparison key | case rules |

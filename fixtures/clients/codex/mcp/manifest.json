@@ -19,7 +19,7 @@
     "https://learn.chatgpt.com/docs/build-skills"
   ],
   "path_tokens": {
-    "CODEX_HOME": "defaults to a codex dot-folder under the user profile; override not set on the probe host"
+    "CODEX_HOME": "defaults to a `.codex` folder under the user profile; override not set on the reference host"
   },
   "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
   "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
@@ -166,7 +166,7 @@
           "findings": []
         }
       ],
-      "notes": "Comments above and between tables and trailing comments survive a no-op round trip and a one-field edit. The probe host file has no comments, so this shape is synthetic."
+      "notes": "Comments above and between tables and trailing comments survive a no-op round trip and a one-field edit. The file on the reference host has no comments, so this shape is synthetic."
     },
     {
       "id": "duplicate-key",

@@ -109,7 +109,7 @@
           ]
         }
       ],
-      "notes": "Gallery-install metadata fields (seen on the probe host) plus unknown fields."
+      "notes": "Gallery-install metadata fields (seen on the reference host) plus unknown fields."
     },
     {
       "id": "comments",

@@ -1,6 +1,6 @@
 # SPK-9 (Slint part) - Accessibility support in Slint 1.19.1
 
-Date: 2026-12-15. Answers AMS-Q17 for the Slint side only (secrets, redaction, diagnostics and logging parts of SPK-9, AMS-Q30 and AMS-Q50, belong to another worker). Status: desk research; nothing here has been observed in a running window (toolchain absent). All sources were read on 2026-12-15; tags below are listed in section 8.
+Date: 2026-12-15. Answers AMS-Q17 for the Slint side only (secrets, redaction, diagnostics and logging parts of SPK-9, AMS-Q30 and AMS-Q50, are covered in the SPK-9 documents). Status: desk research; nothing here has been observed in a running window (toolchain absent). All sources were read on 2026-12-15; tags below are listed in section 8.
 
 ## 1. How the bridge works
 

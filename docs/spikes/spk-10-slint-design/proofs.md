@@ -1,6 +1,6 @@
 # SPK-10 - Proofs to run once a toolchain exists
 
-Date: 2026-12-15. Every procedure below is marked **not yet run: toolchain absent** (no Rust toolchain and no MSVC Build Tools on this machine; nothing was installed). Run them from `RustSlint\spikes\design-studio\`. The design is accepted at GT-07 only on observed results, not on this document.
+Date: 2026-12-15. Every procedure below is marked **not yet run: toolchain absent** (no Rust toolchain and no MSVC Build Tools on the reference host; nothing was installed). Run them from `spikes/design-studio/`. The design is accepted at GT-07 only on observed results, not on this document.
 
 Prerequisites, to be installed by the owner, not by this spike: Rust stable with target `x86_64-pc-windows-msvc` (rustup), Visual Studio 2022 Build Tools with the "Desktop development with C++" workload, Windows 11. Optional tools: `slint-viewer` 1.19.1 (crates.io, read 2026-12-15), Accessibility Insights for Windows, NVDA. Narrator is built in. Never run any of this against real client configuration: the sketches use only the sample data compiled into `data.slint`.
 

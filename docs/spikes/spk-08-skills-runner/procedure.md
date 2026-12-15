@@ -1,6 +1,6 @@
 # SPK-8 isolated procedure for the skills runner
 
-Purpose: repeat the compatibility checks for a pinned `skills` version without touching the real profile. Every step ran on this machine on 2026-12-15 against version 1.11.0 (PowerShell, Node 24.13.1). The Rust version of the child launch is not yet run: toolchain absent.
+Purpose: repeat the compatibility checks for a pinned `skills` version without touching the real profile. Every step ran on the reference host on 2026-12-15 against version 1.11.0 (PowerShell, Node 24.13.1). The Rust version of the child launch is not yet run: toolchain absent.
 
 Rules: never run an install, update, remove, init or sync command outside the staging environment below. `--help` and `--version` are safe in 1.11.0 but do not rely on that for another version: run them in staging too. Never print or keep real paths from runner output.
 
