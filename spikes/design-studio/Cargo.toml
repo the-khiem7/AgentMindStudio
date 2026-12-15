@@ -11,10 +11,35 @@ image = { version = "0.25", default-features = false, features = ["png"] }
 # Versions found on crates.io on 2026-12-15: slint and slint-build 1.19.1.
 slint = { version = "=1.19.1", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2"] }
 
+# Headless backend (no window): software rendering into a buffer and the ElementHandle API. Regular dependency because the
+# gallery host uses it for AMS_GALLERY_SHOT. Spike code only, not shipped.
+i-slint-backend-testing = { version = "=1.19.1", features = ["renderer-software"] }
+# WindowInner::focus_item (read the focused element in headless tests); same version as slint.
+i-slint-core = "=1.19.1"
+
 [build-dependencies]
 slint-build = "=1.19.1"
 
 [dev-dependencies]
-i-slint-backend-testing = "=1.19.1"
 similar = { version = "=3.3.0", features = ["inline"] }
+# SPK-1 Markdown transform (AMS-Q25); 0.13.6 is the version already in Cargo.lock through Slint.
+pulldown-cmark = { version = "=0.13.6", default-features = false }
 uiautomation = "=0.26.0"
+
+[lib]
+name = "ams_design_studio"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ams-design-studio"
+path = "src/main.rs"
+
+# Headless proofs render and lay out the whole sketch; optimise so the 5,000-line diff and the 252-render set stay fast.
+[profile.dev]
+opt-level = 1
+debug = false         # keeps target/ small; the headless proofs need no debugger info
+incremental = false
+
+[profile.dev.package."*"]
+opt-level = 2
+

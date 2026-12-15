@@ -166,7 +166,9 @@ name = "ams-design-studio"
 version = "0.0.0"
 dependencies = [
  "i-slint-backend-testing",
+ "i-slint-core",
  "image",
+ "pulldown-cmark",
  "similar",
  "slint",
  "slint-build",

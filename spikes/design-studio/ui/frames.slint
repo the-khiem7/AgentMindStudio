@@ -11,7 +11,7 @@ import { Tokens } from "tokens.slint";
 import { PageState, ButtonKind } from "data.slint";
 import { Nav } from "state.slint";
 import { AmsButton, Callout, Skeleton, Glyph, Label, Panel } from "parts.slint";
-import { ProgressIndicator } from "std-widgets.slint";
+import { AmsProgress } from "controls.slint";
 
 export component EmptyState inherits VerticalLayout {
     in property <string> title;
@@ -31,8 +31,8 @@ export component EmptyState inherits VerticalLayout {
             Rectangle { width: 40px; height: 40px; border-radius: Tokens.r-lamp; border-width: 4px; border-color: Tokens.line-strong; }
         }
     }
-    Text { text: root.title; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; horizontal-alignment: center; wrap: word-wrap; }
-    Text { text: root.body; color: Tokens.text-2; font-size: Tokens.t-body; horizontal-alignment: center; wrap: word-wrap; }
+    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.title; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; horizontal-alignment: center; wrap: word-wrap; }
+    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.body; color: Tokens.text-2; font-size: Tokens.t-body; horizontal-alignment: center; wrap: word-wrap; }
     if root.action != "": HorizontalLayout { alignment: center; AmsButton { text: root.action; kind: ButtonKind.secondary; clicked => { root.act(); } } }
 }
 
@@ -52,19 +52,20 @@ export component ErrorPanel inherits Panel {
     accessible-role: text;
     accessible-label: root.title + ". " + root.protection + " " + root.cause;
     accessible-live-region: AccessibleLiveness.assertive;
-    VerticalLayout {
-        padding: Tokens.s5; spacing: Tokens.s4;
+    max-height: ecol.preferred-height;   // the panel is as tall as its content, never stretched (proof 2)
+    ecol := VerticalLayout {
+        padding: Tokens.s5; spacing: Tokens.s4; alignment: start;
         HorizontalLayout { spacing: Tokens.s3;
             Glyph { d: "M 8 2 L 14.5 13.5 L 1.5 13.5 Z M 8 6.5 L 8 9.5 M 8 11.5 L 8 11.6"; tone: Tokens.danger; size: 24px; }
-            Text { text: root.title; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; wrap: word-wrap; horizontal-stretch: 1; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.title; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; wrap: word-wrap; horizontal-stretch: 1; }
         }
         VerticalLayout { spacing: Tokens.s1;
             Label { text: "WHAT WAS PROTECTED"; }
-            Text { text: root.protection; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.protection; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
         }
         VerticalLayout { spacing: Tokens.s1;
             Label { text: "CAUSE"; }
-            Text { text: root.cause; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.cause; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
         }
         HorizontalLayout { spacing: Tokens.s3; alignment: start;
             if root.retry-available: AmsButton { text: "Retry check"; kind: ButtonKind.primary; clicked => { root.retry(); } }
@@ -92,12 +93,12 @@ export component StateFrame inherits Rectangle {
     VerticalLayout {
         spacing: Tokens.s3;
         if root.st == PageState.busy: Rectangle {
-            preferred-height: 72px; background: Tokens.link-tint; border-width: 1px; border-color: Tokens.link; border-radius: Tokens.r-panel;
+            preferred-height: 72px * Tokens.k; background: Tokens.link-tint; border-width: 1px; border-color: Tokens.link; border-radius: Tokens.r-panel;
             accessible-role: text; accessible-label: root.busy-text; accessible-live-region: AccessibleLiveness.polite;
             HorizontalLayout { padding: Tokens.s3; spacing: Tokens.s4;
                 VerticalLayout { alignment: center; spacing: Tokens.s2; horizontal-stretch: 1;
-                    Text { text: root.busy-text; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-strong; }
-                    ProgressIndicator { progress: root.progress; indeterminate: root.progress < 0; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.busy-text; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-strong; }
+                    AmsProgress { progress: root.progress; label: root.busy-text; }
                 }
                 AmsButton { text: "Cancel"; clicked => { root.cancel(); } }
             }
@@ -112,7 +113,7 @@ export component StateFrame inherits Rectangle {
         if root.st == PageState.loading: VerticalLayout {
             spacing: Tokens.s3;
             accessible-role: text; accessible-label: "Scanning known global locations"; accessible-live-region: AccessibleLiveness.polite;
-            for i in 5: Skeleton { height: 56px; }
+            for i in 5: Skeleton { height: 56px * Tokens.k; }
             AmsButton { text: "Cancel scan"; clicked => { root.cancel(); } }
         }
         if root.st == PageState.empty: EmptyState { title: root.empty-title; body: root.empty-body; action: root.empty-action; act => { root.empty-act(); } }
@@ -129,3 +130,4 @@ export component StateFrame inherits Rectangle {
         }
     }
 }
+

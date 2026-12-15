@@ -6,7 +6,8 @@ import { AmsButton, GuardedButton, Callout, Chip, Label, Mono, KV, Panel, PageHe
 import { RouteMap } from "layers.slint";
 import { DiffView, Segmented } from "diff.slint";
 import { StateFrame, ErrorPanel } from "frames.slint";
-import { LineEdit, ComboBox, CheckBox, ListView, Switch } from "std-widgets.slint";
+import { LineEdit, ComboBox, ListView } from "std-widgets.slint";
+import { AmsCheckBox, AmsSwitch } from "controls.slint";
 
 component BindingCard inherits Panel {
     in property <string> surface;
@@ -21,7 +22,7 @@ component BindingCard inherits Panel {
         + ", " + root.layer + ", credential binding " + root.credential + ".";
     VerticalLayout { padding: Tokens.s4; spacing: Tokens.s2;
         Label { text: root.side.to-uppercase() + " BINDING"; }
-        Text { text: root.surface; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.surface; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; wrap: word-wrap; }
         KV { k: "Alias"; v: root.alias; mono: true; }
         KV { k: "Transport"; v: root.transport; }
         KV { k: "Endpoint"; v: root.fingerprint; mono: true; }
@@ -68,7 +69,7 @@ export component CompareScreen inherits VerticalLayout {
                             reason: "Read-only mode. The preview would not replace credentials."; }
                         if root.scenario == 0: GuardedButton { text: "Use right endpoint in left"; kind: ButtonKind.secondary; enabled: false;
                             reason: "Kilo's adapter has no verified write row for this change."; }
-                        if root.scenario == 1: AmsButton { text: "Link as one logical MCP"; kind: ButtonKind.primary; clicked => { Nav.open-sheet(SheetKind.confirm-link); } }
+                        if root.scenario == 1: AmsButton { text: "Link as one logical MCP"; return-key: "compare-link"; kind: ButtonKind.primary; clicked => { Nav.open-sheet(SheetKind.confirm-link); } }
                         if root.scenario == 1: AmsButton { text: "Keep separate"; }
                         if root.scenario == 1: AmsButton { text: "Rename target alias"; }
                     }
@@ -101,13 +102,13 @@ export component PlanScreen inherits VerticalLayout {
                 Panel { horizontal-stretch: 3;
                     VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
                         Label { text: "TARGETS (CHOSEN BY YOU)"; }
-                        for t in Sample.targets: HorizontalLayout { spacing: Tokens.s3; min-height: Tokens.row-h + 24px;
-                            CheckBox { checked: t.chosen; enabled: t.compat != Compat.blocked && t.compat != Compat.unsupported; text: ""; accessible-label: "Target " + t.name; }
+                        for t in Sample.targets: HorizontalLayout { spacing: Tokens.s3; min-height: Tokens.row-h + 24px * Tokens.k;
+                            AmsCheckBox { min-width: Tokens.check-size; max-width: Tokens.check-size; checked: t.chosen; enabled: t.compat != Compat.blocked && t.compat != Compat.unsupported; name: "Target " + t.name; }
                             VerticalLayout { horizontal-stretch: 1; spacing: 2px;
-                                Text { text: t.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; wrap: word-wrap; }
-                                Text { text: StateWords.compat-word(t.compat) + ". " + t.note; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+                                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: StateWords.compat-word(t.compat) + ". " + t.note; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
                             }
-                            ComboBox { visible: t.chosen; model: ["Keep target", "Overwrite target", "Create renamed copy", "Merge supported fields", "Skip"]; current-index: 3;
+                            ComboBox { enabled: !Nav.modal; visible: t.chosen; model: ["Keep target", "Overwrite target", "Create renamed copy", "Merge supported fields", "Skip"]; current-index: 3;
                                        accessible-label: "Conflict action for " + t.name; }
                         }
                     }
@@ -117,13 +118,13 @@ export component PlanScreen inherits VerticalLayout {
             Panel { preferred-height: dep.preferred-height + Tokens.s4 * 2;
                 dep := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s2;
                     Label { text: "SECRET DEPENDENCIES (NAMES ONLY)"; }
-                    Text { text: "AMS_FAKE_LOCAL_TOKEN must exist where Kilo runs. AMS does not copy or check its value. Missing before apply: none."; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "AMS_FAKE_LOCAL_TOKEN must exist where Kilo runs. AMS does not copy or check its value. Missing before apply: none."; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
                 }
             }
             DiffView { semantic: Sample.semantic; raw: Sample.raw-lines; vertical-stretch: 1; summary: "Kilo: 3 changed, 1 added, 1 dropped, 3 comments kept"; }
             HorizontalLayout { alignment: end; spacing: Tokens.s3;
                 AmsButton { text: "Back to comparison"; clicked => { Nav.navigate(Route.compare); } }
-                GuardedButton { text: "Continue to final review"; kind: ButtonKind.primary; enabled: !Nav.read-only;
+                GuardedButton { text: "Continue to final review"; return-key: "plan-continue"; kind: ButtonKind.primary; enabled: !Nav.read-only;
                     reason: "Read-only mode."; clicked => { Nav.phase = 0; Nav.open-sheet(SheetKind.apply); } }
             }
         }
@@ -149,38 +150,38 @@ export component SkillsScreen inherits VerticalLayout {
         busy-text: "Installing ams-valid-skill into a staging area, then verifying"; progress: 0.45;
         HorizontalLayout { spacing: Tokens.s5;
             VerticalLayout { horizontal-stretch: 2; spacing: Tokens.s3;
-                LineEdit { placeholder-text: "owner/repository"; accessible-label: "Skills source"; height: Tokens.button-h; }
-                ListView {
+                LineEdit { enabled: !Nav.modal; placeholder-text: "owner/repository"; accessible-label: "Skills source"; height: Tokens.button-h; }
+                ListView { min-height: 3 * Tokens.card-h;
                     for sk[i] in Sample.skills: Rectangle {
-                        height: 84px; border-width: 1px; border-color: Tokens.line; background: i == 0 ? Tokens.hover : Tokens.panel;
+                        height: Tokens.card-h; border-width: 1px; border-color: Tokens.line; background: i == 0 ? Tokens.hover : Tokens.panel;
                         accessible-role: list-item; accessible-item-index: i; accessible-item-count: Sample.skills.length;
                         accessible-label: sk.name + ", " + sk.state + ". " + sk.desc + (sk.warn != "" ? " Warning: " + sk.warn : "");
                         VerticalLayout { padding: Tokens.s3; spacing: 2px;
                             HorizontalLayout { spacing: Tokens.s2;
-                                Text { text: sk.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; horizontal-stretch: 1; overflow: elide; }
+                                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: sk.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; horizontal-stretch: 1; overflow: elide; }
                                 StateBadge { state: sk.warn == "" ? CellState.present : CellState.conflict; text: sk.state; }
                             }
-                            Text { text: sk.desc; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; overflow: elide; }
-                            if sk.warn != "": Text { text: sk.warn; color: Tokens.warn; font-size: Tokens.t-small; }
+                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: sk.desc; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; overflow: elide; }
+                            if sk.warn != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: sk.warn; color: Tokens.warn; font-size: Tokens.t-small; }
                         }
                     }
                 }
             }
             Panel { horizontal-stretch: 3;
                 VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3; alignment: start;
-                    Text { text: "ams-valid-skill"; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "ams-valid-skill"; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; }
                     KV { k: "Source"; v: "owner/repository, revision pinned"; }
                     KV { k: "Files"; v: "SKILL.md, references/note.md. No executable content."; }
                     KV { k: "Manifest"; v: "name matches folder. license MIT. Client extension x-ams-unknown-field kept."; }
                     Label { text: "TARGETS (CHOSEN BY YOU)"; }
                     HorizontalLayout { spacing: Tokens.s4; alignment: start;
-                        CheckBox { text: "Codex"; } CheckBox { text: "Kiro"; checked: true; } CheckBox { text: "Kilo"; } CheckBox { text: "Copilot"; }
+                        AmsCheckBox { text: "Codex"; } AmsCheckBox { text: "Kiro"; checked: true; } AmsCheckBox { text: "Kilo"; } AmsCheckBox { text: "Copilot"; }
                     }
                     Label { text: "EXACT OPERATION"; }
                     Mono { text: "npm exec --yes --package=skills@<pinned> -- skills add owner/repository\nworking directory: staging area (own HOME)\ndestination after review: $KIRO_HOME/skills"; wrap: word-wrap; }
                     // telemetry choice is visible before first run (FR-MKT-5)
                     HorizontalLayout { spacing: Tokens.s3;
-                        Switch { text: "Allow the skills tool's anonymous telemetry"; checked <=> root.telemetry-on; toggled => { root.telemetry-chosen = true; } }
+                        AmsSwitch { text: "Allow the skills tool's anonymous telemetry"; checked <=> root.telemetry-on; toggled => { root.telemetry-chosen = true; } }
                     }
                     GuardedButton { text: "Install to 1 client"; kind: ButtonKind.primary;
                         enabled: root.runtime-ok && root.telemetry-chosen && !Nav.read-only;
@@ -203,7 +204,7 @@ export component InstructionScreen inherits VerticalLayout {
     // Persistent badge, then the explanation, before any comparison content (FLOW-8).
     HorizontalLayout { spacing: Tokens.s3; alignment: start;
         Chip { text: "Read-only"; glyph: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7"; tone: Tokens.link; tint: Tokens.link-tint; }
-        Text { text: "AMS shows how each client activates these files. It does not claim they mean the same thing."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; vertical-alignment: center; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "AMS shows how each client activates these files. It does not claim they mean the same thing."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; vertical-alignment: center; }
     }
     StateFrame {
         st: Nav.page-state; vertical-stretch: 1;
@@ -229,3 +230,4 @@ export component InstructionScreen inherits VerticalLayout {
         AmsButton { text: "Open source location"; kind: ButtonKind.quiet; clicked => { root.open-location(); } }
     }
 }
+

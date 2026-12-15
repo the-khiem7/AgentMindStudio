@@ -21,10 +21,14 @@ export global Nav {
     // update check sketch: 0 not checked, 1 checking, 2 up to date, 3 newer version found
     in-out property <int> update-check: 0;
     out property <bool> modal: root.sheet != SheetKind.none;
+    // Focus return (proof 5.2): the control that opened the sheet writes its key here; when the sheet closes
+    // the control with the same key takes focus back. `restored` tells the shell the fallback is not needed.
+    in-out property <string> invoker: "";
+    in-out property <bool> restored: false;
 
     public function navigate(r: Route) { root.route = r; }
     public function open-sheet(k: SheetKind) { root.sheet = k; }
-    public function close-sheet() { root.sheet = SheetKind.none; root.focus-return-tick += 1; }
+    public function close-sheet() { root.restored = false; root.sheet = SheetKind.none; root.focus-return-tick += 1; }
     public function scan() { root.page-state = PageState.busy; root.announce = "Scan started"; }
     public function cancel-scan() { root.page-state = PageState.ready; root.announce = "Scan cancelled"; }
 }

@@ -9,7 +9,8 @@ import { SurfaceCard, LayerStack, TreeInventory } from "layers.slint";
 import { CoverageGrid, PlainTable } from "grid.slint";
 import { Segmented } from "diff.slint";
 import { StateFrame } from "frames.slint";
-import { LineEdit, ComboBox, CheckBox } from "std-widgets.slint";
+import { LineEdit, ComboBox } from "std-widgets.slint";
+import { AmsCheckBox } from "controls.slint";
 
 // ---- SCR-1 Overview / scan health (FLOW-1) -----------------------------------------------------
 export component OverviewScreen inherits VerticalLayout {
@@ -26,7 +27,7 @@ export component OverviewScreen inherits VerticalLayout {
             padding: Tokens.s4; spacing: Tokens.s2;
             Label { text: "KNOWN GLOBAL LOCATIONS THAT WILL BE READ"; }
             Mono { text: "$CODEX_HOME  $KIRO_HOME  $COPILOT_HOME  $HOME/.config/kilo  $HOME/.agents/skills  $APPDATA/Code/User"; wrap: word-wrap; }
-            Text { text: "No project folder and no drive is searched."; color: Tokens.text-2; font-size: Tokens.t-small; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "No project folder and no drive is searched."; color: Tokens.text-2; font-size: Tokens.t-small; }
             HorizontalLayout { spacing: Tokens.s3; alignment: start;
                 AmsButton { text: Nav.page-state == PageState.busy ? "Scanning" : "Scan now"; kind: ButtonKind.primary; enabled: Nav.page-state != PageState.busy;
                             glyph: "M 8 2 A 6 6 0 1 1 2 8 M 8 2 L 5 2 M 8 2 L 8 5"; clicked => { Nav.scan(); } }
@@ -69,7 +70,7 @@ export component ClientsScreen inherits VerticalLayout {
     HorizontalLayout { spacing: Tokens.s3;
         Segmented { label: "Client"; options: ["Copilot CLI", "VS Code", "Codex", "Kiro", "Kilo"]; current: 2; }
         Rectangle { horizontal-stretch: 1; }
-        CheckBox { text: "Effective view"; checked <=> root.effective; }
+        AmsCheckBox { text: "Effective view"; checked <=> root.effective; }
     }
     StateFrame {
         st: Nav.page-state; vertical-stretch: 1;
@@ -90,7 +91,7 @@ export component ClientsScreen inherits VerticalLayout {
                     KV { k: "Writable"; v: Sample.codex-layers[root.sel-layer].writable ? "Yes, through plan review" : "No"; }
                     KV { k: "After a change"; v: Sample.codex-layers[root.sel-layer].reload; }
                     KV { k: "Read by"; v: Sample.codex-layers[root.sel-layer].consumers + " (one file, parsed once)"; }
-                    Text { text: "Runtime, cache and sign-in data are not listed. They are not portable configuration."; color: Tokens.text-muted; font-size: Tokens.t-small; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Runtime, cache and sign-in data are not listed. They are not portable configuration."; color: Tokens.text-muted; font-size: Tokens.t-small; wrap: word-wrap; }
                 }
             }
         }
@@ -106,8 +107,8 @@ export component InventoryScreen inherits VerticalLayout {
     heading := PageHeading { text: "Inventory"; sub: "One row per reusable item, with its bindings beneath."; }
     HorizontalLayout { spacing: Tokens.s3;
         Segmented { label: "Artifact type"; options: ["MCP servers", "Skills", "Instructions"]; current <=> root.tab; }
-        LineEdit { placeholder-text: "Filter by name, client, layer"; accessible-label: "Filter inventory"; horizontal-stretch: 1; height: Tokens.button-h; }
-        ComboBox { model: ["All clients", "Copilot CLI", "Copilot VS Code", "Codex", "Kiro", "Kilo"]; accessible-label: "Client filter"; }
+        LineEdit { enabled: !Nav.modal; placeholder-text: "Filter by name, client, layer"; accessible-label: "Filter inventory"; horizontal-stretch: 1; height: Tokens.button-h; }
+        ComboBox { enabled: !Nav.modal; model: ["All clients", "Copilot CLI", "Copilot VS Code", "Codex", "Kiro", "Kilo"]; accessible-label: "Client filter"; }
         if root.tab == 2: Chip { text: "Read-only"; glyph: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7"; }
     }
     StateFrame {
@@ -115,11 +116,11 @@ export component InventoryScreen inherits VerticalLayout {
         empty-title: root.tab == 0 ? "No MCP servers found" : root.tab == 1 ? "No skills found" : "No instruction files found";
         empty-body: "The known global locations are readable and contain none. Nothing is missing from AMS's side.";
         HorizontalLayout { spacing: Tokens.s5;
-            TreeInventory { nodes: Sample.inventory; horizontal-stretch: 2; }
+            TreeInventory { min-height: 8 * Tokens.row-h; nodes: Sample.inventory; horizontal-stretch: 2; }
             Panel { horizontal-stretch: 3;
                 VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3; alignment: start;
                     HorizontalLayout { spacing: Tokens.s3;
-                        Text { text: "primary-alias"; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; horizontal-stretch: 1; }
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "primary-alias"; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; horizontal-stretch: 1; }
                         StateBadge { state: CellState.linked; filled: true; }
                     }
                     KV { k: "Transport"; v: "Remote HTTP"; }
@@ -165,7 +166,8 @@ export component CoverageScreen inherits VerticalLayout {
         st: Nav.page-state; vertical-stretch: 1;
         empty-title: "Nothing to compare yet"; empty-body: "Run a scan first. Coverage needs at least one readable surface.";
         empty-action: "Go to Overview"; empty-act => { Nav.navigate(Route.overview); }
-        if root.view == 0 && !Nav.narrow: CoverageGrid { rows: root.rows; open-cell(r, c) => { root.open-cell-any(r, c); } }
-        if root.view == 1 || Nav.narrow: PlainTable { rows: root.rows; open-row(r) => { root.open-cell-any(r, 0); } }
+        if root.view == 0 && !Nav.narrow: CoverageGrid { min-height: 2 * Tokens.row-h + 6 * Tokens.cell-h; rows: root.rows; open-cell(r, c) => { root.open-cell-any(r, c); } }
+        if root.view == 1 || Nav.narrow: PlainTable { min-height: 2 * (40px * Tokens.k + 5 * Tokens.row-h); rows: root.rows; open-row(r) => { root.open-cell-any(r, 0); } }
     }
 }
+

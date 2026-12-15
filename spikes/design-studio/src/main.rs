@@ -8,17 +8,58 @@
 //   AMS_GALLERY_SHEET  = apply | restore | confirm-link | confirm-remove | about   open a sheet
 //   AMS_GALLERY_PHASE  = 0..3                    apply sheet phase (review, applying, done, failed and restored)
 //   AMS_GALLERY_SIZE   = <w>x<h>                 logical window size (default 1280x800)
-//   AMS_GALLERY_SHOT   = <file.png>              save a snapshot after the first frames, print the scale factor, quit
+//   AMS_GALLERY_SHOT   = <file.png>              render headless (software renderer, no window) to a PNG, print its size, quit
+//   AMS_GALLERY_SCALE  = <f>                     display scale factor of the headless render (default 1.0)
 //   AMS_GALLERY_MODE   = standard                start in Standard mode
 //   AMS_GALLERY_TEXT_SCALE = <f>                 override the Windows text size factor
 //   AMS_GALLERY_DIFF_LINES = <n>                 replace the sample raw diff by n synthetic lines (proof 7.5)
 //   AMS_GALLERY_FRAMES = 1                       record frame times, print them when the window closes
 //   AMS_GALLERY_QUIT_AFTER = <seconds>           close the window after this time
-slint::include_modules!();
+use ams_design_studio::gallery::{route_from, sheet_from, state_from, ColorSet, Config};
+use ams_design_studio::{headless, host, AppWindow, Nav, PageState, Route, Sample, SheetKind, Tokens};
+use slint::ComponentHandle;
 
-mod host;
+/// Configuration from the `AMS_GALLERY_*` variables, for the headless snapshot path (no system reads).
+fn config_from_env() -> Config {
+    let var = |k: &str| std::env::var(k).ok();
+    let mut cfg = Config::default();
+    cfg.route = route_from(var("AMS_GALLERY_ROUTE").as_deref().unwrap_or(""));
+    cfg.state = state_from(var("AMS_GALLERY_STATE").as_deref().unwrap_or(""));
+    cfg.set = if var("AMS_GALLERY_HC").as_deref() == Some("1") {
+        ColorSet::HighContrast
+    } else if var("AMS_GALLERY_SCHEME").as_deref() == Some("light") {
+        ColorSet::Light
+    } else {
+        ColorSet::Dark
+    };
+    cfg.sheet = sheet_from(var("AMS_GALLERY_SHEET").as_deref().unwrap_or(""));
+    cfg.phase = var("AMS_GALLERY_PHASE").and_then(|v| v.parse().ok()).unwrap_or(0);
+    cfg.standard_mode = var("AMS_GALLERY_MODE").as_deref() == Some("standard");
+    if let Some((w, h)) = var("AMS_GALLERY_SIZE").as_deref().and_then(|s| s.split_once('x').map(|(a, b)| (a.to_string(), b.to_string()))) {
+        if let (Ok(w), Ok(h)) = (w.parse(), h.parse()) {
+            cfg.size = (w, h);
+        }
+    }
+    cfg.text_scale = var("AMS_GALLERY_TEXT_SCALE").and_then(|v| v.parse().ok()).unwrap_or(1.0);
+    cfg.scale_factor = var("AMS_GALLERY_SCALE").and_then(|v| v.parse().ok()).unwrap_or(1.0);
+    cfg.diff_lines = var("AMS_GALLERY_DIFF_LINES").and_then(|v| v.parse().ok());
+    if var("AMS_GALLERY_SPACING").as_deref() == Some("wcag") {
+        cfg.spacing = ams_design_studio::gallery::WCAG_SPACING;
+    }
+    cfg.gallery_bar = var("AMS_GALLERY_BAR").as_deref() != Some("0");
+    cfg
+}
 
 fn main() -> Result<(), slint::PlatformError> {
+    // Snapshot path: render with the software renderer on the testing backend. No window is created,
+    // shown or put in front of anything.
+    if let Ok(path) = std::env::var("AMS_GALLERY_SHOT") {
+        let cfg = config_from_env();
+        let ui = headless::open(&cfg);
+        let (w, h, bytes) = headless::save_png(&ui, std::path::Path::new(&path));
+        println!("scale_factor={} snapshot={}x{} bytes={}", ui.window().scale_factor(), w, h, bytes);
+        return Ok(());
+    }
     let ui = AppWindow::new()?;
     let nav = ui.global::<Nav>();
     let tokens = ui.global::<Tokens>();
@@ -90,20 +131,6 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     }
 
-    if let Ok(path) = std::env::var("AMS_GALLERY_SHOT") {
-        ui.show()?;
-        let weak = ui.as_weak();
-        slint::Timer::single_shot(std::time::Duration::from_millis(900), move || {
-            if let Some(ui) = weak.upgrade() {
-                let buf = ui.window().take_snapshot().expect("snapshot");
-                println!("scale_factor={} snapshot={}x{}", ui.window().scale_factor(), buf.width(), buf.height());
-                image::save_buffer(&path, buf.as_bytes(), buf.width(), buf.height(), image::ColorType::Rgba8)
-                    .expect("save png");
-            }
-            slint::quit_event_loop().ok();
-        });
-        return slint::run_event_loop();
-    }
 
     let frames = std::rc::Rc::new(std::cell::RefCell::new(Vec::<std::time::Instant>::new()));
     if std::env::var("AMS_GALLERY_FRAMES").as_deref() == Ok("1") {
@@ -135,3 +162,6 @@ fn main() -> Result<(), slint::PlatformError> {
     host::print_frame_stats(&frames.borrow());
     Ok(())
 }
+
+
+

@@ -13,19 +13,19 @@
 //  | Settings  |  [toast, supplemental only]                                              |
 //  +-----------+--------------------------------------------------------------------------+
 //  navigation landmark    Narrow (< 720 px): nav becomes a top row, coverage becomes the list, sheet is full width.
-import { Palette, Button } from "std-widgets.slint";
+import { Palette, Button, ScrollView } from "std-widgets.slint";
 import { Tokens, Density } from "tokens.slint";
 import { Nav } from "state.slint";
 import { Route, SheetKind, PageState, ButtonKind, Sample, DiffLine, Seg, Mark } from "data.slint";
 import { AmsButton, Chip, Glyph, Toast, Label, Callout } from "parts.slint";
-import { Segmented } from "diff.slint";
+import { Segmented, Probe } from "diff.slint";
 import { ApplyReview, RestoreReview, ConfirmSheet, AboutSheet } from "sheets.slint";
 import { OverviewScreen, ClientsScreen, InventoryScreen, CoverageScreen } from "screens-a.slint";
 import { CompareScreen, PlanScreen, SkillsScreen, InstructionScreen } from "screens-b.slint";
 import { ActivityScreen, SettingsScreen, RawScreen } from "screens-c.slint";
 
 // Re-exported so the Rust host (and the proof scripts) can reach them as generated types.
-export { Tokens, Nav, Route, PageState, SheetKind, Sample, DiffLine, Seg, Mark }
+export { Tokens, Nav, Route, PageState, SheetKind, Sample, DiffLine, Seg, Mark, Probe }
 
 component NavItem inherits Rectangle {
     in property <string> text;
@@ -34,7 +34,7 @@ component NavItem inherits Rectangle {
     in property <int> index;
     in property <int> count;
     callback go();
-    min-height: Tokens.row-h + 4px;
+    min-height: Tokens.row-h + 4px * Tokens.k;
     background: root.current ? Tokens.raised : ta.has-hover ? Tokens.hover : transparent;
     border-radius: Tokens.r-control;
     animate background { duration: Tokens.d-fast; easing: ease-out; }
@@ -44,16 +44,18 @@ component NavItem inherits Rectangle {
     accessible-item-selected: root.current;
     accessible-item-index: root.index;
     accessible-item-count: root.count;
-    accessible-action-default => { root.go(); }
-    ta := TouchArea { clicked => { fs.focus(); root.go(); } }
+    accessible-enabled: !Nav.modal;
+    accessible-action-default => { if (!Nav.modal) { root.go(); } }
+    ta := TouchArea { enabled: !Nav.modal; clicked => { fs.focus(); root.go(); } }
     fs := FocusScope {
+        enabled: !Nav.modal;
         key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.go(); return accept; } return reject; }
     }
     // current page: a lit bar on the left edge AND selected state in the tree, never colour only
     Rectangle { x: 0px; width: 4px; height: parent.height; background: Tokens.accent; visible: root.current; border-radius: 2px; }
     HorizontalLayout { padding-left: Tokens.s4; padding-right: Tokens.s3; spacing: Tokens.s3;
         Glyph { d: root.glyph; tone: root.current ? Tokens.accent : Tokens.text-2; }
-        Text { text: root.text; color: Tokens.text; font-size: Tokens.t-body; font-weight: root.current ? Tokens.w-heavy : Tokens.w-regular; vertical-alignment: center; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.text; color: Tokens.text; font-size: Tokens.t-body; font-weight: root.current ? Tokens.w-heavy : Tokens.w-regular; vertical-alignment: center; }
     }
     Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: Tokens.r-control;
         border-width: Tokens.focus-width; border-color: Tokens.focus; visible: fs.has-focus; }
@@ -62,18 +64,18 @@ component NavItem inherits Rectangle {
 component Breadcrumb inherits Rectangle {
     in property <[string]> crumbs;
     callback pick(int);
-    preferred-height: 32px;
+    preferred-height: Tokens.crumb-h;
     accessible-role: navigation;
     accessible-label: "Breadcrumb";
     HorizontalLayout { spacing: Tokens.s2; alignment: start;
         for c[i] in root.crumbs: HorizontalLayout { spacing: Tokens.s2;
             if i > 0: Glyph { d: "M 6 3 L 11 8 L 6 13"; tone: Tokens.text-muted; y: 8px; }
             Rectangle {
-                preferred-width: ct.preferred-width + Tokens.s2 * 2; min-height: 32px;
-                accessible-role: button; accessible-label: c; accessible-action-default => { root.pick(i); }
-                TouchArea { clicked => { fs.focus(); root.pick(i); } }
-                fs := FocusScope { key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.pick(i); return accept; } return reject; } }
-                ct := Text { text: c; color: i == root.crumbs.length - 1 ? Tokens.text : Tokens.link; font-size: Tokens.t-small;
+                preferred-width: ct.preferred-width + Tokens.s2 * 2; min-height: Tokens.crumb-h;
+                accessible-role: button; accessible-label: c; accessible-enabled: !Nav.modal; accessible-action-default => { if (!Nav.modal) { root.pick(i); } }
+                TouchArea { enabled: !Nav.modal; clicked => { fs.focus(); root.pick(i); } }
+                fs := FocusScope { enabled: !Nav.modal; key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.pick(i); return accept; } return reject; } }
+                ct := Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: c; color: i == root.crumbs.length - 1 ? Tokens.text : Tokens.link; font-size: Tokens.t-small;
                              font-weight: i == root.crumbs.length - 1 ? Tokens.w-heavy : Tokens.w-regular; vertical-alignment: center; x: Tokens.s2; }
                 Rectangle { border-width: Tokens.focus-width; border-color: Tokens.focus; visible: fs.has-focus; }
             }
@@ -109,16 +111,26 @@ export component AppWindow inherits Window {
         else if (Tokens.scheme-override == 2) { Palette.color-scheme = ColorScheme.dark; }
     }
 
-    changed width => { Nav.narrow = self.width < 720px; }
+    // The narrow layout (navigation on top, coverage as a list) starts at 720 px of window width at 100 percent text and
+    // scales with the text size, so 225 percent text reflows at 1,620 px instead of overflowing the banner.
+    property <float> size-k: Tokens.k;
+    changed width => { Nav.narrow = self.width < 720px * Tokens.k; }
+    changed size-k => { Nav.narrow = self.width < 720px * Tokens.k; }
     // sheet closed: move focus back into the page (exact invoker restore is proof 5)
     property <int> return-tick: Nav.focus-return-tick;
-    changed return-tick => { main-target.focus(); }
-    init => { Nav.narrow = self.width < 720px; }
+    // When no invoker took focus back (invoker gone, or the sheet had none), fall back to the page heading target.
+    changed return-tick => { fallback.running = true; }
+    fallback := Timer {
+        interval: 60ms;
+        running: false;
+        triggered => { self.running = false; if (!Nav.restored) { main-target.focus(); } }
+    }
+    init => { Nav.narrow = self.width < 720px * Tokens.k; }
 
     VerticalLayout {
         // ---- banner: skip link, crumbs, always-visible mode and scan health --------------------
         Rectangle {
-            background: Tokens.panel; preferred-height: Nav.narrow ? 88px : 56px;
+            background: Tokens.panel; preferred-height: Nav.narrow ? 88px * Tokens.k : Tokens.banner-h;
             border-width: 1px; border-color: Tokens.line;
             accessible-role: banner; accessible-label: "AgentMindStudio status";
             HorizontalLayout { padding: Tokens.s3; spacing: Tokens.s4;
@@ -128,7 +140,7 @@ export component AppWindow inherits Window {
                 Glyph { d: "M 3 8 A 3 3 0 1 1 3.01 8 M 13 8 A 3 3 0 1 1 13.01 8 M 6 8 L 10 8"; tone: Tokens.accent; size: 24px; }
                 Breadcrumb { crumbs: root.crumbs; pick(i) => { if (i == 0) { Nav.navigate(Route.overview); } } horizontal-stretch: 1; }
                 // last change: reach rollback without hunting through history (FLOW-16)
-                if root.has-last-change && !Nav.narrow: AmsButton { text: "Last change op-0007. Review restore"; kind: ButtonKind.quiet;
+                if root.has-last-change && !Nav.narrow: AmsButton { text: "Last change op-0007. Review restore"; return-key: "last-change"; kind: ButtonKind.quiet;
                     clicked => { Nav.open-sheet(SheetKind.restore); } }
                 Chip { text: Nav.read-only ? "Read-only" : "Standard mode"; tone: Nav.read-only ? Tokens.link : Tokens.warn; tint: Nav.read-only ? Tokens.link-tint : Tokens.warn-tint;
                        glyph: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7"; }
@@ -151,9 +163,9 @@ export component AppWindow inherits Window {
                     NavItem { text: "Settings"; glyph: "M 3 5 L 13 5 M 3 11 L 13 11 M 6 3 L 6 7 M 10 9 L 10 13"; index: 6; count: 7; current: Nav.route == Route.settings; go => { Nav.navigate(Route.settings); } }
                     // application entries that are not pages (design sketch), below the page list
                     Rectangle { height: Tokens.s4; Rectangle { y: parent.height / 2; height: 1px; background: Tokens.line; } }
-                    AmsButton { text: "Check for updates"; kind: ButtonKind.quiet; hint: "Opens About with the update status";
+                    AmsButton { text: "Check for updates"; return-key: "nav-update"; kind: ButtonKind.quiet; hint: "Opens About with the update status";
                         clicked => { Nav.update-check = 1; Nav.open-sheet(SheetKind.about); } }
-                    AmsButton { text: "About AgentMindStudio"; kind: ButtonKind.quiet; clicked => { Nav.open-sheet(SheetKind.about); } }
+                    AmsButton { text: "About AgentMindStudio"; return-key: "nav-about"; kind: ButtonKind.quiet; clicked => { Nav.open-sheet(SheetKind.about); } }
                 }
             }
             // ---- main landmark -------------------------------------------------------------------
@@ -161,34 +173,41 @@ export component AppWindow inherits Window {
                 accessible-role: main; accessible-label: "Page content";
                 VerticalLayout { padding: Nav.narrow ? Tokens.s3 : Tokens.s5; spacing: Tokens.s3;
                     main-target := FocusScope { height: 0px; accessible-role: none; }
-                    if Nav.narrow: Rectangle { height: 44px;
+                    if Nav.narrow: Rectangle { height: Tokens.button-h;
                         Segmented { label: "Page"; options: ["Overview", "Clients", "Inventory", "Coverage", "Skills", "Activity", "Settings"]; current: 0; } }
-                    if Nav.route == Route.overview: OverviewScreen { init => { self.focus-heading(); } }
-                    if Nav.route == Route.clients: ClientsScreen { init => { self.focus-heading(); } }
-                    if Nav.route == Route.inventory: InventoryScreen { init => { self.focus-heading(); } }
-                    if Nav.route == Route.coverage: CoverageScreen { init => { self.focus-heading(); }
-                        open-compare(r, c) => { Nav.navigate(Route.compare); } }
-                    if Nav.route == Route.compare: CompareScreen { init => { self.focus-heading(); } }
-                    if Nav.route == Route.plan: PlanScreen { init => { self.focus-heading(); } }
-                    if Nav.route == Route.skills: SkillsScreen { init => { self.focus-heading(); } }
-                    if Nav.route == Route.activity: ActivityScreen { init => { self.focus-heading(); } }
-                    if Nav.route == Route.settings: SettingsScreen { init => { self.focus-heading(); }
-                        density-changed(i) => { Tokens.density = i == 0 ? Density.comfortable : Density.compact; }
-                        theme-changed(i) => { Tokens.scheme-override = i; if (i == 1) { Palette.color-scheme = ColorScheme.light; } else if (i == 2) { Palette.color-scheme = ColorScheme.dark; } } }
-                    if Nav.route == Route.raw: RawScreen { init => { self.focus-heading(); } }
-                    if Nav.route == Route.instructions: InstructionScreen { init => { self.focus-heading(); } }
-                    // ---- gallery switcher: design review only, off in release ------------------------
-                    if root.gallery: Rectangle { height: 52px; background: Tokens.inset; border-radius: Tokens.r-panel;
-                        accessible-role: region; accessible-label: "Design gallery controls";
-                        HorizontalLayout { padding: Tokens.s2; spacing: Tokens.s3;
-                            Segmented { label: "Gallery state"; options: ["Ready", "Loading", "Empty", "Error", "Busy", "Conflict", "Stale"];
-                                changed-to(i) => { Nav.page-state = i == 0 ? PageState.ready : i == 1 ? PageState.loading : i == 2 ? PageState.empty
-                                    : i == 3 ? PageState.error : i == 4 ? PageState.busy : i == 5 ? PageState.conflict : PageState.stale; } }
-                            Segmented { label: "Gallery theme"; options: ["Dark", "Light", "High contrast"];
-                                changed-to(i) => { Tokens.high-contrast = i == 2; Tokens.scheme-override = i == 1 ? 1 : 2; Palette.color-scheme = i == 1 ? ColorScheme.light : ColorScheme.dark; } }
-                            AmsButton { text: "Apply sheet"; kind: ButtonKind.quiet; clicked => { Nav.phase = 0; Nav.open-sheet(SheetKind.apply); } }
-                            AmsButton { text: "Restore sheet"; kind: ButtonKind.quiet; clicked => { Nav.open-sheet(SheetKind.restore); } }
-                        } }
+                    // The page scrolls as a whole when it is taller than the window; the diff and grid keep a minimum height
+                    // so they are never squeezed to one row (proof 2). page is the scroll target for the keyboard too.
+                    page := ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout { spacing: Tokens.s3;
+                            if Nav.route == Route.overview: OverviewScreen { init => { self.focus-heading(); } }
+                            if Nav.route == Route.clients: ClientsScreen { init => { self.focus-heading(); } }
+                            if Nav.route == Route.inventory: InventoryScreen { init => { self.focus-heading(); } }
+                            if Nav.route == Route.coverage: CoverageScreen { init => { self.focus-heading(); }
+                                open-compare(r, c) => { Nav.navigate(Route.compare); } }
+                            if Nav.route == Route.compare: CompareScreen { init => { self.focus-heading(); } }
+                            if Nav.route == Route.plan: PlanScreen { init => { self.focus-heading(); } }
+                            if Nav.route == Route.skills: SkillsScreen { init => { self.focus-heading(); } }
+                            if Nav.route == Route.activity: ActivityScreen { init => { self.focus-heading(); } }
+                            if Nav.route == Route.settings: SettingsScreen { init => { self.focus-heading(); }
+                                density-changed(i) => { Tokens.density = i == 0 ? Density.comfortable : Density.compact; }
+                                theme-changed(i) => { Tokens.scheme-override = i; if (i == 1) { Palette.color-scheme = ColorScheme.light; } else if (i == 2) { Palette.color-scheme = ColorScheme.dark; } } }
+                            if Nav.route == Route.raw: RawScreen { init => { self.focus-heading(); } }
+                            if Nav.route == Route.instructions: InstructionScreen { init => { self.focus-heading(); } }
+                            // ---- gallery switcher: design review only, off in release ------------------------
+                            if root.gallery: Rectangle { min-height: Tokens.gallery-h; preferred-height: Tokens.gallery-h; vertical-stretch: 0; background: Tokens.inset; border-radius: Tokens.r-panel;
+                                accessible-role: region; accessible-label: "Design gallery controls";
+                                HorizontalLayout { padding: Tokens.s2; spacing: Tokens.s3;
+                                    Segmented { label: "Gallery state"; options: ["Ready", "Loading", "Empty", "Error", "Busy", "Conflict", "Stale"];
+                                        changed-to(i) => { Nav.page-state = i == 0 ? PageState.ready : i == 1 ? PageState.loading : i == 2 ? PageState.empty
+                                            : i == 3 ? PageState.error : i == 4 ? PageState.busy : i == 5 ? PageState.conflict : PageState.stale; } }
+                                    Segmented { label: "Gallery theme"; options: ["Dark", "Light", "High contrast"];
+                                        changed-to(i) => { Tokens.high-contrast = i == 2; Tokens.scheme-override = i == 1 ? 1 : 2; Palette.color-scheme = i == 1 ? ColorScheme.light : ColorScheme.dark; } }
+                                    AmsButton { text: "Apply sheet"; return-key: "gal-apply"; kind: ButtonKind.quiet; clicked => { Nav.phase = 0; Nav.open-sheet(SheetKind.apply); } }
+                                    AmsButton { text: "Restore sheet"; return-key: "gal-restore"; kind: ButtonKind.quiet; clicked => { Nav.open-sheet(SheetKind.restore); } }
+                                } }
+                                }
+                    }
                 }
             }
         }
@@ -206,3 +225,4 @@ export component AppWindow inherits Window {
         body: "Both bindings stay, each under its own alias:"; lists: ["Kiro: primary-alias", "Kiro: secondary-alias"]; confirm-text: "Link aliases"; }
     AboutSheet { x: 0px; y: 0px; width: parent.width; height: parent.height; }
 }
+

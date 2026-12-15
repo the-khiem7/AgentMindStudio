@@ -10,7 +10,8 @@ import { Nav } from "state.slint";
 import { Sample, Target, Step, Compat, ButtonKind, Operation, SheetKind, Mark, DiffLayout } from "data.slint";
 import { AmsButton, GuardedButton, Callout, Label, Mono, KV, Glyph, StateWords, Chip, Panel } from "parts.slint";
 import { RawDiff, MarkBadge } from "diff.slint";
-import { CheckBox, ScrollView, AboutSlint } from "std-widgets.slint";
+import { ScrollView, AboutSlint } from "std-widgets.slint";
+import { AmsCheckBox } from "controls.slint";
 
 export component SheetFrame inherits Rectangle {
     in property <string> title;
@@ -54,8 +55,8 @@ export component SheetFrame inherits Rectangle {
                 padding: Tokens.s5; spacing: Tokens.s4;
                 VerticalLayout {
                     spacing: Tokens.s1;
-                    Text { text: root.title; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; color: Tokens.text; wrap: word-wrap; }
-                    if root.sub != "": Text { text: root.sub; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.title; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; color: Tokens.text; wrap: word-wrap; }
+                    if root.sub != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.sub; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
                 }
                 @children
             }
@@ -83,7 +84,8 @@ export component ApplyReview inherits SheetFrame {
          : Nav.phase == 2 ? "Change applied and verified" : "Nothing was changed";
     sub: Nav.phase == 0 ? "Nothing has been written yet. This is the last step before files change." : "";
     escape => { if (Nav.phase == 0) { Nav.close-sheet(); } }   // Escape cancels only before execution
-    changed open => { if (root.open) { cancel.focus-me(); } }
+    // every opening starts from nothing acknowledged: an earlier review must not carry over
+    changed open => { if (root.open) { root.ack-loss = false; root.ack-targets = false; root.show-raw = false; cancel.focus-me(); } }
     // Apply hides and Cancel disables while files change: park focus on the sheet, then on Close when done
     property <int> phase-now: Nav.phase;
     changed phase-now => { if (root.open) { if (Nav.phase == 1) { root.hold-focus(); } else { cancel.focus-me(); } } }
@@ -119,34 +121,34 @@ export component ApplyReview inherits SheetFrame {
                 t-col := VerticalLayout {
                     padding: Tokens.s3; spacing: Tokens.s1;
                     HorizontalLayout { spacing: Tokens.s3;
-                        Text { text: t.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; horizontal-stretch: 1; wrap: word-wrap; }
-                        Text { text: StateWords.compat-word(t.compat); color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; }
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; horizontal-stretch: 1; wrap: word-wrap; }
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: StateWords.compat-word(t.compat); color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; }
                     }
                     Mono { text: t.path; overflow: elide; }
-                    Text { text: t.layer + ". Reload: " + t.reload; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
-                    Text { text: t.note; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.layer + ". Reload: " + t.reload; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.note; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
                 }
             }
-            raw-toggle := AmsButton { text: root.show-raw ? "Hide raw diff" : "Show raw diff"; kind: ButtonKind.quiet; clicked => { root.show-raw = !root.show-raw; } }
+            raw-toggle := AmsButton { in-sheet: true; text: root.show-raw ? "Hide raw diff" : "Show raw diff"; kind: ButtonKind.quiet; clicked => { root.show-raw = !root.show-raw; } }
             if root.show-raw: Rectangle { height: 220px; RawDiff { lines: Sample.raw-lines; layout: DiffLayout.unified; } }
 
             Label { text: "WHAT HAPPENS, IN ORDER"; }
             for s in root.steps: HorizontalLayout {
-                spacing: Tokens.s3; height: 28px;
+                spacing: Tokens.s3; height: Tokens.chip-h;
                 accessible-role: text;
                 accessible-label: (s.done ? "Done: " : s.active ? "In progress: " : "Pending: ") + s.text;
                 Glyph { d: s.done ? "M 3 8.5 L 6.5 12 L 13 4" : s.active ? "M 5 3 L 12 8 L 5 13 Z" : "M 4 8 L 12 8";
                         tone: s.done ? Tokens.ok : s.active ? Tokens.accent : Tokens.text-muted; y: 6px; }
-                Text { text: s.text; color: Tokens.text; font-size: Tokens.t-body; vertical-alignment: center; wrap: word-wrap; }
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: s.text; color: Tokens.text; font-size: Tokens.t-body; vertical-alignment: center; wrap: word-wrap; }
             }
             Label { text: "ROLLBACK"; }
-            Text { text: "If a write or its re-read fails, every touched file is restored automatically from the snapshot. After success the same snapshot stays available in Activity, and restoring it is itself reviewed and recorded.";
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "If a write or its re-read fails, every touched file is restored automatically from the snapshot. After success the same snapshot stays available in Activity, and restoring it is itself reviewed and recorded.";
                    color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
 
             if Nav.phase == 0: VerticalLayout {
                 spacing: Tokens.s2;
-                if root.needs-loss-ack: CheckBox { text: "I reviewed the field that is not carried over"; checked <=> root.ack-loss; }
-                CheckBox { text: "Write to Kiro and Kilo, the two targets listed above"; checked <=> root.ack-targets; }
+                if root.needs-loss-ack: AmsCheckBox { in-sheet: true; text: "I reviewed the field that is not carried over"; checked <=> root.ack-loss; }
+                AmsCheckBox { in-sheet: true; text: "Write to Kiro and Kilo, the two targets listed above"; checked <=> root.ack-targets; }
             }
         }
     }
@@ -154,14 +156,14 @@ export component ApplyReview inherits SheetFrame {
     HorizontalLayout {
         spacing: Tokens.s3;
         alignment: end;
-        cancel := AmsButton {
+        cancel := AmsButton { in-sheet: true;
             text: Nav.phase == 0 ? "Cancel" : "Close";
             enabled: Nav.phase != 1;
             hint: Nav.phase == 1 ? "Cannot close while files change" : "";
             clicked => { Nav.close-sheet(); }
         }
-        if Nav.phase == 2: AmsButton { text: "Review restore"; kind: ButtonKind.secondary; clicked => { Nav.open-sheet(SheetKind.restore); } }
-        apply := GuardedButton {
+        if Nav.phase == 2: AmsButton { in-sheet: true; text: "Review restore"; kind: ButtonKind.secondary; clicked => { Nav.open-sheet(SheetKind.restore); } }
+        apply := GuardedButton { in-sheet: true;
             text: Nav.phase == 3 ? "Rescan and compare" : "Apply to 2 targets";
             visible: Nav.phase == 0 || Nav.phase == 3;
             enabled: Nav.phase == 3 || root.can-apply;
@@ -198,13 +200,13 @@ export component RestoreReview inherits SheetFrame {
             KV { k: "Snapshot"; v: root.op.snapshot; }
             Label { text: "RESTORE DIFF"; }
             Rectangle { height: 240px; RawDiff { lines: Sample.raw-lines; layout: DiffLayout.unified; left-title: "Current"; right-title: "After restore"; } }
-            Text { text: "After restore AMS re-reads each file and reports whether the adapter still parses it."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "After restore AMS re-reads each file and reports whether the adapter still parses it."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
         }
     }
     HorizontalLayout {
         spacing: Tokens.s3; alignment: end;
-        r-cancel := AmsButton { text: "Cancel"; clicked => { Nav.close-sheet(); } }
-        r-restore := GuardedButton { text: "Restore snapshot"; kind: ButtonKind.danger; enabled: !root.changed-since;
+        r-cancel := AmsButton { in-sheet: true; text: "Cancel"; clicked => { Nav.close-sheet(); } }
+        r-restore := GuardedButton { in-sheet: true; text: "Restore snapshot"; kind: ButtonKind.danger; enabled: !root.changed-since;
             reason: "Resolve the external change first."; clicked => { Nav.close-sheet(); } }
     }
 }
@@ -226,11 +228,11 @@ export component ConfirmSheet inherits SheetFrame {
     open: Nav.sheet == SheetKind.confirm-link || Nav.sheet == SheetKind.confirm-remove;
     VerticalLayout {
         spacing: Tokens.s3;
-        Text { text: root.body; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
-        for l in root.lists: Text { text: "- " + l; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.body; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+        for l in root.lists: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "- " + l; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
         HorizontalLayout { spacing: Tokens.s3; alignment: end;
-            c-cancel := AmsButton { text: "Cancel"; clicked => { Nav.close-sheet(); } }
-            c-ok := AmsButton { text: root.confirm-text; kind: ButtonKind.primary; clicked => { root.confirmed(); Nav.close-sheet(); } }
+            c-cancel := AmsButton { in-sheet: true; text: "Cancel"; clicked => { Nav.close-sheet(); } }
+            c-ok := AmsButton { in-sheet: true; text: root.confirm-text; kind: ButtonKind.primary; clicked => { root.confirmed(); Nav.close-sheet(); } }
         }
     }
 }
@@ -252,11 +254,13 @@ export component AboutSheet inherits SheetFrame {
     }
     VerticalLayout {
         spacing: Tokens.s4;
-        Text { text: "Discovers, compares and safely changes the global configuration of AI clients on this PC."; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Discovers, compares and safely changes the global configuration of AI clients on this PC."; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
         Panel {
             VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
                 Label { text: "UPDATES"; }
                 Text {
+                    letter-spacing: Tokens.letter;
+                    line-height-factor: Tokens.line-factor;
                     text: Nav.update-check == 0 ? "Not checked yet."
                         : Nav.update-check == 1 ? "Checking for a newer version..."
                         : Nav.update-check == 2 ? "AgentMindStudio is up to date."
@@ -265,16 +269,18 @@ export component AboutSheet inherits SheetFrame {
                     accessible-role: AccessibleRole.text; accessible-live-region: AccessibleLiveness.polite;
                 }
                 HorizontalLayout { alignment: start;
-                    a-check := AmsButton { text: Nav.update-check == 1 ? "Checking" : "Check for updates";
+                    a-check := AmsButton { in-sheet: true; text: Nav.update-check == 1 ? "Checking" : "Check for updates";
                         clicked => { Nav.update-check = Nav.update-check == 1 ? 2 : Nav.update-check == 2 ? 3 : 1; } }
                 }
             }
         }
         Label { text: "BUILT WITH"; }
         HorizontalLayout { alignment: start; AboutSlint { } }
-        Text { text: "The Slint user interface toolkit is used under the Slint Royalty-free License 2.0."; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "The Slint user interface toolkit is used under the Slint Royalty-free License 2.0."; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
         HorizontalLayout { alignment: end;
-            a-close := AmsButton { text: "Close"; clicked => { Nav.close-sheet(); } }
+            a-close := AmsButton { in-sheet: true; text: "Close"; clicked => { Nav.close-sheet(); } }
         }
     }
 }
+
+

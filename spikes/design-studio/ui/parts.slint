@@ -3,6 +3,7 @@
 // accessible role/label/description set, disabled state explained next to the control.
 import { Tokens } from "tokens.slint";
 import { CellState, Compat, ButtonKind, Mark, Health } from "data.slint";
+import { Nav } from "state.slint";
 
 // ---- drawn glyphs (Path, no image files, so they follow theme colours) --------------------
 export component Glyph inherits Path {
@@ -83,7 +84,7 @@ export component StateBadge inherits Rectangle {
         : root.state == CellState.intentional ? Tokens.pin-tint : transparent;
     border-radius: Tokens.r-lamp;
     preferred-width: lay.preferred-width;
-    preferred-height: max(lay.preferred-height, 24px);
+    preferred-height: max(lay.preferred-height, Tokens.badge-h);
     accessible-role: AccessibleRole.text;
     accessible-label: root.text + (root.detail != "" ? ". " + root.detail : "");
     animate background { duration: Tokens.d-base; easing: ease-out; }
@@ -94,6 +95,8 @@ export component StateBadge inherits Rectangle {
         alignment: start;
         StateGlyph { state: root.state; size: 16px; y: (parent.height - self.height) / 2; }
         Text {
+            letter-spacing: Tokens.letter;
+            line-height-factor: Tokens.line-factor;
             text: root.text;
             color: Tokens.text;
             font-size: Tokens.t-small;
@@ -114,7 +117,7 @@ export component Chip inherits Rectangle {
     border-width: 1px;
     border-color: Tokens.line-strong;
     preferred-width: row.preferred-width + Tokens.s3 * 2;
-    preferred-height: 28px;
+    preferred-height: Tokens.chip-h;
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     row := HorizontalLayout {
@@ -122,7 +125,7 @@ export component Chip inherits Rectangle {
         padding-right: Tokens.s3;
         spacing: Tokens.s2;
         if root.glyph != "": Glyph { d: root.glyph; tone: root.tone; size: 14px; y: (parent.height - self.height) / 2; }
-        Text { text: root.text; color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; vertical-alignment: center; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.text; color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; vertical-alignment: center; }
     }
 }
 
@@ -133,19 +136,33 @@ export component AmsButton inherits Rectangle {
     in property <bool> enabled: true;
     in property <string> hint;           // accessible description
     in property <string> glyph;          // optional Path commands, 16 viewbox
+    // true for buttons inside a sheet; every other button reports itself disabled while a sheet is open (proof 5.1)
+    in property <bool> in-sheet: false;
+    // names this button as a sheet invoker: focus comes back to it when the sheet closes (proof 5.2)
+    in property <string> return-key: "";
     out property <bool> has-focus: fs.has-focus;
+    property <bool> live: root.enabled && (root.in-sheet || !Nav.modal);
     callback clicked();
     forward-focus: fs;
     public function focus-me() { fs.focus(); }
+    function activate() {
+        if (root.return-key != "") { Nav.invoker = root.return-key; }
+        root.clicked();
+    }
+    property <int> return-tick: Nav.focus-return-tick;
+    changed return-tick => {
+        if (root.return-key != "" && Nav.invoker == root.return-key && root.live) { fs.focus(); Nav.restored = true; }
+    }
 
     min-height: Tokens.button-h;
+    max-height: Tokens.button-h;
     preferred-height: Tokens.button-h;
     preferred-width: max(Tokens.button-h * 2, lay.preferred-width + Tokens.s4 * 2);
     border-radius: Tokens.r-control;
     border-width: root.kind == ButtonKind.quiet ? 0px : 1px;
     border-color: root.kind == ButtonKind.primary ? Tokens.accent
                 : root.kind == ButtonKind.danger ? Tokens.danger : Tokens.line-strong;
-    background: !root.enabled ? Tokens.inset
+    background: !root.live ? Tokens.inset
         : root.kind == ButtonKind.primary ? (ta.pressed ? Tokens.accent.darker(0.15) : ta.has-hover ? Tokens.accent.brighter(0.1) : Tokens.accent)
         : root.kind == ButtonKind.danger ? (ta.has-hover ? Tokens.danger-tint.brighter(0.1) : Tokens.danger-tint)
         : (ta.pressed ? Tokens.inset : ta.has-hover ? Tokens.hover : Tokens.panel);
@@ -154,17 +171,17 @@ export component AmsButton inherits Rectangle {
     accessible-role: button;
     accessible-label: root.text;
     accessible-description: root.hint;
-    accessible-enabled: root.enabled;
-    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    accessible-enabled: root.live;
+    accessible-action-default => { if (root.live) { root.activate(); } }
 
     ta := TouchArea {
-        enabled: root.enabled;
-        clicked => { fs.focus(); root.clicked(); }
+        enabled: root.live;
+        clicked => { fs.focus(); root.activate(); }
     }
     fs := FocusScope {
-        enabled: root.enabled;
+        enabled: root.live;
         key-pressed(e) => {
-            if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; }
+            if (e.text == Key.Return || e.text == " ") { root.activate(); return accept; }
             return reject;
         }
     }
@@ -179,11 +196,13 @@ export component AmsButton inherits Rectangle {
             y: (parent.height - self.height) / 2;
         }
         label := Text {
+            letter-spacing: Tokens.letter;
+            line-height-factor: Tokens.line-factor;
             text: root.text;
             font-size: Tokens.t-body;
             font-weight: Tokens.w-strong;
             vertical-alignment: center;
-            color: !root.enabled ? Tokens.text-muted
+            color: !root.live ? Tokens.text-muted
                  : root.kind == ButtonKind.primary ? Tokens.on-accent
                  : root.kind == ButtonKind.danger ? Tokens.danger : Tokens.text;
         }
@@ -197,7 +216,7 @@ export component AmsButton inherits Rectangle {
         border-width: Tokens.focus-width;
         border-color: Tokens.focus;
         border-radius: Tokens.r-control + Tokens.focus-gap;
-        visible: fs.has-focus && root.enabled;
+        visible: fs.has-focus && root.live;
     }
 }
 
@@ -208,6 +227,8 @@ export component GuardedButton inherits VerticalLayout {
     in property <ButtonKind> kind: ButtonKind.primary;
     in property <bool> enabled: true;
     in property <string> reason;
+    in property <bool> in-sheet: false;
+    in property <string> return-key: "";
     callback clicked();
     out property <bool> has-focus: btn.has-focus;
     public function focus-me() { btn.focus-me(); }
@@ -216,10 +237,14 @@ export component GuardedButton inherits VerticalLayout {
         text: root.text;
         kind: root.kind;
         enabled: root.enabled;
+        in-sheet: root.in-sheet;
+        return-key: root.return-key;
         hint: root.enabled ? "" : root.reason;
         clicked => { root.clicked(); }
     }
     if !root.enabled && root.reason != "": Text {
+        letter-spacing: Tokens.letter;
+        line-height-factor: Tokens.line-factor;
         text: root.reason;
         color: Tokens.text-2;
         font-size: Tokens.t-small;
@@ -242,8 +267,8 @@ export component PageHeading inherits Rectangle {
     fs := FocusScope { }
     col := VerticalLayout {
         spacing: Tokens.s1;
-        Text { text: root.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; color: Tokens.text; wrap: word-wrap; }
-        if root.sub != "": Text { text: root.sub; font-size: Tokens.t-body; color: Tokens.text-2; wrap: word-wrap; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; color: Tokens.text; wrap: word-wrap; }
+        if root.sub != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.sub; font-size: Tokens.t-body; color: Tokens.text-2; wrap: word-wrap; }
     }
     Rectangle {
         x: -(Tokens.focus-gap + Tokens.focus-width);
@@ -261,10 +286,13 @@ export component Label inherits Text {
     color: Tokens.text-muted;
     font-size: Tokens.t-caption;
     font-weight: Tokens.w-strong;
-    letter-spacing: 0.6px;
+    letter-spacing: 0.6px + Tokens.letter;
+    line-height-factor: Tokens.line-factor;
 }
 
 export component Mono inherits Text {
+    letter-spacing: Tokens.letter;
+    line-height-factor: Tokens.line-factor;
     font-family: Tokens.font-mono;
     font-size: Tokens.t-mono;
     color: Tokens.text;
@@ -307,8 +335,8 @@ export component Callout inherits Rectangle {
         Glyph { d: root.glyph-d; tone: root.tone; size: 20px; y: 2px; }
         VerticalLayout {
             spacing: Tokens.s1;
-            Text { text: root.title; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; wrap: word-wrap; }
-            Text { text: root.body; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.title; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.body; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
             @children
         }
     }
@@ -319,7 +347,7 @@ export component Skeleton inherits Rectangle {
     in property <length> bar-w: 160px;
     background: Tokens.inset;
     border-radius: Tokens.r-control;
-    min-height: 12px;
+    min-height: 12px * Tokens.k;
     accessible-role: none;
     clip: true;
     // 0..1 sweep driven by the frame clock; constant 0.5 when motion is reduced.
@@ -343,14 +371,14 @@ export component Toast inherits Rectangle {
     border-radius: Tokens.r-panel;
     border-width: 1px;
     border-color: Tokens.line-strong;
-    preferred-height: 48px;
+    preferred-height: 48px * Tokens.k;
     accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     accessible-live-region: AccessibleLiveness.polite;
     HorizontalLayout {
         padding: Tokens.s3;
         spacing: Tokens.s3;
-        Text { text: root.text; color: Tokens.text; font-size: Tokens.t-body; vertical-alignment: center; wrap: word-wrap; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.text; color: Tokens.text; font-size: Tokens.t-body; vertical-alignment: center; wrap: word-wrap; }
         AmsButton { text: "Dismiss"; kind: ButtonKind.quiet; clicked => { root.dismiss(); } }
     }
 }
@@ -361,8 +389,10 @@ export component KV inherits HorizontalLayout {
     in property <string> v;
     in property <bool> mono: false;
     spacing: Tokens.s3;
-    Text { text: root.k; color: Tokens.text-muted; font-size: Tokens.t-small; width: 148px; wrap: word-wrap; }
+    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.k; color: Tokens.text-muted; font-size: Tokens.t-small; width: 148px; wrap: word-wrap; }
     Text {
+        letter-spacing: Tokens.letter;
+        line-height-factor: Tokens.line-factor;
         text: root.v;
         color: Tokens.text;
         font-size: root.mono ? Tokens.t-mono : Tokens.t-body;
@@ -371,3 +401,7 @@ export component KV inherits HorizontalLayout {
         horizontal-stretch: 1;
     }
 }
+
+
+
+

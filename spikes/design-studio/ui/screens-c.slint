@@ -5,7 +5,8 @@ import { Sample, PageState, Route, SheetKind, ButtonKind, Operation, CellState }
 import { AmsButton, GuardedButton, Callout, Chip, Label, Mono, KV, Panel, PageHeading, StateBadge } from "parts.slint";
 import { StateFrame } from "frames.slint";
 import { Segmented } from "diff.slint";
-import { ListView, Switch, TextEdit, CheckBox } from "std-widgets.slint";
+import { ListView, TextEdit } from "std-widgets.slint";
+import { AmsSwitch } from "controls.slint";
 
 // ---- SCR-10 Activity / History (FLOW-16) -------------------------------------------------------
 // Rollback is reached from three places, all ending in the same restore review sheet:
@@ -23,17 +24,18 @@ export component ActivityScreen inherits VerticalLayout {
         st: Nav.page-state; vertical-stretch: 1;
         empty-title: "No changes yet"; empty-body: "AMS has not written anything. Every future write will appear here with a snapshot you can restore.";
         HorizontalLayout { spacing: Tokens.s5;
-            ListView { horizontal-stretch: 3;
+            ListView { horizontal-stretch: 3; min-height: 3 * 88px * Tokens.k;
                 for op[i] in Sample.operations: Rectangle {
-                    height: 88px; background: i == root.cur ? Tokens.hover : Tokens.panel; border-width: 1px; border-color: Tokens.line;
+                    height: 88px * Tokens.k; background: i == root.cur ? Tokens.hover : Tokens.panel; border-width: 1px; border-color: Tokens.line;
                     accessible-role: list-item; accessible-item-index: i; accessible-item-count: Sample.operations.length;
                     accessible-label: op.id + ", " + op.when + ", " + op.what + " to " + op.targets + ", " + op.result + ", snapshot " + op.snapshot;
+                    accessible-enabled: !Nav.modal;
                     accessible-action-default => { root.cur = i; }
-                    TouchArea { clicked => { root.cur = i; } }
+                    TouchArea { enabled: !Nav.modal; clicked => { root.cur = i; } }
                     property <bool> is-cur: i == root.cur;
                     // roving focus: the arrow keys move the current item, focus follows it
                     changed is-cur => { if (self.is-cur && root.key-moved) { root.key-moved = false; fs.focus(); } }
-                    fs := FocusScope { focus-on-tab-navigation: i == root.cur;
+                    fs := FocusScope { enabled: !Nav.modal; focus-on-tab-navigation: i == root.cur;
                         changed has-focus => { if (self.has-focus) { root.cur = i; } }
                         key-pressed(e) => {
                             if (e.text == Key.DownArrow && i < Sample.operations.length - 1) { root.key-moved = true; root.cur = i + 1; return accept; }
@@ -43,10 +45,10 @@ export component ActivityScreen inherits VerticalLayout {
                         } }
                     VerticalLayout { padding: Tokens.s3; spacing: 2px;
                         HorizontalLayout { spacing: Tokens.s3;
-                            Text { text: op.what; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; horizontal-stretch: 1; }
+                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: op.what; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; horizontal-stretch: 1; }
                             StateBadge { state: op.result == "Succeeded" ? CellState.present : op.result == "Recovered" ? CellState.linked : CellState.conflict; text: op.result; }
                         }
-                        Text { text: op.when + ". " + op.targets; color: Tokens.text-2; font-size: Tokens.t-small; }
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: op.when + ". " + op.targets; color: Tokens.text-2; font-size: Tokens.t-small; }
                         Mono { text: op.id + "  " + op.snapshot; font-size: Tokens.t-small; }
                     }
                     Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
@@ -56,11 +58,11 @@ export component ActivityScreen inherits VerticalLayout {
             Panel { horizontal-stretch: 2;
                 VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3; alignment: start;
                     Label { text: "SELECTED OPERATION"; }
-                    Text { text: Sample.operations[root.cur].what; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Sample.operations[root.cur].what; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; wrap: word-wrap; }
                     KV { k: "Result"; v: Sample.operations[root.cur].result; }
                     KV { k: "Snapshot"; v: Sample.operations[root.cur].snapshot; }
                     KV { k: "Targets"; v: Sample.operations[root.cur].targets; }
-                    GuardedButton { text: "Review restore"; kind: ButtonKind.secondary; enabled: Sample.operations[root.cur].restorable && !Nav.read-only;
+                    GuardedButton { text: "Review restore"; return-key: "activity-restore"; kind: ButtonKind.secondary; enabled: Sample.operations[root.cur].restorable && !Nav.read-only;
                         reason: !Sample.operations[root.cur].restorable ? "This operation wrote nothing, so there is nothing to restore." : "Read-only mode.";
                         clicked => { root.review-restore(root.cur); Nav.open-sheet(SheetKind.restore); } }
                 }
@@ -85,7 +87,7 @@ export component SettingsScreen inherits VerticalLayout {
                 m := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
                     Label { text: "MODE"; }
                     Segmented { label: "Mode"; options: ["Read-only", "Standard"]; current: Nav.read-only ? 0 : 1; changed-to(i) => { Nav.read-only = i == 0; } }
-                    Text { text: "Read-only: discover and compare only. Standard: plans can be reviewed and applied, always with a snapshot."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Read-only: discover and compare only. Standard: plans can be reviewed and applied, always with a snapshot."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
                 } }
             Panel { preferred-height: a.preferred-height;
                 a := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
@@ -94,13 +96,13 @@ export component SettingsScreen inherits VerticalLayout {
                         Segmented { label: "Theme"; options: ["Follow system", "Light", "Dark"]; current <=> root.theme-idx; changed-to(i) => { root.theme-changed(i); } }
                         Segmented { label: "Density"; options: ["Comfortable", "High density"]; current <=> root.density-idx; changed-to(i) => { root.density-changed(i); } }
                     }
-                    Switch { text: "Reduce motion"; checked <=> Tokens.reduce-motion; accessible-description: "Also follows the Windows animation setting"; }
-                    Text { text: "High contrast follows the Windows contrast theme automatically."; color: Tokens.text-2; font-size: Tokens.t-small; }
+                    AmsSwitch { text: "Reduce motion"; checked <=> Tokens.reduce-motion; hint: "Also follows the Windows animation setting"; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "High contrast follows the Windows contrast theme automatically."; color: Tokens.text-2; font-size: Tokens.t-small; }
                 } }
             Panel { preferred-height: p.preferred-height;
                 p := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
                     Label { text: "CUSTOM GLOBAL PATHS"; }
-                    Text { text: "Added paths extend the built-in discovery. Nothing is searched recursively."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Added paths extend the built-in discovery. Nothing is searched recursively."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
                     AmsButton { text: "Add a folder"; }
                 } }
             Panel { preferred-height: d.preferred-height;
@@ -131,17 +133,18 @@ export component RawScreen inherits VerticalLayout {
             Callout { kind: "warn"; title: "Unverified version"; body: "Kilo is outside the verified range. You can read and edit, and a snapshot is taken first."; }
             HorizontalLayout { spacing: Tokens.s3;
                 // reveal is per source and resets on leave; redacted by default (A11Y-4)
-                Switch { text: "Reveal sensitive values for this edit"; checked <=> root.reveal; }
+                AmsSwitch { text: "Reveal sensitive values for this edit"; checked <=> root.reveal; }
                 Rectangle { horizontal-stretch: 1; }
                 Chip { text: root.reveal ? "Values visible" : "Values redacted"; tone: root.reveal ? Tokens.warn : Tokens.pin; tint: root.reveal ? Tokens.warn-tint : Tokens.pin-tint; }
             }
             // TextEdit: Tab must leave the editor (no keyboard trap, A11Y-1); proof 4 verifies the default
-            TextEdit { text <=> root.body; font-size: Tokens.t-mono; vertical-stretch: 1; accessible-label: "Raw configuration text"; }
+            TextEdit { enabled: !Nav.modal; text <=> root.body; font-size: Tokens.t-mono; vertical-stretch: 1; min-height: 8 * Tokens.row-h; accessible-label: "Raw configuration text"; }
             HorizontalLayout { alignment: end; spacing: Tokens.s3;
                 AmsButton { text: "Discard changes"; kind: ButtonKind.quiet; }
-                GuardedButton { text: "Review changes"; kind: ButtonKind.primary; enabled: !Nav.read-only;
+                GuardedButton { text: "Review changes"; return-key: "raw-review"; kind: ButtonKind.primary; enabled: !Nav.read-only;
                     reason: "Read-only mode."; clicked => { Nav.phase = 0; Nav.open-sheet(SheetKind.apply); } }
             }
         }
     }
 }
+

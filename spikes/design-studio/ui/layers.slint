@@ -6,6 +6,7 @@ import { Tokens } from "tokens.slint";
 import { Surface, Layer, InvNode, Health, Target, Compat, Sample } from "data.slint";
 import { Glyph, StateWords, Chip, Label, Mono, KV, LockGlyph } from "parts.slint";
 import { ListView } from "std-widgets.slint";
+import { Nav } from "state.slint";
 
 // ---- surface card: collapsible, header is the only interactive element (A11Y-1) -----------------
 export component SurfaceCard inherits Rectangle {
@@ -23,10 +24,11 @@ export component SurfaceCard inherits Rectangle {
     accessible-label: root.surface.name + ", " + StateWords.health-word(root.surface.health) + ". " + root.surface.note;
     accessible-expandable: true;
     accessible-expanded: root.expanded;
+    accessible-enabled: !Nav.modal;
     accessible-action-expand => { root.expanded = !root.expanded; }
     accessible-action-default => { root.expanded = !root.expanded; }
 
-    head-fs := FocusScope {
+    head-fs := FocusScope { enabled: !Nav.modal;
         key-pressed(e) => {
             if (e.text == Key.Return || e.text == " ") { root.expanded = !root.expanded; return accept; }
             if (e.text == Key.RightArrow) { root.expanded = true; return accept; }
@@ -38,7 +40,7 @@ export component SurfaceCard inherits Rectangle {
 
     col := VerticalLayout {
         head := HorizontalLayout {
-            padding: Tokens.s4; spacing: Tokens.s4; height: max(Tokens.row-h + Tokens.s4, 64px);
+            padding: Tokens.s4; spacing: Tokens.s4; height: max(Tokens.row-h + Tokens.s4, 64px * Tokens.k);
             // jack: ring when nothing is plugged (not detected), filled when readable
             Rectangle {
                 width: 20px; height: 20px; y: (parent.height - self.height) / 2;
@@ -51,10 +53,10 @@ export component SurfaceCard inherits Rectangle {
             }
             VerticalLayout {
                 alignment: center; spacing: 2px; horizontal-stretch: 1;
-                Text { text: root.surface.name; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; overflow: elide; }
-                Text { text: root.surface.note; color: Tokens.text-2; font-size: Tokens.t-small; overflow: elide; }
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.surface.name; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; overflow: elide; }
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.surface.note; color: Tokens.text-2; font-size: Tokens.t-small; overflow: elide; }
             }
-            Text { text: StateWords.health-word(root.surface.health); color: Tokens.text; font-size: Tokens.t-small;
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: StateWords.health-word(root.surface.health); color: Tokens.text; font-size: Tokens.t-small;
                    font-weight: Tokens.w-strong; vertical-alignment: center; }
             Glyph { d: root.expanded ? "M 3 10 L 8 5 L 13 10" : "M 3 6 L 8 11 L 13 6"; y: (parent.height - self.height) / 2; }
         }
@@ -63,6 +65,8 @@ export component SurfaceCard inherits Rectangle {
             KV { k: "Version evidence"; v: root.surface.version + " (" + root.surface.evidence + ")"; }
             KV { k: "Global layers"; v: root.surface.layers + " found. No project or drive was searched."; }
             for l in root.layers: Text {
+                letter-spacing: Tokens.letter;
+                line-height-factor: Tokens.line-factor;
                 text: "Layer " + l.depth + ": " + l.name + " | " + l.format + " | " + l.owner + " | " + (l.writable ? "writable" : "read-only");
                 color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap;
             }
@@ -89,14 +93,14 @@ export component LayerStack inherits Rectangle {
                 stroke: Tokens.text-muted; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round;
                 width: parent.width; height: parent.height;
             }
-            Text { text: "wins"; x: 0px; y: 0px; width: parent.width; horizontal-alignment: center; color: Tokens.text-muted; font-size: Tokens.t-caption; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "wins"; x: 0px; y: 0px; width: parent.width; horizontal-alignment: center; color: Tokens.text-muted; font-size: Tokens.t-caption; }
         }
         VerticalLayout {
             spacing: Tokens.s2;
             for l[i] in root.layers: Rectangle {
                 property <bool> sel: i == root.selected;
                 // a shadowed layer stays visible: dimmed text is never the only cue, "Shadowed" is spelled out
-                min-height: 72px;
+                min-height: 72px * Tokens.k;
                 preferred-height: row.preferred-height + Tokens.s3 * 2;
                 background: self.sel ? Tokens.raised : Tokens.panel;
                 border-width: self.sel ? 2px : 1px;
@@ -110,9 +114,10 @@ export component LayerStack inherits Rectangle {
                 accessible-item-count: root.layers.length;
                 accessible-label: "Layer " + (i + 1) + " of " + root.layers.length + ", " + l.name + ", " + l.format + ", owned by " + l.owner
                     + ", " + (l.writable ? "writable" : "read-only") + ", " + l.parse + ". Reload: " + l.reload + ". Read by " + l.consumers + ".";
-                accessible-action-default => { root.selected = i; root.pick(i); }
+                accessible-enabled: !Nav.modal;
+    accessible-action-default => { root.selected = i; root.pick(i); }
                 TouchArea { clicked => { fs.focus(); root.selected = i; root.pick(i); } }
-                fs := FocusScope {
+                fs := FocusScope { enabled: !Nav.modal;
                     focus-on-tab-navigation: i == root.selected || (root.selected < 0 && i == 0);
                     key-pressed(e) => {
                         if (e.text == Key.DownArrow && i < root.layers.length - 1) { root.selected = i + 1; root.pick(i + 1); return accept; }
@@ -125,7 +130,7 @@ export component LayerStack inherits Rectangle {
                     padding: Tokens.s3; spacing: Tokens.s2;
                     HorizontalLayout {
                         spacing: Tokens.s3;
-                        Text { text: l.name; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; vertical-alignment: center; }
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: l.name; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; vertical-alignment: center; }
                         Rectangle { horizontal-stretch: 1; }
                         Chip { text: l.owner; }
                         if !l.writable: Chip { text: "Read-only"; glyph: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7"; }
@@ -165,10 +170,11 @@ export component TreeInventory inherits Rectangle {
             accessible-expandable: n.expandable;
             accessible-expanded: n.expanded;
             accessible-label: "Level " + (n.depth + 1) + ", " + n.label + ", " + n.kind + ". " + n.status;
-            accessible-action-expand => { root.toggle(i); }
+            accessible-enabled: !Nav.modal;
+    accessible-action-expand => { root.toggle(i); }
             accessible-action-default => { root.open(i); }
             TouchArea { clicked => { fs.focus(); root.cur = i; root.open(i); } }
-            fs := FocusScope {
+            fs := FocusScope { enabled: !Nav.modal;
                 focus-on-tab-navigation: i == root.cur;
                 changed has-focus => { if (self.has-focus) { root.cur = i; } }
                 key-pressed(e) => {
@@ -184,9 +190,9 @@ export component TreeInventory inherits Rectangle {
                 padding-left: Tokens.s3 + n.depth * Tokens.s5; padding-right: Tokens.s3; spacing: Tokens.s2;
                 Glyph { d: !n.expandable ? "M 6 8 L 10 8" : n.expanded ? "M 3 6 L 8 11 L 13 6" : "M 6 3 L 11 8 L 6 13";
                         tone: Tokens.text-2; y: (parent.height - self.height) / 2; }
-                Text { text: n.label; color: Tokens.text; font-size: Tokens.t-body; font-weight: n.kind == "group" ? Tokens.w-heavy : Tokens.w-regular;
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: n.label; color: Tokens.text; font-size: Tokens.t-body; font-weight: n.kind == "group" ? Tokens.w-heavy : Tokens.w-regular;
                        vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                Text { text: n.status; color: Tokens.text-2; font-size: Tokens.t-small; vertical-alignment: center; }
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: n.status; color: Tokens.text-2; font-size: Tokens.t-small; vertical-alignment: center; }
             }
             Rectangle {
                 x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
@@ -210,7 +216,7 @@ export component RouteMap inherits Rectangle {
     Rectangle {
         x: 0px; y: root.sy - 28px; width: 120px; height: 56px;
         background: Tokens.raised; border-width: 1px; border-color: Tokens.line-strong; border-radius: Tokens.r-panel;
-        Text { text: root.source; color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.source; color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; }
     }
     for t[i] in root.targets: Rectangle {
         property <length> ty: i * root.row-h + root.row-h / 2;
@@ -250,7 +256,9 @@ export component RouteMap inherits Rectangle {
         Rectangle {
             x: root.width - 140px; y: parent.ty - 22px; width: 140px; height: 44px;
             background: Tokens.panel; border-width: 1px; border-color: t.chosen ? Tokens.accent : Tokens.line-strong; border-radius: Tokens.r-panel;
-            Text { text: t.name; color: Tokens.text; font-size: Tokens.t-caption; font-weight: Tokens.w-strong; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; x: 4px; width: parent.width - 8px; height: parent.height; text: t.name; color: Tokens.text; font-size: Tokens.t-caption; font-weight: Tokens.w-strong; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; }
         }
     }
 }
+
+

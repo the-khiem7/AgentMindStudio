@@ -118,6 +118,9 @@ fn tst_54_tst_55_tst_56() {
     // The fixtures hold reference names only (AMS_FAKE_*). These strings would be values.
     let forbidden = ["fake-default", "Bearer ", "sk-", "ghp_", "xoxb-", "password=", "secret="];
     let app = AppWindow::new().unwrap();
+    // The page scrolls now, and the testing backend lists only items inside the viewport, so give the window the
+    // height of the whole page; otherwise strings below the fold would escape the scan.
+    app.window().set_size(slint::LogicalSize::new(1280.0, 3200.0));
     let nav = app.global::<Nav>();
     let mut checked = 0usize;
     let mut strings = 0usize;

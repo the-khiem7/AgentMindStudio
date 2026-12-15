@@ -85,20 +85,41 @@ export global Tokens {
     out property <int> w-strong:  600;
     out property <int> w-heavy:   700;
 
+    // ---- text spacing (WCAG 1.4.12, proof 7.4) ---------------------------------------------
+    // User-adjustable. Defaults are the design values. Slint 1.19.1 `Text` has `letter-spacing` and
+    // `line-height-factor` but no word-spacing property, so word spacing cannot be raised.
+    in-out property <length> letter: 0px;          // 0.12 x font size = 1.68 px at 14 px
+    in-out property <float> line-factor: 1.0;      // 1.5 for the WCAG test
+    in-out property <float> space-scale: 1.0;      // multiplies the spacing scale (paragraph spacing stand-in, 2.0 for the test)
+
     // ---- spacing: 4 px unit ---------------------------------------------------------------
-    out property <length> s1: 4px;
-    out property <length> s2: 8px;
-    out property <length> s3: 12px;
-    out property <length> s4: 16px;
-    out property <length> s5: 24px;
-    out property <length> s6: 32px;
-    out property <length> s7: 48px;
+    out property <length> s1: 4px * space-scale;
+    out property <length> s2: 8px * space-scale;
+    out property <length> s3: 12px * space-scale;
+    out property <length> s4: 16px * space-scale;
+    out property <length> s5: 24px * space-scale;
+    out property <length> s6: 32px * space-scale;
+    out property <length> s7: 48px * space-scale;
+
+    // ---- size scale -------------------------------------------------------------------------
+    // Heights that hold text grow with the Windows text size, otherwise 225 percent text clips (proof 7.2).
+    // Never below 1, so the design sizes are unchanged at 100 percent.
+    out property <float> k: max(1.0, text-scale);
 
     // Target sizes (A11Y-5): rows >= 32 px, primary actions 44 px where the layout permits.
-    out property <length> row-h:    density == Density.compact ? 32px : 40px;
-    out property <length> button-h: density == Density.compact ? 36px : 44px;
-    out property <length> cell-h:   density == Density.compact ? 36px : 48px;
-    out property <length> nav-w: 216px;
+    out property <length> row-h:    (density == Density.compact ? 32px : 40px) * k;
+    out property <length> button-h: (density == Density.compact ? 36px : 44px) * k;
+    out property <length> cell-h:   (density == Density.compact ? 36px : 48px) * k;
+    out property <length> chip-h:   28px * k;
+    out property <length> badge-h:  24px * k;
+    out property <length> crumb-h:  32px * k;
+    out property <length> banner-h: 56px * k;
+    out property <length> gallery-h: 52px * k;
+    out property <length> diff-row-h: row-h - 8px * k;   // 32 px mono rows at 100 percent
+    out property <length> card-h:   84px * k;            // list card with a two-line description
+    out property <length> sem-row-h: 64px * k;
+    out property <length> check-size: 24px * k;          // own check box and switch track height
+    out property <length> nav-w: 216px * k;
     out property <length> sheet-w: 560px;
 
     // ---- radius: hardware, not bubbles -------------------------------------------------------
@@ -116,3 +137,4 @@ export global Tokens {
     out property <duration> d-slow:  reduce-motion ? 0ms : 320ms;  // route cable draw, toast
     out property <duration> d-loop:  reduce-motion ? 0ms : 1400ms; // skeleton sweep (off when reduced)
 }
+
