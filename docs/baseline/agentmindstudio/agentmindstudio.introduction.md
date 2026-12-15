@@ -3,13 +3,13 @@ baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "introduction"
 status: "active"
-updated: "2026-12-15"
-code_ref: "41c24fd"
+updated: "2026-12-16"
+code_ref: "e8582ba"
 ---
 
 # AgentMindStudio (AMS) - Introduction
 
-Product charter, domain model, capabilities, client surfaces and constraints of AgentMindStudio, a Rust + Slint desktop product for Windows. Status words used everywhere in this pack: planned (not built), implemented (code exists), verified (evidence exists), supported (discover, parse, validate, plan, write, re-read and restore all verified). No product code exists yet. The Phase 0 spikes (workspaces under `spikes/`, results under `docs/spikes/`) produced evidence for the technical choices; the decisions drawn from it are AMS-D22 to AMS-D44 in the hallucination document. Statements below are requirements or assumptions unless a decision or a proof is cited.
+Product charter, domain model, capabilities, client surfaces and constraints of AgentMindStudio, a Rust + Slint desktop product for Windows. Status words used everywhere in this pack: planned (not built), implemented (code exists), verified (evidence exists), supported (discover, parse, validate, plan, write, re-read and restore all verified). No product code exists yet. The Phase 0 spikes (workspaces under `spikes/`, results under `docs/spikes/`) produced evidence for the technical choices; the decisions drawn from it are AMS-D22 to AMS-D57 in the hallucination document. Statements below are requirements or assumptions unless a decision or a proof is cited.
 
 Where each topic lives: decisions, open questions and rejected options in `agentmindstudio.hallucination.md`; architecture, safety invariants, threat model and test scenarios in `agentmindstudio.sourcecode.md`; user flows, screens, diff behaviour and accessibility in `agentmindstudio.useguide.md`; phases, gates and next action in `agentmindstudio.roadmap.md`.
 
@@ -142,7 +142,7 @@ Vocabulary is the product's own and is shown to users with plain-language explan
 - Skill classifications: same identity with different content is version drift; same name with different provenance is a name collision (no auto-merge); different names with the same provenance and equivalent content is a linked-alias candidate; copied directories without provenance are a possible duplicate until confirmed.
 - Instructions follow the same provenance/content approach, plus target path and precedence layer in the binding. Identity and drift relations exist for inventory, coverage and comparison only; instruction mutation is off.
 - Duplicate detection uses stable identity and semantic similarity and never merges automatically.
-- A shared path is an optimization and a relationship, not a reason to erase the surface model. Cross-harness sharing exists: the user skill root `$HOME/.agents/skills` is consumed by Codex, Copilot CLI and Copilot in VS Code. Model sources per resolved path with all consumers attached, across harnesses.
+- A shared path is an optimization and a relationship, not a reason to erase the surface model. Cross-harness sharing exists: the user skill root `$HOME/.agents/skills` is consumed by Codex, Copilot CLI, Copilot in VS Code and Kilo (and by the other agents the skills runner classifies as shared-root readers, 24 of 79 in runner 1.11.0); AMS shows them as readers of that folder, not as targets of their own (`AMS-D52`). Model sources per resolved path with all consumers attached, across harnesses.
 - Linking aliases changes AMS metadata only; no native file is rewritten unless the user separately plans a rename. How aliases are persisted and displayed when one side is later renamed is open (`AMS-Q48`).
 
 ### 3.2.1 Endpoint fingerprint specification (AMS-D39)
@@ -438,7 +438,7 @@ Path tokens: `$HOME` is the user profile directory; `$APPDATA` is the roaming ap
 | Artifact | Facts |
 |---|---|
 | MCP | `$HOME/.config/kilo/kilo.jsonc` (or an existing `.json` form). JSONC with a top-level `mcp` object; entries are remote (url, headers) or local (command array, environment map, enabled flag). No file-level schema version. Shared by CLI, VS Code and JetBrains. Project `kilo.jsonc` or `.kilo/kilo.jsonc` wins over global. Preference when both `.json` and `.jsonc` exist: the vendor documents that Kilo reads both and deep-merges them without stating key-level precedence; AMS reports the ambiguity and blocks writes to that target (`AMS-D29`). Reload: the shared CLI server observes changes; advise reconnect/reload if stale. |
-| Skill | `$HOME/.kilo/skills/*/SKILL.md` plus compatibility roots and declared additional skill paths. A separate root from the core config, though the consuming surface set is the same. Project `.kilo/skills` wins over a same-name global skill. Tie order across compatibility and additional roots is unknown. Reload: new session or `/reload`. A missing primary root is a valid empty state. |
+| Skill | `$HOME/.kilo/skills/*/SKILL.md` plus compatibility roots (including the shared `$HOME/.agents/skills`, which Kilo discovers by default per its documentation and which the skills runner treats as the Kilo root, `AMS-D52`) and declared additional skill paths. A separate root from the core config, though the consuming surface set is the same. Project `.kilo/skills` wins over a same-name global skill. Tie order across compatibility and additional roots is unknown. Reload: new session or `/reload`. A missing primary root is a valid empty state. |
 | Instruction | `instructions` array in the global `kilo.jsonc` referencing Markdown paths or globs. Read-only. Global instructions load before project instructions; project conflicts win; array order matters, then filesystem order for glob matches. A missing referenced file is an adapter warning. Applies on the next interaction. |
 
 ### 5.4 GitHub Copilot CLI (surface `copilot-cli`)
@@ -459,7 +459,7 @@ Path tokens: `$HOME` is the user profile directory; `$APPDATA` is the roaming ap
 
 ### 5.6 Cross-surface facts
 
-- Shared sources assumed: Codex MCP across desktop, CLI, IDE; Kiro MCP across IDE and CLI; Kilo core JSONC across CLI, VS Code, JetBrains. Not shared: Copilot CLI MCP versus Copilot VS Code MCP. The skill root `$HOME/.agents/skills` is consumed by Codex, Copilot CLI and Copilot in VS Code (cross-harness).
+- Shared sources assumed: Codex MCP across desktop, CLI, IDE; Kiro MCP across IDE and CLI; Kilo core JSONC across CLI, VS Code, JetBrains. Not shared: Copilot CLI MCP versus Copilot VS Code MCP. The skill root `$HOME/.agents/skills` is consumed by Codex, Copilot CLI, Copilot in VS Code and Kilo (cross-harness; `AMS-D52`).
 - Fifteen read rows (five surfaces by three artifacts) are the read target; none is authorized for writing until its write-preservation fixtures pass.
 - Unknowns that stay unknown in the UI and capability data until probed; never guess: file-level schema version anywhere; Codex user-versus-project same-key semantics; VS Code workspace-versus-profile same-name MCP and same-name skill precedence; Kilo additional-skill-path tie order; Kilo `.json` versus `.jsonc` preference; Kiro steering order within one scope; Copilot behaviour on a real install; IDE-agent layers for Kiro.
 - Documentation sources to re-check during probing: developers.openai.com/codex (mcp, skills, guides/agents-md, config-basic); kiro.dev/docs (mcp/configuration, cli/mcp/configuration, skills, cli/skills, steering, cli/steering, cli/reference/settings); kilo.ai/docs (getting-started/settings, automate/mcp/using-in-kilo-code, customize/skills, customize/custom-rules); docs.github.com Copilot CLI config-dir reference, command reference and custom instructions; code.visualstudio.com/docs/agent-customization (mcp-servers, agent-skills, custom-instructions); skills.sh/docs/cli.

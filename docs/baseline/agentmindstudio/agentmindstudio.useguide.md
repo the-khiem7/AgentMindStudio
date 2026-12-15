@@ -3,8 +3,8 @@ baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "useguide"
 status: "active"
-updated: "2026-12-15"
-code_ref: "41c24fd"
+updated: "2026-12-16"
+code_ref: "e8582ba"
 ---
 
 # AgentMindStudio (AMS) - User contract: flows, screens, diff behaviour and accessibility
@@ -115,6 +115,8 @@ Inventory, MCP; filter by client or scope; the detail shows transport, command/U
 - Discover: search or paste owner/repository; review source identity, skill list, manifests, file trees, executable content and warnings; choose targets independently; review the exact operation; choose telemetry; confirm; watch sanitized progress and final validation.
 - Installed list; Use once; Update with a source/version preview; Remove with an affected-client preview; Initialize from a guided form.
 - Prerequisites are checked before confirmation.
+- Targets: Kilo, Copilot and the other clients that read the shared `%USERPROFILE%\.agents\skills` folder appear as readers of that one shared target, and the confirmation names every reader, so removing from it is visibly a change for all of them; clients with their own folder (Kiro, Claude, Antigravity) have their own line (`AMS-D52`).
+- Package checks run before and after the runner: a package with a traversal or link entry, too many files or too much size, or a name that collides with an installed skill (including a name that differs only by case) is refused with a reason, and a raw package name is never shown; executable files, `hooks`, `scripts` and command lines in the body are flagged for review. Update of a local or git source is "add again" with a diff against the installed folder, and a folder edited locally is called out before it is replaced (`AMS-D51`).
 
 ### FLOW-13 Reuse a skill across clients
 
@@ -172,7 +174,7 @@ On a laptop with an integrated and a discrete GPU, AMS renders on the default GP
 | A11Y-6 | Plain-language labels beside client-native terms; the UI never implies that instruction formats of different clients are equivalent. |
 | A11Y-7 | Honour high-contrast and forced-colour system settings; layouts survive 200% and 400% scaling and increased text spacing. |
 
-How these are met in Slint and tested is `AMS-Q17`. The verification pass is TST-53 to TST-59 in `agentmindstudio.sourcecode.md`.
+How these are met in Slint and tested is `AMS-Q17`. Known limits in Slint 1.19.1: landmark types are not exposed to assistive technology and the page behind a sheet is disabled, not hidden (`AMS-D55`); WCAG text spacing and the largest text size are not met on every route (`AMS-Q65`, `AMS-Q66`); the raw diff pane has no keyboard scrolling yet (`AMS-Q67`). The verification pass is TST-53 to TST-59 in `agentmindstudio.sourcecode.md`.
 
 ## 7. Unknowns the UI and diagnostics keep visible
 
@@ -180,7 +182,7 @@ Detected client version versus the adapter verification range; whether a layer i
 
 ## 8. Open design gate
 
-The design direction is Patchbay (`AMS-D26`): a binding is a plug, a client is a socket panel, coverage is the panel, and the apply review is an interlock in which Apply stays inert until the loss and the targets are acknowledged; state is carried by a drawn lamp and a word before colour. Dark is the primary look, light is a separate cream palette, and high contrast is a token set switched by AMS code because Slint has no high-contrast signal. The screens are accepted at gate GT-07 before production screens are built. Open items: the open SPK-10 items (per-screen review, landmarks, inert page behind a sheet, focus return to the invoker, text size scaling, screen reader transcripts), apply-review placement (`AMS-Q58`), the semantic differ and side-by-side scroll sync (`AMS-Q64`), density options, localization (`AMS-Q27`), and how the controls the flows need (navigation, breadcrumb, data table or matrix, tabs, toggle group, badges, alert, dialog, side sheet, tooltip, progress, collapsible, toast, radio group, checkbox, search) are provided (`AMS-Q16`). Flow behaviour in section 3 and the accessibility criteria in section 6 are the contract the design must satisfy.
+The design direction is Patchbay (`AMS-D26`): a binding is a plug, a client is a socket panel, coverage is the panel, and the apply review is an interlock in which Apply stays inert until the loss and the targets are acknowledged; state is carried by a drawn lamp and a word before colour. Dark is the primary look, light is a separate cream palette, and high contrast is a token set switched by AMS code because Slint has no high-contrast signal. The screens are accepted at gate GT-07 before production screens are built. Open items: the open SPK-10 items (per-screen review of the proposal table, text spacing, text size 2.25, raw diff keyboard scrolling, screen reader transcripts), apply-review placement (`AMS-Q58`), the semantic differ and side-by-side scroll sync (`AMS-Q64`), density options, localization (`AMS-Q27`), and how the controls the flows need (navigation, breadcrumb, data table or matrix, tabs, toggle group, badges, alert, dialog, side sheet, tooltip, progress, collapsible, toast, radio group, checkbox, search) are provided (`AMS-Q16`). Flow behaviour in section 3 and the accessibility criteria in section 6 are the contract the design must satisfy.
 
 ## 9. Terminology shown to users
 
