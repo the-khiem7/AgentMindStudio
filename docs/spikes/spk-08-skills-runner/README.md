@@ -1,6 +1,6 @@
 # SPK-8: Skills runner compatibility (official `skills` CLI through Node)
 
-Status: compatibility evidence collected for one pinned version on the reference host; the Rust-side invocation was written and run on 2026-12-15 (`spikes/skills-runner/`, section 11).
+Status: compatibility evidence collected for one pinned version on the reference host; the Rust-side invocation was written and run on 2026-12-15 (`spikes/skills-runner/`, section 11), and the GT-08 gap proofs (cancel and rollback, path redaction, Kilo and Copilot targets, text parsers, `update` with an upstream change, malicious package suite) were run the same day and are recorded in `results.md`.
 Date of runs and documentation reads: 2026-12-15.
 Pack documents read: roadmap (SPK-8, GT-08), hallucination (AMS-D13, AMS-Q35, AMS-Q37, AMS-Q38, AMS-Q39), introduction (4.8, FR-MKT-1 to FR-MKT-13), sourcecode (TST-46, TST-51).
 
@@ -9,7 +9,7 @@ Pack documents read: roadmap (SPK-8, GT-08), hallucination (AMS-D13, AMS-Q35, AM
 | Id | Question | Recommendation | Confidence |
 |---|---|---|---|
 | AMS-Q35 | Wrap the official CLI or something else | Wrap the official CLI, pinned to 1.11.0, launched as `node <absolute cli.mjs>` from an AMS-owned install folder; all mutations run against a staged profile; ask the owner whether a Node 22.20+ prerequisite is acceptable before building on it | medium for the technical path, low for the Node prerequisite being acceptable |
-| AMS-Q37 | Gateway output parsing and prerequisite detection | Typed results behind a trait; JSON where the CLI offers it (`add --json -y`, `ls --json`); guarded text parsing for `find`, `check`, `use`, `remove`, `update`; diagnostic code lines on stderr as an error signal; verify the filesystem after every mutation | medium |
+| AMS-Q37 | Gateway output parsing and prerequisite detection | Typed results behind a trait; JSON where the CLI offers it (`add --json -y`, `ls --json`); guarded text parsing for `find`, `check`, `use`, `remove`, `update`; diagnostic code lines on stderr as an error signal; verify the filesystem after every mutation. Confirmed by `results.md` items 2, 4, 5 and 6 | high |
 | AMS-Q39 | Network, download and staging if AMS fetches skills itself | Not needed if Q35 keeps the CLI. Only the read-only search endpoint is simple enough to call from Rust directly; its shape is in 6.4 | medium |
 | AMS-Q38 | Is MCP connection testing in MVP | Not touched by the runner evidence. The pack's recommendation (defer, gated by TST-S4) stands | low (no new evidence) |
 
@@ -83,7 +83,7 @@ With `-g` and agents Codex, Kiro CLI, Kilo Code, GitHub Copilot selected, the ru
 | `%USERPROFILE%\.kiro\skills\` folder, entry `<name>` | a junction to the canonical copy (symlink mode) or a full copy (copy mode) | Kiro CLI |
 | `.agents\.skill-lock.json` | lock file, version 3, one entry per skill (source, sourceType, sourceUrl, skillPath, skillFolderHash, commit, timestamps) | all |
 
-Pre-creating the Kilo and Copilot home folders changed nothing. So with 1.11.0 a "write to Kilo" or "write to Copilot" request does not produce a file in the Kilo or Copilot folders. The runner's own docs table lists `~/.kilo/skills` and `~/.copilot/skills` as global directories for those agents, but the observed installs did not use them (not yet explained; a source read of the install path and a run with those agents alone is the proof still needed).
+Pre-creating the Kilo and Copilot home folders changed nothing. So with 1.11.0 a "write to Kilo" or "write to Copilot" request does not produce a file in the Kilo or Copilot folders. The runner's own docs table lists `~/.kilo/skills` and `~/.copilot/skills` as global directories for those agents, but the observed installs did not use them. Explained in `results.md` item 3: in 1.11.0 an agent whose project root is `.agents/skills` is treated as a reader of the shared root on a global install, so its own `globalSkillsDir` is never used (24 of 79 agents, including Kilo, GitHub Copilot, Codex, Gemini CLI and Cursor).
 
 Project scope (not run): `./<agent>/skills/` and `skills-lock.json` in the project. AMS manages global scope only (AMS-D3), so every AMS call needs `-g`.
 
@@ -192,13 +192,13 @@ Ready-to-run isolated procedure (commands run on the reference host, 2026-12-15)
 | Proof | Why |
 |---|---|
 | Rust spawn, pipes, job object kill, timeouts | done in `spikes/skills-runner/` (section 11); the full TST-46 suite belongs with SPK-3 |
-| Cancel a running `add` mid-clone and confirm staging holds no partial target | not exercised; FR-MKT-11 |
-| `add` for Kilo and Copilot alone: where do files land | observed canonical-root-only writes; reason not confirmed |
-| `update` with an actual upstream change, and `--prune`, `--discover` | the test source was already current |
+| Cancel a running `add` mid-clone and confirm staging holds no partial target | done: `results.md` item 1 |
+| `add` for Kilo and Copilot alone: where do files land | done: `results.md` item 3 (shared root, cause in the source) |
+| `update` with an actual upstream change | done: `results.md` item 5. `--prune` and `--discover` still not run |
 | Private repository access under an isolated profile | git credentials live in the real profile; isolation removes them. Product decision needed (credential helper, token env var) |
 | Symlink mode on a machine without link privileges | junction worked here; behaviour of `add` without junction rights not tested |
 | Install with an archive URL, well-known endpoint and Notion sources | not run; they have their own codes |
-| Behaviour with a skill containing symlinks, executables, oversized files | TST-S3 malicious package suite (Phase 4) |
+| Behaviour with a skill containing symlinks, executables, oversized files | characterized in `results.md` item 6; the AMS-side gate is still to be written and tested (TST-S3, Phase 4) |
 | Re-check of every hazard and shape on any new pin | AMS-D13, ASM-5 |
 | Pin integrity: ship tarball with hash versus install from registry | AMS-Q52 and release design |
 
@@ -240,17 +240,17 @@ Host: the reference host, Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryze
 | `add vercel-labs/agent-skills --skill web-design-guidelines -g -y --json --copy --agent codex kiro-cli kilo github-copilot` (network) | pass | exit 0, 5.4 s, `mode` `copy`, agents Codex, Kiro CLI, Kilo Code, GitHub Copilot; staged files `.agents/.skill-lock.json`, `.agents/skills/web-design-guidelines/SKILL.md`, `.kiro/skills/web-design-guidelines/SKILL.md` and nothing in a Kilo or Copilot folder: the observation of section 4.2 reproduced, reason still not found |
 | `remove --all -g -y` after the network add | pass | exit 0, 3.2 s |
 | real profile untouched | pass | shared agents root 53 entries before and after, Kiro skill root 59 before and after |
-| not run | n/a | cancel in the middle of a clone, `update` with a real upstream change, private repository, symlink mode without link rights, archive and well-known sources, malicious package suite |
+| not run in the first pass | n/a | cancel in the middle of a clone, `update` with a real upstream change and the malicious package suite were run in the second pass (`results.md`). Still not run: private repository, symlink mode without link rights, archive and well-known sources, `update --prune` and `--discover` |
 
 ## 12. Recommendation status
 
 | Question | Recommendation | Status |
 |---|---|---|
 | AMS-Q35 | wrap the official CLI as `node <absolute cli.mjs>` pinned to 1.11.0 in an AMS-owned folder, mutations in a staged profile | confirmed technically by section 11 (argument array, cleared allowlisted environment, job object, byte-limited pipes, staged result, real profile unchanged). The Node 22.20 prerequisite stays a product decision |
-| AMS-Q37 | typed results behind a trait; JSON for `add` and `ls`; guarded text parsing elsewhere; code from stderr; verify the filesystem after every mutation | confirmed for the JSON shapes (key lists above), for the stderr code on a JSON failure and for filesystem verification. Unconfirmed: text parsers for `find`, `check`, `update`, `remove`, `use` (only exit code and first line were read) |
-| AMS-Q39 | no direct fetching if the CLI is kept; search endpoint as candidate | unconfirmed (the search endpoint was not called in this pass) |
+| AMS-Q37 | typed results behind a trait; JSON for `add` and `ls`; guarded text parsing elsewhere; code from stderr; verify the filesystem after every mutation | confirmed for the JSON shapes (key lists above), for the stderr code on a JSON failure and for filesystem verification. Text parsers for `find`, `check`, `update`, `remove`, `use` and the search endpoint: confirmed by `results.md` item 4 (21 captured outputs, 14 integration tests and 7 unit tests); redaction before display confirmed by item 2; the exit code, the JSON status and the filesystem can disagree (installed but untracked at 20,000 files, item 6), so the filesystem and lock check after each mutation is required |
+| AMS-Q39 | no direct fetching if the CLI is kept; search endpoint as candidate | search endpoint shape captured and parsed (`results.md` item 4): confirmed as a candidate; archive and well-known sources unconfirmed |
 | AMS-Q38 | defer MCP connection testing | no evidence from this pass |
 
 ## 13. Gate exit evidence (GT-08, TST-51)
 
-GT-08 holds for the invocation half: the contract checks listed in section 9 (`--version`, empty `ls`, `add` of a fixture folder with `--copy`, `ls`, `use`, `remove`, unknown command, missing source) ran from Rust with timeouts, with exit code, JSON keys, staged files and "nothing written outside staging" asserted; `spikes/skills-runner/` is the starting point for the contract test in the SPK-2 test stack. Still missing: cancel mid-clone with rollback of staging, the redaction of paths in runner messages, and the Kilo and Copilot target explanation.
+GT-08 evidence (TST-51) now holds for every item the first pass listed as missing: cancel mid-clone with rollback of staging (`results.md` item 1), redaction of paths in runner messages (item 2), the Kilo and Copilot target explanation (item 3), text parsers with tests (item 4), `update` with an upstream change (item 5) and the malicious package suite characterization (item 6). The invocation half holds as before: the contract checks listed in section 9 (`--version`, empty `ls`, `add` of a fixture folder with `--copy`, `ls`, `use`, `remove`, unknown command, missing source) ran from Rust with timeouts, with exit code, JSON keys, staged files and "nothing written outside staging" asserted; `spikes/skills-runner/` is the starting point for the contract test in the SPK-2 test stack. Still missing before GT-08 can be marked passed: the AMS-side package gate for the six malicious cases written as code with tests, the contract test wired into the SPK-2 stack, a private repository under an isolated profile (credential decision), and archive and well-known sources.
