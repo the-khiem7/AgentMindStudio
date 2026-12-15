@@ -1,0 +1,15 @@
+# exit: Exit(0)
+# --- stdout ---
+[?25l|
+o  Found 1 unique installed skill(s)
+[?25h[?25l|
+o  Removal process complete
+[?25h|
+*  Successfully removed 1 skill(s)
+
+|
+—  Done!
+
+
+# --- stderr ---
+

@@ -7,7 +7,20 @@ version = "0.0.0"
 edition = "2024"
 rust-version = "1.95"
 publish = false
+default-run = "skills-runner"
 
 [dependencies]
 serde_json = "=1.0.157"
-windows = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+windows = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Storage_FileSystem"] }
+
+[lib]
+name = "ams_skills_gateway"
+path = "src/lib.rs"
+
+[[bin]]
+name = "skills-runner"
+path = "src/main.rs"
+
+[[bin]]
+name = "gt08"
+path = "src/bin/gt08.rs"

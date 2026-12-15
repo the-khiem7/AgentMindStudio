@@ -1,0 +1,16 @@
+# exit: Exit(1)
+# --- stdout ---
+
+# --- stderr ---
+[SKILLS_USE_NO_MATCHING_SKILL] No matching skill found for: no-such-skill
+╰▶ fix: Available skills:
+  - vercel-composition-patterns
+  - deploy-to-vercel
+  - vercel-react-best-practices
+  - vercel-react-native-skills
+  - vercel-react-view-transitions
+  - vercel-cli-with-tokens
+  - vercel-optimize
+  - web-design-guidelines
+  - writing-guidelines
+

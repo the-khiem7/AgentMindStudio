@@ -1,0 +1,36 @@
+# exit: Exit(0)
+# --- stdout ---
+[
+  {
+    "name": "demo-skill",
+    "status": "installed",
+    "source": "$SRC",
+    "ref": null,
+    "hash": "99fb47aa4e19163a0d514250a40b45953e352e56dfe5b9f84819181ce248a97d",
+    "path": "$HOME\\.agents\\skills\\demo-skill",
+    "scope": "global",
+    "agents": [
+      "Codex"
+    ],
+    "mode": "copy",
+    "security": null
+  }
+]
+
+# --- stderr ---
+
+T   skills 
+|
+|  Tip: use the --yes (-y) and --global (-g) flags to install without prompts.
+|
+•  Selected 1 skill: demo-skill
+
+|
+o  Installation Summary --------+
+|                               |
+|  ~\.agents\skills\demo-skill  |
+|    universal: Codex           |
+|                               |
++-------------------------------+
+
+

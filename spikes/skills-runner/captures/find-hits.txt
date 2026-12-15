@@ -1,0 +1,315 @@
+# exit: Exit(0)
+# --- stdout ---
+
+███████╗██╗  ██╗██╗██╗     ██╗     ███████╗
+██╔════╝██║ ██╔╝██║██║     ██║     ██╔════╝
+███████╗█████╔╝ ██║██║     ██║     ███████╗
+╚════██║██╔═██╗ ██║██║     ██║     ╚════██║
+███████║██║  ██╗██║███████╗███████╗███████║
+╚══════╝╚═╝  ╚═╝╚═╝╚══════╝╚══════╝╚══════╝
+
+Install with npx skills add <owner/repo@skill>
+
+vercel-labs/agent-browser@agent-browser 2M installs
+└ https://skills.sh/vercel-labs/agent-browser/agent-browser
+
+101-skills/superpowers@agent-browser 218.1K installs
+└ https://skills.sh/101-skills/superpowers/agent-browser
+
+magentosh/superpowers@agent-browser 184.3K installs
+└ https://skills.sh/magentosh/superpowers/agent-browser
+
+qu-skills/superpowers@agent-browser 180.6K installs
+└ https://skills.sh/qu-skills/superpowers/agent-browser
+
+skills-shell/superpowers@agent-browser 177.4K installs
+└ https://skills.sh/skills-shell/superpowers/agent-browser
+
+beltsh/superpowers@agent-browser 148.6K installs
+└ https://skills.sh/beltsh/superpowers/agent-browser
+
+bankai-skills/superpowers@agent-browser 131.7K installs
+└ https://skills.sh/bankai-skills/superpowers/agent-browser
+
+its-a-skill-issue/superpowers@agent-browser 125.3K installs
+└ https://skills.sh/its-a-skill-issue/superpowers/agent-browser
+
+antibrow/anti-detect-browser-skills@browser-mcp-agent 166.9K installs
+└ https://skills.sh/antibrow/anti-detect-browser-skills/browser-mcp-agent
+
+vercel-labs/open-agents@agent-browser 343 installs
+└ https://skills.sh/vercel-labs/open-agents/agent-browser
+
+whytryharder/superpowers@agent-browser 21.3K installs
+└ https://skills.sh/whytryharder/superpowers/agent-browser
+
+nexu-io/open-design@agent-browser 3.3K installs
+└ https://skills.sh/nexu-io/open-design/agent-browser
+
+mcp-server-pro.surge.sh@agent-browser 2.9K installs
+└ https://skills.sh/mcp-server-pro.surge.sh/agent-browser
+
+skills.volces.com@agent-browser 1.5K installs
+└ https://skills.sh/skills.volces.com/agent-browser
+
+actionbook/rust-skills@core-agent-browser 2.7K installs
+└ https://skills.sh/actionbook/rust-skills/core-agent-browser
+
+am-will/codex-skills@Agent Browser 1.2K installs
+└ https://skills.sh/am-will/codex-skills/agent-browser
+
+antithesishq/antithesis-skills@antithesis-agent-browser 328 installs
+└ https://skills.sh/antithesishq/antithesis-skills/antithesis-agent-browser
+
+kernel/skills@kernel-agent-browser 1.5K installs
+└ https://skills.sh/kernel/skills/kernel-agent-browser
+
+factory-ai/factory-plugins@agent-browser 98 installs
+└ https://skills.sh/factory-ai/factory-plugins/agent-browser
+
+jezweb/claude-skills@agent-browser 469 installs
+└ https://skills.sh/jezweb/claude-skills/agent-browser
+
+shipshitdev/skills@agent-browser 446 installs
+└ https://skills.sh/shipshitdev/skills/agent-browser
+
+shanraisshan/claude-code-best-practice@agent-browser 427 installs
+└ https://skills.sh/shanraisshan/claude-code-best-practice/agent-browser
+
+sentimony/skills@agent-browser-debug 846 installs
+└ https://skills.sh/sentimony/skills/agent-browser-debug
+
+styleof/superpowers@agent-browser 379 installs
+└ https://skills.sh/styleof/superpowers/agent-browser
+
+skills.volces.com@agent-browser 313 installs
+└ https://skills.sh/skills.volces.com/agent-browser-cli
+
+andreadellacorte/groove@agent-browser 273 installs
+└ https://skills.sh/andreadellacorte/groove/agent-browser
+
+casper-studios/casper-marketplace@agent-browser 257 installs
+└ https://skills.sh/casper-studios/casper-marketplace/agent-browser
+
+coleam00/archon@agent-browser 246 installs
+└ https://skills.sh/coleam00/archon/agent-browser
+
+andrelandgraf/fullstackrecipes@agent-browser 243 installs
+└ https://skills.sh/andrelandgraf/fullstackrecipes/agent-browser
+
+incept5/eve-skillpacks@eve-web-ui-testing-agent-browser 438 installs
+└ https://skills.sh/incept5/eve-skillpacks/eve-web-ui-testing-agent-browser
+
+thesethrose/agent-browser-cli@Agent Browser 135 installs
+└ https://skills.sh/thesethrose/agent-browser-cli/agent-browser
+
+jihe520/social-push@agent-browser 191 installs
+└ https://skills.sh/jihe520/social-push/agent-browser
+
+clawdbrunner/skill-agent-browser@agent-browser 124 installs
+└ https://skills.sh/clawdbrunner/skill-agent-browser/agent-browser
+
+eyadsibai/ltk@agent-browser 167 installs
+└ https://skills.sh/eyadsibai/ltk/agent-browser
+
+modelscope.cn@agent-browser 161 installs
+└ https://skills.sh/modelscope.cn/agent-browser
+
+m1heng/clawdbot-feishu@agent-browser 157 installs
+└ https://skills.sh/m1heng/clawdbot-feishu/agent-browser
+
+akillness/jeo-skills@agent-browser 153 installs
+└ https://skills.sh/akillness/jeo-skills/agent-browser
+
+actionbook/actionbook@agent-browser 136 installs
+└ https://skills.sh/actionbook/actionbook/agent-browser
+
+linuxlewis/agent-skills@agent-browser 132 installs
+└ https://skills.sh/linuxlewis/agent-skills/agent-browser
+
+sundial-org/awesome-openclaw-skills@agent-browser 130 installs
+└ https://skills.sh/sundial-org/awesome-openclaw-skills/agent-browser
+
+mindgames/agent-browser-relay@agent-browser-relay 166 installs
+└ https://skills.sh/mindgames/agent-browser-relay/agent-browser-relay
+
+smithery.ai@agent-browser 112 installs
+└ https://skills.sh/smithery.ai/agent-browser
+
+briqt/my-agent-browser@my-agent-browser 138 installs
+└ https://skills.sh/briqt/my-agent-browser/my-agent-browser
+
+arthurzakirov/agentdesk@agent-browser-wsl2-setup 162 installs
+└ https://skills.sh/arthurzakirov/agentdesk/agent-browser-wsl2-setup
+
+gitethanwoo/video-editing@record-agent-browser-demo 103 installs
+└ https://skills.sh/gitethanwoo/video-editing/record-agent-browser-demo
+
+inference-sh/skills@agent-browser 12 installs
+└ https://skills.sh/inference-sh/skills/agent-browser
+
+skills-101/superpowers@agent-browser 11 installs
+└ https://skills.sh/skills-101/superpowers/agent-browser
+
+halt-catch-fire/superpowers@agent-browser 9 installs
+└ https://skills.sh/halt-catch-fire/superpowers/agent-browser
+
+halt-catch-fire/mutiny@agent-browser 9 installs
+└ https://skills.sh/halt-catch-fire/mutiny/agent-browser
+
+open.feishu.cn@lark-vc-agent 914.6K installs
+└ https://skills.sh/open.feishu.cn/lark-vc-agent
+
+vercel-labs/before-and-after@before-and-after 3.4K installs
+└ https://skills.sh/vercel-labs/before-and-after/before-and-after
+
+vercel/vercel-plugin@access-protected-vercel-deployment 2.7K installs
+└ https://skills.sh/vercel/vercel-plugin/access-protected-vercel-deployment
+
+zenstory-ai/oh-story-claudecode@browser-cdp 20.6K installs
+└ https://skills.sh/zenstory-ai/oh-story-claudecode/browser-cdp
+
+vercel-labs/agent-browser@derive-client 165 installs
+└ https://skills.sh/vercel-labs/agent-browser/derive-client
+
+vercel-labs/agent-browser@modern-web-guidance 163 installs
+└ https://skills.sh/vercel-labs/agent-browser/modern-web-guidance
+
+benjitaylor/agentation@agentation-self-driving 7.4K installs
+└ https://skills.sh/benjitaylor/agentation/agentation-self-driving
+
+zc277584121/marketing-skills@chrome-automation 4K installs
+└ https://skills.sh/zc277584121/marketing-skills/chrome-automation
+
+sentimony/skills@webapp-debugger 2K installs
+└ https://skills.sh/sentimony/skills/webapp-debugger
+
+tryalan-ai/alan-skills@alan-test-feature 1.8K installs
+└ https://skills.sh/tryalan-ai/alan-skills/alan-test-feature
+
+factory-ai/factory-plugins@browser-navigation 125 installs
+└ https://skills.sh/factory-ai/factory-plugins/browser-navigation
+
+cyrusagents/cyrus@cyrus-setup-linear 1.2K installs
+└ https://skills.sh/cyrusagents/cyrus/cyrus-setup-linear
+
+getsentry/skills@browse-local-sentry 224 installs
+└ https://skills.sh/getsentry/skills/browse-local-sentry
+
+coreyhaines31/makerskills@social-fetch 628 installs
+└ https://skills.sh/coreyhaines31/makerskills/social-fetch
+
+mindtheflo/notis-skills@notis-browser-control 468 installs
+└ https://skills.sh/mindtheflo/notis-skills/notis-browser-control
+
+yelban/camofox-browser-skills@camofox-browser 457 installs
+└ https://skills.sh/yelban/camofox-browser-skills/camofox-browser
+
+coreyhaines31/makerskills@deep-research 455 installs
+└ https://skills.sh/coreyhaines31/makerskills/deep-research
+
+coreyhaines31/makerskills@domain 448 installs
+└ https://skills.sh/coreyhaines31/makerskills/domain
+
+jwynia/agent-skills@scraper-builder 390 installs
+└ https://skills.sh/jwynia/agent-skills/scraper-builder
+
+yonatangross/orchestkit@browser-tools 195 installs
+└ https://skills.sh/yonatangross/orchestkit/browser-tools
+
+jihe520/social-push@social-push 389 installs
+└ https://skills.sh/jihe520/social-push/social-push
+
+jamdotdev/skills@record-demo 342 installs
+└ https://skills.sh/jamdotdev/skills/record-demo
+
+akillness/jeo-skills@playwriter 342 installs
+└ https://skills.sh/akillness/jeo-skills/playwriter
+
+heptameta/heptabase-cli-skills@heptabase-cli 338 installs
+└ https://skills.sh/heptameta/heptabase-cli-skills/heptabase-cli
+
+tryalan-ai/alan-skills@aiden-test-feature 325 installs
+└ https://skills.sh/tryalan-ai/alan-skills/aiden-test-feature
+
+everyinc/compound-engineering-plugin@ce-dogfood-beta 315 installs
+└ https://skills.sh/everyinc/compound-engineering-plugin/ce-dogfood-beta
+
+danielmiessler/lifeos@Browser 135 installs
+└ https://skills.sh/danielmiessler/lifeos/browser
+
+voidmatcha/e2e-skills@playwright-test-generator 242 installs
+└ https://skills.sh/voidmatcha/e2e-skills/playwright-test-generator
+
+jamalmohafil/claude-skills@agent-starter-kit 115 installs
+└ https://skills.sh/jamalmohafil/claude-skills/agent-starter-kit
+
+yonatangross/orchestkit@web-research-workflow 226 installs
+└ https://skills.sh/yonatangross/orchestkit/web-research-workflow
+
+ruvnet/ruflo@browser-intent 112 installs
+└ https://skills.sh/ruvnet/ruflo/browser-intent
+
+mearlhq/mearl@mearl 204 installs
+└ https://skills.sh/mearlhq/mearl/mearl
+
+bmad-labs/skills@slides-generator 199 installs
+└ https://skills.sh/bmad-labs/skills/slides-generator
+
+ikatkov/agent-skills@record-web-journey 170 installs
+└ https://skills.sh/ikatkov/agent-skills/record-web-journey
+
+arthurzakirov/agentdesk@wsl2-browser-setup 169 installs
+└ https://skills.sh/arthurzakirov/agentdesk/wsl2-browser-setup
+
+borski/travel-hacking-toolkit@google-flights 167 installs
+└ https://skills.sh/borski/travel-hacking-toolkit/google-flights
+
+tabbit-browser/tabbit-devtools-skill@tabbit-devtools 163 installs
+└ https://skills.sh/tabbit-browser/tabbit-devtools-skill/tabbit-devtools
+
+glebis/claude-skills@sorted 157 installs
+└ https://skills.sh/glebis/claude-skills/sorted
+
+paidax01/web-to-design-md@website-to-design-md 145 installs
+└ https://skills.sh/paidax01/web-to-design-md/website-to-design-md
+
+signet-ai/signetai@web-search 135 installs
+└ https://skills.sh/signet-ai/signetai/web-search
+
+christofferbergj/agent-skills@setup-agent-sign-in 133 installs
+└ https://skills.sh/christofferbergj/agent-skills/setup-agent-sign-in
+
+ohyeh/agent-scripts@using-grok-bot-app 128 installs
+└ https://skills.sh/ohyeh/agent-scripts/using-grok-bot-app
+
+danielmiessler/lifeos@BrightData 118 installs
+└ https://skills.sh/danielmiessler/lifeos/brightdata
+
+gitethanwoo/video-editing@make-product-video 109 installs
+└ https://skills.sh/gitethanwoo/video-editing/make-product-video
+
+yonatangross/orchestkit@expect 99 installs
+└ https://skills.sh/yonatangross/orchestkit/expect
+
+inference-sh/skills@javascript-sdk 7 installs
+└ https://skills.sh/inference-sh/skills/javascript-sdk
+
+brianlovin/agent-config@agent-browser 2.8K installs
+└ https://skills.sh/brianlovin/agent-config/agent-browser
+
+everyinc/compound-engineering-plugin@agent-browser 518 installs
+└ https://skills.sh/everyinc/compound-engineering-plugin/agent-browser
+
+pedronauck/skills@agent-browser 499 installs
+└ https://skills.sh/pedronauck/skills/agent-browser
+
+curling-ai/light-agent-browser@agent-browser 212 installs
+└ https://skills.sh/curling-ai/light-agent-browser/agent-browser
+
+coleam00/skills@agent-browser 245 installs
+└ https://skills.sh/coleam00/skills/agent-browser
+
+
+# --- stderr ---
+

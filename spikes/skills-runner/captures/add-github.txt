@@ -1,0 +1,39 @@
+# exit: Exit(0)
+# --- stdout ---
+[
+  {
+    "name": "web-design-guidelines",
+    "status": "installed",
+    "source": "vercel-labs/agent-skills",
+    "ref": null,
+    "hash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+    "path": "$HOME\\.agents\\skills\\web-design-guidelines",
+    "scope": "global",
+    "agents": [
+      "Codex",
+      "Kiro CLI"
+    ],
+    "mode": "copy",
+    "security": null
+  }
+]
+
+# --- stderr ---
+
+T   skills 
+|
+|  Tip: use the --yes (-y) and --global (-g) flags to install without prompts.
+|
+•  Selected 1 skill: web-design-guidelines
+
+|
+o  Installation Summary -------------------+
+|                                          |
+|  ~\.agents\skills\web-design-guidelines  |
+|  ~\.kiro\skills\web-design-guidelines    |
+|    universal: Codex                      |
+|    copy → Kiro CLI                       |
+|                                          |
++------------------------------------------+
+
+

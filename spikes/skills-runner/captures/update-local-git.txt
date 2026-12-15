@@ -1,0 +1,13 @@
+# exit: Exit(0)
+# --- stdout ---
+Checking for skill updates…
+
+
+1 skill(s) cannot be checked automatically:
+  • demo-skill (Local path)
+    To update: npx skills add $SRC\upstream -g -y
+
+
+
+# --- stderr ---
+
