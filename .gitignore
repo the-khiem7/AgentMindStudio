@@ -1,0 +1,19 @@
+# Rust build output
+/target/
+**/*.rs.bk
+*.pdb
+
+# Local tooling and editor state
+.kiro/
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Local data and secrets
+*.db
+*.db-journal
+*.sqlite
+.env
+.env.*
