@@ -1,6 +1,6 @@
 # SPK-8: Skills runner compatibility (official `skills` CLI through Node)
 
-Status: compatibility evidence collected for one pinned version on the reference host; Rust-side invocation is written but not yet run (toolchain absent).
+Status: compatibility evidence collected for one pinned version on the reference host; the Rust-side invocation was written and run on 2026-12-15 (`spikes/skills-runner/`, section 11).
 Date of runs and documentation reads: 2026-12-15.
 Pack documents read: roadmap (SPK-8, GT-08), hallucination (AMS-D13, AMS-Q35, AMS-Q37, AMS-Q38, AMS-Q39), introduction (4.8, FR-MKT-1 to FR-MKT-13), sourcecode (TST-46, TST-51).
 
@@ -54,7 +54,7 @@ Run with: `node "<runner>\node_modules\skills\bin\cli.mjs" <args>`. Timing: abou
 |---|---|---|---|
 | `--version` | 0 | stdout: `1.11.0` | version string only |
 | `--help` | 0 | stdout, human text, 7.5 kB | |
-| `update --help`, `init --help` | 0 | stdout: the same global help | In 1.11.0 a help flag anywhere after the command prints help before dispatch. No file was created (checked). The pack's hazard (`update --help` performing an update) did not reproduce in this version. Source: help check precedes every command handler in `cli.mjs`. Still do not rely on it for other versions. |
+| `update --help`, `init --help` | 0 | stdout: the same global help | In 1.11.0 a help flag anywhere after the command prints help before the command runs. No file was created (checked). The pack's hazard (`update --help` performing an update) did not reproduce in this version. Source: help check precedes every command handler in `cli.mjs`. Still do not rely on it for other versions. |
 | `frobnicate` | 1 | stdout: `[SKILLS_UNKNOWN_COMMAND] Unknown command: frobnicate` plus a fix line | pack hazard "unknown command exits 0" did not reproduce; the error text goes to stdout, not stderr |
 | `ls -g --json` (empty profile) | 0 | stdout: `[]` | |
 | `ls --json` (project, empty folder) | 0 | stdout: `[]` | |
@@ -174,7 +174,7 @@ Consequence of the observed layout: the staged `.agents\skills` folder is the ca
 
 ## 7. How a Rust process should invoke the runner
 
-Not yet run: toolchain absent. Written from the observed behaviour.
+Run on 2026-12-15 as `spikes/skills-runner/` (section 11). Written from the observed behaviour.
 
 - Resolve once: absolute path to `node.exe` (setting, then PATH search with PATHEXT; record the version from `node --version`, require 22.20.0 or later) and absolute path to `cli.mjs` inside the AMS-owned runner folder.
 - Install of the pin (one time, explicit user action, shown in the UI): `node <npm-cli.js> install --prefix <runner folder> skills@1.11.0 --ignore-scripts --no-audit --no-fund` with the same allowlisted environment and a cache folder inside AMS app data. Verify the installed `package.json` version and, if shipped with AMS, the tarball integrity hash. (This was run in the sandbox: 4 packages, 0.8 s.)
@@ -191,7 +191,7 @@ Ready-to-run isolated procedure (commands run on the reference host, 2026-12-15)
 
 | Proof | Why |
 |---|---|
-| Rust spawn, pipes, job object kill, timeouts | toolchain absent; belongs with SPK-3 / TST-46 |
+| Rust spawn, pipes, job object kill, timeouts | done in `spikes/skills-runner/` (section 11); the full TST-46 suite belongs with SPK-3 |
 | Cancel a running `add` mid-clone and confirm staging holds no partial target | not exercised; FR-MKT-11 |
 | `add` for Kilo and Copilot alone: where do files land | observed canonical-root-only writes; reason not confirmed |
 | `update` with an actual upstream change, and `--prune`, `--discover` | the test source was already current |
@@ -216,3 +216,41 @@ For the chosen runner and pin (1.11.0 if Option A is accepted): this document se
 - Kiro skills page (CLI also loads the shared agents root): https://kiro.dev/docs/skills/
 - Kilo skills page: https://kilo.ai/docs/customize/skills
 - Copilot CLI skills page: https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills
+
+## 11. Rust-side invocation results (2026-12-15)
+
+Host: the reference host, Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM. Toolchain: rustc 1.100.1; crates `serde_json` 1.0.157, `windows` 0.101.0 (`Win32_System_JobObjects`). Node 24.13.1, `skills` 1.11.0 (`npm view skills version` still 1.11.0 on the day), git 2.53.0. Command: `cargo run --release` in `spikes/skills-runner/`, and once with `--network`. The staging folder is created under the system temp folder and deleted by the program after the run (the program checks that it is a child of the temp folder named `ams-spk8-rs-*`). The only access to the real profile is a read-only count of the entries in the shared agents skill root and the Kiro skill root, before and after.
+
+| Proof | Outcome | Observed (quiet run, about 35 percent CPU; the first run ran under heavy host load and was 10 to 20 times slower, for example `--version` 1,016 ms) |
+|---|---|---|
+| Install the pin into the staging runner folder (`node <npm-cli.js> install --prefix <runner> skills@1.11.0 --ignore-scripts --no-audit --no-fund`) | pass | exit 0, 4 packages, 1.9 s (17.9 s on the first run with a cold cache) |
+| `--version` | pass | exit 0, `1.11.0`, 65 ms |
+| `update --help`, `init --help` write nothing | pass | exit 0, 55 ms and 54 ms, staged home and work folders stay empty |
+| unknown command | pass | exit 1, 106 ms, `SKILLS_UNKNOWN_COMMAND` on stdout |
+| `ls -g --json` on an empty staging profile, with `HERMES_HOME` set to a decoy path in the parent process | pass | exit 0, 209 ms, `[]`: the decoy did not reach the child (`env_clear` plus allowlist) |
+| `add <folder> -g -y --json --copy --agent codex --skill demo-skill` | pass | exit 0, 284 ms; JSON keys `agents,hash,mode,name,path,ref,scope,security,source,status`, `status` `installed`; staged files `.agents/.skill-lock.json` and `.agents/skills/demo-skill/SKILL.md` |
+| `ls -g --json` after the add | pass | exit 0, 369 ms; keys `agents,name,path,renamedFrom,scope,source,sourceType,sourceUrl,status`, status `tracked` |
+| `use <folder> --skill demo-skill` | pass | exit 0, 656 ms, 228 bytes of prompt text, nothing installed |
+| `check` | pass | exit 0, 532 ms, first line `Checking for skill updates...` |
+| `remove demo-skill -g -y`, then `ls -g --json` | pass | exit 0, 315 ms, then `[]` |
+| `add <missing folder> -g -y --json` | pass | exit 1; JSON `status` `failed`; code `SKILLS_LOCAL_PATH_NOT_FOUND` read from stderr |
+| `add <folder> --json` without `-y` | pass | exit 1; JSON failure text contains `--yes` |
+| timeout kills the tree | pass | a Node process that spawns a Node grandchild, 2 s timeout: exit status none (timed out), 2,011 ms, the grandchild was gone 0.5 s later (`tasklist`) |
+| output limit | pass | 5 MiB written by the child, 262,144 bytes kept, truncated flag set, no deadlock because the reader keeps draining |
+| `add vercel-labs/agent-skills --skill web-design-guidelines -g -y --json --copy --agent codex kiro-cli kilo github-copilot` (network) | pass | exit 0, 5.4 s, `mode` `copy`, agents Codex, Kiro CLI, Kilo Code, GitHub Copilot; staged files `.agents/.skill-lock.json`, `.agents/skills/web-design-guidelines/SKILL.md`, `.kiro/skills/web-design-guidelines/SKILL.md` and nothing in a Kilo or Copilot folder: the observation of section 4.2 reproduced, reason still not found |
+| `remove --all -g -y` after the network add | pass | exit 0, 3.2 s |
+| real profile untouched | pass | shared agents root 53 entries before and after, Kiro skill root 59 before and after |
+| not run | n/a | cancel in the middle of a clone, `update` with a real upstream change, private repository, symlink mode without link rights, archive and well-known sources, malicious package suite |
+
+## 12. Recommendation status
+
+| Question | Recommendation | Status |
+|---|---|---|
+| AMS-Q35 | wrap the official CLI as `node <absolute cli.mjs>` pinned to 1.11.0 in an AMS-owned folder, mutations in a staged profile | confirmed technically by section 11 (argument array, cleared allowlisted environment, job object, byte-limited pipes, staged result, real profile unchanged). The Node 22.20 prerequisite stays a product decision |
+| AMS-Q37 | typed results behind a trait; JSON for `add` and `ls`; guarded text parsing elsewhere; code from stderr; verify the filesystem after every mutation | confirmed for the JSON shapes (key lists above), for the stderr code on a JSON failure and for filesystem verification. Unconfirmed: text parsers for `find`, `check`, `update`, `remove`, `use` (only exit code and first line were read) |
+| AMS-Q39 | no direct fetching if the CLI is kept; search endpoint as candidate | unconfirmed (the search endpoint was not called in this pass) |
+| AMS-Q38 | defer MCP connection testing | no evidence from this pass |
+
+## 13. Gate exit evidence (GT-08, TST-51)
+
+GT-08 holds for the invocation half: the contract checks listed in section 9 (`--version`, empty `ls`, `add` of a fixture folder with `--copy`, `ls`, `use`, `remove`, unknown command, missing source) ran from Rust with timeouts, with exit code, JSON keys, staged files and "nothing written outside staging" asserted; `spikes/skills-runner/` is the starting point for the contract test in the SPK-2 test stack. Still missing: cancel mid-clone with rollback of staging, the redaction of paths in runner messages, and the Kilo and Copilot target explanation.

@@ -1,6 +1,6 @@
 # SPK-8 isolated procedure for the skills runner
 
-Purpose: repeat the compatibility checks for a pinned `skills` version without touching the real profile. Every step ran on the reference host on 2026-12-15 against version 1.11.0 (PowerShell, Node 24.13.1). The Rust version of the child launch is not yet run: toolchain absent.
+Purpose: repeat the compatibility checks for a pinned `skills` version without touching the real profile. Every step ran on the reference host on 2026-12-15 against version 1.11.0 (PowerShell, Node 24.13.1). The Rust version of the child launch ran on 2026-12-15 (section 7 below).
 
 Rules: never run an install, update, remove, init or sync command outside the staging environment below. `--help` and `--version` are safe in 1.11.0 but do not rely on that for another version: run them in staging too. Never print or keep real paths from runner output.
 
@@ -100,14 +100,17 @@ Delete only the verified child of the system temp folder:
 if ($sb -like "$env:TEMP\ams-spk8-*" -and (Test-Path $sb)) { Remove-Item $sb -Recurse -Force }
 ```
 
-## 7. Not yet run: Rust equivalent
+## 7. Rust equivalent (run on 2026-12-15)
+
+Source: `spikes/skills-runner/` (`cargo run --release -- [--network]`). It performs sections 1 to 6 above, with the same checks and expectations, and prints one PASS or FAIL line per check.
 
 ```text
-not yet run: toolchain absent
-cmd = Command::new(node_exe).arg(cli_mjs).args(args)   // argument array only
+cmd = Command::new(node_exe).arg(cli_mjs).args(args)   // argument array only, node.exe found by PATH search, never a .cmd shim
 cmd.current_dir(staging/work).env_clear()
 cmd.envs(allowlist)                                    // keys listed in step 2
 cmd.stdin(null).stdout(piped).stderr(piped)
-spawn into a job object; read both pipes with byte limits on separate threads;
-kill the job object on timeout or cancel; verify the staging folder is a child of the staging root before delete
+spawn, assign the child to a job object with KILL_ON_JOB_CLOSE; read both pipes with a byte limit on separate threads;
+TerminateJobObject on timeout or cancel; verify the staging folder is a child of the temp folder before delete
 ```
+
+Results are in `README.md` section 11. Known gap: the child runs for a few milliseconds before the job assignment (a production launcher should start it suspended or use a process-thread attribute for the job list).
