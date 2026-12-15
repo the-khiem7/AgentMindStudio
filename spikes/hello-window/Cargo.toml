@@ -1,4 +1,4 @@
-# SPK-1 / SPK-9 probe: a minimal Slint window. Source only; not yet built (toolchain absent).
+# SPK-1 / SPK-9 / SPK-11 probe: a minimal Slint window with an About dialog. Built and run on the reference host (Rust 1.100.1, Slint 1.19.1).
 # Standalone on purpose: the empty [workspace] table keeps it out of any future root workspace.
 [workspace]
 
@@ -8,6 +8,12 @@ version = "0.0.0"
 edition = "2024"
 rust-version = "1.95"  # Slint 1.19.1 declares rust-version 1.95 on crates.io
 publish = false
+authors = ["AgentMindStudio contributors"]
+description = "Slint probe window for the packaging spike"
+license = "LicenseRef-Slint-Royalty-free-2.0"
+
+[package.metadata.wix]
+eula = false
 
 [dependencies]
 # Default features of slint 1.19.1: accessibility, backend-default (winit), compat-1-2,

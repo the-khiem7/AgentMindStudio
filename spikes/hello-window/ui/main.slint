@@ -1,8 +1,33 @@
 import {
     Button, TabWidget, StandardTableView, StandardListView, TextEdit, LineEdit,
-    VerticalBox, HorizontalBox, GroupBox, Palette, AboutSlint
+    VerticalBox, HorizontalBox, GroupBox, Palette, AboutSlint, CheckBox
 } from "std-widgets.slint";
 
+// About dialog: the Royalty-free licence attribution is the AboutSlint widget on an About screen
+// reachable from the main window (SPK-1, AMS-Q1).
+export component AboutWindow inherits Window {
+    title: "About AMS hello window";
+    preferred-width: 420px;
+    preferred-height: 360px;
+    accessible-role: none;
+    callback close-clicked();
+    VerticalBox {
+        Text {
+            text: "AMS hello window - spike probe";
+            font-size: 16px;
+            horizontal-alignment: center;
+        }
+        AboutSlint { vertical-stretch: 1; }
+        HorizontalBox {
+            alignment: end;
+            Button {
+                text: "Close";
+                accessible-id: "about-close";
+                clicked => { root.close-clicked(); }
+            }
+        }
+    }
+}
 // Probe window for SPK-1 (inventory, renderer, DPI) and SPK-9 (accessibility tree).
 // Every interactive probe has an accessible-id so the tree can be inspected by name.
 export component MainWindow inherits Window {
@@ -20,6 +45,9 @@ export component MainWindow inherits Window {
     callback copy-clicked();
     callback open-dialog-clicked();
     callback quit-clicked();
+    callback about-clicked();
+    callback status-clicked();
+    out property <string> scheme-text: Palette.color-scheme == ColorScheme.dark ? "scheme: dark" : "scheme: light";
 
     VerticalBox {
         // Landmark roles exist in 1.19.1 (banner, navigation, main, search, region, ...).
@@ -32,6 +60,11 @@ export component MainWindow inherits Window {
                 accessible-role: text;
             }
             Text { text: root.info-text; }
+            Button {
+                text: "About";
+                accessible-id: "probe-about";
+                clicked => { root.about-clicked(); }
+            }
         }
 
         TabWidget {
@@ -88,17 +121,14 @@ export component MainWindow inherits Window {
             Tab {
                 title: "Markdown";
                 StyledText {
+                    accessible-role: text;
                     accessible-id: "probe-markdown";
                     text: root.preview;
                     link-clicked(link) => { debug("link clicked: ", link); }
                 }
             }
 
-            Tab {
-                title: "About";
-                // Needed for the Royalty-free licence attribution option (a): an About screen.
-                AboutSlint { }
-            }
+
         }
 
         // Live region probe: a screen reader should announce status changes politely.
@@ -110,6 +140,19 @@ export component MainWindow inherits Window {
 
         HorizontalBox {
             alignment: end;
+            Text { text: root.scheme-text; vertical-alignment: center; }
+            Button {
+                text: "Change status";
+                accessible-id: "probe-status";
+                clicked => { root.status-clicked(); }
+            }
+            Button {
+                text: "Toggle theme";
+                accessible-id: "probe-theme";
+                clicked => {
+                    Palette.color-scheme = Palette.color-scheme == ColorScheme.dark ? ColorScheme.light : ColorScheme.dark;
+                }
+            }
             Button {
                 text: "Quit";
                 accessible-id: "probe-quit";

@@ -1,0 +1,13 @@
+# SPK-1 accessibility probe: reads LiveSetting and listens for LiveRegionChanged from the running hello-window.
+[workspace]
+
+[package]
+name = "uia-probe"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[dependencies]
+windows = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Variant", "Win32_UI_Accessibility", "Win32_System_Ole"] }
+windows-core = "=0.101.0"

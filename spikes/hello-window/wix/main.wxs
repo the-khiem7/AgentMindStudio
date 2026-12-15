@@ -1,0 +1,47 @@
+<?xml version='1.0' encoding='windows-1252'?>
+<!-- Per-user MSI for the packaging probe (SPK-11 proof P3). Installs under %LOCALAPPDATA%\Programs, no elevation,
+     no PATH change, one Start Menu shortcut, never touches %LOCALAPPDATA%\AgentMindStudio (user data). -->
+<?if $(sys.BUILDARCH)="x86"?>
+    <?define Win64 = "no" ?>
+<?else?>
+    <?define Win64 = "yes" ?>
+<?endif?>
+<Wix xmlns='http://schemas.microsoft.com/wix/2006/wi'>
+    <Product Id='*' Name='AgentMindStudio probe' UpgradeCode='AAB67F68-B35A-46F9-989F-325012361951'
+             Manufacturer='AgentMindStudio contributors' Language='1033' Codepage='1252' Version='$(var.Version)'>
+        <Package Id='*' Keywords='Installer' Description='Slint probe window for the packaging spike'
+                 InstallerVersion='500' Languages='1033' Compressed='yes' InstallScope='perUser' SummaryCodepage='1252'/>
+        <MajorUpgrade Schedule='afterInstallInitialize'
+                      DowngradeErrorMessage='A newer version of [ProductName] is already installed. Setup will now exit.'/>
+        <Media Id='1' Cabinet='media1.cab' EmbedCab='yes'/>
+        <Directory Id='TARGETDIR' Name='SourceDir'>
+            <Directory Id='LocalAppDataFolder'>
+                <Directory Id='ProgramsDir' Name='Programs'>
+                    <Directory Id='APPLICATIONFOLDER' Name='AgentMindStudio probe'>
+                        <Component Id='AppExe' Guid='5B1E2C34-8A47-4C3B-9D21-0F6A7B3C9E01' Win64='$(var.Win64)'>
+                            <RegistryValue Root='HKCU' Key='Software\AgentMindStudioProbe' Name='installed' Type='integer' Value='1' KeyPath='yes'/>
+                            <File Id='exe0' KeyPath='no' Name='ams.exe' DiskId='1' Source='$(var.CargoTargetBinDir)\hello-window.exe'/>
+                            <File Id='notices' Name='THIRD-PARTY-NOTICES.txt' DiskId='1' Source='target\THIRD-PARTY-NOTICES.txt'/>
+                            <RemoveFolder Id='RmApp' On='uninstall'/>
+                            <RemoveFolder Id='RmPrograms' Directory='ProgramsDir' On='uninstall'/>
+                        </Component>
+                    </Directory>
+                </Directory>
+            </Directory>
+            <Directory Id='ProgramMenuFolder'>
+                <Component Id='Shortcut' Guid='7D4F6A18-2B93-4E5C-A1D0-3C8E9F2B6A02' Win64='$(var.Win64)'>
+                    <Shortcut Id='StartMenuLink' Name='AgentMindStudio probe' Target='[APPLICATIONFOLDER]ams.exe' WorkingDirectory='APPLICATIONFOLDER'/>
+                    <RegistryValue Root='HKCU' Key='Software\AgentMindStudioProbe' Name='shortcut' Type='integer' Value='1' KeyPath='yes'/>
+                </Component>
+            </Directory>
+        </Directory>
+        <Feature Id='Binaries' Title='Application' Level='1' Absent='disallow'>
+            <ComponentRef Id='AppExe'/>
+            <ComponentRef Id='Shortcut'/>
+        </Feature>
+        <SetProperty Id='ARPINSTALLLOCATION' Value='[APPLICATIONFOLDER]' After='CostFinalize'/>
+    </Product>
+</Wix>
+
+
+
