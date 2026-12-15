@@ -1,4 +1,4 @@
-// Screens SCR-1 to SCR-4: Overview, Clients, Inventory, Coverage. Sketch, not built.
+// Screens SCR-1 to SCR-4: Overview, Clients, Inventory, Coverage. Sketch, compiled with Slint 1.19.1 (SPK-10 proof 1).
 // Each screen is a component over view-model data; the sample data comes from fixtures/clients.
 // Every screen takes its page state from Nav.page-state so the gallery can show all seven states.
 import { Tokens } from "tokens.slint";
@@ -65,7 +65,7 @@ export component ClientsScreen inherits VerticalLayout {
     in-out property <bool> effective: false;
     in-out property <int> sel-layer: 1;
     spacing: Tokens.s4;
-    heading := PageHeading { text: "Clients"; sub: "Codex. Global layers, nearest first." }
+    heading := PageHeading { text: "Clients"; sub: "Codex. Global layers, nearest first."; }
     HorizontalLayout { spacing: Tokens.s3;
         Segmented { label: "Client"; options: ["Copilot CLI", "VS Code", "Codex", "Kiro", "Kilo"]; current: 2; }
         Rectangle { horizontal-stretch: 1; }
@@ -103,7 +103,7 @@ export component InventoryScreen inherits VerticalLayout {
     in-out property <int> tab: 0;      // 0 MCP, 1 Skills, 2 Instructions
     in-out property <bool> raw: false;
     spacing: Tokens.s4;
-    heading := PageHeading { text: "Inventory"; sub: "One row per reusable item, with its bindings beneath." }
+    heading := PageHeading { text: "Inventory"; sub: "One row per reusable item, with its bindings beneath."; }
     HorizontalLayout { spacing: Tokens.s3;
         Segmented { label: "Artifact type"; options: ["MCP servers", "Skills", "Instructions"]; current <=> root.tab; }
         LineEdit { placeholder-text: "Filter by name, client, layer"; accessible-label: "Filter inventory"; horizontal-stretch: 1; height: Tokens.button-h; }
@@ -152,7 +152,7 @@ export component CoverageScreen inherits VerticalLayout {
     // instruction cells never offer sync; they open the read-only comparison (FLOW-2)
     function open-cell-any(r: int, c: int) { if (root.tab == 2) { Nav.navigate(Route.instructions); } else { root.open-compare(r, c); } }
     spacing: Tokens.s4;
-    heading := PageHeading { text: "Coverage"; sub: "Where each item is present, missing, related or different. Nothing here changes a file." }
+    heading := PageHeading { text: "Coverage"; sub: "Where each item is present, missing, related or different. Nothing here changes a file."; }
     HorizontalLayout { spacing: Tokens.s3;
         Segmented { label: "Artifact type"; options: ["MCP servers", "Skills", "Instructions"]; current <=> root.tab; }
         Rectangle { horizontal-stretch: 1; }

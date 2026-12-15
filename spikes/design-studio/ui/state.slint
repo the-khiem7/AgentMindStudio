@@ -18,6 +18,8 @@ export global Nav {
     in-out property <string> announce: "";
     // bumped when a sheet closes so the shell moves focus back (exact invoker restore: proof 5)
     in-out property <int> focus-return-tick: 0;
+    // update check sketch: 0 not checked, 1 checking, 2 up to date, 3 newer version found
+    in-out property <int> update-check: 0;
     out property <bool> modal: root.sheet != SheetKind.none;
 
     public function navigate(r: Route) { root.route = r; }

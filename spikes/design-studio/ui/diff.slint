@@ -1,4 +1,4 @@
-// Diff and preview components. Sketch, not built.
+// Diff and preview components. Sketch, compiled with Slint 1.19.1 (SPK-10 proof 1).
 // Engine split (AMS-Q24): Rust computes everything; Slint only draws rows.
 //  - semantic rows: own differ over the normalized model (never a text diff)
 //  - raw rows: line diff from `similar` 3.3.0, word spans from its inline changes, then comments and
@@ -58,6 +58,7 @@ export component Segmented inherits Rectangle {
     in property <[string]> options;
     in-out property <int> current: 0;
     in property <string> label;
+    property <bool> key-moved: false;
     callback changed-to(int);
     preferred-height: Tokens.button-h;
     preferred-width: row.preferred-width;
@@ -72,8 +73,8 @@ export component Segmented inherits Rectangle {
         spacing: 2px;
         for opt[i] in root.options: Rectangle {
             property <bool> on: i == root.current;
-            min-width: 96px;
-            preferred-width: max(96px, t.preferred-width + Tokens.s5);
+            min-width: 48px;
+            preferred-width: max(48px, t.preferred-width + Tokens.s4);
             background: self.on ? Tokens.accent : ta.has-hover ? Tokens.hover : transparent;
             border-radius: Tokens.r-control - 1px;
             animate background { duration: Tokens.d-fast; easing: ease-out; }
@@ -83,15 +84,17 @@ export component Segmented inherits Rectangle {
             accessible-checked: self.on;
             accessible-action-default => { root.current = i; root.changed-to(i); }
             ta := TouchArea { clicked => { fs.focus(); root.current = i; root.changed-to(i); } }
+            // focus follows the choice when the arrow keys moved it (not when the host changed it)
+            changed on => { if (self.on && root.key-moved) { root.key-moved = false; fs.focus(); } }
             fs := FocusScope {
-                focus-on-tab-navigation: self.on;
+                focus-on-tab-navigation: i == root.current;
                 key-pressed(e) => {
-                    if (e.text == Key.RightArrow && i < root.options.length - 1) { root.current = i + 1; root.changed-to(i + 1); return accept; }
-                    if (e.text == Key.LeftArrow && i > 0) { root.current = i - 1; root.changed-to(i - 1); return accept; }
+                    if (e.text == Key.RightArrow && i < root.options.length - 1) { root.key-moved = true; root.current = i + 1; root.changed-to(i + 1); return accept; }
+                    if (e.text == Key.LeftArrow && i > 0) { root.key-moved = true; root.current = i - 1; root.changed-to(i - 1); return accept; }
                     return reject;
                 }
             }
-            t := Text { text: opt; color: self.on ? Tokens.on-accent : Tokens.text; font-size: Tokens.t-body;
+            t := Text { text: opt; color: i == root.current ? Tokens.on-accent : Tokens.text; font-size: Tokens.t-body;
                         font-weight: Tokens.w-strong; horizontal-alignment: center; vertical-alignment: center; }
             Rectangle {
                 x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px;
@@ -161,7 +164,7 @@ component RawPane inherits Rectangle {
         Rectangle { height: 28px; background: Tokens.panel; Label { text: root.title; x: Tokens.s3; } }
         // Horizontal scroll: raw lines never wrap, so line numbers stay meaningful.
         lv := ListView {
-            viewport-y <=> root.vy;
+            content-y <=> root.vy;
             for l in root.lines: DiffRow { line: l; pane: root.pane; show-tag: root.pane != 1; }
         }
     }

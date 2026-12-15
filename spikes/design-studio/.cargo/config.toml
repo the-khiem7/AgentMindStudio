@@ -1,0 +1,3 @@
+# The ElementHandle API used by the proof 8 tests needs the Slint compiler's debug info.
+[env]
+SLINT_EMIT_DEBUG_INFO = "1"

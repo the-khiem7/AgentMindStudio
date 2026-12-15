@@ -24,9 +24,12 @@ export component EmptyState inherits VerticalLayout {
     accessible-role: text;
     accessible-label: root.title + ". " + root.body;
     // an empty socket: the Patchbay's empty state
-    Rectangle {
-        height: 64px; width: 64px; accessible-role: none;
-        Rectangle { width: 40px; height: 40px; border-radius: Tokens.r-lamp; border-width: 4px; border-color: Tokens.line-strong; }
+    // a fixed-width child of a VerticalLayout caps the layout (and so the window) at that width; centre it in a row instead
+    HorizontalLayout { alignment: center;
+        Rectangle {
+            height: 64px; width: 64px; accessible-role: none;
+            Rectangle { width: 40px; height: 40px; border-radius: Tokens.r-lamp; border-width: 4px; border-color: Tokens.line-strong; }
+        }
     }
     Text { text: root.title; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; horizontal-alignment: center; wrap: word-wrap; }
     Text { text: root.body; color: Tokens.text-2; font-size: Tokens.t-body; horizontal-alignment: center; wrap: word-wrap; }
@@ -114,8 +117,12 @@ export component StateFrame inherits Rectangle {
         }
         if root.st == PageState.empty: EmptyState { title: root.empty-title; body: root.empty-body; action: root.empty-action; act => { root.empty-act(); } }
         if root.st == PageState.error: ErrorPanel { cancel => { root.cancel(); } }
-        if root.st == PageState.ready || root.st == PageState.busy || root.st == PageState.conflict || root.st == PageState.stale: Rectangle {
-            vertical-stretch: 1;
+        Rectangle {
+            // @children cannot sit inside an `if`, so the wrapper is always present and collapses in the other states
+            property <bool> shown: root.st == PageState.ready || root.st == PageState.busy || root.st == PageState.conflict || root.st == PageState.stale;
+            vertical-stretch: self.shown ? 1 : 0;
+            max-height: self.shown ? 100000px : 0px;
+            visible: self.shown;
             opacity: root.st == PageState.busy ? 0.6 : 1.0;
             animate opacity { duration: Tokens.d-base; }
             @children

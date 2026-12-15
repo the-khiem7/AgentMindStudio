@@ -1,4 +1,4 @@
-// Apply review (side sheet), restore review, and the small confirmations. Sketch, not built.
+// Apply review (side sheet), restore review, and the small confirmations. Sketch, compiled with Slint 1.19.1 (SPK-10 proof 1).
 // Decision (AMS-Q15, apply review placement): the final apply review is an in-window MODAL SIDE
 // SHEET over the comparison, not a PopupWindow and not a separate window:
 //  - the evidence (the diff) stays on screen to the left while the user confirms
@@ -10,7 +10,7 @@ import { Nav } from "state.slint";
 import { Sample, Target, Step, Compat, ButtonKind, Operation, SheetKind, Mark, DiffLayout } from "data.slint";
 import { AmsButton, GuardedButton, Callout, Label, Mono, KV, Glyph, StateWords, Chip, Panel } from "parts.slint";
 import { RawDiff, MarkBadge } from "diff.slint";
-import { CheckBox, ScrollView } from "std-widgets.slint";
+import { CheckBox, ScrollView, AboutSlint } from "std-widgets.slint";
 
 export component SheetFrame inherits Rectangle {
     in property <string> title;
@@ -20,8 +20,10 @@ export component SheetFrame inherits Rectangle {
     callback escape();
     // true = Shift+Tab, false = Tab. Return true when the sheet moved focus itself (wrap), so default traversal is skipped.
     callback tab-wrap(bool) -> bool;
-    property <length> w: Nav.narrow ? parent.width : min(Tokens.sheet-w, parent.width);
-    visible: root.open || panel.x < parent.width;
+    // keeps keyboard focus inside the sheet when no control in it can take focus (for example while applying)
+    public function hold-focus() { trap.focus(); }
+    property <length> w: Nav.narrow ? root.width : min(Tokens.sheet-w, root.width);
+    visible: root.open || panel.x < root.width;
     // scrim blocks the pointer for everything behind the sheet
     Rectangle {
         background: Tokens.scrim;
@@ -73,6 +75,7 @@ export component ApplyReview inherits SheetFrame {
     property <bool> needs-loss-ack: root.dropped-fields > 0;
     property <bool> can-apply: (!root.needs-loss-ack || root.ack-loss) && root.ack-targets && Nav.phase == 0;
     property <bool> show-raw: false;
+    property <bool> apply-on: (Nav.phase == 0 && root.can-apply) || Nav.phase == 3;
 
     open: Nav.sheet == SheetKind.apply;
     title: Nav.phase == 0 ? "Review before writing"
@@ -81,9 +84,16 @@ export component ApplyReview inherits SheetFrame {
     sub: Nav.phase == 0 ? "Nothing has been written yet. This is the last step before files change." : "";
     escape => { if (Nav.phase == 0) { Nav.close-sheet(); } }   // Escape cancels only before execution
     changed open => { if (root.open) { cancel.focus-me(); } }
+    // Apply hides and Cancel disables while files change: park focus on the sheet, then on Close when done
+    property <int> phase-now: Nav.phase;
+    changed phase-now => { if (root.open) { if (Nav.phase == 1) { root.hold-focus(); } else { cancel.focus-me(); } } }
     tab-wrap(back) => {
-        if (back && cancel.has-focus) { apply.focus-me(); }
-        else if (!back && apply.has-focus) { cancel.focus-me(); }
+        if (Nav.phase == 1) { return true; }   // nothing to move to while applying; Tab stays inside the sheet
+        // first stop is the raw-diff toggle, last stop is Apply when it is enabled, else Cancel
+        // (a disabled button is not a tab stop, so the wrap must not wait for Apply)
+        if (back && raw-toggle.has-focus) { if (root.apply-on) { apply.focus-me(); } else { cancel.focus-me(); } return true; }
+        if (!back && (apply.has-focus || (cancel.has-focus && !root.apply-on && Nav.phase != 2))) { raw-toggle.focus-me(); return true; }
+        return false;
     }
 
     ScrollView {
@@ -169,7 +179,12 @@ export component RestoreReview inherits SheetFrame {
     title: "Restore " + root.op.id;
     sub: "Restoring is an audited operation. The record of " + root.op.id + " stays.";
     escape => { Nav.close-sheet(); }
-    tab-wrap(back) => { return false; }
+    changed open => { if (root.open) { r-cancel.focus-me(); } }
+    tab-wrap(back) => {
+        if (!back && (r-restore.has-focus || (r-cancel.has-focus && root.changed-since))) { r-cancel.focus-me(); return true; }
+        if (back && r-cancel.has-focus) { if (!root.changed-since) { r-restore.focus-me(); } return true; }
+        return false;
+    }
 
     ScrollView {
         VerticalLayout {
@@ -188,8 +203,8 @@ export component RestoreReview inherits SheetFrame {
     }
     HorizontalLayout {
         spacing: Tokens.s3; alignment: end;
-        AmsButton { text: "Cancel"; clicked => { Nav.close-sheet(); } }
-        GuardedButton { text: "Restore snapshot"; kind: ButtonKind.danger; enabled: !root.changed-since;
+        r-cancel := AmsButton { text: "Cancel"; clicked => { Nav.close-sheet(); } }
+        r-restore := GuardedButton { text: "Restore snapshot"; kind: ButtonKind.danger; enabled: !root.changed-since;
             reason: "Resolve the external change first."; clicked => { Nav.close-sheet(); } }
     }
 }
@@ -202,15 +217,64 @@ export component ConfirmSheet inherits SheetFrame {
     in property <[string]> lists: [];
     callback confirmed();
     escape => { Nav.close-sheet(); }
-    tab-wrap(back) => { return false; }
+    changed open => { if (root.open) { c-cancel.focus-me(); } }
+    tab-wrap(back) => {
+        if (!back && c-ok.has-focus) { c-cancel.focus-me(); return true; }
+        if (back && c-cancel.has-focus) { c-ok.focus-me(); return true; }
+        return false;
+    }
     open: Nav.sheet == SheetKind.confirm-link || Nav.sheet == SheetKind.confirm-remove;
     VerticalLayout {
         spacing: Tokens.s3;
         Text { text: root.body; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
         for l in root.lists: Text { text: "- " + l; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
         HorizontalLayout { spacing: Tokens.s3; alignment: end;
-            AmsButton { text: "Cancel"; clicked => { Nav.close-sheet(); } }
-            AmsButton { text: root.confirm-text; kind: ButtonKind.primary; clicked => { root.confirmed(); Nav.close-sheet(); } }
+            c-cancel := AmsButton { text: "Cancel"; clicked => { Nav.close-sheet(); } }
+            c-ok := AmsButton { text: root.confirm-text; kind: ButtonKind.primary; clicked => { root.confirmed(); Nav.close-sheet(); } }
+        }
+    }
+}
+
+// ---- About and update check (design sketch) ---------------------------------------------------
+// AboutSlint is the attribution widget in std-widgets; the Slint Royalty-free License 2.0 asks a
+// desktop application to show it (or an equivalent notice) in an About or similar dialog.
+// The update check is a sketch: the button only cycles the status text, no request is made.
+export component AboutSheet inherits SheetFrame {
+    open: Nav.sheet == SheetKind.about;
+    title: "About AgentMindStudio";
+    sub: "Version 0.0.0 (design sketch)";
+    escape => { Nav.close-sheet(); }
+    changed open => { if (root.open) { a-close.focus-me(); } }
+    tab-wrap(back) => {
+        if (!back && a-close.has-focus) { a-check.focus-me(); return true; }
+        if (back && a-check.has-focus) { a-close.focus-me(); return true; }
+        return false;
+    }
+    VerticalLayout {
+        spacing: Tokens.s4;
+        Text { text: "Discovers, compares and safely changes the global configuration of AI clients on this PC."; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+        Panel {
+            VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                Label { text: "UPDATES"; }
+                Text {
+                    text: Nav.update-check == 0 ? "Not checked yet."
+                        : Nav.update-check == 1 ? "Checking for a newer version..."
+                        : Nav.update-check == 2 ? "AgentMindStudio is up to date."
+                        : "Version 0.1.0 is available. Release notes and download open in the browser.";
+                    color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap;
+                    accessible-role: AccessibleRole.text; accessible-live-region: AccessibleLiveness.polite;
+                }
+                HorizontalLayout { alignment: start;
+                    a-check := AmsButton { text: Nav.update-check == 1 ? "Checking" : "Check for updates";
+                        clicked => { Nav.update-check = Nav.update-check == 1 ? 2 : Nav.update-check == 2 ? 3 : 1; } }
+                }
+            }
+        }
+        Label { text: "BUILT WITH"; }
+        HorizontalLayout { alignment: start; AboutSlint { } }
+        Text { text: "The Slint user interface toolkit is used under the Slint Royalty-free License 2.0."; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+        HorizontalLayout { alignment: end;
+            a-close := AmsButton { text: "Close"; clicked => { Nav.close-sheet(); } }
         }
     }
 }

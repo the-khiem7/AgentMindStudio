@@ -1,4 +1,4 @@
-// Small shared parts of the Patchbay design system. Sketch, not built.
+// Small shared parts of the Patchbay design system. Sketch, compiled with Slint 1.19.1 (SPK-10 proof 1).
 // Rule for every interactive part: FocusScope for keys, own focus ring drawn from Tokens,
 // accessible role/label/description set, disabled state explained next to the control.
 import { Tokens } from "tokens.slint";
@@ -84,7 +84,7 @@ export component StateBadge inherits Rectangle {
     border-radius: Tokens.r-lamp;
     preferred-width: lay.preferred-width;
     preferred-height: max(lay.preferred-height, 24px);
-    accessible-role: text;
+    accessible-role: AccessibleRole.text;
     accessible-label: root.text + (root.detail != "" ? ". " + root.detail : "");
     animate background { duration: Tokens.d-base; easing: ease-out; }
     lay := HorizontalLayout {
@@ -115,7 +115,7 @@ export component Chip inherits Rectangle {
     border-color: Tokens.line-strong;
     preferred-width: row.preferred-width + Tokens.s3 * 2;
     preferred-height: 28px;
-    accessible-role: text;
+    accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     row := HorizontalLayout {
         padding-left: Tokens.s3;
@@ -235,7 +235,7 @@ export component PageHeading inherits Rectangle {
     in property <string> sub;
     forward-focus: fs;
     preferred-height: col.preferred-height;
-    accessible-role: text;
+    accessible-role: AccessibleRole.text;
     accessible-label: root.text + ", heading";
     accessible-description: root.sub;
     public function focus-heading() { fs.focus(); }
@@ -344,7 +344,7 @@ export component Toast inherits Rectangle {
     border-width: 1px;
     border-color: Tokens.line-strong;
     preferred-height: 48px;
-    accessible-role: text;
+    accessible-role: AccessibleRole.text;
     accessible-label: root.text;
     accessible-live-region: AccessibleLiveness.polite;
     HorizontalLayout {

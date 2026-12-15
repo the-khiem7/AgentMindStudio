@@ -1,4 +1,4 @@
-// SPK-10 design tokens for the "Patchbay" direction. Sketch, not built (toolchain absent).
+// SPK-10 design tokens for the "Patchbay" direction. Sketch, compiled with Slint 1.19.1 (SPK-10 proof 1).
 // Three colour sets: dark, light, high-contrast. Contrast ratios for every text/surface
 // pair used here are computed in docs/spikes/spk-10-slint-design/tokens.md (WCAG 2.x formula).
 // One rule: no component hard-codes a colour, a size, or a duration. Everything reads Tokens.
@@ -69,9 +69,10 @@ export global Tokens {
 
     // ---- type ------------------------------------------------------------------------------
     // Segoe UI Variable ships with Windows 11; Slint falls back to its default family if absent.
-    out property <string> font-ui:   "Segoe UI Variable Text";
-    out property <string> font-head: "Segoe UI Variable Display";
-    out property <string> font-mono: "Cascadia Mono";
+    // in-out so the host can substitute a family when one is missing (proof 6.5 probes the fallback)
+    in-out property <string> font-ui:   "Segoe UI Variable Text";
+    in-out property <string> font-head: "Segoe UI Variable Display";
+    in-out property <string> font-mono: "Cascadia Mono";
     // Scale 1.2 (minor third) around a 14 px body; text-scale applies Windows text size.
     out property <length> t-caption: 12px * text-scale;
     out property <length> t-small:   13px * text-scale;

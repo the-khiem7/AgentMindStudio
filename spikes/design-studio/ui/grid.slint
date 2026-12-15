@@ -20,7 +20,7 @@ component GridCell inherits Rectangle {
     in property <int> total;
     in property <bool> active;         // roving tab stop
     in property <int> focus-tick;
-    in property <CoverageRow> row;
+    in property <CoverageRow> data;
     in property <string> col-name;
     in property <bool> selected;
     callback nav(int, int);            // delta row, delta col
@@ -29,9 +29,9 @@ component GridCell inherits Rectangle {
     callback focused(int, int);
 
     property <bool> head: root.c == 0;
-    property <CellState> st: root.head ? CellState.present : root.row.cells[root.c - 1].state;
+    property <CellState> st: root.head ? CellState.present : root.data.cells[root.c - 1].state;
     property <string> word: root.head ? "" : StateWords.cell-word(root.st);
-    property <string> detail: root.head ? root.row.sub : root.row.cells[root.c - 1].detail;
+    property <string> detail: root.head ? root.data.sub : root.data.cells[root.c - 1].detail;
 
     min-height: Tokens.cell-h;
     preferred-height: Tokens.cell-h;
@@ -50,9 +50,9 @@ component GridCell inherits Rectangle {
     accessible-role: list-item;
     accessible-item-index: root.r * root.cols + root.c;
     accessible-item-count: root.total * root.cols;
-    accessible-label: root.row.label + ", "
+    accessible-label: root.data.label + ", "
         + (root.head ? "row" : root.col-name + ", " + root.word
-           + (root.row.credential-differs && !root.head ? ", credential binding differs" : ""))
+           + (root.data.credential-differs && !root.head ? ", credential binding differs" : ""))
         + (root.detail != "" ? ". " + root.detail : "");
     accessible-action-default => { root.open(root.r, root.c); }
 
@@ -77,8 +77,8 @@ component GridCell inherits Rectangle {
     if root.head: VerticalLayout {
         padding-left: Tokens.s3; padding-right: Tokens.s3; padding-top: Tokens.s1; padding-bottom: Tokens.s1;
         alignment: center;
-        Text { text: root.row.label; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-strong; overflow: elide; }
-        Text { text: root.row.sub; color: Tokens.text-muted; font-size: Tokens.t-caption; overflow: elide; }
+        Text { text: root.data.label; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-strong; overflow: elide; }
+        Text { text: root.data.sub; color: Tokens.text-muted; font-size: Tokens.t-caption; overflow: elide; }
     }
     if !root.head: HorizontalLayout {
         padding-left: Tokens.s3; padding-right: Tokens.s2;
@@ -87,7 +87,7 @@ component GridCell inherits Rectangle {
         StateGlyph { state: root.st; size: 16px; y: (parent.height - self.height) / 2; }
         Text { text: root.word; color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; vertical-alignment: center; overflow: elide; }
         // credential difference is its own indicator, not folded into the structural state (FR-COV-3)
-        if root.row.credential-differs && root.st != CellState.missing: Rectangle {
+        if root.data.credential-differs && root.st != CellState.missing: Rectangle {
             width: 8px; height: 8px; y: (parent.height - self.height) / 2;
             border-radius: 4px; background: Tokens.pin;
             accessible-role: none;
@@ -123,8 +123,8 @@ export component CoverageGrid inherits Rectangle {
         root.cur-col = Math.max(0, Math.min(root.cols - 1, c));
         // keep the focused row inside the viewport
         let y0 = root.cur-row * Tokens.cell-h;
-        if (y0 < -lv.viewport-y) { lv.viewport-y = -y0; }
-        else if (y0 + Tokens.cell-h > -lv.viewport-y + lv.visible-height) { lv.viewport-y = -(y0 + Tokens.cell-h - lv.visible-height); }
+        if (y0 < -lv.content-y) { lv.content-y = -y0; }
+        else if (y0 + Tokens.cell-h > -lv.content-y + lv.visible-height) { lv.content-y = -(y0 + Tokens.cell-h - lv.visible-height); }
         root.focus-tick += 1;
     }
 
@@ -152,7 +152,7 @@ export component CoverageGrid inherits Rectangle {
                     width: k == 0 ? root.head-w : root.col-w;
                     r: ri; c: k;
                     total: root.rows.length;
-                    row: rw;
+                    data: rw;
                     col-name: k == 0 ? "" : root.columns[k - 1];
                     active: ri == root.cur-row && k == root.cur-col;
                     selected: ri == root.cur-row && k == root.cur-col;

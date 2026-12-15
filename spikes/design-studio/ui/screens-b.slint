@@ -1,4 +1,4 @@
-// Screens SCR-5 to SCR-9: Comparison, Plan, Skills catalog, Instruction comparison. Sketch, not built.
+// Screens SCR-5 to SCR-9: Comparison, Plan, Skills catalog, Instruction comparison. Sketch, compiled with Slint 1.19.1 (SPK-10 proof 1).
 import { Tokens } from "tokens.slint";
 import { Nav } from "state.slint";
 import { Sample, PageState, Route, SheetKind, ButtonKind, CellState, Compat, Skill } from "data.slint";
@@ -89,7 +89,7 @@ export component CompareScreen inherits VerticalLayout {
 export component PlanScreen inherits VerticalLayout {
     public function focus-heading() { heading.focus-heading(); }
     spacing: Tokens.s4;
-    heading := PageHeading { text: "Plan: add local-tool"; sub: "Choose targets, resolve each choice, then continue to the final review." }
+    heading := PageHeading { text: "Plan: add local-tool"; sub: "Choose targets, resolve each choice, then continue to the final review."; }
     StateFrame {
         st: Nav.page-state; vertical-stretch: 1;
         empty-title: "No targets selected"; empty-body: "Pick at least one target surface. Nothing is selected for you.";
@@ -139,7 +139,7 @@ export component SkillsScreen inherits VerticalLayout {
     in property <bool> runtime-ok: true;
     in property <bool> runner-incompatible: false;   // gallery: shows FLOW-7 four-part error
     spacing: Tokens.s4;
-    heading := PageHeading { text: "Skills"; sub: "Find, inspect, install and update skills. No script runs because a package was previewed or installed." }
+    heading := PageHeading { text: "Skills"; sub: "Find, inspect, install and update skills. No script runs because a package was previewed or installed."; }
     Segmented { label: "Skills area"; options: ["Discover", "Installed", "Initialize"]; current <=> root.tab; }
     if root.runner-incompatible || Nav.page-state == PageState.error: ErrorPanel { }
     if !(root.runner-incompatible || Nav.page-state == PageState.error): StateFrame {
@@ -199,7 +199,7 @@ export component InstructionScreen inherits VerticalLayout {
     callback copy-summary();     // redacted summary only
     callback open-location();    // reveal in Explorer, when permitted
     spacing: Tokens.s4;
-    heading := PageHeading { text: "Instructions: Codex and Kiro"; sub: "Read-only. These files are compared, never edited, synced or converted." }
+    heading := PageHeading { text: "Instructions: Codex and Kiro"; sub: "Read-only. These files are compared, never edited, synced or converted."; }
     // Persistent badge, then the explanation, before any comparison content (FLOW-8).
     HorizontalLayout { spacing: Tokens.s3; alignment: start;
         Chip { text: "Read-only"; glyph: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7"; tone: Tokens.link; tint: Tokens.link-tint; }

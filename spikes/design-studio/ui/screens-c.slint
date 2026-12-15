@@ -1,4 +1,4 @@
-// Screens SCR-10 to SCR-12: Activity / History, Settings, Raw Config. Sketch, not built.
+// Screens SCR-10 to SCR-12: Activity / History, Settings, Raw Config. Sketch, compiled with Slint 1.19.1 (SPK-10 proof 1).
 import { Tokens } from "tokens.slint";
 import { Nav } from "state.slint";
 import { Sample, PageState, Route, SheetKind, ButtonKind, Operation, CellState } from "data.slint";
@@ -15,9 +15,10 @@ import { ListView, Switch, TextEdit, CheckBox } from "std-widgets.slint";
 export component ActivityScreen inherits VerticalLayout {
     public function focus-heading() { heading.focus-heading(); }
     in-out property <int> cur: 0;
+    property <bool> key-moved: false;
     callback review-restore(int);
     spacing: Tokens.s4;
-    heading := PageHeading { text: "Activity"; sub: "Every write, its snapshot and its result. Restoring is recorded here too." }
+    heading := PageHeading { text: "Activity"; sub: "Every write, its snapshot and its result. Restoring is recorded here too."; }
     StateFrame {
         st: Nav.page-state; vertical-stretch: 1;
         empty-title: "No changes yet"; empty-body: "AMS has not written anything. Every future write will appear here with a snapshot you can restore.";
@@ -29,11 +30,14 @@ export component ActivityScreen inherits VerticalLayout {
                     accessible-label: op.id + ", " + op.when + ", " + op.what + " to " + op.targets + ", " + op.result + ", snapshot " + op.snapshot;
                     accessible-action-default => { root.cur = i; }
                     TouchArea { clicked => { root.cur = i; } }
+                    property <bool> is-cur: i == root.cur;
+                    // roving focus: the arrow keys move the current item, focus follows it
+                    changed is-cur => { if (self.is-cur && root.key-moved) { root.key-moved = false; fs.focus(); } }
                     fs := FocusScope { focus-on-tab-navigation: i == root.cur;
                         changed has-focus => { if (self.has-focus) { root.cur = i; } }
                         key-pressed(e) => {
-                            if (e.text == Key.DownArrow && i < Sample.operations.length - 1) { root.cur = i + 1; return accept; }
-                            if (e.text == Key.UpArrow && i > 0) { root.cur = i - 1; return accept; }
+                            if (e.text == Key.DownArrow && i < Sample.operations.length - 1) { root.key-moved = true; root.cur = i + 1; return accept; }
+                            if (e.text == Key.UpArrow && i > 0) { root.key-moved = true; root.cur = i - 1; return accept; }
                             if (e.text == Key.Return) { root.review-restore(i); return accept; }
                             return reject;
                         } }
@@ -73,7 +77,7 @@ export component SettingsScreen inherits VerticalLayout {
     callback density-changed(int);
     callback theme-changed(int);
     spacing: Tokens.s4;
-    heading := PageHeading { text: "Settings"; sub: "Mode, paths, appearance, telemetry, diagnostics." }
+    heading := PageHeading { text: "Settings"; sub: "Mode, paths, appearance, telemetry, diagnostics."; }
     StateFrame {
         st: Nav.page-state; vertical-stretch: 1;
         VerticalLayout { spacing: Tokens.s4; alignment: start;
@@ -117,7 +121,7 @@ export component RawScreen inherits VerticalLayout {
     in-out property <bool> reveal: false;
     in-out property <string> body: "{\n  // comment above the first server must survive a no-op round trip\n  \"mcp\": {\n    \"second\": { \"type\": \"local\", \"command\": [\"ams-fake-tool\"] }\n  }\n}";
     spacing: Tokens.s4;
-    heading := PageHeading { text: "Raw Config: kilo.jsonc"; sub: "Advanced. Stronger warnings than the guided form. Same snapshot, audit and rollback." }
+    heading := PageHeading { text: "Raw Config: kilo.jsonc"; sub: "Advanced. Stronger warnings than the guided form. Same snapshot, audit and rollback."; }
     if root.instruction-source: Callout { kind: "info"; title: "Instruction files cannot be edited here";
         body: "Instructions are read-only in this version. Open the comparison instead."; AmsButton { text: "Open comparison"; clicked => { Nav.navigate(Route.instructions); } } }
     if !root.instruction-source: StateFrame {

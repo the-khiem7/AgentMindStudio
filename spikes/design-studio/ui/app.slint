@@ -1,4 +1,4 @@
-// The "Patchbay" app shell. Sketch, not built (toolchain absent).
+// The "Patchbay" app shell. Sketch, compiled with Slint 1.19.1 (SPK-10 proof 1).
 //
 //  +--------------------------------------------------------------------------------------+
 //  | [skip to content]                                                                    |  skip link, first tab stop
@@ -16,16 +16,16 @@
 import { Palette, Button } from "std-widgets.slint";
 import { Tokens, Density } from "tokens.slint";
 import { Nav } from "state.slint";
-import { Route, SheetKind, PageState, ButtonKind, Sample } from "data.slint";
+import { Route, SheetKind, PageState, ButtonKind, Sample, DiffLine, Seg, Mark } from "data.slint";
 import { AmsButton, Chip, Glyph, Toast, Label, Callout } from "parts.slint";
 import { Segmented } from "diff.slint";
-import { ApplyReview, RestoreReview, ConfirmSheet } from "sheets.slint";
+import { ApplyReview, RestoreReview, ConfirmSheet, AboutSheet } from "sheets.slint";
 import { OverviewScreen, ClientsScreen, InventoryScreen, CoverageScreen } from "screens-a.slint";
 import { CompareScreen, PlanScreen, SkillsScreen, InstructionScreen } from "screens-b.slint";
 import { ActivityScreen, SettingsScreen, RawScreen } from "screens-c.slint";
 
 // Re-exported so the Rust host (and the proof scripts) can reach them as generated types.
-export { Tokens, Nav, Route, PageState }
+export { Tokens, Nav, Route, PageState, SheetKind, Sample, DiffLine, Seg, Mark }
 
 component NavItem inherits Rectangle {
     in property <string> text;
@@ -52,7 +52,7 @@ component NavItem inherits Rectangle {
     // current page: a lit bar on the left edge AND selected state in the tree, never colour only
     Rectangle { x: 0px; width: 4px; height: parent.height; background: Tokens.accent; visible: root.current; border-radius: 2px; }
     HorizontalLayout { padding-left: Tokens.s4; padding-right: Tokens.s3; spacing: Tokens.s3;
-        Glyph { d: root.glyph; tone: root.current ? Tokens.accent : Tokens.text-2; y: (parent.height - self.height) / 2; }
+        Glyph { d: root.glyph; tone: root.current ? Tokens.accent : Tokens.text-2; }
         Text { text: root.text; color: Tokens.text; font-size: Tokens.t-body; font-weight: root.current ? Tokens.w-heavy : Tokens.w-regular; vertical-alignment: center; }
     }
     Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: Tokens.r-control;
@@ -103,13 +103,19 @@ export component AppWindow inherits Window {
         : Nav.route == Route.raw ? ["Clients", "Kilo", "kilo.jsonc", "Raw Config"]
         : ["Overview"];
 
+    // Called by the host after it sets Tokens.scheme-override: standard widgets read Palette, so keep it in step.
+    public function apply-scheme() {
+        if (Tokens.scheme-override == 1) { Palette.color-scheme = ColorScheme.light; }
+        else if (Tokens.scheme-override == 2) { Palette.color-scheme = ColorScheme.dark; }
+    }
+
     changed width => { Nav.narrow = self.width < 720px; }
     // sheet closed: move focus back into the page (exact invoker restore is proof 5)
     property <int> return-tick: Nav.focus-return-tick;
     changed return-tick => { main-target.focus(); }
     init => { Nav.narrow = self.width < 720px; }
 
-`n    VerticalLayout {
+    VerticalLayout {
         // ---- banner: skip link, crumbs, always-visible mode and scan health --------------------
         Rectangle {
             background: Tokens.panel; preferred-height: Nav.narrow ? 88px : 56px;
@@ -119,14 +125,14 @@ export component AppWindow inherits Window {
                 skip := AmsButton { text: "Skip to content"; kind: ButtonKind.quiet; hint: "Moves focus to the page heading";
                     // visually small until focused would need a visible-on-focus rule; here always visible, 2 px outline
                     clicked => { main-target.focus(); } }
-                Glyph { d: "M 3 8 A 3 3 0 1 1 3.01 8 M 13 8 A 3 3 0 1 1 13.01 8 M 6 8 L 10 8"; tone: Tokens.accent; size: 24px; y: (parent.height - self.height) / 2; }
+                Glyph { d: "M 3 8 A 3 3 0 1 1 3.01 8 M 13 8 A 3 3 0 1 1 13.01 8 M 6 8 L 10 8"; tone: Tokens.accent; size: 24px; }
                 Breadcrumb { crumbs: root.crumbs; pick(i) => { if (i == 0) { Nav.navigate(Route.overview); } } horizontal-stretch: 1; }
                 // last change: reach rollback without hunting through history (FLOW-16)
                 if root.has-last-change && !Nav.narrow: AmsButton { text: "Last change op-0007. Review restore"; kind: ButtonKind.quiet;
                     clicked => { Nav.open-sheet(SheetKind.restore); } }
                 Chip { text: Nav.read-only ? "Read-only" : "Standard mode"; tone: Nav.read-only ? Tokens.link : Tokens.warn; tint: Nav.read-only ? Tokens.link-tint : Tokens.warn-tint;
-                       glyph: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7"; y: (parent.height - self.height) / 2; }
-                Chip { text: "3 ready, 1 warning, 1 not detected"; glyph: "M 3 8.5 L 6.5 12 L 13 4"; tone: Tokens.ok; y: (parent.height - self.height) / 2;
+                       glyph: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7"; }
+                Chip { text: "3 ready, 1 warning, 1 not detected"; glyph: "M 3 8.5 L 6.5 12 L 13 4"; tone: Tokens.ok;
                        accessible-live-region: AccessibleLiveness.polite; }
             }
         }
@@ -143,6 +149,11 @@ export component AppWindow inherits Window {
                     NavItem { text: "Skills"; glyph: "M 8 2 L 10 6 L 14 6.5 L 11 9.5 L 12 14 L 8 11.5 L 4 14 L 5 9.5 L 2 6.5 L 6 6 Z"; index: 4; count: 7; current: Nav.route == Route.skills; go => { Nav.navigate(Route.skills); } }
                     NavItem { text: "Activity"; glyph: "M 8 2 A 6 6 0 1 1 2 8 M 8 5 L 8 8 L 10.5 9.5"; index: 5; count: 7; current: Nav.route == Route.activity; go => { Nav.navigate(Route.activity); } }
                     NavItem { text: "Settings"; glyph: "M 3 5 L 13 5 M 3 11 L 13 11 M 6 3 L 6 7 M 10 9 L 10 13"; index: 6; count: 7; current: Nav.route == Route.settings; go => { Nav.navigate(Route.settings); } }
+                    // application entries that are not pages (design sketch), below the page list
+                    Rectangle { height: Tokens.s4; Rectangle { y: parent.height / 2; height: 1px; background: Tokens.line; } }
+                    AmsButton { text: "Check for updates"; kind: ButtonKind.quiet; hint: "Opens About with the update status";
+                        clicked => { Nav.update-check = 1; Nav.open-sheet(SheetKind.about); } }
+                    AmsButton { text: "About AgentMindStudio"; kind: ButtonKind.quiet; clicked => { Nav.open-sheet(SheetKind.about); } }
                 }
             }
             // ---- main landmark -------------------------------------------------------------------
@@ -193,4 +204,5 @@ export component AppWindow inherits Window {
     ConfirmSheet { x: 0px; y: 0px; width: parent.width; height: parent.height;
         title: "Link as one logical MCP"; sub: "Changes AMS metadata only. No client file is rewritten.";
         body: "Both bindings stay, each under its own alias:"; lists: ["Kiro: primary-alias", "Kiro: secondary-alias"]; confirm-text: "Link aliases"; }
+    AboutSheet { x: 0px; y: 0px; width: parent.width; height: parent.height; }
 }

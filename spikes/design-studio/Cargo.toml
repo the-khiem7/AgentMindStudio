@@ -3,11 +3,18 @@ name = "ams-design-studio"
 version = "0.0.0"
 edition = "2021"
 publish = false
-description = "SPK-10 design sketch: Slint sources for the Patchbay direction. Not built, not part of the product."
+description = "SPK-10 design sketch: Slint sources for the Patchbay direction. Gallery host for the design proofs, not part of the product."
 
 [dependencies]
+# PNG output of the snapshot hook (proof 2); 0.25.10 in Cargo.lock.
+image = { version = "0.25", default-features = false, features = ["png"] }
 # Versions found on crates.io on 2026-12-15: slint and slint-build 1.19.1.
 slint = { version = "=1.19.1", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2"] }
 
 [build-dependencies]
 slint-build = "=1.19.1"
+
+[dev-dependencies]
+i-slint-backend-testing = "=1.19.1"
+similar = { version = "=3.3.0", features = ["inline"] }
+uiautomation = "=0.26.0"

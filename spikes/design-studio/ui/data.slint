@@ -10,7 +10,7 @@ export enum Health { ready, not-configured, partial, unverified, blocked, not-de
 export enum Mark { same, added, removed, changed, preserved, redacted }
 export enum ButtonKind { primary, secondary, danger, quiet }
 export enum Route { overview, clients, inventory, coverage, compare, plan, skills, activity, settings, raw, instructions }
-export enum SheetKind { none, apply, restore, confirm-remove, confirm-link }
+export enum SheetKind { none, apply, restore, confirm-remove, confirm-link, about }
 export enum DiffLayout { side-by-side, unified }
 export enum DiffTab { semantic, raw }
 
@@ -220,7 +220,8 @@ export global Sample {
           mark: Mark.same, explain: "Both are user-owned and writable." },
     ];
 
-    out property <[DiffLine]> raw-lines: [
+    // in-out so the host can load a large synthetic diff (proof 7.5)
+    in-out property <[DiffLine]> raw-lines: [
         { mark: Mark.preserved, old-no: "1", new-no: "1", segs: [{ text: "{", emph: false }], note: "" },
         { mark: Mark.preserved, old-no: "2", new-no: "2", segs: [{ text: "  // comment above the first server must survive a no-op round trip", emph: false }], note: "Comment kept" },
         { mark: Mark.same, old-no: "3", new-no: "3", segs: [{ text: "  \"mcp\": {", emph: false }], note: "" },

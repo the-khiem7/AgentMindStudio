@@ -1,7 +1,7 @@
 // Structure components: SurfaceCard (collapsible), LayerStack (strata), TreeInventory, RouteMap.
 // All custom. Slint 1.19.1 has no tree widget (AccessibleRole::Tree "not provided yet") and no
 // collapsible, so each one models its state in plain properties and exposes it as
-// accessible-expandable / accessible-expanded on a list-item or button. Sketch, not built.
+// accessible-expandable / accessible-expanded on a list-item or button. Sketch, compiled with Slint 1.19.1 (SPK-10 proof 1).
 import { Tokens } from "tokens.slint";
 import { Surface, Layer, InvNode, Health, Target, Compat, Sample } from "data.slint";
 import { Glyph, StateWords, Chip, Label, Mono, KV, LockGlyph } from "parts.slint";
@@ -113,7 +113,7 @@ export component LayerStack inherits Rectangle {
                 accessible-action-default => { root.selected = i; root.pick(i); }
                 TouchArea { clicked => { fs.focus(); root.selected = i; root.pick(i); } }
                 fs := FocusScope {
-                    focus-on-tab-navigation: self.sel || (root.selected < 0 && i == 0);
+                    focus-on-tab-navigation: i == root.selected || (root.selected < 0 && i == 0);
                     key-pressed(e) => {
                         if (e.text == Key.DownArrow && i < root.layers.length - 1) { root.selected = i + 1; root.pick(i + 1); return accept; }
                         if (e.text == Key.UpArrow && i > 0) { root.selected = i - 1; root.pick(i - 1); return accept; }
@@ -169,7 +169,7 @@ export component TreeInventory inherits Rectangle {
             accessible-action-default => { root.open(i); }
             TouchArea { clicked => { fs.focus(); root.cur = i; root.open(i); } }
             fs := FocusScope {
-                focus-on-tab-navigation: self.on;
+                focus-on-tab-navigation: i == root.cur;
                 changed has-focus => { if (self.has-focus) { root.cur = i; } }
                 key-pressed(e) => {
                     if (e.text == Key.RightArrow && n.expandable && !n.expanded) { root.toggle(i); return accept; }
@@ -217,16 +217,35 @@ export component RouteMap inherits Rectangle {
         opacity: t.chosen ? 1.0 : 0.45;
         animate opacity { duration: Tokens.d-slow; easing: ease-out; }
         // exact: solid. convertible: long dash. partial: short dash. blocked: stops at a bar.
-        Path {
+        // stroke-dash-array must be an array literal, so one Path per dash style (a ternary is rejected)
+        if t.compat == Compat.convertible: Path {
             x: 120px; y: 0px; width: root.width - 120px - 140px; height: root.height;
             viewbox-width: 100; viewbox-height: root.height / 1px;
             commands: t.compat == Compat.blocked
                 ? "M 0 " + root.sy / 1px + " L 30 " + root.sy / 1px
-                : "M 0 " + root.sy / 1px + " C 50 " + root.sy / 1px + " 50 " + self.ty-n + " 100 " + self.ty-n;
-            property <float> ty-n: parent.ty / 1px;
+                : "M 0 " + root.sy / 1px + " C 50 " + root.sy / 1px + " 50 " + (parent.ty / 1px) + " 100 " + (parent.ty / 1px);
             stroke: t.compat == Compat.blocked ? Tokens.danger : t.compat == Compat.exact ? Tokens.ok : Tokens.warn;
             stroke-width: 3px; stroke-line-cap: round;
-            stroke-dash-array: t.compat == Compat.convertible ? [10px, 4px] : t.compat == Compat.partial ? [3px, 5px] : [];
+            stroke-dash-array: [10px, 4px];
+        }
+        if t.compat == Compat.partial: Path {
+            x: 120px; y: 0px; width: root.width - 120px - 140px; height: root.height;
+            viewbox-width: 100; viewbox-height: root.height / 1px;
+            commands: t.compat == Compat.blocked
+                ? "M 0 " + root.sy / 1px + " L 30 " + root.sy / 1px
+                : "M 0 " + root.sy / 1px + " C 50 " + root.sy / 1px + " 50 " + (parent.ty / 1px) + " 100 " + (parent.ty / 1px);
+            stroke: t.compat == Compat.blocked ? Tokens.danger : t.compat == Compat.exact ? Tokens.ok : Tokens.warn;
+            stroke-width: 3px; stroke-line-cap: round;
+            stroke-dash-array: [3px, 5px];
+        }
+        if t.compat != Compat.convertible && t.compat != Compat.partial: Path {
+            x: 120px; y: 0px; width: root.width - 120px - 140px; height: root.height;
+            viewbox-width: 100; viewbox-height: root.height / 1px;
+            commands: t.compat == Compat.blocked
+                ? "M 0 " + root.sy / 1px + " L 30 " + root.sy / 1px
+                : "M 0 " + root.sy / 1px + " C 50 " + root.sy / 1px + " 50 " + (parent.ty / 1px) + " 100 " + (parent.ty / 1px);
+            stroke: t.compat == Compat.blocked ? Tokens.danger : t.compat == Compat.exact ? Tokens.ok : Tokens.warn;
+            stroke-width: 3px; stroke-line-cap: round;
         }
         Rectangle {
             x: root.width - 140px; y: parent.ty - 22px; width: 140px; height: 44px;
