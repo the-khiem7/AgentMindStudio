@@ -1,0 +1,190 @@
+{
+  "manifest_version": 1,
+  "client": "copilot-cli",
+  "artefact": "mcp",
+  "surfaces": [
+    "copilot-cli"
+  ],
+  "format": "json",
+  "supports_comments": false,
+  "provenance": "official-example-derived (client absent)",
+  "sanitised_on": "2026-12-15",
+  "docs_reviewed_on": "2026-12-15",
+  "source_client_version": "not installed on this host: no copilot binary on PATH, no global npm package, no gh extension. Only a partial home directory exists (state file, IDE-integration folder, logs). Version not verifiable",
+  "docs": [
+    "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference",
+    "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills"
+  ],
+  "path_tokens": {
+    "COPILOT_HOME": "defaults to a copilot dot-folder under the user profile; override not set on the probe host"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "empty",
+      "tst": [
+        "TST-1"
+      ],
+      "files": [
+        "copilot-home/mcp-config.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "empty",
+          "findings": []
+        }
+      ],
+      "notes": "File exists and declares nothing: zero artefacts, no blocking warning."
+    },
+    {
+      "id": "valid-layers",
+      "tst": [
+        "TST-2",
+        "TST-3",
+        "TST-4",
+        "TST-8",
+        "TST-10",
+        "TST-12"
+      ],
+      "files": [
+        "copilot-home/mcp-config.json",
+        "project-layer/.mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "user layer",
+          "parse_state": "valid",
+          "findings": []
+        },
+        {
+          "target": "closer layer",
+          "parse_state": "valid",
+          "findings": [
+            "name collision: collision (endpoint ONE vs TWO)",
+            "linked alias candidate: primary-alias and secondary-alias (shared endpoint)"
+          ]
+        }
+      ],
+      "notes": "Five servers across two layers: collision (two endpoints), primary-alias and secondary-alias (shared endpoint), local-tool (command, two arguments, credential reference by name)."
+    },
+    {
+      "id": "binding-diff",
+      "tst": [
+        "TST-5"
+      ],
+      "files": [
+        "copilot-home/mcp-config.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "linked alias candidate",
+            "credential bindings differ, values redacted"
+          ]
+        }
+      ],
+      "notes": "Alias pair with different credential reference names; bindings are a separate relation, never structural drift."
+    },
+    {
+      "id": "unknown-field",
+      "tst": [
+        "TST-6"
+      ],
+      "files": [
+        "copilot-home/mcp-config.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "unknown field listed and preserved"
+          ]
+        }
+      ],
+      "notes": "Client-only field on a server, plus an unrelated top-level key that a writer must keep."
+    },
+    {
+      "id": "malformed",
+      "tst": [
+        "TST-9",
+        "TST-37"
+      ],
+      "files": [
+        "copilot-home/mcp-config.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": [
+            "safe error code; scan continues; nothing modified"
+          ]
+        }
+      ],
+      "notes": "Unterminated structure."
+    },
+    {
+      "id": "bom-prefixed",
+      "tst": [
+        "ASM-10"
+      ],
+      "files": [
+        "copilot-home/mcp-config.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "byte-order mark tolerated or flagged"
+          ]
+        }
+      ],
+      "notes": "UTF-8 byte-order mark before the first character. The expected state is a product decision; a strict parser may fail."
+    },
+    {
+      "id": "env-default-expansion",
+      "tst": [
+        "TST-10"
+      ],
+      "files": [
+        "copilot-home/mcp-config.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "credential reference form: environment variable with default; only the name is recorded; the default text is not a credential but must not be echoed blindly"
+          ]
+        }
+      ],
+      "notes": "Documented expansion forms: $VAR, ${VAR}, ${VAR:-default}."
+    },
+    {
+      "id": "absent-file-state-dir-only",
+      "tst": [
+        "TST-38"
+      ],
+      "files": [
+        "copilot-home/config.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "absent",
+          "findings": [
+            "status: partially present; no mcp-config.json is a valid empty state"
+          ]
+        }
+      ],
+      "notes": "Home directory holds only an internal state file. config.json is internal state, not user settings; it is not an MCP source."
+    }
+  ]
+}

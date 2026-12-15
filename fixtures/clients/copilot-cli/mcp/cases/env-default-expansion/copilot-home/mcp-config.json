@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "expand": { "type": "http", "url": "https://one.example.invalid/mcp", "headers": { "X-Fake-Header": "${AMS_FAKE_TOKEN_A:-fake-default}" }, "tools": ["*"] }
+  }
+}

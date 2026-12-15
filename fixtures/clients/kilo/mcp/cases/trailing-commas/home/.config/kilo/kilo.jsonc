@@ -1,0 +1,5 @@
+{
+  "mcp": {
+    "first": { "type": "remote", "url": "https://one.example.invalid/mcp", },
+  },
+}

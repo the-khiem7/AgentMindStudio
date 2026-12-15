@@ -1,0 +1,23 @@
+{
+  // synthetic fixture: global layer
+  "mcp": {
+    "collision": {
+      "type": "remote",
+      "url": "https://one.example.invalid/mcp",
+      "headers": { "X-Fake-Header": "{env:AMS_FAKE_TOKEN_ONE}" },
+      "enabled": true
+    },
+    "primary-alias": {
+      "type": "remote",
+      "url": "https://shared.example.invalid/mcp",
+      "headers": { "X-Fake-Header": "{env:AMS_FAKE_TOKEN_A}" },
+      "enabled": true
+    },
+    "local-tool": {
+      "type": "local",
+      "command": ["ams-fake-tool", "--mode", "read"],
+      "environment": { "AMS_FAKE_LOCAL_TOKEN": "{env:AMS_FAKE_LOCAL_TOKEN}" },
+      "enabled": true
+    }
+  }
+}

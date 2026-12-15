@@ -1,0 +1,195 @@
+{
+  "manifest_version": 1,
+  "client": "kiro",
+  "artefact": "mcp",
+  "surfaces": [
+    "kiro-ide",
+    "kiro-cli"
+  ],
+  "format": "json",
+  "supports_comments": false,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-15",
+  "docs_reviewed_on": "2026-12-15",
+  "source_client_version": "kiro-cli 3.10.3 (--version); IDE binary not located on this host, IDE version not verifiable",
+  "docs": [
+    "https://kiro.dev/docs/mcp/configuration/",
+    "https://kiro.dev/docs/skills/",
+    "https://kiro.dev/docs/steering/"
+  ],
+  "path_tokens": {
+    "layer-workspace": "stands for the workspace-level dot-folder named after the client",
+    "KIRO_HOME": "set on the probe host and equal to the default dot-folder under the user profile"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "empty",
+      "tst": [
+        "TST-1"
+      ],
+      "files": [
+        "kiro-home/settings/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "empty",
+          "findings": []
+        }
+      ],
+      "notes": "File exists and declares nothing: zero artefacts, no blocking warning."
+    },
+    {
+      "id": "valid-layers",
+      "tst": [
+        "TST-2",
+        "TST-3",
+        "TST-4",
+        "TST-8",
+        "TST-10",
+        "TST-12"
+      ],
+      "files": [
+        "kiro-home/settings/mcp.json",
+        "layer-workspace/settings/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "user layer",
+          "parse_state": "valid",
+          "findings": []
+        },
+        {
+          "target": "closer layer",
+          "parse_state": "valid",
+          "findings": [
+            "name collision: collision (endpoint ONE vs TWO)",
+            "linked alias candidate: primary-alias and secondary-alias (shared endpoint)"
+          ]
+        }
+      ],
+      "notes": "Five servers across two layers: collision (two endpoints), primary-alias and secondary-alias (shared endpoint), local-tool (command, two arguments, credential reference by name)."
+    },
+    {
+      "id": "binding-diff",
+      "tst": [
+        "TST-5"
+      ],
+      "files": [
+        "kiro-home/settings/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "linked alias candidate",
+            "credential bindings differ, values redacted"
+          ]
+        }
+      ],
+      "notes": "Alias pair with different credential reference names; bindings are a separate relation, never structural drift."
+    },
+    {
+      "id": "unknown-field",
+      "tst": [
+        "TST-6"
+      ],
+      "files": [
+        "kiro-home/settings/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "unknown field listed and preserved"
+          ]
+        }
+      ],
+      "notes": "Client-only field on a server, plus an unrelated top-level key that a writer must keep."
+    },
+    {
+      "id": "malformed",
+      "tst": [
+        "TST-9",
+        "TST-37"
+      ],
+      "files": [
+        "kiro-home/settings/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": [
+            "safe error code; scan continues; nothing modified"
+          ]
+        }
+      ],
+      "notes": "Unterminated structure."
+    },
+    {
+      "id": "bom-prefixed",
+      "tst": [
+        "ASM-10"
+      ],
+      "files": [
+        "kiro-home/settings/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "byte-order mark tolerated or flagged"
+          ]
+        }
+      ],
+      "notes": "UTF-8 byte-order mark before the first character. The expected state is a product decision; a strict parser may fail."
+    },
+    {
+      "id": "jsonc-comments-in-json",
+      "tst": [
+        "TST-7",
+        "TST-9"
+      ],
+      "files": [
+        "kiro-home/settings/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": [
+            "comments are not part of this format; strict parser fails; lenient parsers may accept"
+          ]
+        }
+      ],
+      "notes": "Comments are not documented for this file. A parser choice is open (AMS-Q21)."
+    },
+    {
+      "id": "duplicate-name",
+      "tst": [
+        "TST-9",
+        "TST-12"
+      ],
+      "files": [
+        "kiro-home/settings/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "duplicate object key: last-wins in most parsers; report it"
+          ]
+        }
+      ],
+      "notes": "Same server key twice in one object. Valid JSON syntax, ambiguous semantics."
+    }
+  ]
+}

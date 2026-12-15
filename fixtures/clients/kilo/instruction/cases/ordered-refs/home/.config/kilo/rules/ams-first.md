@@ -1,0 +1,2 @@
+# First rule file
+Synthetic.

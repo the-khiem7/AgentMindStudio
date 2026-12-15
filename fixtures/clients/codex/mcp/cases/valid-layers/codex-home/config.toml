@@ -1,0 +1,16 @@
+# synthetic fixture: user layer
+[mcp_servers.collision]
+url = "https://one.example.invalid/mcp"
+bearer_token_env_var = "AMS_FAKE_TOKEN_ONE"
+
+[mcp_servers.primary-alias]
+url = "https://shared.example.invalid/mcp"
+bearer_token_env_var = "AMS_FAKE_TOKEN_A"
+
+[mcp_servers.local-tool]
+command = "ams-fake-tool"
+args = ["--mode", "read"]
+env_vars = ["AMS_FAKE_LOCAL_TOKEN"]
+
+[mcp_servers.local-tool.env]
+AMS_FAKE_MODE = "read"

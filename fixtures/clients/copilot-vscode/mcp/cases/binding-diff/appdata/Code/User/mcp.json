@@ -1,0 +1,10 @@
+{
+  "servers": {
+    "primary-alias": { "type": "http", "url": "https://shared.example.invalid/mcp", "headers": { "X-Fake-Header": "${input:ams-fake-token-a}" } },
+    "secondary-alias": { "type": "http", "url": "https://shared.example.invalid/mcp", "headers": { "X-Fake-Header": "${input:ams-fake-token-b}" } }
+  },
+  "inputs": [
+    { "type": "promptString", "id": "ams-fake-token-a", "description": "Fake token A", "password": true },
+    { "type": "promptString", "id": "ams-fake-token-b", "description": "Fake token B", "password": true }
+  ]
+}

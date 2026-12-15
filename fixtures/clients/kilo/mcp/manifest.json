@@ -1,0 +1,229 @@
+{
+  "manifest_version": 1,
+  "client": "kilo",
+  "artefact": "mcp",
+  "surfaces": [
+    "kilo-cli",
+    "kilo-vscode",
+    "kilo-jetbrains"
+  ],
+  "format": "jsonc",
+  "supports_comments": true,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-15",
+  "docs_reviewed_on": "2026-12-15",
+  "source_client_version": "VS Code extension kilocode.kilo-code 7.8.40 (extension list; 7.8.14 folder also present). Standalone CLI not on PATH, version not verifiable",
+  "docs": [
+    "https://kilo.ai/docs/getting-started/settings",
+    "https://kilo.ai/docs/customize/skills"
+  ],
+  "path_tokens": {
+    "HOME": "user profile"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "empty",
+      "tst": [
+        "TST-1"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.jsonc"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "empty",
+          "findings": []
+        }
+      ],
+      "notes": "File exists and declares nothing: zero artefacts, no blocking warning."
+    },
+    {
+      "id": "valid-layers",
+      "tst": [
+        "TST-2",
+        "TST-3",
+        "TST-4",
+        "TST-8",
+        "TST-10",
+        "TST-12"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.jsonc",
+        "project-layer/.kilo/kilo.jsonc"
+      ],
+      "expected": [
+        {
+          "target": "user layer",
+          "parse_state": "valid",
+          "findings": []
+        },
+        {
+          "target": "closer layer",
+          "parse_state": "valid",
+          "findings": [
+            "name collision: collision (endpoint ONE vs TWO)",
+            "linked alias candidate: primary-alias and secondary-alias (shared endpoint)"
+          ]
+        }
+      ],
+      "notes": "Five servers across two layers: collision (two endpoints), primary-alias and secondary-alias (shared endpoint), local-tool (command, two arguments, credential reference by name)."
+    },
+    {
+      "id": "binding-diff",
+      "tst": [
+        "TST-5"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.jsonc"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "linked alias candidate",
+            "credential bindings differ, values redacted"
+          ]
+        }
+      ],
+      "notes": "Alias pair with different credential reference names; bindings are a separate relation, never structural drift."
+    },
+    {
+      "id": "unknown-field",
+      "tst": [
+        "TST-6"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.jsonc"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "unknown field listed and preserved"
+          ]
+        }
+      ],
+      "notes": "Client-only field on a server, plus an unrelated top-level key that a writer must keep."
+    },
+    {
+      "id": "malformed",
+      "tst": [
+        "TST-9",
+        "TST-37"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.jsonc"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": [
+            "safe error code; scan continues; nothing modified"
+          ]
+        }
+      ],
+      "notes": "Unterminated structure."
+    },
+    {
+      "id": "bom-prefixed",
+      "tst": [
+        "ASM-10"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.jsonc"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "byte-order mark tolerated or flagged"
+          ]
+        }
+      ],
+      "notes": "UTF-8 byte-order mark before the first character. The expected state is a product decision; a strict parser may fail."
+    },
+    {
+      "id": "comments",
+      "tst": [
+        "TST-7"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.jsonc"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": []
+        }
+      ],
+      "notes": "Comment above the first server, trailing comment and block comment survive a no-op round trip. The probe host file has comments."
+    },
+    {
+      "id": "trailing-commas",
+      "tst": [
+        "TST-9"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.jsonc"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "trailing commas accepted by JSONC parsers; a strict JSON parser rejects"
+          ]
+        }
+      ],
+      "notes": "Trailing commas inside objects."
+    },
+    {
+      "id": "both-extensions",
+      "tst": [
+        "TST-39"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.json",
+        "home/.config/kilo/kilo.jsonc"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "both file extensions present: ambiguity reported, no silent pick (official page says Kilo deep-merges them)"
+          ]
+        }
+      ],
+      "notes": "Both files exist in the global directory. Observed on the probe host."
+    },
+    {
+      "id": "json-only",
+      "tst": [
+        "TST-39"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "plain .json form accepted"
+          ]
+        }
+      ],
+      "notes": "Only the plain .json form exists."
+    }
+  ]
+}

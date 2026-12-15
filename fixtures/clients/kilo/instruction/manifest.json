@@ -1,0 +1,155 @@
+{
+  "manifest_version": 1,
+  "client": "kilo",
+  "artefact": "instruction",
+  "surfaces": [
+    "kilo-cli",
+    "kilo-vscode",
+    "kilo-jetbrains"
+  ],
+  "format": "jsonc config referencing markdown files",
+  "supports_comments": true,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-15",
+  "docs_reviewed_on": "2026-12-15",
+  "source_client_version": "VS Code extension kilocode.kilo-code 7.8.40 (extension list; 7.8.14 folder also present). Standalone CLI not on PATH, version not verifiable",
+  "docs": [
+    "https://kilo.ai/docs/getting-started/settings",
+    "https://kilo.ai/docs/customize/skills"
+  ],
+  "path_tokens": {
+    "HOME": "user profile"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "ordered-refs",
+      "tst": [
+        "TST-26"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.jsonc",
+        "home/.config/kilo/rules/ams-first.md",
+        "home/.config/kilo/rules/extra/ams-glob-a.md",
+        "home/.config/kilo/rules/extra/ams-glob-b.md"
+      ],
+      "expected": [
+        {
+          "target": "rules/ams-first.md",
+          "parse_state": "valid",
+          "findings": [
+            "reference order 0"
+          ]
+        },
+        {
+          "target": "rules/extra/*.md",
+          "parse_state": "valid",
+          "findings": [
+            "reference order 1; glob order then filesystem order"
+          ]
+        },
+        {
+          "target": "rules/ams-missing.md",
+          "parse_state": "absent",
+          "findings": [
+            "warning: missing referenced instruction"
+          ]
+        }
+      ],
+      "notes": "Array order matters. The comment in the config must be preserved."
+    },
+    {
+      "id": "no-instructions-key",
+      "tst": [
+        "TST-38"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.jsonc"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "empty",
+          "findings": [
+            "no instructions: valid empty state"
+          ]
+        }
+      ],
+      "notes": "Config without the key."
+    },
+    {
+      "id": "empty-array",
+      "tst": [
+        "TST-1"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.jsonc"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "empty",
+          "findings": []
+        }
+      ],
+      "notes": "Empty array."
+    },
+    {
+      "id": "wrong-type",
+      "tst": [
+        "TST-27"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.jsonc"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "warning: instructions is not an array"
+          ]
+        }
+      ],
+      "notes": "String instead of array; schema validation finding."
+    },
+    {
+      "id": "malformed-jsonc",
+      "tst": [
+        "TST-27"
+      ],
+      "files": [
+        "home/.config/kilo/kilo.jsonc"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": []
+        }
+      ],
+      "notes": "Broken JSONC."
+    },
+    {
+      "id": "older-rules-dir",
+      "tst": [
+        "TST-21"
+      ],
+      "files": [
+        "home/.kilocode/rules/ams-older-rule.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-older-rule.md",
+          "parse_state": "valid",
+          "findings": [
+            "older extension-specific rules directory; observed on this host; whether any current Kilo build reads it is not verified"
+          ]
+        }
+      ],
+      "notes": "Rules directory of the older extension layout."
+    }
+  ]
+}

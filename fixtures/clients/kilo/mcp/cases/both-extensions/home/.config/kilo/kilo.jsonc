@@ -1,0 +1,4 @@
+{
+  // second file in the same directory
+  "mcp": { "from-jsonc": { "type": "remote", "url": "https://two.example.invalid/mcp" } }
+}

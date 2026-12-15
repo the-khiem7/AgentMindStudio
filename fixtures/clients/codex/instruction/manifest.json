@@ -1,0 +1,178 @@
+{
+  "manifest_version": 1,
+  "client": "codex",
+  "artefact": "instruction",
+  "surfaces": [
+    "codex-desktop",
+    "codex-cli",
+    "codex-ide"
+  ],
+  "format": "markdown",
+  "supports_comments": true,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-15",
+  "docs_reviewed_on": "2026-12-15",
+  "source_client_version": "codex-cli 0.125.0 (npm global, --version); desktop app and IDE extension versions not probed",
+  "docs": [
+    "https://learn.chatgpt.com/docs/extend/mcp?surface=cli",
+    "https://learn.chatgpt.com/docs/agent-configuration/agents-md",
+    "https://learn.chatgpt.com/docs/build-skills"
+  ],
+  "path_tokens": {
+    "CODEX_HOME": "defaults to a codex dot-folder under the user profile; override not set on the probe host"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "override-selected",
+      "tst": [
+        "TST-20"
+      ],
+      "files": [
+        "codex-home/AGENTS.md",
+        "codex-home/AGENTS.override.md"
+      ],
+      "expected": [
+        {
+          "target": "AGENTS.md",
+          "parse_state": "valid",
+          "findings": [
+            "listed; not selected (precedence 0); always-on"
+          ]
+        },
+        {
+          "target": "AGENTS.override.md",
+          "parse_state": "valid",
+          "findings": [
+            "listed; selected (precedence 1); always-on"
+          ]
+        }
+      ],
+      "notes": "Override wins within one directory."
+    },
+    {
+      "id": "base-only",
+      "tst": [
+        "TST-20"
+      ],
+      "files": [
+        "codex-home/AGENTS.md"
+      ],
+      "expected": [
+        {
+          "target": "AGENTS.md",
+          "parse_state": "valid",
+          "findings": [
+            "selected"
+          ]
+        }
+      ],
+      "notes": "No override present."
+    },
+    {
+      "id": "empty-file",
+      "tst": [
+        "TST-21"
+      ],
+      "files": [
+        "codex-home/AGENTS.md"
+      ],
+      "expected": [
+        {
+          "target": "AGENTS.md",
+          "parse_state": "empty",
+          "findings": [
+            "warning: empty instruction ignored"
+          ]
+        }
+      ],
+      "notes": "Zero bytes."
+    },
+    {
+      "id": "empty-override-with-base",
+      "tst": [
+        "TST-20",
+        "TST-21"
+      ],
+      "files": [
+        "codex-home/AGENTS.md",
+        "codex-home/AGENTS.override.md"
+      ],
+      "expected": [
+        {
+          "target": "AGENTS.md",
+          "parse_state": "valid",
+          "findings": [
+            "selected if an empty override is skipped"
+          ]
+        },
+        {
+          "target": "AGENTS.override.md",
+          "parse_state": "empty",
+          "findings": [
+            "warning: empty instruction ignored"
+          ]
+        }
+      ],
+      "notes": "Official text says the first non-empty file at the global level is used; the pack wording says the override filename wins. Expected selection is unresolved until a hands-on proof."
+    },
+    {
+      "id": "whitespace-only",
+      "tst": [
+        "TST-21"
+      ],
+      "files": [
+        "codex-home/AGENTS.md"
+      ],
+      "expected": [
+        {
+          "target": "AGENTS.md",
+          "parse_state": "empty",
+          "findings": [
+            "whitespace-only treated as empty is a product decision"
+          ]
+        }
+      ],
+      "notes": "Only whitespace."
+    },
+    {
+      "id": "bom-prefixed",
+      "tst": [
+        "TST-17"
+      ],
+      "files": [
+        "codex-home/AGENTS.md"
+      ],
+      "expected": [
+        {
+          "target": "AGENTS.md",
+          "parse_state": "valid",
+          "findings": [
+            "byte-order mark tolerated"
+          ]
+        }
+      ],
+      "notes": "Byte-order mark before the heading."
+    },
+    {
+      "id": "reparse-point",
+      "tst": [
+        "TST-40"
+      ],
+      "files": [],
+      "expected": [
+        {
+          "target": "AGENTS.md",
+          "parse_state": "valid",
+          "findings": [
+            "reported as a reparse point; not followed outside the root"
+          ]
+        }
+      ],
+      "notes": "Observed on the probe host: the global AGENTS.md is a symbolic link.",
+      "generated_at_run_time": "A symbolic link or junction cannot be stored in version control on Windows. Create AGENTS.md as a link to a file outside the fixture root with the procedure in docs/spikes/spk-07-client-probes/README.md, section Reparse-point fixtures."
+    }
+  ]
+}

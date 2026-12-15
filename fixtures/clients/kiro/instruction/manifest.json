@@ -1,0 +1,186 @@
+{
+  "manifest_version": 1,
+  "client": "kiro",
+  "artefact": "instruction",
+  "surfaces": [
+    "kiro-ide",
+    "kiro-cli"
+  ],
+  "format": "markdown with optional YAML front matter",
+  "supports_comments": false,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-15",
+  "docs_reviewed_on": "2026-12-15",
+  "source_client_version": "kiro-cli 3.10.3 (--version); IDE binary not located on this host, IDE version not verifiable",
+  "docs": [
+    "https://kiro.dev/docs/mcp/configuration/",
+    "https://kiro.dev/docs/skills/",
+    "https://kiro.dev/docs/steering/"
+  ],
+  "path_tokens": {
+    "layer-workspace": "stands for the workspace-level dot-folder named after the client",
+    "KIRO_HOME": "set on the probe host and equal to the default dot-folder under the user profile"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "activation-set",
+      "tst": [
+        "TST-18"
+      ],
+      "files": [
+        "kiro-home/steering/ams-always.md",
+        "kiro-home/steering/ams-auto.md",
+        "kiro-home/steering/ams-file-match.md",
+        "kiro-home/steering/ams-manual.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-always.md",
+          "parse_state": "valid",
+          "findings": [
+            "activation: always"
+          ]
+        },
+        {
+          "target": "ams-file-match.md",
+          "parse_state": "valid",
+          "findings": [
+            "activation: file-match (pattern)"
+          ]
+        },
+        {
+          "target": "ams-manual.md",
+          "parse_state": "valid",
+          "findings": [
+            "activation: manual"
+          ]
+        },
+        {
+          "target": "ams-auto.md",
+          "parse_state": "valid",
+          "findings": [
+            "activation: auto (name, description)"
+          ]
+        }
+      ],
+      "notes": "Front matter keys are inclusion and fileMatchPattern (camel case) per the official page."
+    },
+    {
+      "id": "missing-pattern",
+      "tst": [
+        "TST-19"
+      ],
+      "files": [
+        "kiro-home/steering/ams-file-match-no-pattern.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-file-match-no-pattern.md",
+          "parse_state": "valid",
+          "findings": [
+            "warning: missing activation field"
+          ]
+        }
+      ],
+      "notes": "fileMatch without fileMatchPattern."
+    },
+    {
+      "id": "auto-missing-fields",
+      "tst": [
+        "TST-19"
+      ],
+      "files": [
+        "kiro-home/steering/ams-auto-no-description.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-auto-no-description.md",
+          "parse_state": "valid",
+          "findings": [
+            "warning: missing activation field"
+          ]
+        }
+      ],
+      "notes": "auto requires both name and description."
+    },
+    {
+      "id": "no-front-matter",
+      "tst": [
+        "TST-18"
+      ],
+      "files": [
+        "kiro-home/steering/ams-plain.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-plain.md",
+          "parse_state": "valid",
+          "findings": [
+            "activation not stated: product decision (official default is unspecified here)"
+          ]
+        }
+      ],
+      "notes": "No front matter."
+    },
+    {
+      "id": "agents-md",
+      "tst": [
+        "TST-18"
+      ],
+      "files": [
+        "kiro-home/steering/AGENTS.md"
+      ],
+      "expected": [
+        {
+          "target": "AGENTS.md",
+          "parse_state": "valid",
+          "findings": [
+            "activation: always; inclusion modes not supported"
+          ]
+        }
+      ],
+      "notes": "AGENTS.md in the global steering root."
+    },
+    {
+      "id": "unknown-inclusion",
+      "tst": [
+        "TST-19"
+      ],
+      "files": [
+        "kiro-home/steering/ams-unknown-mode.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-unknown-mode.md",
+          "parse_state": "valid",
+          "findings": [
+            "warning: unknown activation value"
+          ]
+        }
+      ],
+      "notes": "Value not in the documented set."
+    },
+    {
+      "id": "empty-file",
+      "tst": [
+        "TST-21"
+      ],
+      "files": [
+        "kiro-home/steering/ams-empty.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-empty.md",
+          "parse_state": "empty",
+          "findings": [
+            "warning: empty instruction ignored"
+          ]
+        }
+      ],
+      "notes": "Zero bytes."
+    }
+  ]
+}

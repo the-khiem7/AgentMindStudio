@@ -1,0 +1,109 @@
+{
+  "manifest_version": 1,
+  "client": "copilot-vscode",
+  "artefact": "profile-resolution",
+  "surfaces": [
+    "copilot-vscode"
+  ],
+  "format": "json (profile metadata) plus jsonc",
+  "supports_comments": true,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-15",
+  "docs_reviewed_on": "2026-12-15",
+  "source_client_version": "VS Code 1.142.0 (code --version). Copilot Chat extension not found in the user extension list; the product file references the extension id, install state not verifiable without launching the editor",
+  "docs": [
+    "https://code.visualstudio.com/docs/agent-customization/mcp-servers",
+    "https://code.visualstudio.com/docs/agent-customization/agent-skills",
+    "https://code.visualstudio.com/docs/agent-customization/custom-instructions"
+  ],
+  "path_tokens": {
+    "HOME": "user profile",
+    "APPDATA": "roaming application data"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "default-only",
+      "tst": [
+        "AMS-Q19"
+      ],
+      "files": [
+        "appdata/Code/User/globalStorage/storage.json",
+        "appdata/Code/User/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "active profile",
+          "parse_state": "valid",
+          "findings": [
+            "default profile; mcp.json at the default location"
+          ]
+        }
+      ],
+      "notes": "No user profiles declared."
+    },
+    {
+      "id": "two-profiles",
+      "tst": [
+        "AMS-Q19"
+      ],
+      "files": [
+        "appdata/Code/User/globalStorage/storage.json",
+        "appdata/Code/User/mcp.json",
+        "appdata/Code/User/profiles/-1a2b3c4d/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "active profile",
+          "parse_state": "valid",
+          "findings": [
+            "active profile cannot be inferred from files alone: workspace association or editor command needed; do not guess"
+          ]
+        }
+      ],
+      "notes": "One extra profile with its own mcp.json. Whether profile metadata is a stable contract is not verified."
+    },
+    {
+      "id": "profile-without-own-mcp",
+      "tst": [
+        "AMS-Q19"
+      ],
+      "files": [
+        "appdata/Code/User/globalStorage/storage.json",
+        "appdata/Code/User/profiles/-5e6f7a8b/chatLanguageModels.json"
+      ],
+      "expected": [
+        {
+          "target": "active profile",
+          "parse_state": "valid",
+          "findings": [
+            "profile exists without its own mcp.json: whether it inherits the default one is not verified"
+          ]
+        }
+      ],
+      "notes": "Matches the shape seen on the probe host (a profile folder without an MCP file)."
+    },
+    {
+      "id": "storage-malformed",
+      "tst": [
+        "AMS-Q19",
+        "TST-9"
+      ],
+      "files": [
+        "appdata/Code/User/globalStorage/storage.json"
+      ],
+      "expected": [
+        {
+          "target": "profile metadata",
+          "parse_state": "malformed",
+          "findings": [
+            "mark unresolved as unknown; do not guess a profile"
+          ]
+        }
+      ],
+      "notes": "Broken metadata file."
+    }
+  ]
+}

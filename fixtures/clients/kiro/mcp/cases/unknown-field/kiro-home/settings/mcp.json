@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "with-extras": {
+      "url": "https://one.example.invalid/mcp",
+      "disabled": false,
+      "autoApprove": ["tool_a"],
+      "disabledTools": ["tool_b"],
+      "timeout": 20000,
+      "x_ams_unknown_field": "kept"
+    }
+  },
+  "powers": { "x_ams_unknown_top_level_object": {} }
+}

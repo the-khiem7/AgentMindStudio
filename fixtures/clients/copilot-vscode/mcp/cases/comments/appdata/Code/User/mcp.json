@@ -1,0 +1,8 @@
+{
+  // comment above the first server must survive a no-op round trip
+  "servers": {
+    "first": { "type": "http", "url": "https://one.example.invalid/mcp" }, // trailing comment
+    /* block comment between servers */
+    "second": { "type": "stdio", "command": "ams-fake-tool" }
+  }
+}

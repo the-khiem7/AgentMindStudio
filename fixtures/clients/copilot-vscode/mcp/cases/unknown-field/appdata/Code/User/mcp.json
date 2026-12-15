@@ -1,0 +1,13 @@
+{
+  "servers": {
+    "gallery-installed": {
+      "type": "stdio",
+      "command": "ams-fake-tool",
+      "args": ["--mode", "read"],
+      "gallery": "https://gallery.example.invalid/server",
+      "version": "0.0.0",
+      "x_ams_unknown_field": "kept"
+    }
+  },
+  "x_ams_unknown_top_level": []
+}

@@ -1,0 +1,12 @@
+{
+  "auto_collapse_reasoning": true,
+  "mcp": {
+    "with-extras": {
+      "type": "remote",
+      "url": "https://one.example.invalid/mcp",
+      "enabled": true,
+      "x_ams_unknown_field": "kept"
+    }
+  },
+  "provider": { "x_ams_unrelated_object": {} }
+}

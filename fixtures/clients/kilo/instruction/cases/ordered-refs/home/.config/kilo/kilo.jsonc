@@ -1,0 +1,8 @@
+{
+  // instruction references: a file, a glob, and a missing file, in this order
+  "instructions": [
+    "rules/ams-first.md",
+    "rules/extra/*.md",
+    "rules/ams-missing.md"
+  ]
+}

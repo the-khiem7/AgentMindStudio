@@ -1,0 +1,2 @@
+# Glob match A
+Synthetic.

@@ -1,0 +1,133 @@
+{
+  "manifest_version": 1,
+  "client": "copilot-cli",
+  "artefact": "instruction",
+  "surfaces": [
+    "copilot-cli"
+  ],
+  "format": "markdown",
+  "supports_comments": false,
+  "provenance": "official-example-derived (client absent)",
+  "sanitised_on": "2026-12-15",
+  "docs_reviewed_on": "2026-12-15",
+  "source_client_version": "not installed on this host: no copilot binary on PATH, no global npm package, no gh extension. Only a partial home directory exists (state file, IDE-integration folder, logs). Version not verifiable",
+  "docs": [
+    "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference",
+    "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills"
+  ],
+  "path_tokens": {
+    "COPILOT_HOME": "defaults to a copilot dot-folder under the user profile; override not set on the probe host"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "personal-pair",
+      "tst": [
+        "TST-22"
+      ],
+      "files": [
+        "copilot-home/copilot-instructions.md",
+        "copilot-home/instructions/ams-extra.instructions.md"
+      ],
+      "expected": [
+        {
+          "target": "copilot-instructions.md",
+          "parse_state": "valid",
+          "findings": [
+            "user scope; always-on"
+          ]
+        },
+        {
+          "target": "instructions/ams-extra.instructions.md",
+          "parse_state": "valid",
+          "findings": [
+            "user scope; always-on"
+          ]
+        }
+      ],
+      "notes": "Main file plus an additional file with the dedicated suffix."
+    },
+    {
+      "id": "empty-additional",
+      "tst": [
+        "TST-23"
+      ],
+      "files": [
+        "copilot-home/copilot-instructions.md",
+        "copilot-home/instructions/ams-empty.instructions.md"
+      ],
+      "expected": [
+        {
+          "target": "copilot-instructions.md",
+          "parse_state": "valid",
+          "findings": []
+        },
+        {
+          "target": "instructions/ams-empty.instructions.md",
+          "parse_state": "empty",
+          "findings": [
+            "warning: empty instruction ignored"
+          ]
+        }
+      ],
+      "notes": "Empty additional file."
+    },
+    {
+      "id": "main-only",
+      "tst": [
+        "TST-22"
+      ],
+      "files": [
+        "copilot-home/copilot-instructions.md"
+      ],
+      "expected": [
+        {
+          "target": "copilot-instructions.md",
+          "parse_state": "valid",
+          "findings": []
+        }
+      ],
+      "notes": "No additional directory."
+    },
+    {
+      "id": "wrong-suffix-ignored",
+      "tst": [
+        "TST-22"
+      ],
+      "files": [
+        "copilot-home/instructions/ams-wrong-suffix.md"
+      ],
+      "expected": [
+        {
+          "target": "instructions/ams-wrong-suffix.md",
+          "parse_state": "absent",
+          "findings": [
+            "not matched by the documented suffix; not an instruction"
+          ]
+        }
+      ],
+      "notes": "File without the dedicated suffix."
+    },
+    {
+      "id": "front-matter-apply-to",
+      "tst": [
+        "TST-24"
+      ],
+      "files": [
+        "copilot-home/instructions/ams-apply.instructions.md"
+      ],
+      "expected": [
+        {
+          "target": "instructions/ams-apply.instructions.md",
+          "parse_state": "valid",
+          "findings": [
+            "front matter present; how the CLI treats applyTo for personal files is not verified"
+          ]
+        }
+      ],
+      "notes": "Front matter on a personal file."
+    }
+  ]
+}

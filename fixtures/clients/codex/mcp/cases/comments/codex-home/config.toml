@@ -1,0 +1,9 @@
+# comment above the first server must survive a no-op round trip
+[mcp_servers.first]  # trailing comment on a table header
+url = "https://one.example.invalid/mcp" # trailing comment on a value
+enabled = true
+
+# comment between servers
+[mcp_servers.second]
+command = "ams-fake-tool"
+args = ["--mode", "read"]

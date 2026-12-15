@@ -1,0 +1,3 @@
+{
+  "mcp": { "only-json": { "type": "local", "command": ["ams-fake-tool"] } }
+}

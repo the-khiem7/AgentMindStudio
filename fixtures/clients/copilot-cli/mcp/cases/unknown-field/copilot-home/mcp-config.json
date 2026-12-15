@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "with-extras": { "type": "http", "url": "https://one.example.invalid/mcp", "tools": ["*"], "x_ams_unknown_field": "kept" }
+  },
+  "x_ams_unknown_top_level": true
+}

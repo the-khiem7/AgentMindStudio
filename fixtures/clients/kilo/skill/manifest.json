@@ -1,0 +1,249 @@
+{
+  "manifest_version": 1,
+  "client": "kilo",
+  "artefact": "skill",
+  "surfaces": [
+    "kilo-cli",
+    "kilo-vscode",
+    "kilo-jetbrains"
+  ],
+  "format": "markdown with YAML front matter",
+  "supports_comments": true,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-15",
+  "docs_reviewed_on": "2026-12-15",
+  "source_client_version": "VS Code extension kilocode.kilo-code 7.8.40 (extension list; 7.8.14 folder also present). Standalone CLI not on PATH, version not verifiable",
+  "docs": [
+    "https://kilo.ai/docs/getting-started/settings",
+    "https://kilo.ai/docs/customize/skills"
+  ],
+  "path_tokens": {
+    "HOME": "user profile"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "valid",
+      "tst": [
+        "TST-13"
+      ],
+      "files": [
+        "home/.kilo/skills/ams-valid-skill/references/note.md",
+        "home/.kilo/skills/ams-valid-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-valid-skill",
+          "parse_state": "valid",
+          "findings": [
+            "unknown front-matter field preserved"
+          ]
+        }
+      ],
+      "notes": "Name, description, license, an extension block and one unknown top-level field."
+    },
+    {
+      "id": "malformed",
+      "tst": [
+        "TST-14",
+        "TST-37"
+      ],
+      "files": [
+        "home/.kilo/skills/Bad Name/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "Bad Name",
+          "parse_state": "malformed",
+          "findings": [
+            "invalid name; description missing; scan continues"
+          ]
+        }
+      ],
+      "notes": "Invalid name (spaces, uppercase) and no description."
+    },
+    {
+      "id": "name-dir-mismatch",
+      "tst": [
+        "TST-15"
+      ],
+      "files": [
+        "home/.kilo/skills/ams-dir-name/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-dir-name",
+          "parse_state": "valid",
+          "findings": [
+            "validation state: name differs from directory name (required to match by some clients)"
+          ]
+        }
+      ],
+      "notes": "Directory name differs from the manifest name."
+    },
+    {
+      "id": "duplicate-same-name",
+      "tst": [
+        "TST-16"
+      ],
+      "files": [
+        "home/.kilo/skills/ams-dup-skill/SKILL.md",
+        "project-layer/.kilo/skills/ams-dup-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-dup-skill",
+          "parse_state": "valid",
+          "findings": [
+            "both listed; no invented winner; name collision or possible duplicate"
+          ]
+        }
+      ],
+      "notes": "Global root and a project-level root hold the same skill name; project wins in Kilo, the product lists both."
+    },
+    {
+      "id": "bom-prefixed",
+      "tst": [
+        "TST-17",
+        "ASM-10"
+      ],
+      "files": [
+        "home/.kilo/skills/ams-bom-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-bom-skill",
+          "parse_state": "valid",
+          "findings": [
+            "byte-order mark flagged or tolerated"
+          ]
+        }
+      ],
+      "notes": "Byte-order mark before the opening front-matter delimiter."
+    },
+    {
+      "id": "yaml-invalid-colon",
+      "tst": [
+        "TST-14"
+      ],
+      "files": [
+        "home/.kilo/skills/ams-colon-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-colon-skill",
+          "parse_state": "malformed",
+          "findings": [
+            "strict YAML parse error; the official skills runner skips such a file with a warning"
+          ]
+        }
+      ],
+      "notes": "Observed on this host: an unquoted colon inside a description value fails a strict YAML parser. Lenient clients may still load it."
+    },
+    {
+      "id": "no-front-matter",
+      "tst": [
+        "TST-14"
+      ],
+      "files": [
+        "home/.kilo/skills/ams-plain-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-plain-skill",
+          "parse_state": "malformed",
+          "findings": [
+            "no front matter: name and description missing"
+          ]
+        }
+      ],
+      "notes": "Markdown only."
+    },
+    {
+      "id": "empty-root",
+      "tst": [
+        "TST-38"
+      ],
+      "files": [
+        "home/.kilo/skills/.gitkeep"
+      ],
+      "expected": [
+        {
+          "target": "skills root",
+          "parse_state": "empty",
+          "findings": [
+            "valid empty state, no error"
+          ]
+        }
+      ],
+      "notes": "The root directory exists with no skill folders (a placeholder file keeps it in version control)."
+    },
+    {
+      "id": "older-root",
+      "tst": [
+        "TST-16"
+      ],
+      "files": [
+        "home/.kilocode/skills/ams-older-root-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-older-root-skill",
+          "parse_state": "valid",
+          "findings": [
+            "source root: older extension-specific root; observed on this host; not in the pack"
+          ]
+        }
+      ],
+      "notes": "The probe host holds skills under an older extension-specific root, not under the documented primary root."
+    },
+    {
+      "id": "compat-roots",
+      "tst": [
+        "TST-16"
+      ],
+      "files": [
+        "home/.agents/skills/ams-compat-agents/SKILL.md",
+        "home/.claude/skills/ams-compat-claude/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-compat-agents",
+          "parse_state": "valid",
+          "findings": [
+            "compatibility root"
+          ]
+        },
+        {
+          "target": "ams-compat-claude",
+          "parse_state": "valid",
+          "findings": [
+            "compatibility root"
+          ]
+        }
+      ],
+      "notes": "Compatibility roots read in addition to the primary root."
+    },
+    {
+      "id": "shell-placeholder",
+      "tst": [
+        "TST-13"
+      ],
+      "files": [
+        "home/.kilo/skills/ams-shell-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-shell-skill",
+          "parse_state": "valid",
+          "findings": [
+            "body holds a command placeholder; a scan must never execute it"
+          ]
+        }
+      ],
+      "notes": "Official page says trusted global skills can run embedded commands on load. AMS reads only."
+    }
+  ]
+}

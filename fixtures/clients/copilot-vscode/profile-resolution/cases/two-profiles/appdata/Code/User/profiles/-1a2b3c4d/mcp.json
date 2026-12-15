@@ -1,0 +1,1 @@
+{ "servers": { "in-profile": { "type": "http", "url": "https://two.example.invalid/mcp" } } }

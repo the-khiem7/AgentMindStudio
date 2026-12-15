@@ -1,0 +1,8 @@
+# alias pair: same endpoint, different credential reference names
+[mcp_servers.primary-alias]
+url = "https://shared.example.invalid/mcp"
+bearer_token_env_var = "AMS_FAKE_TOKEN_A"
+
+[mcp_servers.secondary-alias]
+url = "https://shared.example.invalid/mcp"
+bearer_token_env_var = "AMS_FAKE_TOKEN_B"

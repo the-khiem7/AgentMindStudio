@@ -1,0 +1,4 @@
+---
+applyTo: "**"
+---
+# Profile-scoped instruction

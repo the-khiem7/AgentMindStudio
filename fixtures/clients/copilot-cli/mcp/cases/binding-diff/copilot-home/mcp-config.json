@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "primary-alias": { "type": "http", "url": "https://shared.example.invalid/mcp", "headers": { "X-Fake-Header": "${AMS_FAKE_TOKEN_A}" }, "tools": ["*"] },
+    "secondary-alias": { "type": "http", "url": "https://shared.example.invalid/mcp", "headers": { "X-Fake-Header": "${AMS_FAKE_TOKEN_B}" }, "tools": ["*"] }
+  }
+}

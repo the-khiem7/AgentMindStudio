@@ -1,0 +1,222 @@
+{
+  "manifest_version": 1,
+  "client": "copilot-vscode",
+  "artefact": "skill",
+  "surfaces": [
+    "copilot-vscode"
+  ],
+  "format": "markdown with YAML front matter",
+  "supports_comments": true,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-15",
+  "docs_reviewed_on": "2026-12-15",
+  "source_client_version": "VS Code 1.142.0 (code --version). Copilot Chat extension not found in the user extension list; the product file references the extension id, install state not verifiable without launching the editor",
+  "docs": [
+    "https://code.visualstudio.com/docs/agent-customization/mcp-servers",
+    "https://code.visualstudio.com/docs/agent-customization/agent-skills",
+    "https://code.visualstudio.com/docs/agent-customization/custom-instructions"
+  ],
+  "path_tokens": {
+    "HOME": "user profile",
+    "APPDATA": "roaming application data"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "valid",
+      "tst": [
+        "TST-13"
+      ],
+      "files": [
+        "home/.copilot/skills/ams-valid-skill/references/note.md",
+        "home/.copilot/skills/ams-valid-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-valid-skill",
+          "parse_state": "valid",
+          "findings": [
+            "unknown front-matter field preserved"
+          ]
+        }
+      ],
+      "notes": "Name, description, license, an extension block and one unknown top-level field."
+    },
+    {
+      "id": "malformed",
+      "tst": [
+        "TST-14",
+        "TST-37"
+      ],
+      "files": [
+        "home/.copilot/skills/Bad Name/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "Bad Name",
+          "parse_state": "malformed",
+          "findings": [
+            "invalid name; description missing; scan continues"
+          ]
+        }
+      ],
+      "notes": "Invalid name (spaces, uppercase) and no description."
+    },
+    {
+      "id": "name-dir-mismatch",
+      "tst": [
+        "TST-15"
+      ],
+      "files": [
+        "home/.copilot/skills/ams-dir-name/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-dir-name",
+          "parse_state": "valid",
+          "findings": [
+            "validation state: name differs from directory name (required to match by some clients)"
+          ]
+        }
+      ],
+      "notes": "Directory name differs from the manifest name."
+    },
+    {
+      "id": "duplicate-same-name",
+      "tst": [
+        "TST-16"
+      ],
+      "files": [
+        "home/.agents/skills/ams-dup-skill/SKILL.md",
+        "home/.copilot/skills/ams-dup-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-dup-skill",
+          "parse_state": "valid",
+          "findings": [
+            "both listed; no invented winner; name collision or possible duplicate"
+          ]
+        }
+      ],
+      "notes": "Copilot personal root and the shared agents root hold the same skill name; same-name precedence is undocumented."
+    },
+    {
+      "id": "bom-prefixed",
+      "tst": [
+        "TST-17",
+        "ASM-10"
+      ],
+      "files": [
+        "home/.copilot/skills/ams-bom-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-bom-skill",
+          "parse_state": "valid",
+          "findings": [
+            "byte-order mark flagged or tolerated"
+          ]
+        }
+      ],
+      "notes": "Byte-order mark before the opening front-matter delimiter."
+    },
+    {
+      "id": "yaml-invalid-colon",
+      "tst": [
+        "TST-14"
+      ],
+      "files": [
+        "home/.copilot/skills/ams-colon-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-colon-skill",
+          "parse_state": "malformed",
+          "findings": [
+            "strict YAML parse error; the official skills runner skips such a file with a warning"
+          ]
+        }
+      ],
+      "notes": "Observed on this host: an unquoted colon inside a description value fails a strict YAML parser. Lenient clients may still load it."
+    },
+    {
+      "id": "no-front-matter",
+      "tst": [
+        "TST-14"
+      ],
+      "files": [
+        "home/.copilot/skills/ams-plain-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-plain-skill",
+          "parse_state": "malformed",
+          "findings": [
+            "no front matter: name and description missing"
+          ]
+        }
+      ],
+      "notes": "Markdown only."
+    },
+    {
+      "id": "empty-root",
+      "tst": [
+        "TST-38"
+      ],
+      "files": [
+        "home/.copilot/skills/.gitkeep"
+      ],
+      "expected": [
+        {
+          "target": "skills root",
+          "parse_state": "empty",
+          "findings": [
+            "valid empty state, no error"
+          ]
+        }
+      ],
+      "notes": "The root directory exists with no skill folders (a placeholder file keeps it in version control)."
+    },
+    {
+      "id": "claude-root",
+      "tst": [
+        "TST-16"
+      ],
+      "files": [
+        "home/.claude/skills/ams-claude-root-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-claude-root-skill",
+          "parse_state": "valid",
+          "findings": [
+            "source root: third personal root"
+          ]
+        }
+      ],
+      "notes": "Third personal root."
+    },
+    {
+      "id": "user-invocable-flags",
+      "tst": [
+        "TST-13"
+      ],
+      "files": [
+        "home/.copilot/skills/ams-flags-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-flags-skill",
+          "parse_state": "valid",
+          "findings": [
+            "invocation control fields preserved as client fields"
+          ]
+        }
+      ],
+      "notes": "Fields that change how the skill is invoked."
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+{
+  "manifest_version": 1,
+  "client": "copilot-vscode",
+  "artefact": "instruction",
+  "surfaces": [
+    "copilot-vscode"
+  ],
+  "format": "markdown with YAML front matter",
+  "supports_comments": true,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-15",
+  "docs_reviewed_on": "2026-12-15",
+  "source_client_version": "VS Code 1.142.0 (code --version). Copilot Chat extension not found in the user extension list; the product file references the extension id, install state not verifiable without launching the editor",
+  "docs": [
+    "https://code.visualstudio.com/docs/agent-customization/mcp-servers",
+    "https://code.visualstudio.com/docs/agent-customization/agent-skills",
+    "https://code.visualstudio.com/docs/agent-customization/custom-instructions"
+  ],
+  "path_tokens": {
+    "HOME": "user profile",
+    "APPDATA": "roaming application data"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-07-client-probes/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "activation-set",
+      "tst": [
+        "TST-24"
+      ],
+      "files": [
+        "appdata/Code/User/prompts/ams-all-files.instructions.md",
+        "appdata/Code/User/prompts/ams-glob.instructions.md",
+        "appdata/Code/User/prompts/ams-semantic.instructions.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-all-files.instructions.md",
+          "parse_state": "valid",
+          "findings": [
+            "activation: all files (applyTo **)"
+          ]
+        },
+        {
+          "target": "ams-glob.instructions.md",
+          "parse_state": "valid",
+          "findings": [
+            "activation: file-match (pattern)"
+          ]
+        },
+        {
+          "target": "ams-semantic.instructions.md",
+          "parse_state": "valid",
+          "findings": [
+            "activation: semantic (description)"
+          ]
+        }
+      ],
+      "notes": "Three activation modes. Physical folder under the profile is not verified on this host."
+    },
+    {
+      "id": "invalid-front-matter",
+      "tst": [
+        "TST-25"
+      ],
+      "files": [
+        "appdata/Code/User/prompts/ams-invalid.instructions.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-invalid.instructions.md",
+          "parse_state": "valid",
+          "findings": [
+            "warning: invalid front matter"
+          ]
+        }
+      ],
+      "notes": "Unclosed flow sequence in front matter."
+    },
+    {
+      "id": "no-front-matter",
+      "tst": [
+        "TST-24"
+      ],
+      "files": [
+        "appdata/Code/User/prompts/ams-plain.instructions.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-plain.instructions.md",
+          "parse_state": "valid",
+          "findings": [
+            "activation not stated"
+          ]
+        }
+      ],
+      "notes": "No front matter."
+    },
+    {
+      "id": "empty-file",
+      "tst": [
+        "TST-21"
+      ],
+      "files": [
+        "appdata/Code/User/prompts/ams-empty.instructions.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-empty.instructions.md",
+          "parse_state": "empty",
+          "findings": [
+            "warning: empty instruction ignored"
+          ]
+        }
+      ],
+      "notes": "Zero bytes."
+    },
+    {
+      "id": "prompt-file-not-instruction",
+      "tst": [
+        "TST-24"
+      ],
+      "files": [
+        "appdata/Code/User/prompts/ams-prompt.prompt.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-prompt.prompt.md",
+          "parse_state": "absent",
+          "findings": [
+            "different file kind; not an instruction"
+          ]
+        }
+      ],
+      "notes": "Prompt file next to instruction files."
+    },
+    {
+      "id": "profile-scoped",
+      "tst": [
+        "TST-24"
+      ],
+      "files": [
+        "appdata/Code/User/profiles/-1a2b3c4d/prompts/ams-profile.instructions.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-profile.instructions.md",
+          "parse_state": "valid",
+          "findings": [
+            "profile-scoped; physical path varies by profile"
+          ]
+        }
+      ],
+      "notes": "Instruction under a non-default profile folder."
+    }
+  ]
+}

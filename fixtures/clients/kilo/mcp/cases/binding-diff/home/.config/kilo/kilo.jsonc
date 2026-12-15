@@ -1,0 +1,6 @@
+{
+  "mcp": {
+    "primary-alias": { "type": "remote", "url": "https://shared.example.invalid/mcp", "headers": { "X-Fake-Header": "{env:AMS_FAKE_TOKEN_A}" } },
+    "secondary-alias": { "type": "remote", "url": "https://shared.example.invalid/mcp", "headers": { "X-Fake-Header": "{env:AMS_FAKE_TOKEN_B}" } }
+  }
+}

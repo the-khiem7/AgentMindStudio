@@ -1,0 +1,13 @@
+{
+  // synthetic fixture: user (default profile) layer
+  "servers": {
+    "collision": { "type": "http", "url": "https://one.example.invalid/mcp", "headers": { "X-Fake-Header": "${input:ams-fake-token-one}" } },
+    "primary-alias": { "type": "http", "url": "https://shared.example.invalid/mcp", "headers": { "X-Fake-Header": "${input:ams-fake-token-a}" } },
+    "local-tool": { "type": "stdio", "command": "ams-fake-tool", "args": ["--mode", "read"], "env": { "AMS_FAKE_LOCAL_TOKEN": "${input:ams-fake-local-token}" } }
+  },
+  "inputs": [
+    { "type": "promptString", "id": "ams-fake-token-one", "description": "Fake token one", "password": true },
+    { "type": "promptString", "id": "ams-fake-token-a", "description": "Fake token A", "password": true },
+    { "type": "promptString", "id": "ams-fake-local-token", "description": "Fake local token", "password": true }
+  ]
+}

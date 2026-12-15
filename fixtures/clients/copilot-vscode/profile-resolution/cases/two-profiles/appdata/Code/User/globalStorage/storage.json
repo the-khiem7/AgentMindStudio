@@ -1,0 +1,9 @@
+{
+  "userDataProfiles": [
+    { "location": "-1a2b3c4d", "name": "Fake Profile", "useDefaultFlags": { "mcp": true } }
+  ],
+  "profileAssociations": {
+    "workspaces": { "file:///c%3A/fake/workspace": "-1a2b3c4d" },
+    "emptyWindows": {}
+  }
+}

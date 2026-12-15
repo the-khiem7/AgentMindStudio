@@ -1,0 +1,14 @@
+# a client-only field and an unrelated non-MCP table that a writer must keep
+model_reasoning_effort = "medium"
+
+[mcp_servers.with-extras]
+url = "https://one.example.invalid/mcp"
+startup_timeout_sec = 20
+x_ams_unknown_field = "kept"
+enabled_tools = ["open"]
+
+[mcp_servers.with-extras.tools.open]
+approval_mode = "prompt"
+
+[projects.'C:\fake\project']
+trust_level = "trusted"
