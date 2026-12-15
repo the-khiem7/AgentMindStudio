@@ -1,8 +1,8 @@
 # SPK-4 - Metadata store, schema steps, snapshot format, app-data layout, hashes, identifiers, time (desk research)
 
-Status: research complete, no hands-on proof run (`not yet run: toolchain absent`). Tags: **documented**, **source-read**, **inference** as in SPK-3. Date of research: 2026-12-15. Crate versions are the crates.io `max_stable_version` on that date.
+Status: research complete and hands-on proofs H1 to H10 run on 2026-12-15 on the reference host (Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM) with rustc 1.100.1 and bundled SQLite 3.55.0: 9 pass, 1 partial (H9, the reference host's time zone has no daylight saving); H8 at 100,000 files is an extrapolation. Results, numbers and per-recommendation status are in `results.md`; the proof code is in `spikes/platform-store/`. Where a proof contradicts a statement below, the recommendation table in section 11 and `results.md` take precedence. Tags: **documented**, **source-read**, **inference** as in SPK-3. Date of research: 2026-12-15. Crate versions are the crates.io `max_stable_version` on that date.
 
-Companion file: `proof-procedure.md` (schema sketch, runner sketch and proofs H1 to H10).
+Companion files: `proof-procedure.md` (schema sketch, runner sketch and proofs H1 to H10) and `results.md` (results of the runs).
 
 ## 1. Questions answered
 
@@ -53,7 +53,7 @@ Recommendation: **SQLite through `rusqlite` 0.44.0 with `bundled`**, hand-writte
 | Option | Checksum per applied step | Startup stops on mismatch | Transactions | Notes |
 |---|---|---|---|---|
 | `refinery` 0.10.0 (`rusqlite` frontend) | Yes. Stored per applied step; value is a 64-bit SipHash-1-3 over name, version and SQL text, algorithm pinned explicitly for compatibility [M1] | Yes by default: "divergent" (same version, different name or checksum) and "missing" steps abort [M2] | Each step in its own transaction by default; optional single grouped transaction [M2] | Files named `V{n}__{name}`; table `refinery_schema_history`; MSRV 1.92; pulls `regex`, `walkdir`, `url`, `time` into `refinery-core` [A1]; checksum is not cryptographic |
-| `rusqlite_migration`, the `user_version`-based schema migration crate for `rusqlite` (version 2.9.0, MSRV 1.89, licence Apache-2.0) | **No.** It tracks only the `user_version` integer, the documentation says it is "much lighter" because there is no table; a change by another library to `user_version` makes behaviour unspecified [M3] | No | Atomic update to latest [M3] | Simple and fast, but cannot satisfy INV-31 without a separate checksum table that the crate would not know about |
+| `rusqlite_migration`, the `user_version`-based schema step crate for `rusqlite` (version 2.9.0, MSRV 1.89, licence Apache-2.0) | **No.** It tracks only the `user_version` integer, the documentation says it is "much lighter" because there is no table; a change by another library to `user_version` makes behaviour unspecified [M3] | No | Atomic update to latest [M3] | Simple and fast, but cannot satisfy INV-31 without a separate checksum table that the crate would not know about |
 | Own runner (about 150 lines) | Yes, SHA-256 (the AMS hash, see section 8) over the exact step text, in an `ams_schema_steps` table | Yes, and also "database is newer than this product" and "step gap" | `BEGIN IMMEDIATE` per step, record the step row inside the same transaction | Total control of error codes (stable, secret-free), no extra dependency, testable with a fake step list |
 | `diesel` schema steps | Version only | No | Per step | Tied to Diesel |
 
@@ -200,32 +200,32 @@ Recommendation: store **`INTEGER` UTC milliseconds since the Unix epoch**; in co
 
 ## 11. Recommendation summary
 
-| AMS-Q | Recommendation | Confidence |
-|---|---|---|
-| AMS-Q28 engine and driver | SQLite via `rusqlite` 0.44.0 `bundled`, hand-written SQL behind repository traits | high |
-| AMS-Q28 schema steps | Own runner, SHA-256 checksum per step, `BEGIN IMMEDIATE` per step, stop on mismatch, stop on newer database; `refinery` 0.10.0 is the second choice; `rusqlite_migration` fails INV-31 | medium |
-| AMS-Q28 pragmas | WAL, `synchronous=FULL`, `foreign_keys=ON`, `busy_timeout=5000`, `trusted_schema=OFF`, STRICT tables, one writer connection, `application_id` | medium-high |
-| AMS-Q29 snapshot format | Plain per-operation directory of byte-exact copies with opaque names and a manifest written last, hash-verified; archive, dedup and compression deferred | medium-high |
-| AMS-Q29 retention | Owner decision; starting proposal given in section 6 | low |
-| AMS-Q31 layout | `directories` 6.0.0 `data_local_dir()` only (never Roaming), settings in the database, injected `AppPaths`, no ambient override in libraries, portable marker read only by `main` | medium |
-| AMS-Q32 hash | SHA-256 (`sha2` 0.11.3), algorithm name stored, BLAKE3 only on measured need | high |
-| AMS-Q32 identifiers | UUID v7 via `ContextV7`, order by integer `seq`; UUID v5 for reproducible domain keys | high / medium |
-| AMS-Q32 time | `INTEGER` UTC milliseconds, `time` 0.3.55 in code (alternative `jiff` 1.1.1) | medium |
+| AMS-Q | Recommendation | Confidence | Proof status (2026-12-15) |
+|---|---|---|---|
+| AMS-Q28 engine and driver | SQLite via `rusqlite` 0.44.0 `bundled`, hand-written SQL behind repository traits | high | **confirmed** by proof H1 |
+| AMS-Q28 schema steps | Own runner, SHA-256 checksum per step, `BEGIN IMMEDIATE` per step, stop on mismatch, stop on newer database; `refinery` 0.10.0 is the second choice; `rusqlite_migration` fails INV-31 | medium | **confirmed** by proof H2 (read-only checks run before the WAL pragma; line endings normalized before hashing) |
+| AMS-Q28 pragmas | WAL, `synchronous=FULL`, `foreign_keys=ON`, `busy_timeout=5000`, `trusted_schema=OFF`, STRICT tables, one writer connection, `application_id` | medium-high | **confirmed** by proof H2, H4 |
+| AMS-Q29 snapshot format | Plain per-operation directory of byte-exact copies with opaque names and a manifest written last, hash-verified; archive, dedup and compression deferred | medium-high | **confirmed** by proof H7 (verbatim paths for long targets) |
+| AMS-Q29 retention | Owner decision; starting proposal given in section 6 | low | **unconfirmed** (owner decision; arithmetic in H8) |
+| AMS-Q31 layout | `directories` 6.0.0 `data_local_dir()` only (never Roaming), settings in the database, injected `AppPaths`, no ambient override in libraries, portable marker read only by `main` | medium | **confirmed** by proof H6, changed: the library adds a `data` level below `data_local_dir()` |
+| AMS-Q32 hash | SHA-256 (`sha2` 0.11.3), algorithm name stored, BLAKE3 only on measured need | high | **confirmed** by proof H3 (budget comparison unconfirmed: no NFR-2 budget set) |
+| AMS-Q32 identifiers | UUID v7 via `ContextV7`, order by integer `seq`; UUID v5 for reproducible domain keys | high / medium | **confirmed** by proof H10 |
+| AMS-Q32 time | `INTEGER` UTC milliseconds, `time` 0.3.55 in code (alternative `jiff` 1.1.1) | medium | **confirmed** by proof H9 for storage and local offset; daylight-saving display **unconfirmed** |
 
 ## 12. What still needs hands-on proof
 
-| Id | Proof | Settles |
-|---|---|---|
-| H1 | Build `rusqlite` `bundled` with the MSVC toolchain; print `sqlite_version()`, compile options, confirm STRICT and WAL | AMS-Q28 driver |
-| H2 | Own runner: clean create, idempotent re-run, checksum mismatch stops, newer-than-product stops, failing step rolls back, malformed file rejected, foreign SQLite file rejected, close and reopen | TST-47, TST-52 |
-| H3 | SHA-256 versus BLAKE3 throughput and build behaviour on 1 GiB and on 100,000 small files; cancel latency of the streaming hasher | AMS-Q32 hash |
-| H4 | WAL behaviour: second connection reading during a write, busy timeout with a held write lock, a kill during commit then reopen, checkpoint size growth | pragma values |
-| H5 | Operation state machine in SQL: all valid and invalid transitions, startup classification, deletion guard | TST-52 |
-| H6 | `ProjectDirs` actual Windows result for the chosen names; portable marker under a non-writable folder | AMS-Q31 |
-| H7 | Snapshot create, verify and restore (byte-exact), ACL of `snapshots\` via `icacls`, orphan detection, junction inside a skill folder recorded not followed | AMS-Q29, TST-S2 |
-| H8 | Snapshot size and time for realistic skill folders; fixes retention arithmetic for the owner | retention numbers |
-| H9 | `time` local offset on Windows, round trip of epoch milliseconds through SQLite, DST edge case display | AMS-Q32 time |
-| H10 | UUID v7 monotonic generation under 1 million calls and across a simulated clock step back; `BLOB` round trip through `rusqlite` | AMS-Q32 identifiers |
+| Id | Proof | Settles | Outcome |
+|---|---|---|---|
+| H1 | Build `rusqlite` `bundled` with the MSVC toolchain; print `sqlite_version()`, compile options, confirm STRICT and WAL | AMS-Q28 driver | pass |
+| H2 | Own runner: clean create, idempotent re-run, checksum mismatch stops, newer-than-product stops, failing step rolls back, malformed file rejected, foreign SQLite file rejected, close and reopen | TST-47, TST-52 | pass |
+| H3 | SHA-256 versus BLAKE3 throughput and build behaviour on 1 GiB and on 100,000 small files; cancel latency of the streaming hasher | AMS-Q32 hash | pass (budget comparison partial) |
+| H4 | WAL behaviour: second connection reading during a write, busy timeout with a held write lock, a kill during commit then reopen, checkpoint size growth | pragma values | pass |
+| H5 | Operation state machine in SQL: all valid and invalid transitions, startup classification, deletion guard | TST-52 | pass |
+| H6 | `ProjectDirs` actual Windows result for the chosen names; portable marker under a non-writable folder | AMS-Q31 | pass |
+| H7 | Snapshot create, verify and restore (byte-exact), ACL of `snapshots\` via `icacls`, orphan detection, junction inside a skill folder recorded not followed | AMS-Q29, TST-S2 | pass |
+| H8 | Snapshot size and time for realistic skill folders; fixes retention arithmetic for the owner | retention numbers | pass (100,000 files extrapolated) |
+| H9 | `time` local offset on Windows, round trip of epoch milliseconds through SQLite, DST edge case display | AMS-Q32 time | partial (no daylight saving on the reference host) |
+| H10 | UUID v7 monotonic generation under 1 million calls and across a simulated clock step back; `BLOB` round trip through `rusqlite` | AMS-Q32 identifiers | pass |
 
 ## 13. Proposed gate exit evidence (GT-05)
 
@@ -234,6 +234,8 @@ Recommendation: store **`INTEGER` UTC milliseconds since the Unix epoch**; in co
 3. The ER diagram for the approved schema added to the pack by the folding step, plus the first schema step file under version control with its recorded SHA-256.
 4. H1 to H10 result table.
 5. A check that no column or table can hold a credential value or snapshot content (a test that scans `sqlite_master` against a deny list and the allowed types).
+
+Status after the proofs of 2026-12-15 (details in `results.md`): item 1 holds (TST-47 and TST-52 as automated tests against the chosen runner, non-elevated, SQLite 3.55.0); item 4 holds (H1 to H10 table; H8 at 100,000 files and the daylight-saving part of H9 are open); item 5 holds (deny-list scan with two reviewed exceptions); item 3 holds in part (step files and their stored checksums exist, the ER diagram is for the folding step); item 2 is open (decision records and the owner's retention numbers).
 
 ## 14. Sources (all read 2026-12-15)
 

@@ -1,6 +1,6 @@
 # SPK-4 proof procedure
 
-Status of every step: `not yet run: toolchain absent`. Nothing here has been compiled or executed. SQL and Rust below are sketches to be proven, not product code. All proofs use a scratch directory and never the real AMS data root (INV-37).
+Status: run on 2026-12-15 on the reference host with rustc 1.100.1 (results, numbers and the corrections made to this procedure are in `results.md`; the proof code is `spikes/platform-store/crates/metadata-store/`, with the first step in `steps/0001_core.sql`). The SQL and Rust below are the sketches that were executed, with the changes listed in `results.md` section "Procedure corrections made while running"; they are proof code, not product code. All proofs use a scratch directory and never the real AMS data root (INV-37).
 
 ## 0. Setup
 
