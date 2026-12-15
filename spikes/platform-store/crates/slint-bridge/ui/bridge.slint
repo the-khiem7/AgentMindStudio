@@ -1,0 +1,13 @@
+import { ProgressIndicator, VerticalBox } from "std-widgets.slint";
+export component Bridge inherits Window {
+    in property <float> progress;
+    in property <string> label;
+    title: "AMS bridge probe";
+    preferred-width: 480px;
+    preferred-height: 120px;
+    VerticalBox {
+        Text { text: root.label; }
+        ProgressIndicator { progress: root.progress; }
+    }
+}
+

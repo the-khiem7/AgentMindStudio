@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+ --> tests/ui_s7/safefield_from_str.rs:3:38
+  |
+3 |     let _f = SafeField::Text("note", "raw text");
+  |              ---------------         ^^^^^^^^^^ expected `RedactedText`, found `&str`
+  |              |
+  |              arguments to this enum variant are incorrect
+  |
+note: tuple variant defined here
+ --> src/redact.rs
+  |
+  |     Text(&'static str, RedactedText),
+  |     ^^^^

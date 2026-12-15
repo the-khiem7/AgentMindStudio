@@ -1,0 +1,30 @@
+[package]
+name = "platform-primitives"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "SPK-3 proof crate: bounded filesystem, atomic replace, locks, process runner"
+
+[dependencies]
+cap-std = "4.0.3"
+cap-fs-ext = "4.0.3"
+tempfile = "3.27.0"
+dunce = "1.0.5"
+process-wrap = { version = "11.1.0", features = ["std", "creation-flags", "kill-on-drop", "job-object"] }
+fd-lock = "4.0.4"
+windows = { version = "0.101.0", features = [
+  "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO",
+  "Win32_System_Threading", "Win32_System_JobObjects", "Win32_Security",
+  "Win32_System_Ioctl", "Win32_System_WindowsProgramming", "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_ProcessStatus", "Win32_System_Registry" ] }
+crossbeam-channel = "0.5.17"
+sha2 = "0.11.3"
+blake3 = "1.8.9"
+
+[dev-dependencies]
+trybuild = "1"
+
+[build-dependencies]
+embed-manifest = "1.5.1"
+
+

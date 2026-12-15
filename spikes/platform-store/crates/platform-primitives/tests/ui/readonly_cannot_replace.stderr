@@ -1,0 +1,5 @@
+error[E0599]: no method named `replace` found for reference `&ReadRoot` in the current scope
+ --> tests/ui/readonly_cannot_replace.rs:3:10
+  |
+3 |     root.replace("x.txt", b"data").unwrap();
+  |          ^^^^^^^ method not found in `&ReadRoot`

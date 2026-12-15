@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+ --> tests/ui_s8/log_raw_string.rs:5:48
+  |
+5 |     log_event("demo", &[SafeField::Text("raw", s)]);
+  |                         ---------------        ^ expected `RedactedText`, found `String`
+  |                         |
+  |                         arguments to this enum variant are incorrect
+  |
+note: tuple variant defined here
+ --> src/redact.rs
+  |
+  |     Text(&'static str, RedactedText),
+  |     ^^^^

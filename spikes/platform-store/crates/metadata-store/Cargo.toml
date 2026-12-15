@@ -1,0 +1,22 @@
+[package]
+name = "metadata-store"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "SPK-4 proof crate: SQLite metadata store, schema steps, snapshots, time and identifiers"
+
+[dependencies]
+rusqlite = { version = "0.44.0", features = ["bundled", "backup", "uuid"] }
+sha2 = "0.11.3"
+blake3 = { version = "1.8.9", features = ["rayon"] }
+uuid = { version = "1.29.3", features = ["v7", "v5"] }
+time = { version = "0.3.55", features = ["formatting", "local-offset", "macros"] }
+directories = "6.0.0"
+tempfile = "3.27.0"
+serde_json = "1"
+cap-std = "4.0.3"
+platform-primitives = { path = "../platform-primitives" }
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_ProcessStatus"] }
+
+[dev-dependencies]
+hex = "0.4"
