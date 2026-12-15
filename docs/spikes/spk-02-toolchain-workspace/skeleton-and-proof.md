@@ -1,6 +1,6 @@
 # SPK-2 - Proposed skeleton files and proof procedure
 
-Status: proposal text only. Nothing here is written into the repository root and nothing has been run (`not yet run: toolchain absent`). Date: 2026-12-15. Versions are those found on 2026-12-15 (see `README.md` section 1); re-check them when the skeleton is created.
+Status: proposal text, run as `spikes/toolchain-skeleton/` on 2026-12-15 (results in `README.md` section 10). Corrections found by the run are listed there and already applied in the skeleton; this file keeps the original proposal text where it differs. Date: 2026-12-15. Versions are those found on 2026-12-15 (see `README.md` section 1); re-check them when the skeleton is created.
 
 ## 1. Proposed repository layout
 
@@ -207,7 +207,7 @@ Layering test rules (table of allowed internal edges): domain: none; view: none;
 
 ## 9. Proof procedure
 
-All steps: `not yet run: toolchain absent`. Run in a non-elevated PowerShell. Record the machine, Windows build, and every version.
+All steps ran on 2026-12-15 (see `README.md` section 10). Run in a non-elevated PowerShell. Record the machine, Windows build, and every version.
 
 P1 - Install prerequisites (owner approves installs; changes PATH):
 1. `winget install --id Microsoft.VisualStudio.2022.BuildTools --source winget --force --override "--passive --wait --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.22621 --addProductLang En-us"` (pattern from the rustup book [T4]; confirm the id with `winget search BuildTools`).

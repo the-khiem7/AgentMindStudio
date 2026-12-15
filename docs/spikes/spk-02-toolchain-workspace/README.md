@@ -1,8 +1,8 @@
 # SPK-2 - Rust toolchain, workspace skeleton, check command, test stack, task runner, dependency policy
 
-Status: desk research complete; no command in this document has been run (`not yet run: toolchain absent`). Date of research: 2026-12-15. The product owner decides; recommendations are advice.
+Status: desk research complete and the proofs P1 to P8 run on 2026-12-15 on the reference host (results in section 10, recommendation status in section 11). Recommendations are advice.
 
-Companion file: `skeleton-and-proof.md` holds the proposed file contents (workspace manifest, toolchain file, cargo config, `deny.toml`, nextest config, layering rules) and the exact proof procedure. Nothing from it has been written into the repository root.
+Companion file: `skeleton-and-proof.md` holds the proposed file contents (workspace manifest, toolchain file, cargo config, `deny.toml`, nextest config, layering rules) and the exact proof procedure. The proved skeleton, with the corrections listed in section 10, is `spikes/toolchain-skeleton/`; nothing from it has been written into the repository root.
 
 Source tags [T1] and so on are listed in section 9. Every source was read on 2026-12-15.
 
@@ -155,7 +155,7 @@ Recommendation (policy): adopt cargo-deny with the structure above; cargo-about 
 
 ## 8. Still needing a hands-on proof, and proposed gate exit evidence
 
-Hands-on proofs (procedure in `skeleton-and-proof.md`, all `not yet run: toolchain absent`): P1 install of Build Tools and rustup; P2 toolchain file resolves the pinned version; P3 skeleton builds in release form; P4 `cargo xtask check` passes from a clean clone and fails on injected faults (a formatting error, a clippy warning, a failing test, a disallowed licence, a layering violation); P5 layering test catches a forbidden edge; P6 clippy `disallowed-*` per crate and `cargo deny check` on the real graph (including the Slint licence outcome); P7 clean-clone reproducibility; P8 timing of a cold and a warm check.
+Hands-on proofs (procedure in `skeleton-and-proof.md`, run on 2026-12-15, results in section 10): P1 install of Build Tools and rustup; P2 toolchain file resolves the pinned version; P3 skeleton builds in release form; P4 `cargo xtask check` passes from a clean clone and fails on injected faults (a formatting error, a clippy warning, a failing test, a disallowed licence, a layering violation); P5 layering test catches a forbidden edge; P6 clippy `disallowed-*` per crate and `cargo deny check` on the real graph (including the Slint licence outcome); P7 clean-clone reproducibility; P8 timing of a cold and a warm check.
 
 Proposed gate exit evidence:
 
@@ -184,3 +184,57 @@ Proposed gate exit evidence:
 | T14 | https://embarkstudios.github.io/cargo-deny/checks/licenses/cfg.html |
 
 Not sourced and flagged: the per-crate behaviour of `clippy.toml`, the `wrappers` behaviour on workspace members, the winget id of the Build Tools package (`Microsoft.VisualStudio.2022.BuildTools`, derived from the rustup book's note to replace "Community" with "BuildTools" [T4]), and nextest speed.
+
+## 10. Proof results (2026-12-15)
+
+Host: the reference host, Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM. Other builds were running on the host during part of the run, so absolute times are upper bounds. Toolchain: rustup 1.29.3, rustc 1.100.1 and cargo 1.100.1 (`1.100.1-x86_64-pc-windows-msvc`, minimal profile with rustfmt and clippy), Visual Studio Build Tools 2022 with MSVC 14.44.35207 and Windows SDKs 10.0.22621 and 10.0.26100. Tools installed into a scratch folder with `cargo install --locked --root <scratch>` (no change to `PATH`, no change to `%CARGO_HOME%\bin`): `cargo-deny` 0.22.3, `cargo-nextest` 0.9.154, `cargo-about` 0.9.3. `cargo-insta` was not installed (no snapshot test exists in the skeleton). Crates in `Cargo.lock`: `slint` 1.19.1, `windows` 0.101.0, `insta` 1.49.0, `proptest` 1.12.0, `thiserror` 2.0.21, `cargo_metadata` 0.23.1.
+
+The skeleton is `spikes/toolchain-skeleton/`: 8 product crates (`ams-domain`, `ams-view`, `ams-core`, `ams-adapters`, `ams-platform`, `ams-store`, `ams-ui`, and `ams-bin` with package `agentmindstudio` and binary `ams`), `xtask`, `rust-toolchain.toml`, `deny.toml`, `.cargo/config.toml`, `.config/nextest.toml`, per-crate `clippy.toml` in the four pure crates.
+
+### Corrections to the proposal
+
+| Item | Finding | Applied change |
+|---|---|---|
+| `[workspace.lints.rust] unsafe_code = "forbid"` | `ams-ui` fails to compile: the Slint-generated code contains `#[allow(unsafe_code)]`, which is an error under `forbid` (`E0453`) | `ams-ui` declares its own `[lints.rust] unsafe_code = "deny"`; `ams-platform` already declares its own table |
+| Cargo 1.100 lint `unused_dependencies` | every placeholder crate that declares a dependency it does not yet use produces a warning, as do unused `[workspace.dependencies]` entries | `[workspace.lints.cargo] unused_dependencies = "allow"` in the skeleton (to be removed once crates have code); crates with their own lint table repeat it; unused `tempfile` and `assert_fs` workspace entries removed |
+| `deny.toml` `external-default-features = "deny"` | 104 `default-feature-enabled` errors from the Slint dependency graph (image, resvg, zune-jpeg and others enable default features); not workable | set to `"allow"`; `[[bans.features]]` for `slint` kept |
+| `deny.toml` `wildcards = "deny"` | 6 `wildcard` errors because workspace members depend on each other by path | added `allow-wildcard-paths = true` |
+| `cargo install cargo-about` | installs no binary: `bin "cargo-about" requires the features: cli` | `cargo install --locked --features cli cargo-about` |
+| `rustc -V` with a pinned `rust-toolchain.toml` that is not installed | rustup installs it automatically and warns that auto-install is deprecated for most commands | the procedure uses `rustup toolchain install` explicitly (P2 step) |
+| `xtask` source | the first `cargo xtask check` failed at the fmt step because the new file was not formatted | `cargo fmt --all` (the failure is itself a proof that step 1 works) |
+
+### Results
+
+| Proof | Command | Outcome | Observed |
+|---|---|---|---|
+| P1 prerequisites | `rustup --version`, `cargo -V`, locate `dumpbin` and `signtool` | partial | rustup, the toolchain and the Build Tools were already present on the reference host, so the winget and rustup-init install steps were not exercised. Recorded: components found are the MSVC x64 toolset and two Windows SDKs. Unblock for the install path: a clean Windows VM |
+| P2 toolchain file | `rustc -V` and `rustup show active-toolchain` in the skeleton | pass | `rustc 1.100.1 (20ddd0171 2026-11-25)`; active toolchain `1.100.1-x86_64-pc-windows-msvc (overridden by '<skeleton>/rust-toolchain.toml')`; rustup auto-installed the pinned toolchain in a few seconds with the deprecation warning |
+| P3 skeleton build | `cargo build --release` | pass | first build with all Slint dependencies 291 s (after fixing the `unsafe_code` clash, 91 s); `target/release/ams.exe` 130,560 bytes; running it prints `ams 0.0.0 [ams-domain,ams-view,ams-core,ams-adapters,ams-platform,ams-store,ams-ui]` |
+| P4 check command | `cargo xtask check` | pass | all six steps (fmt, clippy `-D warnings`, nextest, doc tests, `cargo deny --locked check`, layering) exit 0; first full run 446 s cold (includes compiling the whole graph for check, test and clippy); warm full run 8.8 s; warm `--fast` 4.8 s (P8) |
+| P4 fault (a) formatting | an unformatted function added to `ams-core` | pass | `FAILED: step 'fmt' failed`, exit 1, 2 s |
+| P4 fault (b) clippy | `Some(1u32).unwrap()` added to `ams-core` | pass | step `clippy`, `error: used unwrap() on Some value` (lint `unnecessary_literal_unwrap` under `-D warnings`), exit 1. The `unwrap_used` lint on a non-literal was not injected separately |
+| P4 fault (c) test | `assert_eq!(1, 2)` test in `ams-core` | pass | step `nextest` fails with exit code 100, 48 s |
+| P4 fault (d) licence | `BSD-3-Clause` and `ISC` removed from the allow list | pass (variant) | step `deny` fails with exit 4, 14 s. The proposal asked for a dependency with a disallowed licence; the allow-list removal exercises the same policy path, a real GPL dependency was not added |
+| P4 fault (e) forbidden edge | `ams-adapters` made to depend on `ams-platform` | pass | step `layering` fails: `forbidden edge: ams-adapters -> ams-platform`, exit 1. The rule that only `ams-platform` may depend on `windows` and only `ams-ui` on `slint` is in the code but was not injected |
+| P4 fault (f) disallowed call | `std::fs::read` in `ams-domain` | pass | step `clippy` fails: `use of a disallowed method std::fs::read` from the crate's own `clippy.toml` (per-crate `clippy.toml` works inside a workspace) |
+| P5 layering | fault (e) alone, then removed | pass | error names both crates; passes again after removal |
+| P6 policy on the real graph | `cargo deny --locked check` | pass after corrections | advisories ok, licenses ok, sources ok. Bans failed until the two key corrections above. Final: 0 errors, 15 `duplicate` warnings (multiple versions), 2 `license-not-encountered` warnings (`Apache-2.0 WITH LLVM-exception`, `CC0-1.0`). The Slint crates list `GPL-3.0-only`, `LicenseRef-Slint-Royalty-free-2.0` and `LicenseRef-Slint-Software-3.0`; with only `LicenseRef-Slint-Royalty-free-2.0` on the allow list the check passes, so cargo-deny accepts the `OR` expression through the Royalty-free term. Keys `[graph]`, `[advisories] version = 2`, `[licenses] version = 2`, `[licenses.private]`, `[bans.workspace-dependencies]`, `[[bans.features]]` and `[sources]` were accepted by cargo-deny 0.22.3 |
+| P6 notices | `cargo about generate -c about.toml about.hbs` in `spikes/hello-window/` | pass with warnings | 192,254-byte notices file; warns that the Slint crates have no licence file cargo-about recognises and that the local package has no `license` field; the Royalty-free text is therefore copied by hand into the package (SPK-11) |
+| P7 reproducibility | copy of the skeleton without `target/` into a short folder, then into a folder with spaces, `cargo xtask check` | pass | exit 0 in both, 339 s and 226 s cold. A `git clone` was not used because the skeleton is not committed at the time of the run; the copy contains the same files as a clone (30 files including `Cargo.lock`, which `--locked` requires) |
+| P8 timing | `Measure-Command { cargo xtask check }` | pass | cold 226 to 446 s depending on host load; warm full 8.8 s; warm `--fast` 4.8 s; a failing step stops the run at that step (fmt 2 s, clippy 4 to 6 s, nextest 48 s) |
+
+## 11. Recommendation status
+
+| Question | Recommendation | Status |
+|---|---|---|
+| AMS-Q3 | MSVC target, exact stable pinned in `rust-toolchain.toml`, edition 2024, `rust-version = "1.95"`, `Cargo.lock` committed, no vendoring | confirmed by P2, P3, P7. Add an explicit `rustup toolchain install` step because auto-install is deprecated. Not shown: the `/STACK` link argument is needed (debug build was not run with Slint windows), no vendoring (not tried) |
+| AMS-Q8 | eight product crates plus `xtask`, graph enforced by a layering test and clippy `disallowed-*` | confirmed by P4 (e, f) and P5, with one change: `ams-ui` cannot inherit `unsafe_code = "forbid"`; it declares `deny`. Unconfirmed: exclusivity of the `windows` and `slint` edges (not injected), cargo-deny `wrappers` (not tried) |
+| AMS-Q42 | nextest, doc tests, insta, proptest, tempfile and assert_fs, Slint testing backend, one entry `cargo xtask check` | confirmed for the entry point and the steps (P4, P7). nextest ran the proptest tests of `ams-domain`. Unconfirmed: `insta` snapshots, `assert_fs`, `i-slint-backend-testing` (not used in the skeleton) |
+| AMS-Q43 | `cargo xtask` runner, cargo-deny policy, cargo-about at release, fixtures as files plus TOML manifests | confirmed for the runner and for deny (with the two `deny.toml` corrections) and cargo-about (needs `--features cli`). Unconfirmed: the fixtures verifier (not built) |
+
+## 12. Gate exit evidence
+
+- GT-01 (with SPK-1 and SPK-3): holds for the SPK-2 half. `cargo xtask check` exits 0 on the skeleton from a clean copy at a short path and at a path with spaces (P7), with `rustc -V`, `cargo -V`, Build Tools version and Slint version recorded in section 10; the window half is in SPK-1 section 16.
+- AMS-Q3 and AMS-Q42 closure: holds once the skeleton and its `rust-toolchain.toml`, `deny.toml` are committed (P2, P4).
+- AMS-Q8 closure: holds for the internal-edge rule (fault (e) fails, removal passes).
+- AMS-Q43 closure: holds for the runner and the policy; the fixtures verifier is still open.
