@@ -1,0 +1,136 @@
+//! Single automation entry: `cargo xtask check [--fast]` and `cargo xtask layering`.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::process::{Command, ExitCode};
+
+/// Allowed internal edges: crate -> internal crates it may depend on (normal and build edges).
+fn allowed() -> BTreeMap<&'static str, &'static [&'static str]> {
+    BTreeMap::from([
+        ("ams-domain", &[][..]),
+        ("ams-view", &[][..]),
+        ("ams-core", &["ams-domain", "ams-view"][..]),
+        ("ams-adapters", &["ams-domain"][..]),
+        ("ams-platform", &["ams-core", "ams-domain"][..]),
+        ("ams-store", &["ams-core", "ams-domain"][..]),
+        ("ams-ui", &["ams-view"][..]),
+        (
+            "agentmindstudio",
+            &[
+                "ams-domain",
+                "ams-view",
+                "ams-core",
+                "ams-adapters",
+                "ams-platform",
+                "ams-store",
+                "ams-ui",
+            ][..],
+        ),
+    ])
+}
+
+/// External crates only one product crate may use.
+fn exclusive() -> [(&'static str, &'static [&'static str]); 2] {
+    [("windows", &["ams-platform"]), ("slint", &["ams-ui"])]
+}
+
+fn layering() -> Result<(), String> {
+    let md = cargo_metadata::MetadataCommand::new()
+        .exec()
+        .map_err(|e| e.to_string())?;
+    let members: BTreeSet<String> = md
+        .workspace_packages()
+        .iter()
+        .map(|p| p.name.to_string())
+        .collect();
+    let allow = allowed();
+    let mut errors = Vec::new();
+    for p in md.workspace_packages() {
+        let name = p.name.as_str();
+        if name == "xtask" {
+            continue;
+        }
+        let ok = allow.get(name).copied().unwrap_or(&[]);
+        for d in &p.dependencies {
+            let dn = d.name.as_str();
+            if members.contains(dn) && dn != "xtask" && !ok.contains(&dn) {
+                errors.push(format!("forbidden edge: {name} -> {dn}"));
+            }
+            for (ext, owners) in exclusive() {
+                if dn == ext && !owners.contains(&name) {
+                    errors.push(format!("forbidden edge: {name} -> {ext} (only {owners:?})"));
+                }
+            }
+        }
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join("\n"))
+    }
+}
+
+fn run(step: &str, args: &[&str], env: &[(&str, &str)]) -> Result<(), String> {
+    println!("== {step}: cargo {}", args.join(" "));
+    let mut c = Command::new("cargo");
+    c.args(args);
+    for (k, v) in env {
+        c.env(k, v);
+    }
+    match c.status() {
+        Ok(s) if s.success() => Ok(()),
+        Ok(s) => Err(format!("step '{step}' failed with {s}")),
+        Err(e) => Err(format!("step '{step}' could not start: {e}")),
+    }
+}
+
+fn check(fast: bool) -> Result<(), String> {
+    run("fmt", &["fmt", "--all", "--", "--check"], &[])?;
+    run(
+        "clippy",
+        &[
+            "clippy",
+            "--workspace",
+            "--all-targets",
+            "--locked",
+            "--",
+            "-D",
+            "warnings",
+        ],
+        &[],
+    )?;
+    run(
+        "nextest",
+        &["nextest", "run", "--workspace", "--locked"],
+        &[("INSTA_UPDATE", "no")],
+    )?;
+    run(
+        "doctest",
+        &["test", "--workspace", "--doc", "--locked"],
+        &[],
+    )?;
+    if !fast {
+        run("deny", &["deny", "--locked", "check"], &[])?;
+    }
+    println!("== layering");
+    layering().map_err(|e| format!("step 'layering' failed:\n{e}"))
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let r = match args.first().map(String::as_str) {
+        Some("check") => check(args.iter().any(|a| a == "--fast")),
+        Some("layering") => layering().map_err(|e| format!("step 'layering' failed:\n{e}")),
+        _ => Err("usage: cargo xtask check [--fast] | layering".into()),
+    };
+    match r {
+        Ok(()) => {
+            println!("OK");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("FAILED: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}

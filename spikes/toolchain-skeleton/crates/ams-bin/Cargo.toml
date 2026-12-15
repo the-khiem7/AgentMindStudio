@@ -1,0 +1,23 @@
+[package]
+name = "agentmindstudio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ams"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+ams-domain.workspace = true
+ams-view.workspace = true
+ams-core.workspace = true
+ams-adapters.workspace = true
+ams-platform.workspace = true
+ams-store.workspace = true
+ams-ui.workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "ams-platform"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints.rust]
+unsafe_code = "deny"
+
+[dependencies]
+ams-core.workspace = true
+ams-domain.workspace = true
+windows.workspace = true
+
+[lints.cargo]
+unused_dependencies = "allow"
+

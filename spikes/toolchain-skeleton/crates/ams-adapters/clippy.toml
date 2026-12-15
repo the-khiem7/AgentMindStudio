@@ -1,0 +1,11 @@
+disallowed-methods = [
+  { path = "std::fs::read", reason = "no filesystem authority outside ams-platform" },
+  { path = "std::fs::write", reason = "no filesystem authority outside ams-platform" },
+  { path = "std::fs::File::open", reason = "no filesystem authority outside ams-platform" },
+  { path = "std::process::Command::new", reason = "no process authority outside ams-platform" },
+  { path = "std::env::var", reason = "no environment access outside ams-platform" },
+  { path = "std::time::SystemTime::now", reason = "inject a clock through a platform interface" },
+]
+disallowed-types = [
+  { path = "std::net::TcpStream", reason = "no network authority outside ams-platform" },
+]

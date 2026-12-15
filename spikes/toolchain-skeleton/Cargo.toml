@@ -1,0 +1,48 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.95"
+publish = false
+version = "0.0.0"
+license = "MIT"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+# Skeleton placeholders declare dependencies before any code uses them.
+[workspace.lints.cargo]
+unused_dependencies = "allow"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "deny"
+print_stdout = "warn"
+
+[workspace.dependencies]
+ams-domain   = { path = "crates/ams-domain" }
+ams-view     = { path = "crates/ams-view" }
+ams-core     = { path = "crates/ams-core" }
+ams-adapters = { path = "crates/ams-adapters" }
+ams-platform = { path = "crates/ams-platform" }
+ams-store    = { path = "crates/ams-store" }
+ams-ui       = { path = "crates/ams-ui" }
+slint        = "=1.19.1"
+slint-build  = "=1.19.1"
+windows      = { version = "=0.101.0", default-features = false, features = ["Win32_Foundation", "Win32_System_Threading"] }
+insta        = { version = "=1.49.0", features = ["yaml"] }
+proptest     = "=1.12.0"
+thiserror    = "=2.0.21"
+cargo_metadata = "=0.23.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+

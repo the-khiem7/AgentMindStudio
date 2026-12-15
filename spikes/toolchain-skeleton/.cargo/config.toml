@@ -1,0 +1,6 @@
+[alias]
+xtask = "run --package xtask --"
+
+[target.x86_64-pc-windows-msvc]
+# Slint Windows guide: avoid STATUS_STACK_OVERFLOW in debug builds
+rustflags = ["-C", "link-arg=/STACK:8000000"]

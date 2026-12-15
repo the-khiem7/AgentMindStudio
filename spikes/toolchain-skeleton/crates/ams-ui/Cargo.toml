@@ -1,0 +1,22 @@
+[package]
+name = "ams-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# Slint-generated code needs unsafe (allow inside a forbid is an error), so ams-ui denies instead.
+[lints.rust]
+unsafe_code = "deny"
+
+[dependencies]
+ams-view.workspace = true
+slint.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+
+[lints.cargo]
+unused_dependencies = "allow"
+
