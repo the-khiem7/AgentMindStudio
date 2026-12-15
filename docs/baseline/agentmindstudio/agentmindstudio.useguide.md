@@ -2,18 +2,18 @@
 baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "useguide"
-status: "draft"
+status: "active"
 updated: "2026-12-15"
-code_ref: "256c8ee"
+code_ref: "75d6ec2"
 ---
 
 # AgentMindStudio (AMS) - User contract: flows, screens, diff behaviour and accessibility
 
-The behaviour a user of the desktop application can rely on. Status: planned; no UI exists. This document fixes flows, screens and their purpose, diff and preview behaviour, wording rules and accessibility criteria only. Visual design (layout, colour, typography, density, iconography, component look) is open and is designed natively in Slint; see the design gate in section 8 and `AMS-Q15`.
+The behaviour a user of the desktop application can rely on. Status: planned; no product UI exists. This document fixes flows, screens and their purpose, diff and preview behaviour, wording rules and accessibility criteria. The visual design direction is Patchbay (`AMS-D26`), designed natively in Slint; screens and accessibility are accepted at the design gate in section 8, and the apply-review placement is open (`AMS-Q58`).
 
 ## 1. Information architecture
 
-- Primary areas: Overview; Clients; Inventory (MCP servers, Skills, Instructions marked read-only); Coverage; Skills catalog; Activity (history and rollback); Settings.
+- Primary areas: Overview; Clients; Inventory (MCP servers, Skills, Instructions marked read-only); Coverage; Skills catalog; Activity (history and rollback); Settings (which holds About and the update check, FLOW-18).
 - One persistent desktop shell with a breadcrumb or equivalent so the user always keeps client, surface, layer and artifact context. The shell shows scan health and the read-only state at all times.
 - Coverage is the primary cross-client comparison entry point; selecting a row or cell opens comparison, never applies a repair. Mutating MCP and skill actions go through plan review and then a final apply review. Instruction routes end at comparison.
 - The first experience is a read-only scan with explicit per-surface cards and expandable layer health, not a wizard that asks for writes.
@@ -35,6 +35,7 @@ The behaviour a user of the desktop application can rely on. Status: planned; no
 | SCR-10 | Activity / History | Audit list, restore preview, restore execution, post-restore validation. |
 | SCR-11 | Settings | Read-only/standard mode, custom paths, telemetry preference, diagnostics. |
 | SCR-12 | Raw Config editor | Advanced editing through the same pipeline. |
+| SCR-13 | About and updates | Version, licence notices, the `AboutSlint` attribution required by the Slint Royalty-free License 2.0 (`AMS-D22`), the AMS licence (Apache-2.0) and the "Check for updates" action. Reached from Settings. |
 
 ## 3. Flows
 
@@ -46,6 +47,7 @@ Each flow has an entry, an outcome and acceptance checks.
 - Starts in a clearly labelled Read-only scan mode; no client file is created, changed or tested through a process or network call.
 - Before scanning, show the list of known global locations that will be inspected and state that no projects or drives are searched; allow adding a custom path.
 - Copilot CLI, Copilot in VS Code, Codex, Kiro and Kilo are listed independently with the status vocabulary of the introduction (section 3.3).
+- A surface whose adapter row is `unverified` (no real install was probed, `AMS-D27`) says so beside its status. A target with two config sources present (for example `kilo.jsonc` and `kilo.json`) shows the ambiguous state as a conflict with both paths and no write action until the user resolves it (`AMS-D29`).
 - Expanding a surface shows layer path, format, ownership, precedence, writability, confidence and reload behaviour.
 - The scan is cancellable. Completion summarizes readable, warning and blocked surfaces and links to diagnostics that carry no source content.
 - Keyboard order: scan action, surface summary, expanded details. Status uses text and icon.
@@ -74,16 +76,16 @@ Each flow has an entry, an outcome and acceptance checks.
 
 - Semantic and Raw tabs; side-by-side and unified views; default Semantic with raw values redacted.
 - Semantic sections: endpoint/command, arguments, enabled state, credential binding, client-only fields, compatibility/loss, source layer.
-- Raw diff has line numbers and signs. Redacted values keep labels such as "value differs, redacted". Difference marks are symbols and text, never only green and red.
+- Raw diff has line numbers and signs. A comment that stays after its entry was removed carries the flag "comment kept, its entry was removed" in the diff and in the apply review (`AMS-D28`). Redacted values keep labels such as "value differs, redacted". Difference marks are symbols and text, never only green and red.
 - A credential difference defaults to "Preserve target binding". Comparison never mutates; the next step is "Review plan", never immediate Apply.
 
 ### FLOW-6 Final apply review
 
 - Entry: a plan has been generated and reviewed.
-- Shows: the domain operation; exact target surfaces, layers and resolved paths; semantic summary with a link to the raw diff; preserved credential bindings; compatibility and loss warnings; reload guidance; snapshot policy and location; rollback behaviour; the external-change recheck and post-write reparse as steps.
+- Shows: the domain operation; exact target surfaces, layers and resolved paths; semantic summary with a link to the raw diff; preserved credential bindings; compatibility and loss warnings (including every kept comment whose entry was removed); reload guidance; snapshot policy and location; rollback behaviour; the external-change recheck and post-write reparse as steps.
 - Explicit Apply and Cancel, Cancel first in focus order. Apply is disabled until required warnings and target confirmations are acknowledged. Focus is trapped while the review is open. Escape cancels only before execution. Closing returns focus to "Review plan".
 - Wording is phase-correct: before execution say the snapshot "will be created immediately before change"; say "created" only after it is verified. With material warnings use a risk-first hierarchy.
-- Apply never happens straight from coverage or diff. Placement of the review (side sheet, dialog or other) is a design choice (`AMS-Q15`).
+- Apply never happens straight from coverage or diff. Placement of the review (side sheet, dialog or other) is open (`AMS-Q58`); the SPK-10 design is a modal in-window side sheet with initial focus on Cancel.
 
 ### FLOW-7 Skills runner incompatibility or error
 
@@ -134,6 +136,13 @@ Pick an operation; review original and current fingerprints and the restore diff
 
 Export is blocked on a detected plaintext secret; a secret-dependency manifest and a redaction report are shown; import is staged, previewed and applied only by a normal plan.
 
+### FLOW-18 Check for updates
+
+- Entry: "Check for updates" in Settings or in the About dialog (SCR-13). Nothing checks in the background and nothing checks at start-up. Outcome: the user learns whether a newer release exists and can open its page.
+- Pressing the action starts one request and shows a busy state with Cancel. The result is one of: "AMS is up to date" (running version shown); "Version X is available" with the release page link; "This build is newer than the latest release"; "No release found"; an error with a stable code and the sentence "Nothing was changed" (no raw response).
+- Opening the release page needs a confirmation that names the address; AMS downloads and installs nothing. The result stays visible in the dialog and is announced politely; an error is announced assertively once.
+- The About dialog also shows the `AboutSlint` widget, the AMS licence and the third-party notices.
+
 ### Cross-flow rules
 
 - Toasts are supplemental; the durable outcome of an operation stays visible in the page or the activity history.
@@ -167,7 +176,7 @@ Detected client version versus the adapter verification range; whether a layer i
 
 ## 8. Open design gate
 
-The visual design is open. It is designed natively in Slint after Phase 0 and accepted at gate GT-07 before production screens are built. Open items: visual identity and theme, component look, layout of the coverage matrix and apply review, density options, localization (`AMS-Q27`), and how the controls the flows need (navigation, breadcrumb, data table or matrix, tabs, toggle group, badges, alert, dialog, side sheet, tooltip, progress, collapsible, toast, radio group, checkbox, search) are provided (`AMS-Q16`). Flow behaviour in section 3 and the accessibility criteria in section 6 are the contract the design must satisfy.
+The design direction is Patchbay (`AMS-D26`): a binding is a plug, a client is a socket panel, coverage is the panel, and the apply review is an interlock in which Apply stays inert until the loss and the targets are acknowledged; state is carried by a drawn lamp and a word before colour. Dark is the primary look, light is a separate cream palette, and high contrast is a token set switched by AMS code because Slint has no high-contrast signal. The screens are accepted at gate GT-07 before production screens are built. Open items: the SPK-10 proofs (renders, keyboard walk, screen reader, contrast, scaling, enumeration tests), apply-review placement (`AMS-Q58`), diff rendering (`AMS-Q24`), density options, localization (`AMS-Q27`), and how the controls the flows need (navigation, breadcrumb, data table or matrix, tabs, toggle group, badges, alert, dialog, side sheet, tooltip, progress, collapsible, toast, radio group, checkbox, search) are provided (`AMS-Q16`). Flow behaviour in section 3 and the accessibility criteria in section 6 are the contract the design must satisfy.
 
 ## 9. Terminology shown to users
 
@@ -183,4 +192,4 @@ The visual design is open. It is designed natively in Slint after Phase 0 and ac
 
 ## 10. Journeys (acceptance walkthroughs)
 
-The seven journeys A to G are the scenarios TST-29 to TST-35 in `agentmindstudio.sourcecode.md`: first inventory, safe MCP sync, instruction comparison read-only, external edit conflict, skill installation, automatic recovery, coverage gap.
+The seven journeys A to G are the scenarios TST-29 to TST-35 in `agentmindstudio.sourcecode.md`: first inventory, safe MCP sync, instruction comparison read-only, external edit conflict, skill installation, automatic recovery, coverage gap. The update check (FLOW-18) is TST-60.

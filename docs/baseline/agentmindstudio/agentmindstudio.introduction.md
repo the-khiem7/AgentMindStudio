@@ -2,14 +2,14 @@
 baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "introduction"
-status: "draft"
+status: "active"
 updated: "2026-12-15"
-code_ref: "256c8ee"
+code_ref: "75d6ec2"
 ---
 
 # AgentMindStudio (AMS) - Introduction
 
-Product charter, domain model, capabilities, client surfaces and constraints of AgentMindStudio, a Rust + Slint desktop product for Windows. Status words used everywhere in this pack: planned (not built), implemented (code exists), verified (evidence exists), supported (discover, parse, validate, plan, write, re-read and restore all verified). At creation nothing is implemented; every statement below describes a requirement or an assumption to verify.
+Product charter, domain model, capabilities, client surfaces and constraints of AgentMindStudio, a Rust + Slint desktop product for Windows. Status words used everywhere in this pack: planned (not built), implemented (code exists), verified (evidence exists), supported (discover, parse, validate, plan, write, re-read and restore all verified). No product code exists yet. The Phase 0 spikes (workspaces under `spikes/`, results under `docs/spikes/`) produced evidence for the technical choices; the decisions drawn from it are AMS-D22 to AMS-D44 in the hallucination document. Statements below are requirements or assumptions unless a decision or a proof is cited.
 
 Where each topic lives: decisions, open questions and rejected options in `agentmindstudio.hallucination.md`; architecture, safety invariants, threat model and test scenarios in `agentmindstudio.sourcecode.md`; user flows, screens, diff behaviour and accessibility in `agentmindstudio.useguide.md`; phases, gates and next action in `agentmindstudio.roadmap.md`.
 
@@ -48,7 +48,9 @@ Where each topic lives: decisions, open questions and rejected options in `agent
 - Core actions: detect, inventory, compare, and manually apply reviewed one-time MCP/skill synchronization with dry-run, conflict handling, snapshot, verification and rollback; UI workflows for the supported skills-CLI commands; a structured editor for common fields plus an advanced Raw Config editor that passes through the same safety pipeline; local metadata and audit history.
 - Structured UI is primary; Raw Config is an advanced escape hatch.
 - Local-first: no account and no cloud backend required.
-- Distribution for the private MVP: portable or simple manual Windows build. Signing and auto-update are deferred until public distribution; the mechanism is open (`AMS-Q52`).
+- Licences: the UI toolkit is Slint under the Slint Royalty-free License 2.0, so every release package carries its text and an About dialog shows the `AboutSlint` widget (`AMS-D22`); the AMS code is Apache-2.0 and `LICENSE` at the repository root holds the text (`AMS-D23`).
+- Distribution: a public GitHub repository; release artefacts, a portable zip, on GitHub Releases; builds are not code-signed, so users see the Windows "Unknown publisher" prompt once; no checksum file is published (`AMS-D24`, `AMS-D41`).
+- Updates: notify-only. A user-triggered "Check for updates" action compares the running version with the latest GitHub Release and opens the release page; there is no background network call and no self-update (`AMS-D25`, FR-UPD-1).
 
 ### 1.4 Non-goals for MVP
 
@@ -56,7 +58,7 @@ Where each topic lives: decisions, open questions and rejected options in `agent
 - Do not treat every difference as an error or drift to repair.
 - Do not normalize credentials across clients.
 - No project-scope scanning or management.
-- No public auto-update infrastructure and no team policy management.
+- No self-update, no background network call and no team policy management.
 - Not an AI chat client or model router.
 - Do not synchronize authentication sessions, API keys, conversation history, caches or telemetry data.
 - Do not edit enterprise-managed policy.
@@ -66,7 +68,7 @@ Where each topic lives: decisions, open questions and rejected options in `agent
 
 ### 1.5 Deferred (post-MVP) list
 
-Automatic sync between selected clients and assets; instruction create/edit/sync/remove/conversion and Raw Config writes for instructions; project-scope discovery; named portable profiles and encrypted export bundles; additional harness adapters (Claude Code, Cursor, Cline); hooks, agents, prompts, plugins, model/provider settings, permissions; encrypted cloud or Git sync; team policy and managed catalogs; signed public distribution and auto-update; macOS then Linux.
+Automatic sync between selected clients and assets; instruction create/edit/sync/remove/conversion and Raw Config writes for instructions; project-scope discovery; named portable profiles and encrypted export bundles; additional harness adapters (Claude Code, Cursor, Cline); hooks, agents, prompts, plugins, model/provider settings, permissions; encrypted cloud or Git sync; team policy and managed catalogs; paid or foundation code signing and self-update (rejected for now, `AMS-D24`, `AMS-D25`); macOS then Linux.
 
 ### 1.6 Success metrics (hypotheses, never validated)
 
@@ -96,7 +98,7 @@ The reference host is the development and test host of this repository: Windows 
 | ASM-5 | The chosen skills runner stays usable behind guarded semantic checks despite incomplete structured output; the isolated compatibility spike repeats for every candidate version and wrapper change. | The skills workflow cannot be trusted. |
 | ASM-6 | Client versions can be detected reliably by comparing executable, extension, package and config markers. | Version-based capability decisions are wrong. |
 | ASM-7 | Secret fields can be identified without resolving their values. | Export and diagnostics may leak. |
-| ASM-8 | Signing, installer execution and update delivery meet release requirements on Windows (tested only in the public-release phase). | Public distribution is blocked. |
+| ASM-8 | An unsigned portable zip from GitHub Releases runs on a clean Windows machine, including one without the Visual C++ redistributable if the build links the C runtime statically (`AMS-Q62`). On the reference host the zip runs from a path with a space with exit code 0; a clean-VM run is blocked. | Users cannot start the release, or the unsigned prompt blocks them. |
 | ASM-9 | Every client fact in section 5 (paths, formats, precedence, reload behaviour, shared sources) holds on a real install on the reference host. | Adapters read or write the wrong place. |
 | ASM-10 | A skill manifest with a byte-order mark before the front matter can be missed by some client or runner discovery; AMS must tolerate or flag it. | Skills appear missing or malformed with no explanation. |
 
@@ -134,7 +136,7 @@ Vocabulary is the product's own and is shown to users with plain-language explan
 
 ### 3.2 Identity rules
 
-- MCP display names are aliases, not identity. The endpoint fingerprint is derived from transport type plus (remote transports) the normalized URL, or (local transports) the normalized command plus identity-bearing arguments. Credentials, environment values, headers, enabled state and client-only fields are excluded. What counts as an identity-bearing argument is open (`AMS-Q20`).
+- MCP display names are aliases, not identity. The endpoint fingerprint is derived from transport type plus (remote transports) the normalized URL, or (local transports) the normalized command plus identity-bearing arguments. Credentials, environment values, headers, enabled state and client-only fields are excluded. The rules are in section 3.2.1 (`AMS-D39`).
 - Two MCP bindings: same name and same fingerprint is the same logical MCP candidate (compare fields and bindings); same name and different fingerprint is a name collision (never auto-merge, show a semantic diff); different name and same fingerprint is a linked-alias candidate (link as one logical MCP with two aliases after review); different name and different fingerprint are different MCPs.
 - Skill identity, in descending evidence: (1) recorded source/repository plus skill name plus pinned revision; (2) upstream manifest identity plus content fingerprint; (3) normalized content fingerprint when provenance is missing; (4) explicit user link. A folder name alone is never enough.
 - Skill classifications: same identity with different content is version drift; same name with different provenance is a name collision (no auto-merge); different names with the same provenance and equivalent content is a linked-alias candidate; copied directories without provenance are a possible duplicate until confirmed.
@@ -142,6 +144,32 @@ Vocabulary is the product's own and is shown to users with plain-language explan
 - Duplicate detection uses stable identity and semantic similarity and never merges automatically.
 - A shared path is an optimization and a relationship, not a reason to erase the surface model. Cross-harness sharing exists: the user skill root `$HOME/.agents/skills` is consumed by Codex, Copilot CLI and Copilot in VS Code. Model sources per resolved path with all consumers attached, across harnesses.
 - Linking aliases changes AMS metadata only; no native file is rewritten unless the user separately plans a rename. How aliases are persisted and displayed when one side is later renamed is open (`AMS-Q48`).
+
+### 3.2.1 Endpoint fingerprint specification (AMS-D39)
+
+Rule set version `fp_version = 1`. A pure function of its input and an injected `EnvSnapshot`: no filesystem, no `PATH` lookup, no network, no DNS. Credentials are not input. Output: `Fingerprint { version, quality: Normalized | Templated | Raw, canonical, hash }` or `Unfingerprintable { EmptyEndpoint | NoCommand }`. `canonical` is a compact JSON array of strings (non-ASCII as UTF-8, control characters as lower-case `\u00xx`); `hash` is SHA-256 over `"ams.endpoint.v1\n" + canonical`. Two fingerprints are the same endpoint only when version, quality and hash all match. A false split is cheaper than a false merge, so every ambiguity goes toward "different". Step N0 on every string: a string containing U+0000 is `Raw`; apply Unicode NFC. The transport sub-kind (streamable HTTP or server-sent events) is excluded and recorded as a field-level difference.
+
+| Rule | Step |
+|---|---|
+| R1 | Trim ASCII whitespace; empty gives `Unfingerprintable(EmptyEndpoint)`. |
+| R2 | A client placeholder (dollar-brace, `$NAME`, `%NAME%`, `{env:...}`, `{{...}}`) is not expanded: quality `Templated`, canonical `["remote-t", u]`. A `%NAME%` match whose name is exactly two hex digits is a percent escape, not a placeholder. |
+| R3 | Parse with the WHATWG algorithm (`url` 2.5.9). A parse failure or a scheme other than `http` and `https` is `Raw`, canonical `["remote-raw", u]`. |
+| R4 | Scheme and host lower-cased, internationalized host as punycode, IPv6 compressed lower-case in brackets; a trailing dot in a host is kept. |
+| R5 | The network number is omitted when it is the scheme default (80, 443). |
+| R6 | Userinfo dropped; a flag `credential_in_url` records that it existed. |
+| R7 | Dot segments resolved, an empty path becomes `/`, percent escapes of unreserved characters decoded and the hex digits of the other escapes upper-cased; a trailing slash is kept. |
+| R8 | Query pairs whose lower-cased decoded name is in `CRED_PARAMS` are dropped, the rest sorted by (name, value) and joined; no `?` when none remain. |
+| R9 | Fragment dropped. |
+| R10 | Canonical `["remote", "scheme://host[:number]path[?query]"]`. `localhost` is not equated with `127.0.0.1`, `http` not with `https`. |
+| L1 | An empty command is `Unfingerprintable(NoCommand)`. |
+| L2 | Trim the command and strip one matching pair of quotes. |
+| L3 | A command with a backslash, a slash or a drive letter is a path: backslash becomes `/`, repeated `/` collapse, `.` segments drop, `..` stays, the longest leading token base (`$HOME`, `$APPDATA`) becomes the token as written and the remainder is lower-cased, a final extension in {exe, cmd, bat, com} is stripped. A bare name is lower-cased and stripped the same way; no `PATH` resolution. |
+| L4 | `cmd` followed by optional `/d`, `/s`, `/q` and `/c` is unwrapped (depth 2); other shells are not. |
+| L5 | Uninformative launcher flags dropped by the launcher table (below). |
+| L6 | Flags in `CRED_FLAGS` dropped with their value (also `--flag=value`), and `NAME=VALUE` arguments whose name contains TOKEN, KEY, SECRET or PASSWORD. |
+| L7 | Each remaining argument: an `http(s)` URL becomes its R3 to R10 canonical string; an absolute Windows path (`X:\`, `\\server\`, `~/`, `$HOME`) gets the L3 path rules without extension stripping; `%USERPROFILE%` and `%APPDATA%` are lower-cased as written, not mapped to tokens; anything else is kept, NFC only. Canonical `["local", c, [args]]`. |
+
+Versioned data. `CRED_PARAMS`: token, access_token, api_key, apikey, key, secret, password, auth, authorization, sig, signature. `CRED_FLAGS`: --token, --api-key, --apikey, --secret, --password, --auth, --authorization, --bearer, --access-token. Launcher table: `npx` drops -y, --yes, -q, --quiet and strips a trailing `@version` or `@tag`; `pnpm` and `yarn` only in the `dlx` form with the same flags; `uvx` drops -q, --quiet and strips `==x`, `>=x`, `@x`; `node`, `python`, `python3` drop nothing; `docker` drops -i, -t, -it, --rm, --init and `-e` or `--env` with their value, keeps -v, -p, --name, -w, --workdir, --network with their value, takes the first remaining non-option argument after `run` as the image and strips `:tag` and `@sha256:...`. Server arguments after the package (a root directory, `--readonly`) are identity-bearing; environment values, server names and the working directory are not inputs. The launcher table is a proposal until real configurations are seen. The four SHA-256 vectors and the 35 cases F1 to F35 are in `docs/spikes/spk-06-parsers-roundtrip/spk-06-fingerprint-and-path-tokens.md` sections 2.6 and 4.1.
 
 ### 3.3 Drift, coverage, compatibility and status vocabulary
 
@@ -153,7 +181,7 @@ Vocabulary is the product's own and is shown to users with plain-language explan
 | Sync compatibility per source-target pair | exact (portable, semantics match, normal confirmation); convertible (deterministic non-lossy conversion, show generated representation); partial (some fields or behaviour cannot be represented, strong warning and explicit field choices, never writes by itself); unsupported (no write); blocked (policy, permissions, version, malformed source or missing secret prerequisites; no write until resolved). Computed from behaviour, not file names or schema keys. |
 | Support level on a capability | supported, read-only, unsupported, blocked, unknown. |
 | Reload behaviour | none, automatic, reload window, restart client, new session, unknown. |
-| Parse state of a source | valid, empty, malformed, unreadable, not found, unsupported schema. An empty instruction file is a warning, not a failure (`AMS-Q46`). |
+| Parse state of a source | valid, empty, malformed, unreadable, not found, unsupported schema, ambiguous (two config sources of one target are present, for example `kilo.jsonc` and `kilo.json`: the adapter reports both paths, the UI shows a conflict and writes to that target are blocked until resolved, `AMS-D29`). An empty instruction file is a warning, not a failure (`AMS-Q46`). |
 | Client/surface status shown to users | Ready; Detected, not configured; Partially readable; Unsupported or unverified version; Permission blocked; Not detected. Final list is `AMS-Q45`. |
 | Instruction activation modes (read-only classification) | always-on; path-conditional (file match or glob); manual/invoked on request; semantic/auto (applies when a description matches the task); agent-specific definitions; ordered reference (Kilo list order); override selection (Codex override file replaces the base file in the same directory). |
 
@@ -315,7 +343,7 @@ Each row is a user-visible behaviour with acceptance criteria. "MVP" means the f
 | FR-MKT-4 | Show the exact command, working directory, destination, progress, exit code and sanitized output. Stream sanitized progress; support cancellation. |
 | FR-MKT-5 | Show the telemetry state (anonymous CLI telemetry with an opt-out environment variable) before first use; let the user choose. To verify against the runner in use. |
 | FR-MKT-6 | Never install, update or remove silently; require confirmation after preview and target selection. |
-| FR-MKT-7 | Detect the prerequisite runtime and give an actionable message when absent. Whether the product shells out to the skills CLI at all is open (`AMS-Q35`). |
+| FR-MKT-7 | Detect the prerequisite runtime and give an actionable message when absent. The product wraps the official skills CLI behind the gateway (`AMS-D42`). |
 | FR-MKT-8 | Pin the runner version in product source and require an isolated compatibility spike before changing it. Never silently upgrade the pin. |
 | FR-MKT-9 | Convert spawn, timeout, network, version, parse, contract-change and unexpected-write failures into stable error categories with actions retry, open diagnostics, copy issue report, cancel. Categories: runner unavailable, version mismatch, timeout, network failure, invocation failure, unparsable output, contract change, unexpected write. Never silently retry a mutation. |
 | FR-MKT-10 | Never trust exit code alone: verify the exact binary version, expected output shape and the resulting filesystem state. |
@@ -339,7 +367,7 @@ Each row is a user-visible behaviour with acceptance criteria. "MVP" means the f
 | FR-SAFE-1 | Immutable local snapshots before every write; snapshots cannot be disabled for normal writes in MVP. |
 | FR-SAFE-2 | Restore preview, restore execution and post-restore verification. History view: pick an operation, review original and current fingerprints and the restore diff; if the file changed externally resolve that first; confirm; review post-restore validation. Rollback is an audited operation and never deletes the record it restores from. |
 | FR-SAFE-3 | Audit records timestamp, user action, adapter version, affected paths, hashes, result, warnings. |
-| FR-SAFE-4 | Retention by count and age; never remove the last known-good snapshot automatically. Numbers are open (`AMS-Q29`). |
+| FR-SAFE-4 | Retention keeps every snapshot younger than 30 days and at least the last 20 per target; the last known-good snapshot is never removed automatically (`AMS-D30`). Daily log files are kept for 14 days. |
 | FR-SAFE-5 | A read-only mode performs discovery and analysis with no write capability; first launch starts in it. |
 | FR-SAFE-6 | Mutation-engine acceptance: every write has a snapshot and audit record; injected failures leave the original config intact or automatically restored; reapplying an applied plan yields no additional change; rollback restores the exact pre-operation state; a documented recovery path exists for every mutating feature. |
 
@@ -371,11 +399,21 @@ Each row is a user-visible behaviour with acceptance criteria. "MVP" means the f
 | NFR-4 | Maintainability: versioned adapter contract with fixtures for every supported client and config layer; parsers and serializers isolated from UI; compatibility rules data-driven where practical; no client path or schema treated as permanent; platform-specific behaviour isolated for macOS. |
 | NFR-5 | Security and privacy: local-first; least-privilege filesystem access with explicit path boundaries; redaction in UI, logs, diagnostics, exports and crash reports; no shell interpolation; source-trust indicators for marketplace content and executable skill scripts. |
 
-Priority order of epics: P0 layer-aware discovery; P0 cross-client coverage matrix; P0 safe transaction and rollback; P0 secret-safe inventory; P0 cross-client MCP and skill sync; P1 skills UI; P1 drift detection; P2 optional profiles and export/import; P2 hooks, agents, prompts, plugins; P2 macOS platform; P3 encrypted cloud/team sync.
+Priority order of epics: P0 layer-aware discovery; P0 cross-client coverage matrix; P0 safe transaction and rollback; P0 secret-safe inventory; P0 cross-client MCP and skill sync; P1 skills UI; P1 drift detection; P1 update notification; P2 optional profiles and export/import; P2 hooks, agents, prompts, plugins; P2 macOS platform; P3 encrypted cloud/team sync.
+
+### 4.14 Update notification (MVP, user-triggered)
+
+| Id | Behaviour and acceptance criteria |
+|---|---|
+| FR-UPD-1 | Settings and the About dialog offer "Check for updates". Only that action makes a network request: one HTTPS GET of the latest release of the AMS repository on GitHub, with a 10 s timeout and a 1 MiB body limit. Drafts, prereleases and non-semver tags are ignored. The running version is compared with the latest release by semantic version. |
+| FR-UPD-2 | The result is one of: up to date, update available (latest version and release notes link shown), ahead of the latest release, no release found, error with a stable code (no raw response shown). The release page opens in the default browser only after the user confirms; the page address is accepted only under the repository's `releases/` path on `github.com`, otherwise it is rebuilt from the tag. |
+| FR-UPD-3 | No timer, no start-up request, no background thread, no download and no execution of anything fetched. Read-only mode makes no request until the user presses the action (the action is the explicit user request). |
+
+Acceptance test TST-60 is in `agentmindstudio.sourcecode.md` section 5.8.
 
 ## 5. Client surfaces (assumptions to verify)
 
-Every fact in this section is a user/global-scope assumption taken from vendor documentation and a metadata-only look at one Windows 11 host, and is unverified for this product until GT-03 passes: probe each client on the reference host, record version evidence, and build fresh fixtures. Clients change paths, formats and precedence quickly. Reading is the first target for every row; MCP and skill writes are product targets for MVP but each needs adapter-specific write-preservation fixtures (comments, unknown fields, credential bindings) first. Instruction rows are read-only throughout MVP. Which clients are installed on the reference host is unknown until Phase 0; a missing client is a fact about the host, not an unsupported surface, and a surface with no real install is verified from official examples only.
+Every fact in this section is a user/global-scope assumption taken from vendor documentation and a metadata-only look at one Windows 11 host, and is unverified for this product until GT-03 passes: probe each client on the reference host, record version evidence, and build fresh fixtures. Clients change paths, formats and precedence quickly. Reading is the first target for every row; MCP and skill writes are product targets for MVP but each needs adapter-specific write-preservation fixtures (comments, unknown fields, credential bindings) first. Instruction rows are read-only throughout MVP. Which clients are installed on the reference host is recorded in `AMS-D27`; a missing client is a fact about the host, not an unsupported surface, and a surface with no real install is verified from official examples only and stays `unverified`. Section 5.7 lists what the probes found.
 
 Path tokens: `$HOME` is the user profile directory; `$APPDATA` is the roaming application-data directory; `$CODEX_HOME`, `$KIRO_HOME` and `$COPILOT_HOME` are per-client environment overrides.
 
@@ -399,7 +437,7 @@ Path tokens: `$HOME` is the user profile directory; `$APPDATA` is the roaming ap
 
 | Artifact | Facts |
 |---|---|
-| MCP | `$HOME/.config/kilo/kilo.jsonc` (or an existing `.json` form). JSONC with a top-level `mcp` object; entries are remote (url, headers) or local (command array, environment map, enabled flag). No file-level schema version. Shared by CLI, VS Code and JetBrains. Project `kilo.jsonc` or `.kilo/kilo.jsonc` wins over global. Preference when both `.json` and `.jsonc` exist is undocumented: report ambiguity. Reload: the shared CLI server observes changes; advise reconnect/reload if stale. |
+| MCP | `$HOME/.config/kilo/kilo.jsonc` (or an existing `.json` form). JSONC with a top-level `mcp` object; entries are remote (url, headers) or local (command array, environment map, enabled flag). No file-level schema version. Shared by CLI, VS Code and JetBrains. Project `kilo.jsonc` or `.kilo/kilo.jsonc` wins over global. Preference when both `.json` and `.jsonc` exist: the vendor documents that Kilo reads both and deep-merges them without stating key-level precedence; AMS reports the ambiguity and blocks writes to that target (`AMS-D29`). Reload: the shared CLI server observes changes; advise reconnect/reload if stale. |
 | Skill | `$HOME/.kilo/skills/*/SKILL.md` plus compatibility roots and declared additional skill paths. A separate root from the core config, though the consuming surface set is the same. Project `.kilo/skills` wins over a same-name global skill. Tie order across compatibility and additional roots is unknown. Reload: new session or `/reload`. A missing primary root is a valid empty state. |
 | Instruction | `instructions` array in the global `kilo.jsonc` referencing Markdown paths or globs. Read-only. Global instructions load before project instructions; project conflicts win; array order matters, then filesystem order for glob matches. A missing referenced file is an adapter warning. Applies on the next interaction. |
 
@@ -430,9 +468,25 @@ Path tokens: `$HOME` is the user profile directory; `$APPDATA` is the roaming ap
 - Adapter declaration rule: an adapter declares supported surfaces; resolved global sources per surface; precedence and ownership of each layer; readable and writable capabilities; format version evidence; lossy fields and round-trip guarantees. Model Harness, Surface and its list of sources, and verify each mapping; a shared source is never a universal invariant.
 - A client or schema version outside the verified range raises a warning, not a block, unless safe parse/preserve/validate/round-trip cannot be demonstrated (`AMS-D10`).
 
+### 5.7 Probe findings on the reference host (SPK-7, metadata only)
+
+Evidence: `docs/spikes/spk-07-client-probes/README.md`. Of the fifteen read rows nine are observed and six are not verifiable (`AMS-D27`). Findings that change an adapter rule:
+
+- Kilo skills: the documented primary root `$HOME/.kilo/skills` is absent on the reference host; live skills sit in the older `$HOME/.kilocode/skills`. An adapter declares its roots as a list and reports which exist.
+- Kilo config: both `kilo.jsonc` and `kilo.json` exist and the vendor says they merge; the read model needs "merged from several files" as a source shape (`AMS-D29`).
+- Kiro MCP: the top level holds a `powers` object besides `mcpServers`; unknown top-level keys are preserved on write. Kiro CLI 3.7.1 and later also loads `$HOME/.agents/skills`; inside one scope the Kiro folder wins. Steering keys are camel case: `inclusion` (always, fileMatch, manual, auto) and `fileMatchPattern`.
+- Codex MCP: `config.toml` is a general settings file with many unrelated tables, so the MCP write row is scoped to `mcp_servers` tables and the TOML round trip must hold on a file with dozens of unrelated tables. The vendor text for the global instruction is "only the first non-empty file", which differs from "the override filename wins" when the override is empty (fixture `codex/instruction/empty-override-with-base`). The global `AGENTS.md` is a symbolic link on the reference host.
+- Reparse points are common: 41 of 53 entries in the shared agents skills root, 45 of 59 in the Kiro skills root, 3 of 26 in the older Kilo root, 23 of 26 in the Claude root. Scanning classifies links and never follows them outside declared roots (`AMS-D38`, TST-40).
+- Skill front matter: all 140 manifests inspected have `name` and `description`; 56 have `version`, 7 `metadata`, 5 `license`, 3 `allowed-tools`, 3 `hidden`, 1 `trigger`; none has a byte-order mark; three fail a strict YAML parse because of an unquoted colon in the description.
+- Home semantics: `KIRO_HOME` and `CODEX_HOME` redirect the clients (observed with scratch folders). The Codex CLI resolves its profile folder from the Windows known-folder API, so redirecting `USERPROFILE` does not isolate it; AMS resolves the Codex home from `CODEX_HOME` first and then the known-folder profile (`AMS-D39`). `kiro-cli mcp list` fails with `error: home directory not found` in the minimal environment that isolates the skills runner, so each client launch needs its own environment allowlist.
+- VS Code: the active profile is not derivable from `storage.json`; `%APPDATA%\Code\User\mcp.json` exists for the default profile and the one extra profile has no `mcp.json`; candidates are listed and "active" stays unknown (`AMS-Q19`).
+- Copilot CLI: `config.json` is internal state and user settings moved to `settings.json` (JSONC); neither is an MCP source. `COPILOT_HOME` replaces the whole `~/.copilot` path.
+- Vendor documentation moved: the Codex pages now redirect to `learn.chatgpt.com` and the VS Code pages are restructured around customizations and harnesses; the documentation list above needs refreshed URLs at the next probe.
+- Still unknown after probing: file-level schema version anywhere; Codex user-versus-project same-key semantics; VS Code workspace-versus-profile same-name precedence; Kilo additional-skill-path tie order and key-level `.json` versus `.jsonc` precedence; Kiro steering order within one scope; Copilot behaviour on a real install; IDE-agent layers for Kiro; reload behaviour per client (not exercised).
+
 ## 6. Constraints
 
-- Language and UI toolkit: Rust and Slint (`AMS-D14`). Windows is the only supported OS for MVP.
-- Local-only data, no account, no cloud backend, no telemetry by default.
-- No write capability without a verified capability row (`INV-7` in sourcecode).
-- Visual design is open and is designed natively in Slint (`AMS-Q15`, design gate GT-07).
+- Language and UI toolkit: Rust and Slint (`AMS-D14`), Slint under the Royalty-free License 2.0 (`AMS-D22`). Windows is the only supported OS for MVP.
+- Local-only data, no account, no cloud backend, no telemetry by default. The only network request AMS makes by itself is the user-triggered update check (`AMS-D25`).
+- No write capability without a verified capability row (`INV-7` in sourcecode). A row of a surface with no install on the reference host stays `unverified` (`AMS-D27`).
+- Visual design direction is Patchbay, designed natively in Slint (`AMS-D26`); screens, accessibility and redaction are accepted at design gate GT-07, and the apply-review placement is open (`AMS-Q58`).

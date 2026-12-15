@@ -2,14 +2,14 @@
 baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "sourcecode"
-status: "draft"
+status: "active"
 updated: "2026-12-15"
-code_ref: "256c8ee"
+code_ref: "75d6ec2"
 ---
 
 # AgentMindStudio (AMS) - Architecture, safety model and verification scenarios
 
-Target architecture of a Rust + Slint Windows desktop product. Status: planned. No code exists. Crate names, libraries and mechanisms are open questions in `agentmindstudio.hallucination.md`; this document fixes responsibilities, boundaries, invariants and test scenarios only.
+Target architecture of a Rust + Slint Windows desktop product. Status: planned; no product code exists. Seven spike workspaces under `spikes/` prove the mechanisms (section 6). Stack and mechanism choices are closed decisions AMS-D22 to AMS-D44 in `agentmindstudio.hallucination.md`; this document fixes responsibilities, boundaries, invariants, test scenarios and the Phase 0 code evidence.
 
 ## 1. Architecture intent
 
@@ -93,14 +93,14 @@ Each is a testable requirement.
 | INV-15 | Every actionable error answers four questions: what failed; what was protected or restored; the cause if known; the safe next action. No raw stack traces, command environments, tokens or config content in default dialogs. Example: "Kilo configuration changed after this plan was created. Nothing was written. Rescan the target and review a new plan." |
 | INV-16 | Safety defaults: first launch read-only; raw views redacted; writes need dry-run plus confirmation; marketplace installs need source and file preview; telemetry choice visible before first runner execution; continuous sync off; project scanning off; managed layers and unpreservable shapes not writable; snapshots on. |
 | INV-17 | Secret values are never displayed, logged, exported, copied or persisted by default. Differences are communicated without disclosure ("value differs, redacted"; "different bindings, values redacted"). |
-| INV-18 | Redaction applies to UI, logs, diagnostics, exports, crash reports, clipboard and accessible names. The redaction policy lives in one central component, not in each renderer. Placement is `AMS-Q30`. |
+| INV-18 | Redaction applies to UI, logs, diagnostics, exports, crash reports, clipboard and accessible names. The redaction policy lives in one central component, not in each renderer. Placement is one policy in core, applied at adapter output and again at every sink constructor (`AMS-D44`). |
 | INV-19 | Secret-classification false negatives are an accepted Medium residual risk; mitigate by metadata-only diagnostics, never normalizing credential values, redacting known structures and adversarial redaction tests before any export. |
 | INV-20 | The store keeps only credential presence and reference category. If AMS ever manages secret values it uses an operating-system credential store behind a dedicated interface. |
 | INV-21 | A reveal control, if ever approved, is a distinct advanced interaction and never reveals several values merely to compare them. |
 | INV-22 | Secret names may be portable; values and bindings are client-specific. Remote MCP tests never reuse discovered credentials automatically; the user picks a declared credential dependency. |
 | INV-23 | Paths: lexical containment under an adapter-declared or user-approved root; reject `..`, absolute and alternate-root escapes. |
 | INV-24 | Existing-path reads additionally resolve the real path and reject symlink/junction/reparse-point escape. Recursive mutation is unavailable. A same-user link swap after validation is an accepted Medium residual risk for read-only discovery; writes add identity re-checks. |
-| INV-25 | Every text read has a positive per-call byte limit and a hard ceiling without loading the whole file first. Ceiling value is `AMS-Q57`. |
+| INV-25 | Every text read has a positive per-call byte limit and a hard ceiling without loading the whole file first. Ceiling value is in `AMS-D37`. |
 | INV-26 | Write time: locks where possible, pre-write fingerprint recheck, same-directory temporary file, flush, atomic replace, post-write reparse; abort and rescan on mismatch; a stale plan never overwrites an external edit. Gated (Critical). |
 | INV-27 | MCP connection tests are separate from save. A local test needs exact command, arguments, environment names, working directory, timeout, output limit and stable result codes. A remote test needs explicit endpoint review, scheme and redirect policy, size limits, no automatic credential reuse and redacted results, with guards against SSRF, redirect abuse and exfiltration. Persist only stable result codes and redacted metadata. Gated (Critical). |
 | INV-28 | Recursive deletion is allowed only inside application-created staging or snapshot children whose resolved parent and identity are verified immediately before deletion; literal targets only; never follows reparse points; shared installed content cannot be deleted while a retained reference exists. Gated (Critical). |
@@ -137,6 +137,9 @@ Capabilities that are absent carry no exposure; each risky capability is gated a
 - Same-user link swap after validation (Medium, read-only discovery).
 - Secret false negatives (Medium).
 - Windows lock and atomicity differences across filesystems and tools: treat locks as advisory, fingerprint immediately before replace, fail closed.
+- A second process of the same user can read a Credential Manager entry and a DPAPI blob (SPK-9 S3, S4); the MVP stores no secret (AMS-D44).
+- Zeroization clears only the live buffer of a secret; copies left by reallocation or a plain String remain (SPK-9 S6).
+- The default log queue drops lines under a flood and a hard kill loses the queued tail (SPK-9 S8, AMS-Q63).
 
 ### 4.4 Reopening triggers
 
@@ -240,3 +243,48 @@ Reopen this model when any of these occur: a new mutating capability or recursiv
 | TST-57 | Capability test: unavailable conflict actions are disabled with a visible reason. |
 | TST-58 | Apply review test: exact paths, credential preservation, snapshot, rollback and warnings are all present before Apply enables. |
 | TST-59 | Accessibility pass: automated scan of every flow where tooling exists, keyboard-only pass including matrix arrow keys and focus restore, screen-reader pass for table headers, redaction labels, errors and apply warnings, high-contrast check, 200% and 400% scaling plus text-spacing check, secret-free accessibility tree and clipboard. Not run until a production UI exists. |
+
+### 5.8 Update check scenario
+
+| Id | Scenario and expected result |
+|---|---|
+| TST-60 | Update check (FR-UPD-1 to FR-UPD-3): a saved latest-release response is evaluated with no network for these cases: current older than latest gives `update_available` with the release page address; current equal gives `up_to_date`; current newer gives `ahead`; a release candidate is older than its release; a draft, a prerelease, a non-semver tag and an empty object are ignored; a page address outside the repository's `releases/` path is rebuilt from the tag; an invalid current version gives an error and makes no request. A code search finds no timer, thread or start-up call that reaches the check. In read-only mode no request happens until the user presses "Check for updates". Reference implementation: `spikes/update-check/` (6 unit tests pass). |
+
+## 6. Phase 0 spike workspaces and what they prove
+
+Each workspace is a standalone Cargo workspace or package with its own `Cargo.lock`, built on the reference host (rustc 1.100.1, cargo 1.100.1, `stable-x86_64-pc-windows-msvc`, Visual Studio Build Tools 2022 with MSVC 14.44.35207). Results and procedures are under `docs/spikes/spk-NN-*/`.
+
+| Workspace | Spike | What it proves |
+|---|---|---|
+| `spikes/hello-window/` | SPK-1, SPK-9 (Slint part), SPK-11 | Slint 1.19.1 window with the About dialog and `AboutSlint`; renderer selection, first-frame time, clean exit, high DPI emulation, theming; UI Automation tree and live region probes; portable zip and per-user MSI packaging |
+| `spikes/toolchain-skeleton/` | SPK-2 | The eight-crate layout, pinned toolchain, `cargo xtask check`, layering test, cargo-deny policy |
+| `spikes/platform-store/` | SPK-3, SPK-4, SPK-9 | Crates `platform-primitives` (bounded filesystem, atomic replace, locks, processes, limits, read-only mode), `metadata-store` (SQLite runner, snapshots, layout, hashes, identifiers, time), `secrets-logging` (Credential Manager, DPAPI, redaction, `tracing`, panic hook, diagnostics) and `slint-bridge` (progress coalescing) |
+| `spikes/adapter-contract/` | SPK-5, SPK-6 | Adapter traits, registry and validator, Codex (TOML) and Kilo (JSONC) adapters, error model, UI to service boundary, format-preserving writers, front matter splitter, fingerprint, path tokens; `xtask` checks `purity`, `clippy-copies`, `ui-deps` |
+| `spikes/skills-runner/` | SPK-8 | Pinned `skills` 1.11.0 CLI launched from Rust with an argument array, cleared environment, job object, byte limits and a staged profile |
+| `spikes/update-check/` | SPK-11 | The notify-only update check (AMS-D25) |
+| `spikes/design-studio/` | SPK-10 | Patchbay design sketches and gallery; proofs in progress |
+
+### 6.1 Check command and lint policy
+
+- The single check entry point is `cargo xtask check [--fast]`: fmt, clippy with `-D warnings`, nextest, doc tests, `cargo deny --locked check` (skipped by `--fast`) and the layering test. Tools: `cargo-nextest` 0.9.154 and `cargo-deny` 0.22.3 installed with `cargo install --locked`; `cargo-about` 0.9.3 with `--features cli`. On the reference host the cold run takes 226 to 446 s depending on load, the warm run 8.8 s and warm `--fast` 4.8 s.
+- Intended workspace values: `license = "Apache-2.0"` (`AMS-D23`), edition 2024, `rust-version = "1.95"`, `rust-toolchain.toml` pinning 1.100.1 with rustfmt and clippy.
+- `[workspace.lints.rust] unsafe_code = "forbid"` for every crate except two. `ams-ui` declares `unsafe_code = "deny"` because Slint-generated code contains `#[allow(unsafe_code)]`, which is error `E0453` under `forbid`; `ams-platform` declares its own table. Generated Slint code also uses `unwrap` and `panic`, so the UI crate wraps the generated module in a narrow `#[allow(...)]`.
+- `[workspace.lints.cargo] unused_dependencies = "allow"` only while crates are placeholders (Cargo 1.100 warns for every declared but unused dependency); remove it once crates have code.
+- `deny.toml` corrections found by running it: `external-default-features` is `"allow"` (the Slint graph gave 104 `default-feature-enabled` errors); `allow-wildcard-paths = true` (6 `wildcard` errors from path dependencies between members); `[graph] exclude = ["ams-ui", "ams-proofs", "xtask"]` so the ban list covers only the pure adapter crates (the ban list matched Slint, `proptest` and a wasm-only edge of `tokio`); `licenses` allow list needs only `LicenseRef-Slint-Royalty-free-2.0` for the Slint `OR` expression. Accepted keys in 0.22.3: `[graph]`, `[advisories] version = 2`, `[licenses] version = 2`, `[licenses.private]`, `[bans.workspace-dependencies]`, `[[bans.features]]`, `[sources]`. On the skeleton the final run reports 0 errors, 15 `duplicate` warnings and 2 `license-not-encountered` warnings.
+- Per-crate `clippy.toml` in the four pure crates bans filesystem, process, environment, clock and network entry points and `std::collections::HashMap`; the copies stay identical (`xtask clippy-copies`). `anyhow::Context::with_context` is banned workspace-wide.
+- Windows debug builds of Slint windows may need the `/STACK` link argument from the Slint Windows guide (`.cargo/config.toml`); a debug Slint window run was not exercised.
+
+### 6.2 Crate versions actually used (from the `Cargo.lock` files)
+
+| Area | Crates and versions |
+|---|---|
+| UI | `slint` and `slint-build` 1.19.1 (`=1.19.1` pinned equal), `i-slint-backend-winit` 1.19.1, `winit` 0.30.13, `femtovg` 0.28.0, `accesskit` 0.25.2, `accesskit_windows` 0.35.3, `accesskit_winit` 0.34.3, `arboard` 3.7.0 (pulled in by the backend) |
+| Windows API | `windows` 0.101.0 (some workspaces also resolve 0.62.2 transitively), `embed-manifest` 1.5.1 |
+| Filesystem and process | `cap-std` 4.0.3, `cap-fs-ext` 4.0.3, `tempfile` 3.27.0, `dunce` 1.0.5, `process-wrap` 11.1.0 (`std`, `creation-flags`, `kill-on-drop`, `job-object`), `fd-lock` 4.0.4, `crossbeam-channel` 0.5.17 |
+| Store and hashing | `rusqlite` 0.44.0 (`bundled`, SQLite 3.55.0), `sha2` 0.11.3, `blake3` 1.8.9, `directories` 6.0.0, `time` 0.3.55, `uuid` 1.29.3 |
+| Parsers | `jsonc-parser` 0.34.2 (`cst`), `toml_edit` 0.25.21, `serde_json` 1.0.157 (`preserve_order`), `saphyr` 0.4.1, `pulldown-cmark` 0.13.6, `similar` 3.3.0 (the SPK-2 skeleton also resolves 2.7.0), `json-strip-comments` 3.1.3 |
+| Identity | `url` 2.5.9 (with `idna` 1.1.0), `unicode-normalization` 0.1.26, `semver` 1.0.28 |
+| Errors and tests | `thiserror` 2.0.21 (1.0.69 transitively), `anyhow` 1.0.105, `serde` 1.0.230, `proptest` 1.12.0, `insta` 1.49.0, `trybuild` 1.0.127, `cargo_metadata` 0.23.1, `regex` 1.13.2 |
+| Secrets and logging | `keyring-core` 1.1.0, `windows-native-keyring-store` 1.1.0, `secrecy` 0.10.3, `zeroize` 1.9.2, `tracing` 0.1.45, `tracing-subscriber` 0.3.24, `tracing-appender` 0.2.6, `zip` 9.9.0 (`deflate` only) |
+| Network | `ureq` 3.6.0 (rustls) in the update check; `tokio` 1.54.2 appears in the SPK-3 crate list and in lock files and is not a product choice (`AMS-D36`) |
+| Tools (installed outside the workspaces) | `cargo-deny` 0.22.3, `cargo-nextest` 0.9.154, `cargo-about` 0.9.3, `cargo-wix` 0.3.9 with WiX 3.14.1.8722, Velopack `vpk` 1.2.161 (evaluated, rejected by `AMS-D25`), skills CLI 1.11.0 (`AMS-D42`) |
