@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "useguide"
 status: "active"
 updated: "2026-12-15"
-code_ref: "75d6ec2"
+code_ref: "41c24fd"
 ---
 
 # AgentMindStudio (AMS) - User contract: flows, screens, diff behaviour and accessibility
@@ -176,7 +176,7 @@ Detected client version versus the adapter verification range; whether a layer i
 
 ## 8. Open design gate
 
-The design direction is Patchbay (`AMS-D26`): a binding is a plug, a client is a socket panel, coverage is the panel, and the apply review is an interlock in which Apply stays inert until the loss and the targets are acknowledged; state is carried by a drawn lamp and a word before colour. Dark is the primary look, light is a separate cream palette, and high contrast is a token set switched by AMS code because Slint has no high-contrast signal. The screens are accepted at gate GT-07 before production screens are built. Open items: the SPK-10 proofs (renders, keyboard walk, screen reader, contrast, scaling, enumeration tests), apply-review placement (`AMS-Q58`), diff rendering (`AMS-Q24`), density options, localization (`AMS-Q27`), and how the controls the flows need (navigation, breadcrumb, data table or matrix, tabs, toggle group, badges, alert, dialog, side sheet, tooltip, progress, collapsible, toast, radio group, checkbox, search) are provided (`AMS-Q16`). Flow behaviour in section 3 and the accessibility criteria in section 6 are the contract the design must satisfy.
+The design direction is Patchbay (`AMS-D26`): a binding is a plug, a client is a socket panel, coverage is the panel, and the apply review is an interlock in which Apply stays inert until the loss and the targets are acknowledged; state is carried by a drawn lamp and a word before colour. Dark is the primary look, light is a separate cream palette, and high contrast is a token set switched by AMS code because Slint has no high-contrast signal. The screens are accepted at gate GT-07 before production screens are built. Open items: the open SPK-10 items (per-screen review, landmarks, inert page behind a sheet, focus return to the invoker, text size scaling, screen reader transcripts), apply-review placement (`AMS-Q58`), the semantic differ and side-by-side scroll sync (`AMS-Q64`), density options, localization (`AMS-Q27`), and how the controls the flows need (navigation, breadcrumb, data table or matrix, tabs, toggle group, badges, alert, dialog, side sheet, tooltip, progress, collapsible, toast, radio group, checkbox, search) are provided (`AMS-Q16`). Flow behaviour in section 3 and the accessibility criteria in section 6 are the contract the design must satisfy.
 
 ## 9. Terminology shown to users
 

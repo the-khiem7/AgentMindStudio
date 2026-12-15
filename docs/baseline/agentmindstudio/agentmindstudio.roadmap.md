@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "roadmap"
 status: "active"
 updated: "2026-12-15"
-code_ref: "75d6ec2"
+code_ref: "41c24fd"
 ---
 
 # AgentMindStudio (AMS) - Roadmap and gates
@@ -35,7 +35,7 @@ Spike status words: done (every procedure ran and passed), partial (some procedu
 | SPK-7 Client probes | partial | AMS-Q56 | AMS-Q18, AMS-Q19 |
 | SPK-8 Skills runner | partial | AMS-Q35 | AMS-Q37, AMS-Q38, AMS-Q39 |
 | SPK-9 Secrets, logging, accessibility in Slint | partial | AMS-Q30, AMS-Q50 | AMS-Q17, AMS-Q63 |
-| SPK-10 Slint design exploration | in progress | AMS-Q15 (direction only) | AMS-Q24, AMS-Q58 |
+| SPK-10 Slint design exploration | partial | AMS-Q15 (direction only), AMS-Q24 | AMS-Q58, AMS-Q64 |
 | SPK-11 Packaging, signing, update | partial | AMS-Q52, AMS-Q53, AMS-Q54 | AMS-Q55, AMS-Q62 |
 
 Evidence paths (under `docs/spikes/`, code under `spikes/`):
@@ -49,7 +49,7 @@ Evidence paths (under `docs/spikes/`, code under `spikes/`):
 - SPK-7: `spk-07-client-probes/README.md` sections 3 to 13, scripts in `scripts/`; fixtures in `fixtures/clients/`. Section 8 proofs blocked or partial.
 - SPK-8: `spk-08-skills-runner/README.md` sections 11 to 13 and `procedure.md`; code `spikes/skills-runner/`.
 - SPK-9: secrets and logging `spk-09-secrets-logging/results.md` (S1 to S10 pass), Slint accessibility `spk-01-slint-foundation/accessibility.md` section 9 (A1, A4, A8 pass; A2, A5, A7 partial; A3, A9 not run; A6 blocked); code `spikes/platform-store/crates/secrets-logging`, `spikes/hello-window/uia-probe/`.
-- SPK-10: `spk-10-slint-design/` (README, tokens, screens, diff-and-preview, components, proofs); code `spikes/design-studio/`. The proofs listed in `proofs.md` are being run; no results section exists yet, so every SPK-10 result and GT-07 are recorded as proofs in progress.
+- SPK-10: `spk-10-slint-design/` (README, tokens, screens, diff-and-preview, components, proofs); code `spikes/design-studio/`. Results are in `spk-10-slint-design/results.md`, screen captures in `shots/` and keyboard-walk transcripts in `evidence/`. Proof 1 (sketches compile), 3 (keyboard walk, 22 of 22 after fixes) and 8 (enumeration tests TST-54 to TST-56) pass; proofs 2, 4, 5, 6 and 7 are partial; proof 9 is decided (AMS-D46).
 - SPK-11: `spk-11-packaging-signing/README.md` sections 11 to 13; code `spikes/hello-window/packaging/`, `spikes/hello-window/wix/`, `spikes/update-check/`.
 
 Product questions answered in this phase with the owner: AMS-Q36, AMS-Q40, AMS-Q44, AMS-Q45, AMS-Q46, AMS-Q47, AMS-Q48, AMS-Q49, AMS-Q51 (all still open).
@@ -63,7 +63,7 @@ Phase 0 closes when the research is written, every proof has run and every Phase
 - Gates: GT-01, GT-03, GT-04, GT-06, GT-07 and GT-08 are not passed (gates table); GT-02 and GT-05 are passed. GT-09 and GT-10 belong to Phase 5.
 - The Slint licence, renderer, storage engine and skills-runner direction are closed decisions (AMS-D22, AMS-D34, AMS-D43, AMS-D42); the adapter interface and compatibility states are approved (AMS-D31); secret and snapshot policies are decided (AMS-D44, AMS-D30).
 - At least one valid and one failure fixture exists for each of the fifteen surface-by-artifact read capabilities (155 fixture files in 16 manifests), with six rows marked unverified because the client is absent (AMS-D27).
-- GT-07 (open design gate) has no accepted design yet: the direction is Patchbay (AMS-D26) and the proofs are in progress.
+- GT-07 (open design gate) has no accepted design yet: the direction is Patchbay (AMS-D26), the proofs are partial and its missing list is in the gate details.
 - No unresolved question can change the storage or transaction model: none of the open questions does.
 
 ### Proofs blocked by the reference host
@@ -73,7 +73,7 @@ Phase 0 closes when the research is written, every proof has run and every Phase
 | SPK-1 P1.5 renderer fallback without a GPU and in a remote session | A VM without GPU acceleration or a remote desktop session | Start a Windows VM with a basic display adapter, or open an RDP loop-back session from a second account, then run `spikes/hello-window/scripts/run-renderer.ps1` |
 | SPK-1 P1.1 Qt build (optional, Qt is not chosen) | A Qt installation | Install Qt on a build host and build with `--features qt` |
 | SPK-1 A6 and SPK-10 proof 6.3 high contrast | Windows contrast themes switched on | In a throwaway Windows profile or VM, switch Settings, Accessibility, Contrast themes to Aquatic, Desert, Dusk and Night sky and re-run the UIA and render probes |
-| SPK-1 A2 and SPK-10 proof 4 Narrator and NVDA output | A screen reader driven interactively; NVDA is system software | Run Narrator (built in) with the probe window; install NVDA in a VM and record the announcements |
+| SPK-1 A2 and SPK-10 proof 4 Narrator and NVDA transcripts for the coverage grid and the apply sheet | A screen reader driven interactively with a listener; NVDA is system software, a Narrator session speaks on the shared desktop | Install NVDA in a VM and run Narrator and NVDA on the gallery window (`spikes/design-studio/`) while a person records the announcements, or record events with Accessibility Insights |
 | SPK-1 P1.4, A7 and SPK-10 proof 7 real display scale 100, 150, 200 percent and Windows text size 150 and 225 percent | Changing system display and text-size settings | Change them in a throwaway VM and re-run the capture scripts at each setting |
 | SPK-2 P1 install path (rustup, Build Tools) and SPK-11 P1 clean-machine run | A clean Windows VM without the toolchain and without the Visual C++ redistributable | Create the VM, run the documented install steps, then start the portable zip with the static-CRT build |
 | SPK-3 P5 long paths with `LongPathsEnabled` = 0 | Elevation to change the registry value | In a throwaway VM set the value to 0 and run the two registry-0 combinations |
@@ -102,7 +102,7 @@ These need no unblock step; they were outside the pass that ran:
 - SPK-4: H8 measured at 100,000 files, the content-reference half of the deletion guard, settings in the database.
 - SPK-8: cancel in the middle of a clone with staging rollback, path redaction in runner messages, `update` with a real upstream change, private repositories, archive and well-known sources, the text parsers of `find`, `check`, `update`, `remove`, `use`, the search endpoint, the malicious package suite.
 - SPK-9 (Slint part): A3 cards with Enter and Space, A5 focus return after a dialog, A9 disabled actions.
-- SPK-10: proofs 1 to 9 of `spk-10-slint-design/proofs.md` (in progress).
+- SPK-10: proof 7.4 text spacing needs spacing tokens first; the side-by-side diff scroll sync is not measured until the Compare page gives the diff more than one row; the per-screen review (Keep, Revise or Discuss) and the Narrator and NVDA transcripts are in the GT-07 missing list.
 - SPK-11: the hash test of client fixtures before and after a package operation (needs the write path), the in-app purge.
 
 ## Phase 1 - Read-only foundation
@@ -233,9 +233,9 @@ Each gate lists its pass condition, then what holds and what is missing.
   - Holds in the spikes (not yet as one suite): TST-S7 parts lexical traversal, junction escape, bounded read (SPK-3 P1 to P4), argument preservation, separate streams, environment allowlist, timeout, cancellation and output limit (P9), schema without secret or snapshot-content columns, step idempotence, checksum, rollback and reopen, deletion guard, interrupted-state classification (SPK-4 H2, H5), adapter safe errors (SPK-5). TST-S5 parts: view-model, log, clipboard-string and diagnostics-file redaction (SPK-9 S7, S10). TST-S2 parts: integrity, wrong target and orphan detection (H7). TST-S1 parts: reparse swap, lock contention, same-root atomic replace (P1, P6, P8).
   - Missing: TST-S7 fixture secret scan as an automated check, TST-S7 re-run as one suite in the product workspace; TST-S1 stale-fingerprint and external-change injection; TST-S2 permissions and restore verification in a product; TST-S5 accessibility-tree and clipboard behaviour of the toolkit; TST-S3, TST-S4, TST-S6 (Phase 2 and later).
 - GT-07: pass condition is an accepted native Slint design for the flows in `agentmindstudio.useguide.md`, with the accessibility criteria A11Y-1 to A11Y-7 shown to be achievable in the chosen Slint version and the redaction rule shown to hold in the component API. The design direction is Patchbay (AMS-D26); screens, accessibility and redaction are open until this gate.
-  - Holds: SPK-1 theme switch, About dialog, UIA tree and table gap (A1, A8), live region event (A2), no keyboard trap in the raw editor (A4); the SPK-10 design documents.
-  - In progress: the SPK-10 proofs (build of the sketches, renders per screen, state and theme, keyboard walk, screen reader, focus, contrast, scaling, enumeration tests); no results are recorded yet.
-  - Missing: SPK-10 results and written acceptance; high-contrast workaround (blocked), Narrator and NVDA observations (blocked), custom-grid semantics, focus return after a dialog, 38 custom components against an estimate of 12 reviewed, apply-review placement (AMS-Q58).
+  - Holds: SPK-1 theme switch, About dialog, UIA tree and table gap (A1, A8), live region event (A2), no keyboard trap in the raw editor (A4). SPK-10: the sketches compile in Slint 1.19.1 (proof 1); 252 renders of 11 routes, 7 states and 3 colour sets (proof 2); keyboard walk 22 of 22 steps after fixes, grid roving focus and sheet Tab trap (proofs 3 and 5.3); 129 contrast pairs pass, tightest 3.02, token hex values found in rendered pixels (proof 6); sharp rendering at scale 1.0, 1.15, 1.5 and 2.0 (proof 7.1); 5,000-line diff median frame gap 16.4 ms, p95 19.6 ms (proof 7.5); TST-54 to TST-56 pass over 231 trees and 28,557 strings (proof 8); component count 43 building blocks plus 5 globals (AMS-D46).
+  - Proofs still partial or not run: screen reader (blocked by the host), Windows contrast themes (blocked), real display scale changes (blocked), text spacing (needs tokens), side-by-side scroll sync.
+  - Missing: (1) the per-screen Keep, Revise or Discuss review of the render set and the owner acceptance; (2) a fix or a recorded deferral for each of four accessibility findings: no landmarks (`LandmarkType` is 0 on all 161 elements), the page behind a sheet staying in the UIA tree and enabled, focus not returning to the invoker, and text size 2.25 clipping because `row-h`, `cell-h` and `button-h` do not scale; (3) Narrator and NVDA transcripts for the coverage grid and the apply sheet (blocked by the host, in the blocked table); (4) the layout defects found in proof 2: page content taller than 800 logical px with no page scroll (Overview, Compare, Plan), the Compare and Plan diff list squeezed to one row, and the four error-panel buttons stretched to about 120 px; (5) the apply-review placement decision (AMS-Q58) after the fixes of finding 2; (6) the three replacement components of AMS-D46 built and checked in the high-contrast set; (7) the semantic differ and scroll sync (AMS-Q64).
 - GT-08: pass condition is TST-51 for the chosen runner or backend and pinned version, including the hazards in FR-MKT-12 and the isolated sandbox rule. Invalidation: a pin, invocation, output shape, command set, runtime or gateway contract change.
   - Holds: from Rust with timeouts, exit code, JSON keys, staged files and "nothing written outside staging" asserted: `--version` 1.11.0, empty `ls`, `add` of a fixture folder with `--copy`, `ls`, `use`, `check`, `remove`, unknown command, missing source, timeout tree kill, output limit, a network `add` to four agents; real profile entry counts unchanged (53 and 59).
   - Missing: cancel in the middle of a clone with staging rollback, path redaction in runner messages, explanation of why a Kilo and a Copilot target produced no files, text parsers of the other commands, the malicious package suite (TST-S3).
@@ -246,10 +246,10 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Slint accessibility support is insufficient for grid navigation or live announcements | Accessibility criteria cannot be met | Custom grid with list semantics plus a plain-table alternative; SPK-10 proofs 3 to 5 before design acceptance; GT-07; follow upstream issues 14965 and 15291 |
+| Slint accessibility support is insufficient for grid navigation, landmarks, hiding the page behind a sheet or live announcements | Accessibility criteria cannot be met: no UIA landmarks, no heading level, the page behind a modal sheet stays reachable, an assertive panel passes its setting to every descendant | Custom grid with list semantics plus a plain-table alternative; fix targets in AMS-Q58 and AMS-Q17; Narrator and NVDA run in a VM; GT-07; follow upstream issues 14965, 15057 and 15291 |
 | `StandardTableView` exposes no row, cell or header elements in Slint 1.19.1; `StyledText` has an empty UIA name; no high-contrast signal | Screen readers read a flat list; A11Y-7 fails by default | Custom components with `accessible-label`, own high-contrast token set read from the Windows flag, in-window overlay panels instead of `PopupWindow` |
-| 38 custom components against an estimate of 12 (SPK-10) | The UI effort is underestimated; the grid, the diff list and the sheet focus trap carry the risk | Count revised in `docs/spikes/spk-10-slint-design/components.md`; build those three first; review at GT-07 |
-| Standard Slint widgets read `Palette`, not the design tokens | Accent mismatch between standard and custom controls | SPK-10 proof 9; accept or wrap the few visible widgets |
+| 43 custom building blocks plus 5 globals against an estimate of 12 (SPK-1); the design estimate was 38 and 40 were counted after compile, with 3 more from AMS-D46 | The UI effort is underestimated; the grid, the diff list and the sheet focus trap carry the risk and the focus trap needed the most fixes (SPK-10 proofs 3 and 5) | Count in `docs/spikes/spk-10-slint-design/components.md` and `results.md`; most are under 60 lines; review at GT-07 |
+| Standard Slint widgets take the Windows accent (`#F5B203` on the reference host) and ignore the high-contrast token set | Broken Patchbay palette and contrast checks on check box, switch and progress bar | Replaced by own components (AMS-D46); the fluent `ComboBox` stays and is checked in the high-contrast set |
 | Format-preserving writers cannot round-trip a client format | Writes damage hand-maintained files | SPK-6 and TST-41 gate each write capability; envelope check and model comparison on every write |
 | `toml_edit` renders CRLF as LF, adds a missing final newline, drops a value's trailing comment on replacement and accepts TOML 1.1 input | A Codex `config.toml` write changes unrelated bytes or breaks a client parser | `restore()` for EOL, final newline and BOM, decor-preserving replacement, mixed EOL blocked (AMS-D40); the client parser's TOML version is unverified |
 | `serde_json::Value` changes large numbers; the CST parser accepts comments in a JSON-only file | A write alters a number or accepts an invalid file | `serde_json` validation before the CST edit; `Value` never writes (AMS-D40) |
@@ -277,7 +277,7 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 Phase 0, to close the exit rule (research written, every proof run, every Phase 0 gate passes):
 
-1. Finish the SPK-10 proofs (build of `spikes/design-studio/`, renders, keyboard walk, contrast, scaling, enumeration tests), record the results in a results section of `docs/spikes/spk-10-slint-design/`, then fold them into this pack: close or update AMS-Q24 and AMS-Q58, decide GT-07 and record the apply-review placement as a decision.
+1. Close the SPK-10 gaps listed under GT-07 (review of the render set per screen, the four accessibility findings fixed or deferred with a reason, the three replacement components, the layout defects of proof 2, text-size scaling of `row-h`, `cell-h`, `button-h`), re-run proofs 3, 5 and 7, record the results in `docs/spikes/spk-10-slint-design/results.md`, then fold them into this pack: decide the apply-review placement (AMS-Q58) and GT-07.
 2. Run the proofs that need no unblock step (list "Proofs not yet run on the reference host"), starting with the ones that gate decisions: SPK-1 P1.9 and P1.10 (AMS-Q4), P1.8 (AMS-Q26), SPK-3 fake-and-real test bodies (AMS-Q9), the runtime `ModeGate`, SPK-8 cancel mid-clone and path redaction (GT-08).
 3. Build the fixtures verifier as an `xtask` command, wire it into `cargo xtask check` and run the secret scan with it (GT-04, AMS-Q59).
 4. Prepare the throwaway Windows VM (basic display adapter, contrast themes, Developer Mode, no Visual C++ redistributable, DST time zone, standard user) and run the rows of the blocked-by-host table that need it; install Narrator and NVDA runs in the same VM (GT-01, GT-03, GT-07).

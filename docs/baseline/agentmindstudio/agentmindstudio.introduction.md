@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "introduction"
 status: "active"
 updated: "2026-12-15"
-code_ref: "75d6ec2"
+code_ref: "41c24fd"
 ---
 
 # AgentMindStudio (AMS) - Introduction

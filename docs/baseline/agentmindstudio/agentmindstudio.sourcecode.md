@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "sourcecode"
 status: "active"
 updated: "2026-12-15"
-code_ref: "75d6ec2"
+code_ref: "41c24fd"
 ---
 
 # AgentMindStudio (AMS) - Architecture, safety model and verification scenarios
@@ -262,7 +262,7 @@ Each workspace is a standalone Cargo workspace or package with its own `Cargo.lo
 | `spikes/adapter-contract/` | SPK-5, SPK-6 | Adapter traits, registry and validator, Codex (TOML) and Kilo (JSONC) adapters, error model, UI to service boundary, format-preserving writers, front matter splitter, fingerprint, path tokens; `xtask` checks `purity`, `clippy-copies`, `ui-deps` |
 | `spikes/skills-runner/` | SPK-8 | Pinned `skills` 1.11.0 CLI launched from Rust with an argument array, cleared environment, job object, byte limits and a staged profile |
 | `spikes/update-check/` | SPK-11 | The notify-only update check (AMS-D25) |
-| `spikes/design-studio/` | SPK-10 | Patchbay design sketches and gallery; proofs in progress |
+| `spikes/design-studio/` | SPK-10 | Patchbay design sources (`ui/*.slint`, 13 files), a gallery host with a snapshot hook, proof scripts and tests (contrast, enumeration, `similar` inline API); proofs partial |
 
 ### 6.1 Check command and lint policy
 
@@ -288,3 +288,11 @@ Each workspace is a standalone Cargo workspace or package with its own `Cargo.lo
 | Secrets and logging | `keyring-core` 1.1.0, `windows-native-keyring-store` 1.1.0, `secrecy` 0.10.3, `zeroize` 1.9.2, `tracing` 0.1.45, `tracing-subscriber` 0.3.24, `tracing-appender` 0.2.6, `zip` 9.9.0 (`deflate` only) |
 | Network | `ureq` 3.6.0 (rustls) in the update check; `tokio` 1.54.2 appears in the SPK-3 crate list and in lock files and is not a product choice (`AMS-D36`) |
 | Tools (installed outside the workspaces) | `cargo-deny` 0.22.3, `cargo-nextest` 0.9.154, `cargo-about` 0.9.3, `cargo-wix` 0.3.9 with WiX 3.14.1.8722, Velopack `vpk` 1.2.161 (evaluated, rejected by `AMS-D25`), skills CLI 1.11.0 (`AMS-D42`) |
+
+### 6.3 Design exploration method and the design-studio crate (SPK-10)
+
+- Method: the sketches are hand-written Slint sources compiled by `build.rs` with the fluent style, shown by a gallery host (`src/main.rs`) that reads `AMS_GALLERY_*` environment variables (route, state, colour set, sheet, phase, window size, text scale, synthetic diff size, frame timing, snapshot file) and a snapshot hook (`Window::take_snapshot` saved as PNG through `image`). PowerShell scripts under `spikes/design-studio/scripts/` drive renders (252 images, 320 s), keyboard walks (keys through `SendKeys`, focus read through UI Automation), the 5,000-line diff benchmark and UIA reads. `slint-viewer` is not used: the compile loop takes about 1.5 minutes per `.slint` change, a clean release build about 4 minutes. `cargo run --release --example uia_tree` prints the UIA 3 properties a screen reader uses (landmark type, live setting, heading level, dialog flag).
+- Test hooks: `i-slint-backend-testing` needs `SLINT_EMIT_DEBUG_INFO=1` at build time (set in `.cargo/config.toml` of the crate); the enumeration tests (TST-54 to TST-56) compile the sources again through `slint::slint!` and list buttons and accessible strings at run time, because Slint has no run-time list of a component's callbacks.
+- Host settings read by `src/host.rs` (read only): high contrast (`SPI_GETHIGHCONTRAST`), client-area animation and text size. Standard widgets follow `Palette.color-scheme`, which the host sets from `Tokens.scheme-override`.
+- Crate versions from its `Cargo.lock`: `slint` and `slint-build` 1.19.1 (features `std`, `backend-winit`, `renderer-femtovg`, `renderer-software`, `accessibility`, `compat-1-2`), `i-slint-backend-winit` 1.19.1, `image` 0.25.10 (PNG only), `similar` 3.3.0 (feature `inline`), dev-dependencies `i-slint-backend-testing` 1.19.1 and `uiautomation` 0.26.0, `windows` 0.101.0 (0.62.2 also resolves transitively).
+- Component inventory: 40 building blocks counted after compile and 43 once `CheckBox`, `Switch` and `ProgressIndicator` are replaced by own components (AMS-D46, not yet built), plus 5 globals (`Tokens`, `Nav`, `Sample`, `StateWords`, `MarkWords`) and 11 screens; the three that carry risk are the coverage grid, the diff list and the sheet focus trap.
