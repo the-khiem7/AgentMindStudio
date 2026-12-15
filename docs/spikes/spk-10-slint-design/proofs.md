@@ -176,13 +176,18 @@ Outcome: two of these failed to compile and were reshaped (`@children` inside an
 
 Pass when all of: proof 1 passes; the render set is reviewed and accepted; proofs 3, 4, 5 and 6 have recorded results with every A11Y row at "achievable" or "workaround built and observed", or a recorded deferral; proof 8 passes; proof 7 shows no clipped text at 200 and 400 percent and diff scrolling is smooth at 5,000 rows; proof 9 produces a recorded decision. Until then GT-07 stays open.
 
-### GT-07 status after the runs (2026-12-15): does not hold
+### GT-07 status after the runs (2026-12-15, updated 2026-12-16): does not hold
 
 | Condition | State | Missing evidence |
 |---|---|---|
 | Proof 1 passes | holds | none |
-| Render set reviewed and accepted | not yet | a Keep, Revise or Discuss review per screen over `shots/`; the layout defects in `results.md` proof 2 (page overflow without scroll, squeezed diff list, error-panel buttons) need a revision pass first |
-| Proofs 3 to 6, every A11Y row achievable or workaround observed | not yet | landmarks are not exposed (LandmarkType 0), the page behind a sheet stays reachable in the UIA tree, focus returns to the main region instead of the invoker, Narrator and NVDA transcripts blocked, contrast-theme switch blocked |
+| Render set reviewed and accepted | not yet | the layout defects are fixed (second pass); the Keep, Revise or Discuss proposal per screen is in `results.md`, awaiting owner review |
+| Proofs 3 to 6, every A11Y row achievable or workaround observed | partly | headless: walk 22 of 22, focus returns to the invoker, page behind a sheet reports disabled; landmark type deferred (AccessKit has no UIA landmark mapping); Narrator and NVDA transcripts blocked; contrast-theme switch blocked |
 | Proof 8 passes | holds | none |
-| Proof 7: no clipping at 200 and 400 percent, smooth diff at 5,000 rows | partly | 5,000 rows smooth (p95 19.6 ms); text size 2.25 clips; banner clips at 320 px; side-by-side scroll sync unmeasured |
-| Proof 9 decision | not yet | accept the Windows accent on `CheckBox`, `Switch`, `ProgressIndicator`, or replace them |
+| Proof 7: no clipping at 200 and 400 percent, smooth diff at 5,000 rows | partly | 5,000 rows smooth (real renderer p95 19.6 ms; headless CPU render p95 27.8 ms); side-by-side sync measured, equal; text size 2.25 clean on three routes and colliding on six; WCAG text spacing fails; banner clips at 320 px |
+| Proof 9 decision | holds | replace the three with AMS components (built, tested) |
+
+
+## Headless equivalents (second pass, 2026-12-16)
+
+The proofs that the first pass ran with a real window, key events and UI Automation now have headless equivalents that run with `cargo test` in `spikes/design-studio/` and need no window or foreground: proof 3 `tests/keyboard_walk.rs`; proof 4 (tree part) and 5 `tests/a11y.rs`; proof 2 layout and proof 7.2 `tests/layout.rs`, `tests/text_spacing.rs`; proof 7.4 `tests/text_spacing.rs`; proof 7.5 `tests/diff_scroll.rs`; proof 9 `tests/controls.rs`; proof 2 renders `scripts/render-gallery.ps1`. What stayed with the real window and why is in `results.md`, item 1. The PowerShell walk, bench and UI Automation scripts of the first pass are kept as the record of that run and are not meant to be run again, because they send real key events and take the foreground.

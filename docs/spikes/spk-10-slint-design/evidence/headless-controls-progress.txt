@@ -1,0 +1,8 @@
+C3     [pass] label: got Some("Installing ams-valid-skill into a staging area, then verifying")
+C3     [pass] minimum: got Some(0.0)
+C3     [pass] maximum: got Some(1.0)
+C3     [pass] value is 0.45 (got 0.45)
+C3     [pass] indeterminate bar exposes no value (got "")
+C3     [pass] dark set: progress fill pixel equals Tokens.accent: got (91, 192, 248)
+C3     [pass] light set: progress fill pixel equals Tokens.accent: got (10, 92, 158)
+C3     [pass] hc set: progress fill pixel equals Tokens.accent: got (255, 255, 0)

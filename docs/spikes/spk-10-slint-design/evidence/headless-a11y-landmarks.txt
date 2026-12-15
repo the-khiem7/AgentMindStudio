@@ -1,0 +1,6 @@
+A1     [pass] 'AgentMindStudio status' role: got Some("Banner")
+A1     [pass] 'Main' role: got Some("Navigation")
+A1     [pass] 'Page content' role: got Some("Main")
+A1     [pass] 'Design gallery controls' role: got Some("Region")
+A1     [pass] 'Breadcrumb' role: got Some("Navigation")
+       292 elements in the tree; 1 heading-by-name element(s); roles Heading and Dialog do not exist in Slint 1.19.1

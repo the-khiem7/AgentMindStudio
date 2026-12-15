@@ -1,0 +1,74 @@
+S1     start                                        -> Text | Overview, heading
+S1     [pass] start focus: got "Text | Overview, heading"
+       tab  0: Button | Scan now
+       tab  1: Button | Add a custom global path
+       tab  2: ListItem | Copilot CLI, Ready. user layer readable
+       tab  3: ListItem | Copilot in VS Code, Partially readable. 2 profiles, 1 without its own mcp.json
+       tab  4: ListItem | Codex, Ready. AGENTS.md is a reparse point
+       tab  5: ListItem | Kiro, Unsupported or unverified version. version outside verified range
+       tab  6: ListItem | Kilo Code, Not detected. kilo.json and kilo.jsonc both present
+       tab  7: RadioButton | Ready
+       tab  8: RadioButton | Dark
+       tab  9: Button | Apply sheet
+       tab 10: Button | Restore sheet
+       tab 11: Button | Skip to content
+       tab 12: Button | Overview
+       tab 13: Button | Last change op-0007. Review restore
+       tab 14: ListItem | Overview
+       tab 15: ListItem | Clients
+       tab 16: ListItem | Inventory
+       tab 17: ListItem | Coverage
+       tab 18: ListItem | Skills
+       tab 19: ListItem | Activity
+       tab 20: ListItem | Settings
+       tab 21: Button | Check for updates
+       tab 22: Button | About AgentMindStudio
+       tab 23: Main | Page content
+S2     [pass] order: Skip, breadcrumb, Last change, 7 navigation items, Check for updates, About, main region
+S2     [pass] page content and the gallery bar are in the cycle
+S2     [pass] mode chip and status chip are not tab stops
+S2     [pass] the 25th Tab closes the cycle at the heading (24 stops): got "Text | Overview, heading"
+S3     [pass] Tab reaches Skip to content
+S3     Enter on Skip to content                     -> Main | Page content
+S3     [pass] focus moves to the main region: got "Main | Page content"
+S3     next Tab                                     -> Text | Overview, heading
+S3     [pass] next stop is the page heading: got "Text | Overview, heading"
+S3     [pass] then Scan now: got "Button | Scan now"
+S4     Enter on Scan now                            -> Button | Scanning
+S4     [pass] page state is busy: got 4
+S4     [pass] the button now reads Scanning and is disabled: got Some(false)
+S4     [pass] busy banner shows
+S4     [pass] Cancel is reachable by Tab
+S4     [pass] Cancel returns to ready: got 0
+S5     [pass] card reachable (one stop per card)
+S5     [pass] Codex collapsed at start: got Some(false)
+S5     [pass] Enter expands: got Some(true)
+S5     [pass] Left collapses: got Some(false)
+S5     [pass] Right expands: got Some(true)
+S5     [pass] Space toggles: got Some(false)
+S5     [pass] no tab stop inside a card: next Tab goes to the next card
+S6     [pass] Tab reaches the Coverage item
+S6     Enter on Coverage                            -> Text | Coverage, heading
+S6     [pass] focus is on the page heading: got "Text | Coverage, heading"
+S7     [pass] grid exposes 75 labelled elements
+S7     [pass] Tab enters the grid at the active cell
+S7     grid entered                                 -> ListItem | collision, Copilot CLI, Present. token reference AMS_FAKE_TOKEN_ONE
+S7     Tab again                                    -> RadioButton | Ready
+S7     [pass] second Tab leaves the grid
+S7     [pass] Shift+Tab returns to the same cell: got "ListItem | collision, Copilot CLI, Present. token reference AMS_FAKE_TOKEN_ONE"
+S8     Right                                        -> ListItem | collision, Copilot VS Code, Present. input reference ams-fake-token-one
+S8     [pass] Right moves to the next column
+S8     Down                                         -> ListItem | primary-alias, Copilot VS Code, Present, credential binding differs. input ams-fake-token-a
+S8     [pass] Down moves to the next row, same column
+S8     End                                          -> ListItem | primary-alias, Kilo, Present, credential binding differs. env reference AMS_FAKE_TOKEN_A
+S8     [pass] End goes to the last column
+S8     Home                                         -> ListItem | primary-alias, row. remote https://shared.example.invalid/mcp
+S8     [pass] Home goes to the row header
+S8     Ctrl+End                                     -> ListItem | remote-beta, Kilo, Missing
+S8     [pass] Ctrl+End goes to the last cell
+S8     Ctrl+Home                                    -> ListItem | collision, row. remote https://one.example.invalid/mcp
+S8     [pass] Ctrl+Home goes to the first row header
+S8     [pass] Up at the top stays
+S9     Enter on a cell                              -> Text | collision: Kiro and Copilot CLI, heading
+S9     [pass] route is Compare: got 4
+S9     [pass] focus is on the Compare heading

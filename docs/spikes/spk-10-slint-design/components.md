@@ -114,3 +114,13 @@ State words as in SPK-1: achievable, workaround, blocked, unknown. "Observed" me
 ## 5. Std widgets still used
 
 `LineEdit`, `ComboBox`, `CheckBox`, `Switch`, `TextEdit`, `ListView`, `ScrollView`, `ProgressIndicator` from `std-widgets.slint` with the `fluent` style. They are not re-skinned. Proof 9: `CheckBox`, `Switch` and `ProgressIndicator` use the Windows accent (amber on the reference host), not `Tokens.accent`, and ignore the high-contrast set; the fluent `ComboBox` has no accent. Replacing those three adds 3 components; decision open. `ComboBox` default action on a screen reader is an open upstream issue (15203, SPK-1).
+
+
+## 5. Second-pass changes (2026-12-16)
+
+- Own controls (`ui/controls.slint`): `AmsCheckBox`, `AmsSwitch`, `AmsProgress` replace the stock widgets; each reads `Tokens.accent`, has a role, label, checked state or value, a drawn focus ring, and reports disabled while a sheet is open (`in-sheet` switch for controls inside a sheet). Count: 43 building blocks and 6 globals (`Probe` mirrors the scroll offset of each raw pane for the tests).
+- `AmsButton`: `max-height` equals the button token, `return-key` names a sheet invoker, `in-sheet` marks sheet buttons; page buttons report disabled while `Nav.modal`.
+- `Nav`: `invoker` and `restored` carry the focus-return handshake; `AppWindow` has a 60 ms fallback timer that focuses the main region when no invoker took focus.
+- `Tokens`: scaling tokens (`k`, `chip-h`, `badge-h`, `crumb-h`, `banner-h`, `gallery-h`, `diff-row-h`, `card-h`, `sem-row-h`, `check-size`, `nav-w`) and spacing tokens (`letter`, `line-factor`, `space-scale`).
+- Page body in a `ScrollView`; nested lists and the grid have minimum heights; the narrow layout starts at 720 px x text scale.
+- `ApplyReview` resets its acknowledgements and the raw diff toggle on every opening.

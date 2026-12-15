@@ -1,0 +1,219 @@
+       text size 1.5, routes that reflow cleanly, Overview: 68 elements; baseline collisions 0, now 2; new collisions 2; new boxes wider than the window 0
+       text size 1.5, routes that reflow cleanly, Coverage: 116 elements; baseline collisions 0, now 2; new collisions 2; new boxes wider than the window 0
+       text size 1.5, routes that reflow cleanly, Settings: 59 elements; baseline collisions 0, now 2; new collisions 2; new boxes wider than the window 0
+           3x overlap Button|Last change op-0007. Review restore <> Text|Overview
+           3x overlap Button|Overview <> Text|Overview
+       7.2 text size 1.5, routes that reflow cleanly: 6 new collision(s) or clipped boxes over 3 routes
+       text size 1.5, other routes (informational), Clients: 81 elements; baseline collisions 0, now 7; new collisions 7; new boxes wider than the window 13
+       text size 1.5, other routes (informational), Inventory: 68 elements; baseline collisions 4, now 8; new collisions 8; new boxes wider than the window 0
+       text size 1.5, other routes (informational), Compare: 140 elements; baseline collisions 0, now 10; new collisions 10; new boxes wider than the window 36
+       text size 1.5, other routes (informational), Plan: 124 elements; baseline collisions 0, now 9; new collisions 9; new boxes wider than the window 0
+       text size 1.5, other routes (informational), Skills: 78 elements; baseline collisions 3, now 13; new collisions 11; new boxes wider than the window 0
+       text size 1.5, other routes (informational), Activity: 60 elements; baseline collisions 0, now 6; new collisions 6; new boxes wider than the window 0
+           1x overlap Button|Last change op-0007. Review restore <> Text|Copilot CLI and Kilo
+           2x overlap Button|Last change op-0007. Review restore <> Text|Coverage
+           1x overlap Button|Last change op-0007. Review restore <> Text|Inventory
+           1x overlap Button|Last change op-0007. Review restore <> Text|MCP servers
+           2x overlap Button|Last change op-0007. Review restore <> Text|Overview
+           1x overlap Button|Last change op-0007. Review restore <> Text|Plan
+           1x overlap Button|Last change op-0007. Review restore <> Text|User layer
+           1x overlap Button|Last change op-0007. Review restore <> Text|config.toml
+           2x overlap Button|Last change op-0007. Review restore <> Text|local-tool
+           1x overlap Button|Last change op-0007. Review restore <> Text|primary-alias
+           2x overlap Button|Overview <> Text|Overview
+           1x overlap Button|Review restore <> Text|Failed, nothing written
+           1x overlap ListItem|ams-bom-skill, Warning. A byte-order mark preced <> Text|A byte-order mark precedes the front matter.
+           1x overlap ListItem|ams-colon-skill, Invalid manifest. front matter  <> Text|Invalid manifest
+           1x overlap ListItem|ams-colon-skill, Invalid manifest. front matter  <> Text|Synthetic skill with a valid name and descriptio
+           1x overlap ListItem|ams-valid-skill, Installed. Synthetic skill with <> Text|Synthetic skill with a valid name and descriptio
+           1x overlap ListItem|op-0005, Yesterday 16:50, Update collision to Ki <> Text|Failed, nothing written
+           1x overlap ListItem|op-0006, Yesterday 17:03, Install ams-valid-skil <> Text|Recovered
+           2x overlap Text|${AMS_FAKE_LOCAL_TOKEN} <> Text|Value differs, redacted
+           1x overlap Text|Clients <> Text|Codex
+           1x overlap Text|Codex <> Text|User layer
+           1x overlap Text|Copilot CLI and Kilo <> Text|Coverage
+           1x overlap Text|Copilot CLI and Kilo <> Text|Last change op-0007. Review restore
+           1x overlap Text|Copilot CLI and Kilo <> Text|local-tool
+           1x overlap Text|Coverage <> Text|Plan
+           2x overlap Text|Coverage <> Text|local-tool
+           1x overlap Text|Failed, nothing written <> Text|Read-only mode.
+           1x overlap Text|Invalid manifest <> Text|Synthetic skill with a valid name and descriptio
+           1x overlap Text|Invalid manifest <> Text|TARGETS (CHOSEN BY YOU)
+           1x overlap Text|Inventory <> Text|MCP servers
+           1x overlap Text|Inventory <> Text|primary-alias
+           1x overlap Text|Last change op-0007. Review restore <> Text|MCP servers
+           1x overlap Text|Last change op-0007. Review restore <> Text|Plan
+           1x overlap Text|Last change op-0007. Review restore <> Text|User layer
+           1x overlap Text|Last change op-0007. Review restore <> Text|config.toml
+           2x overlap Text|Last change op-0007. Review restore <> Text|local-tool
+           1x overlap Text|Last change op-0007. Review restore <> Text|primary-alias
+           1x overlap Text|MCP servers <> Text|primary-alias
+           1x overlap Text|Not installable until the manifest parses <> Text|Warning
+           1x overlap Text|Not installable until the manifest parses <> Text|ams-bom-skill
+           1x overlap Text|Synthetic skill with a valid name and descriptio <> Text|ams-colon-skill
+           1x overlap Text|User layer <> Text|config.toml
+           2x overlap Text|Value differs, redacted <> Text|Value differs, redacted
+           1x wider than the window: Button|Review plan
+           1x wider than the window: Button|Use right endpoint in left
+           1x wider than the window: Checkbox|Effective view
+           1x wider than the window: ListItem|Arguments, args. Changed. Source: --mode read. A
+           1x wider than the window: ListItem|Client-only fields, tools. Removed. Source: ["*"
+           1x wider than the window: ListItem|Command, command. Changed. Source: ams-fake-tool
+           1x wider than the window: ListItem|Credential binding, AMS_FAKE_LOCAL_TOKEN. Value 
+           1x wider than the window: ListItem|Enabled state, enabled. Added. Source: not state
+           1x wider than the window: ListItem|Source layer, layer. Unchanged. Source: Copilot 
+           1x wider than the window: ListItem|Transport, type. Changed. Source: stdio. After w
+           1x wider than the window: Text|$CODEX_HOME/config.toml
+           1x wider than the window: Text|3 changed, 1 added, 1 dropped, 3 comments kept, 
+           1x wider than the window: Text|AMS_FAKE_TOKEN_ONE (kept, never copied)
+           1x wider than the window: Text|Both are user-owned and writable.
+           1x wider than the window: Text|CLI, desktop, IDE (one file, parsed once)
+           1x wider than the window: Text|Clients
+           1x wider than the window: Text|Clients, heading
+           1x wider than the window: Text|Codex. Global layers, nearest first.
+           1x wider than the window: Text|Comparison never writes. The next step is Review
+           1x wider than the window: Text|Converted without loss.
+           1x wider than the window: Text|Copilot CLI tool policy has no Kilo equivalent. 
+           1x wider than the window: Text|Endpoints identify different MCP servers, so the
+           1x wider than the window: Text|Kilo calls a stdio server local.
+           1x wider than the window: Text|Kilo needs an explicit flag. Added as enabled.
+           1x wider than the window: Text|Kilo stores command and arguments as one list. S
+           1x wider than the window: Text|Kilo's adapter has no verified write row for thi
+           1x wider than the window: Text|Kiro, extra root
+           1x wider than the window: Text|Name collision
+           1x wider than the window: Text|Name collision. Endpoints identify different MCP
+           1x wider than the window: Text|Name is kept. Value never read. Value differs, r
+           1x wider than the window: Text|RIGHT BINDING
+           1x wider than the window: Text|Read-only mode. Switch in Settings to plan chang
+           1x wider than the window: Text|Remote HTTP
+           1x wider than the window: Text|Right binding. Kiro, extra root, alias collision
+           1x wider than the window: Text|Runtime, cache and sign-in data are not listed. 
+           1x wider than the window: Text|SELECTED LAYER
+           1x wider than the window: Text|TOML
+           1x wider than the window: Text|Use right endpoint in left
+           2x wider than the window: Text|User layer
+           1x wider than the window: Text|WHAT IT MEANS
+           1x wider than the window: Text|WHAT YOU CAN DO
+           1x wider than the window: Text|Yes, through plan review
+           1x wider than the window: Text|collision
+           1x wider than the window: Text|collision: Kiro and Copilot CLI
+           1x wider than the window: Text|collision: Kiro and Copilot CLI, heading
+           1x wider than the window: Text|https://two.example.invalid/mcp
+           1x wider than the window: Text|restart extension or new session
+           1x wider than the window: Text|you
+       7.2 text size 1.5, other routes (informational): 100 new collision(s) or clipped boxes over 6 routes
+       RESULT 7.2 at 1.5: 100 remaining collisions or boxes wider than the window on the other six routes
+       text size 2.25, routes that reflow cleanly, Overview: 62 elements; baseline collisions 0, now 0; new collisions 0; new boxes wider than the window 0
+       text size 2.25, routes that reflow cleanly, Coverage: 103 elements; baseline collisions 0, now 0; new collisions 0; new boxes wider than the window 0
+       text size 2.25, routes that reflow cleanly, Settings: 53 elements; baseline collisions 0, now 0; new collisions 0; new boxes wider than the window 0
+       7.2 text size 2.25, routes that reflow cleanly: 0 new collision(s) or clipped boxes over 3 routes
+7.2    [pass] text size 2.25: Overview, Coverage and Settings have no new overlaps and nothing wider than the window: got 0
+       text size 2.25, other routes (informational), Clients: 78 elements; baseline collisions 0, now 10; new collisions 10; new boxes wider than the window 13
+       text size 2.25, other routes (informational), Inventory: 67 elements; baseline collisions 4, now 11; new collisions 11; new boxes wider than the window 0
+       text size 2.25, other routes (informational), Compare: 137 elements; baseline collisions 0, now 12; new collisions 12; new boxes wider than the window 36
+       text size 2.25, other routes (informational), Plan: 120 elements; baseline collisions 0, now 8; new collisions 8; new boxes wider than the window 0
+       text size 2.25, other routes (informational), Skills: 72 elements; baseline collisions 3, now 15; new collisions 15; new boxes wider than the window 0
+       text size 2.25, other routes (informational), Activity: 54 elements; baseline collisions 0, now 3; new collisions 3; new boxes wider than the window 0
+           1x overlap Button|Clients <> Text|Clients
+           1x overlap Button|Copilot CLI and Kilo <> Text|Copilot CLI and Kilo
+           1x overlap Button|Copilot CLI and Kilo <> Text|local-tool
+           2x overlap Button|Coverage <> Text|Coverage
+           1x overlap Button|Inventory <> Text|Inventory
+           1x overlap Button|MCP servers <> Text|Inventory
+           1x overlap Button|MCP servers <> Text|MCP servers
+           1x overlap Button|User layer <> Text|Codex
+           1x overlap Button|User layer <> Text|User layer
+           1x overlap Button|config.toml <> Text|User layer
+           1x overlap Button|config.toml <> Text|config.toml
+           2x overlap Button|local-tool <> Text|Coverage
+           2x overlap Button|local-tool <> Text|local-tool
+           1x overlap Button|primary-alias <> Text|MCP servers
+           1x overlap Button|primary-alias <> Text|primary-alias
+           1x overlap Checkbox|Codex <> Text|Invalid manifest
+           1x overlap ListItem|Level 2, local-tool, mcp. Missing in 2 clients <> Text|local-tool
+           1x overlap ListItem|Level 2, primary-alias, mcp. Linked aliases in K <> Text|primary-alias
+           1x overlap ListItem|ams-bom-skill, Warning. A byte-order mark preced <> Text|A byte-order mark precedes the front matter.
+           1x overlap ListItem|ams-bom-skill, Warning. A byte-order mark preced <> Text|Warning
+           1x overlap ListItem|ams-bom-skill, Warning. A byte-order mark preced <> Text|front matter fails to parse: colon in value
+           1x overlap ListItem|ams-colon-skill, Invalid manifest. front matter  <> Text|Invalid manifest
+           1x overlap ListItem|ams-colon-skill, Invalid manifest. front matter  <> Text|Synthetic skill with a valid name and descriptio
+           1x overlap ListItem|ams-colon-skill, Invalid manifest. front matter  <> Text|front matter fails to parse: colon in value
+           1x overlap ListItem|ams-valid-skill, Installed. Synthetic skill with <> Text|Installed
+           1x overlap ListItem|ams-valid-skill, Installed. Synthetic skill with <> Text|Synthetic skill with a valid name and descriptio
+           1x overlap ListItem|op-0005, Yesterday 16:50, Update collision to Ki <> Text|Failed, nothing written
+           1x overlap ListItem|op-0006, Yesterday 17:03, Install ams-valid-skil <> Text|Recovered
+           2x overlap Text|${AMS_FAKE_LOCAL_TOKEN} <> Text|Value differs, redacted
+           1x overlap Text|3 ready, 1 warning, 1 not detected <> Text|Copilot CLI and Kilo
+           1x overlap Text|A byte-order mark precedes the front matter. <> Text|front matter fails to parse: colon in value
+           1x overlap Text|Clients <> Text|Codex
+           1x overlap Text|Codex <> Text|Invalid manifest
+           1x overlap Text|Codex <> Text|User layer
+           1x overlap Text|Copilot CLI and Kilo <> Text|Read-only
+           1x overlap Text|Copilot CLI and Kilo <> Text|local-tool
+           1x overlap Text|Coverage <> Text|local-tool
+           1x overlap Text|Failed, nothing written <> Text|Read-only mode.
+           1x overlap Text|Invalid manifest <> Text|Synthetic skill with a valid name and descriptio
+           1x overlap Text|Invalid manifest <> Text|TARGETS (CHOSEN BY YOU)
+           1x overlap Text|Inventory <> Text|MCP servers
+           1x overlap Text|MCP servers <> Text|Read-only
+           1x overlap Text|MCP servers <> Text|primary-alias
+           1x overlap Text|Plan <> Text|Read-only
+           1x overlap Text|Plan <> Text|local-tool
+           1x overlap Text|Read-only <> Text|User layer
+           1x overlap Text|Read-only <> Text|config.toml
+           2x overlap Text|Read-only <> Text|local-tool
+           1x overlap Text|Read-only <> Text|primary-alias
+           1x overlap Text|Synthetic skill with a valid name and descriptio <> Text|front matter fails to parse: colon in value
+           1x overlap Text|User layer <> Text|config.toml
+           2x overlap Text|Value differs, redacted <> Text|Value differs, redacted
+           1x overlap Text|Warning <> Text|front matter fails to parse: colon in value
+           1x wider than the window: Button|Review plan
+           1x wider than the window: Button|Use right endpoint in left
+           1x wider than the window: Checkbox|Effective view
+           1x wider than the window: ListItem|Arguments, args. Changed. Source: --mode read. A
+           1x wider than the window: ListItem|Client-only fields, tools. Removed. Source: ["*"
+           1x wider than the window: ListItem|Command, command. Changed. Source: ams-fake-tool
+           1x wider than the window: ListItem|Credential binding, AMS_FAKE_LOCAL_TOKEN. Value 
+           1x wider than the window: ListItem|Enabled state, enabled. Added. Source: not state
+           1x wider than the window: ListItem|Source layer, layer. Unchanged. Source: Copilot 
+           1x wider than the window: ListItem|Transport, type. Changed. Source: stdio. After w
+           1x wider than the window: Text|$CODEX_HOME/config.toml
+           1x wider than the window: Text|3 changed, 1 added, 1 dropped, 3 comments kept, 
+           1x wider than the window: Text|AMS_FAKE_TOKEN_ONE (kept, never copied)
+           1x wider than the window: Text|Both are user-owned and writable.
+           1x wider than the window: Text|CLI, desktop, IDE (one file, parsed once)
+           1x wider than the window: Text|Clients
+           1x wider than the window: Text|Clients, heading
+           1x wider than the window: Text|Codex. Global layers, nearest first.
+           1x wider than the window: Text|Comparison never writes. The next step is Review
+           1x wider than the window: Text|Converted without loss.
+           1x wider than the window: Text|Copilot CLI tool policy has no Kilo equivalent. 
+           1x wider than the window: Text|Endpoints identify different MCP servers, so the
+           1x wider than the window: Text|Kilo calls a stdio server local.
+           1x wider than the window: Text|Kilo needs an explicit flag. Added as enabled.
+           1x wider than the window: Text|Kilo stores command and arguments as one list. S
+           1x wider than the window: Text|Kilo's adapter has no verified write row for thi
+           1x wider than the window: Text|Kiro, extra root
+           1x wider than the window: Text|Name collision
+           1x wider than the window: Text|Name collision. Endpoints identify different MCP
+           1x wider than the window: Text|Name is kept. Value never read. Value differs, r
+           1x wider than the window: Text|RIGHT BINDING
+           1x wider than the window: Text|Read-only mode. Switch in Settings to plan chang
+           1x wider than the window: Text|Remote HTTP
+           1x wider than the window: Text|Right binding. Kiro, extra root, alias collision
+           1x wider than the window: Text|Runtime, cache and sign-in data are not listed. 
+           1x wider than the window: Text|SELECTED LAYER
+           1x wider than the window: Text|TOML
+           1x wider than the window: Text|Use right endpoint in left
+           2x wider than the window: Text|User layer
+           1x wider than the window: Text|WHAT IT MEANS
+           1x wider than the window: Text|WHAT YOU CAN DO
+           1x wider than the window: Text|Yes, through plan review
+           1x wider than the window: Text|collision
+           1x wider than the window: Text|collision: Kiro and Copilot CLI
+           1x wider than the window: Text|collision: Kiro and Copilot CLI, heading
+           1x wider than the window: Text|https://two.example.invalid/mcp
+           1x wider than the window: Text|restart extension or new session
+           1x wider than the window: Text|you
+       7.2 text size 2.25, other routes (informational): 108 new collision(s) or clipped boxes over 6 routes
+       RESULT 7.2 at 2.25: 108 remaining collisions or boxes wider than the window on the other six routes

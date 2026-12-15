@@ -1,0 +1,12 @@
+       Overview: before scroll the last element (gallery bar) is below the window (800 px): not in the visible tree; heading at y = 104
+L1     [pass] Overview: page content is taller than the window
+L1     [pass] Overview: scrolling moves the page (heading y 104 -> -109)
+L1     [pass] Overview: after scrolling to the end the last element is inside the window (bottom 776)
+       Compare: before scroll the last element (gallery bar) is below the window (800 px): not in the visible tree; heading at y = 104
+L1     [pass] Compare: page content is taller than the window
+L1     [pass] Compare: scrolling moves the page (heading y 104 -> -334)
+L1     [pass] Compare: after scrolling to the end the last element is inside the window (bottom 776)
+       Plan: before scroll the last element (gallery bar) is below the window (800 px): not in the visible tree; heading at y = 104
+L1     [pass] Plan: page content is taller than the window
+L1     [pass] Plan: scrolling moves the page (heading y 104 -> -301)
+L1     [pass] Plan: after scrolling to the end the last element is inside the window (bottom 776)

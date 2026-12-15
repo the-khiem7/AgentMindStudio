@@ -1,0 +1,113 @@
+       WCAG spacing (letter 2.4 px, line height x1.5, spacing scale x2), Overview: 67 elements; baseline collisions 0, now 10; new collisions 10; new boxes wider than the window 1
+       WCAG spacing (letter 2.4 px, line height x1.5, spacing scale x2), Clients: 74 elements; baseline collisions 0, now 7; new collisions 7; new boxes wider than the window 7
+       WCAG spacing (letter 2.4 px, line height x1.5, spacing scale x2), Inventory: 68 elements; baseline collisions 4, now 7; new collisions 7; new boxes wider than the window 1
+       WCAG spacing (letter 2.4 px, line height x1.5, spacing scale x2), Coverage: 115 elements; baseline collisions 0, now 14; new collisions 14; new boxes wider than the window 1
+       WCAG spacing (letter 2.4 px, line height x1.5, spacing scale x2), Compare: 140 elements; baseline collisions 0, now 9; new collisions 9; new boxes wider than the window 37
+       WCAG spacing (letter 2.4 px, line height x1.5, spacing scale x2), Plan: 124 elements; baseline collisions 0, now 8; new collisions 8; new boxes wider than the window 1
+       WCAG spacing (letter 2.4 px, line height x1.5, spacing scale x2), Skills: 77 elements; baseline collisions 3, now 16; new collisions 15; new boxes wider than the window 1
+       WCAG spacing (letter 2.4 px, line height x1.5, spacing scale x2), Activity: 59 elements; baseline collisions 0, now 12; new collisions 12; new boxes wider than the window 1
+       WCAG spacing (letter 2.4 px, line height x1.5, spacing scale x2), Settings: 58 elements; baseline collisions 0, now 4; new collisions 4; new boxes wider than the window 1
+           9x overlap Button|About AgentMindStudio <> Text|About AgentMindStudio
+           9x overlap Button|Check for updates <> Text|Check for updates
+           1x overlap Button|Last change op-0007. Review restore <> Text|Copilot CLI and Kilo
+           1x overlap Button|Last change op-0007. Review restore <> Text|MCP servers
+           5x overlap Button|Last change op-0007. Review restore <> Text|Overview
+           1x overlap Button|Last change op-0007. Review restore <> Text|Plan
+           1x overlap Button|Last change op-0007. Review restore <> Text|User layer
+           1x overlap Button|Last change op-0007. Review restore <> Text|config.toml
+           2x overlap Button|Last change op-0007. Review restore <> Text|local-tool
+           1x overlap Button|Last change op-0007. Review restore <> Text|primary-alias
+           1x overlap ListItem|Codex, Ready. AGENTS.md is a reparse point <> Text|AGENTS.md is a reparse point
+           1x overlap ListItem|Copilot CLI, Ready. user layer readable <> Text|user layer readable
+           1x overlap ListItem|Kilo Code, Not detected. kilo.json and kilo.json <> Text|kilo.json and kilo.jsonc both present
+           1x overlap ListItem|Kiro, Unsupported or unverified version. version <> Text|version outside verified range
+           1x overlap ListItem|ams-bom-skill, Warning. A byte-order mark preced <> Text|A byte-order mark precedes the front matter.
+           1x overlap ListItem|ams-bom-skill, Warning. A byte-order mark preced <> Text|Synthetic skill with a valid name and descriptio
+           1x overlap ListItem|ams-bom-skill, Warning. A byte-order mark preced <> Text|front matter fails to parse: colon in value
+           1x overlap ListItem|ams-colon-skill, Invalid manifest. front matter  <> Text|Invalid manifest
+           1x overlap ListItem|ams-colon-skill, Invalid manifest. front matter  <> Text|Synthetic skill with a valid name and descriptio
+           1x overlap ListItem|ams-colon-skill, Invalid manifest. front matter  <> Text|front matter fails to parse: colon in value
+           1x overlap ListItem|ams-valid-skill, Installed. Synthetic skill with <> Text|Synthetic skill with a valid name and descriptio
+           1x overlap ListItem|collision, row. remote https://one.example.inval <> Text|remote https://one.example.invalid/mcp
+           1x overlap ListItem|local-tool, row. local ams-fake-tool --mode read <> Text|local ams-fake-tool --mode read
+           1x overlap ListItem|local-tool, row. local ams-fake-tool --mode read <> Text|remote https://shared.example.invalid/mcp
+           1x overlap ListItem|op-0005, Yesterday 16:50, Update collision to Ki <> Text|Failed, nothing written
+           1x overlap ListItem|op-0005, Yesterday 16:50, Update collision to Ki <> Text|op-0005  none created
+           1x overlap ListItem|op-0005, Yesterday 16:50, Update collision to Ki <> Text|op-0006  snap-0006, verified
+           1x overlap ListItem|op-0006, Yesterday 17:03, Install ams-valid-skil <> Text|Recovered
+           1x overlap ListItem|op-0006, Yesterday 17:03, Install ams-valid-skil <> Text|op-0006  snap-0006, verified
+           1x overlap ListItem|op-0006, Yesterday 17:03, Install ams-valid-skil <> Text|op-0007  snap-0007, verified
+           1x overlap ListItem|op-0007, Today 09:41, Add local-tool to Kiro, Ki <> Text|op-0007  snap-0007, verified
+           1x overlap ListItem|primary-alias, row. remote https://shared.exampl <> Text|remote https://one.example.invalid/mcp
+           1x overlap ListItem|primary-alias, row. remote https://shared.exampl <> Text|remote https://shared.example.invalid/mcp
+           1x overlap ListItem|remote-beta, row. remote transport, unsupported  <> Text|local ams-fake-tool --mode read
+           1x overlap ListItem|remote-beta, row. remote transport, unsupported  <> Text|remote transport, unsupported by Codex file shap
+           2x overlap Text|${AMS_FAKE_LOCAL_TOKEN} <> Text|Value differs, redacted
+           1x overlap Text|2 profiles, 1 without its own mcp.json <> Text|Version evidence
+           1x overlap Text|2 profiles, 1 without its own mcp.json <> Text|profile resolved by VS Code (active-profile quer
+           1x overlap Text|A byte-order mark precedes the front matter. <> Text|front matter fails to parse: colon in value
+           1x overlap Text|Clients <> Text|Codex
+           1x overlap Text|Copilot CLI and Kilo <> Text|Last change op-0007. Review restore
+           1x overlap Text|Copilot CLI and Kilo <> Text|local-tool
+           2x overlap Text|Coverage <> Text|local-tool
+           1x overlap Text|Failed, nothing written <> Text|Snapshot
+           1x overlap Text|Invalid manifest <> Text|Synthetic skill with a valid name and descriptio
+           1x overlap Text|Inventory <> Text|MCP servers
+           5x overlap Text|Last change op-0007. Review restore <> Text|Overview
+           1x overlap Text|Last change op-0007. Review restore <> Text|config.toml
+           1x overlap Text|Last change op-0007. Review restore <> Text|primary-alias
+           1x overlap Text|MCP servers <> Text|primary-alias
+           1x overlap Text|Plan <> Text|local-tool
+           1x overlap Text|Synthetic skill with a valid name and descriptio <> Text|front matter fails to parse: colon in value
+           1x overlap Text|User layer <> Text|config.toml
+           2x overlap Text|Value differs, redacted <> Text|Value differs, redacted
+           1x overlap Text|Warning <> Text|front matter fails to parse: colon in value
+           1x overlap Text|local ams-fake-tool --mode read <> Text|remote-beta
+           1x overlap Text|local-tool <> Text|remote https://shared.example.invalid/mcp
+           1x overlap Text|primary-alias <> Text|remote https://one.example.invalid/mcp
+           1x wider than the window: Button|Review plan
+           1x wider than the window: Button|Use right endpoint in left
+           1x wider than the window: Checkbox|Effective view
+           1x wider than the window: ListItem|Arguments, args. Changed. Source: --mode read. A
+           1x wider than the window: ListItem|Client-only fields, tools. Removed. Source: ["*"
+           1x wider than the window: ListItem|Command, command. Changed. Source: ams-fake-tool
+           1x wider than the window: ListItem|Credential binding, AMS_FAKE_LOCAL_TOKEN. Value 
+           1x wider than the window: ListItem|Enabled state, enabled. Added. Source: not state
+           1x wider than the window: ListItem|Source layer, layer. Unchanged. Source: Copilot 
+           1x wider than the window: ListItem|Transport, type. Changed. Source: stdio. After w
+           1x wider than the window: Text|3 changed, 1 added, 1 dropped, 3 comments kept, 
+           9x wider than the window: Text|3 ready, 1 warning, 1 not detected
+           1x wider than the window: Text|AMS_FAKE_TOKEN_ONE (kept, never copied)
+           1x wider than the window: Text|Both are user-owned and writable.
+           1x wider than the window: Text|Clients
+           1x wider than the window: Text|Clients, heading
+           1x wider than the window: Text|Codex. Global layers, nearest first.
+           1x wider than the window: Text|Comparison never writes. The next step is Review
+           1x wider than the window: Text|Converted without loss.
+           1x wider than the window: Text|Copilot CLI tool policy has no Kilo equivalent. 
+           1x wider than the window: Text|Endpoints identify different MCP servers, so the
+           1x wider than the window: Text|Kilo calls a stdio server local.
+           1x wider than the window: Text|Kilo needs an explicit flag. Added as enabled.
+           1x wider than the window: Text|Kilo stores command and arguments as one list. S
+           1x wider than the window: Text|Kilo's adapter has no verified write row for thi
+           1x wider than the window: Text|Kiro, extra root
+           1x wider than the window: Text|Name collision
+           1x wider than the window: Text|Name collision. Endpoints identify different MCP
+           1x wider than the window: Text|Name is kept. Value never read. Value differs, r
+           1x wider than the window: Text|RIGHT BINDING
+           1x wider than the window: Text|Read-only mode. Switch in Settings to plan chang
+           1x wider than the window: Text|Remote HTTP
+           1x wider than the window: Text|Right binding. Kiro, extra root, alias collision
+           1x wider than the window: Text|Runtime, cache and sign-in data are not listed. 
+           1x wider than the window: Text|SELECTED LAYER
+           1x wider than the window: Text|Use right endpoint in left
+           1x wider than the window: Text|User layer
+           1x wider than the window: Text|WHAT IT MEANS
+           1x wider than the window: Text|WHAT YOU CAN DO
+           1x wider than the window: Text|collision
+           1x wider than the window: Text|collision: Kiro and Copilot CLI
+           1x wider than the window: Text|collision: Kiro and Copilot CLI, heading
+           1x wider than the window: Text|https://two.example.invalid/mcp
+       7.4 WCAG spacing (letter 2.4 px, line height x1.5, spacing scale x2): 137 new collision(s) or clipped boxes over 9 routes
+       RESULT 7.4: 137 new collisions or boxes wider than the window; the proof outcome is fail until the fixed-width cells, chips and the banner row are redesigned
+7.4    [pass] the measurement runs and records the failure (a regression guard: the count must not silently become zero without a design change)

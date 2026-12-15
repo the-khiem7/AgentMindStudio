@@ -1,0 +1,6 @@
+A3     [pass] card is expandable: got Some(true)
+A3     [pass] Enter toggles: got Some(true)
+A3     [pass] Space toggles back: got Some(false)
+A3     [pass] the accessible default action toggles: got Some(true)
+A3     [pass] the accessible expand action toggles: got Some(false)
+A3     [pass] Space on a navigation item opens the page: got 6

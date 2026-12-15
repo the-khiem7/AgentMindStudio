@@ -163,3 +163,115 @@ Command: `cargo test --release --test enumeration -- --nocapture` (`i-slint-back
 Settings, Plan and Skills renders in dark, light and high contrast. Sampled `CheckBox` fill: `#F5B203` (dark and high contrast) and `#8F5100` (light). The Windows accent on the reference host is `#FFB900` (`HKCU\Software\Microsoft\Windows\DWM\AccentColor`); the fluent style derives its accent from the system accent (`accentify` in `widgets/fluent/styling.slint`), and `Palette.accent-background` is an `out` property. `CheckBox` (measured), `Switch` and `ProgressIndicator` (their fluent sources read the same accent; not sampled) show the user's Windows accent, not `Tokens.accent` (`#5BC0F8` dark, `#0A5C9E` light), and they do not switch to the high-contrast set. The fluent `ComboBox` uses no accent colour. Setting the style palette from `.slint` is not possible in 1.19.1.
 
 Options: accept the system accent on those widgets, or replace them with AMS components (three more components: check box, switch, progress bar). Recommendation: replace `CheckBox`, `Switch` and `ProgressIndicator`, keep the fluent `ComboBox`. Decision is open.
+
+
+---
+
+# Second pass (2026-12-16): GT-07 fixes and headless proofs
+
+Everything above records the first pass: a real window, driven by key events and read through UI Automation (2026-12-15). The second pass moves the UI proofs onto the Slint testing backend so they run with `cargo test` and open no window, fixes the layout and accessibility findings that Slint 1.19.1 allows, and records a reason for each one it does not. Where a number below differs from the first pass, this section is the current one.
+
+Toolchain and host as above, plus: `i-slint-backend-testing` 1.19.1 (feature `renderer-software`, now a regular dependency of the spike because the gallery host uses it), `i-slint-core` 1.19.1 (read the focused element), `pulldown-cmark` 0.13.6 (dev). Headless runs use the software renderer with the installed system fonts at scale factor 1.0 and a 1280 x 800 logical window unless stated. Layout numbers therefore depend on the installed fonts; the reference host has Segoe UI Variable and Cascadia Mono. Command for everything: `cargo test` in `spikes/design-studio/` (26 tests, 0 failed, about 12 s of test time after the build; the first build with the headless dependencies takes a few minutes). Transcripts: `evidence/headless-*.txt`.
+
+## Summary of the second pass
+
+| Item | Outcome | Key number |
+|---|---|---|
+| 1 Headless harness | pass | keyboard walk 22 of 22 steps, focus checks, sheet Tab trap, focus return, diff scroll and screenshots run without a window |
+| 2 Layout defects of proof 2 | fixed | page scrolls (Overview, Compare, Plan); semantic diff list 372 px high at 1280 x 800 (was one row); error-panel buttons 44 px (were about 120 px) |
+| 3 Accessibility findings | 2 fixed, 1 partly fixed, 1 deferred | focus returns to the invoker in 12 of 12 cases; page behind a sheet reports disabled (0 enabled controls) but stays in the tree; landmark type deferred; text-size tokens scale |
+| 4 Text spacing (proof 7.4) and scroll sync | 7.4 fail, sync pass | WCAG spacing causes new overlaps on all 9 routes; side-by-side panes equal at every one of 12 notches |
+| 5 Own check box, switch, progress bar | pass | role, label, value, keys; fill pixel equals `Tokens.accent` in dark, light and high contrast |
+| 6 SPK-1 and SPK-9 Slint items | pass | see `docs/spikes/spk-01-slint-foundation/headless.md` and `docs/spikes/spk-09-secrets-logging/slint-a11y.md` |
+| 7 Gallery re-render | done | 61 PNG in `shots/`, largest 211 KB, rendered headless |
+
+## Item 1 - The headless harness
+
+Where it lives: `src/headless.rs` (platform setup, `open`, key helpers, `focused`, tree helpers), `src/gallery.rs` (the gallery configuration shared with the host binary), `tests/*.rs`. The host's `AMS_GALLERY_SHOT` hook was changed: the first-pass hook called `show()` on a winit window and waited 900 ms, so a window appeared for a moment. It now installs the testing backend with the software renderer before any window exists, so nothing is created, shown or focused; the render script runs the host with that variable 61 times in about 8 seconds.
+
+How a proof is driven: `TestingBackend` with `renderer_name: "software"` (this makes `Window::take_snapshot` work and uses real font metrics instead of the mock font), `WindowEvent::KeyPressed` and `KeyReleased` through the window (Shift and Control sent as their own key events), `ElementHandle` for labels, roles, enabled, checked, expanded, values, geometry and `scroll`, and `WindowInner::focus_item` for the focused element. The focused element is reported the way a screen reader sees it: the nearest accessible element at or above the item that holds focus.
+
+| Proof | Moved to headless | Test | Not moved, and why |
+|---|---|---|---|
+| 3 keyboard walk, 22 steps | yes, all 22 | `tests/keyboard_walk.rs` (4 tests) | none; step 12's popup state is read through `accessible_expanded`, which stays false while the combo box popup is open (same as the first pass: no expanded state reaches the tree) |
+| 3 and 5 focus checks, Tab trap, wrap with Apply disabled, applying phase | yes | `keyboard_walk.rs` S14 to S18 | none |
+| 5.2 focus on close | yes, extended to 12 invoker and closer combinations | `tests/a11y.rs` | none |
+| 7.5 diff scroll, 5,000 lines | yes, as CPU cost | `tests/diff_scroll.rs` | GPU frame pacing and working set: a frame gap needs the real renderer and a window; the first-pass numbers (median 16.4 ms, p95 19.6 ms, 135 to 150 MB) stand for the real renderer |
+| 2 and 7 screenshots | yes, at scale 1.0 | `scripts/render-gallery.ps1` | scale factors other than 1.0: on the testing backend of 1.19.1 the snapshot buffer is sized from the unscaled window and the software renderer panics (`buffer of size 1024000 with 1280 pixels per line is too small to handle a window of size 2560x1600`); layout, keys and the tree work at any scale, snapshots do not. The first-pass 200 percent crop is kept unchanged |
+| 4 screen reader tree | partly | `tests/a11y.rs` reads roles, labels, enabled, expanded, live-region values from Slint's accessibility tree | UI Automation properties that AccessKit computes (LandmarkType, HeadingLevel, IsDialog, inherited LiveSetting) and Narrator or NVDA speech; those need a Windows UIA client on a real window |
+| 6.3, 6.4 contrast theme and animation setting | no | | system settings (unchanged from the first pass) |
+| 7.1 high DPI sharpness | no | | needs a real display at 150 and 200 percent |
+
+The testing backend lists only the items inside the viewport, so an element scrolled out of view does not appear in a tree dump. Tests that read the whole page use a tall window (1,700 to 3,200 logical px); TST-56 does the same (it scans 31,807 strings over 231 trees, up from 28,557 because the sheets and controls carry more labels).
+
+Keyboard walk result, step by step (all pass): S1 start on "Overview, heading". S2 the Tab cycle is 24 stops in the first-pass order, closed by the 25th press. S3 Skip moves focus to "Page content", the next Tab reaches the heading and then Scan now. S4 Scan now becomes "Scanning" (disabled), the banner shows, Cancel is reached by Tab and restores the ready state. S5 card: Enter and Space toggle, Left collapses, Right expands, no tab stop inside a card. S6 Enter on Coverage focuses "Coverage, heading". S7 Tab enters the grid at one cell, the next Tab leaves, Shift+Tab returns to the same cell. S8 Right, Down, End, Home, Ctrl+End, Ctrl+Home and Up at the top behave as specified. S9 Enter on a cell opens Compare, heading focused. S10 Left and Right on the segmented control move focus with the choice; a disabled action is not a tab stop and is exposed as disabled with its reason as text. S11 Settings mode Right, then Review plan opens Plan. S12 Space toggles the target check box, Down changes the combo box value (Merge supported fields to Skip). S13 the sheet opens with focus on Cancel. S14 Tab and Shift+Tab stay inside the sheet, with and without Apply. S15 Apply enables after both acknowledgements. S16 Escape closes and focus returns to "Continue to final review". S17 Apply starts the applying phase, Escape does nothing, Close is disabled, Tab and Shift+Tab stay on the sheet region. S18 restore sheet cycles Cancel and Restore snapshot, Escape returns focus to "Review restore". S19 arrows move focus item to item. S20 Tab and Shift+Tab leave the Raw Config editor. S21 Install is disabled until the telemetry switch is turned on. S22 the only page actions on Instructions are Copy redacted summary and Open source location.
+
+Two defects the headless run exposed and that are fixed: the apply sheet kept its acknowledgements from the previous opening (a reopened review started with Apply enabled), now reset on every opening; and the raw diff pane has no tab stop, so a keyboard user cannot scroll it (recorded as a finding in the review table, not fixed here).
+
+## Item 2 - Layout defects of proof 2
+
+| Defect | Fix | Evidence |
+|---|---|---|
+| Page content taller than the window, no scroll | the page body sits in a `ScrollView`; nested lists and the grid have minimum heights so they are never squeezed | `tests/layout.rs`: Overview, Compare and Plan content ends below the 800 px window; scrolling moves the heading (Compare 104 to -334 px) and brings the last element inside (bottom 776); Tab to an element below the fold scrolls it into view (y 732 to 776) |
+| Diff list squeezed to one row | `DiffView` has a minimum height (button row plus six semantic rows); semantic list 5 rows minimum, raw panes 10 rows minimum | semantic list 372 px high at 1280 x 800 on Compare and Plan, 602 px in a tall window with 6 rows laid out; raw side-by-side shows all 14 sample lines |
+| Error-panel buttons about 120 px high | button `max-height` equals `Tokens.button-h`; the panel is content-sized | Retry check, Open diagnostics, Copy issue report, Cancel are 44.0 px on three routes; panel 245 px high |
+| Plan route-map box text ran past its box (extra) | the target name is laid out inside the 140 px box and wraps | `shots/dark-plan-ready.png` |
+
+## Item 3 - Accessibility findings
+
+| Finding | Outcome | Reason and evidence |
+|---|---|---|
+| No landmarks (`LandmarkType` 0) | deferred | Slint 1.19.1 maps `banner`, `navigation`, `main`, `region` to the AccessKit roles Banner, Navigation, Main, Region (`i-slint-backend-winit` 1.19.1, `accesskit.rs`) and the headless tree has all five landmark elements with those roles and labels (`headless-a11y-landmarks.txt`). The Windows side is the gap: `accesskit_windows` 0.35.3 maps those roles to the UIA Group control type and contains no landmark-type code, so UIA clients see a named group. Nothing in the `.slint` API changes that. Upstream issue to follow, as before: 15291. Fallback in place: named groups plus the Skip link and the heading focus on each route change |
+| Page behind a sheet stays in the tree and enabled | partly fixed | Slint 1.19.1 builds each accessibility node from the element's own properties only: `disabled` from `accessible-enabled`, `hidden` from the element's own visibility, no modal or inert flag, and no `Dialog` role. So the subtree cannot be hidden without also hiding it on screen. Fix applied: every interactive part of the page (buttons, navigation items, breadcrumb crumbs, grid cells, segmented options, cards, list rows, check boxes, switches, combo boxes, line and text inputs) reports itself disabled and is not a focus stop while a sheet is open. Test over four sheets (apply, restore, confirm, about): 0 controls outside the sheet report enabled; 19 to 28 stay in the tree as disabled. A screen reader's review cursor can still read them as unavailable |
+| Focus does not return to the invoker | fixed | the invoking control writes a key in `Nav.invoker`; on close it takes focus again; if no invoker took it, a 60 ms fallback timer focuses the main region. 6 invokers x (Escape, Cancel) = 12 of 12 return to the invoking button; a sheet open from the start returns to "Page content" |
+| Text size 2.25 clips (`row-h`, `cell-h`, `button-h` fixed) | fixed for the three tokens; wider reflow partly done | scaling tokens added: `Tokens.k` = max(1, text-scale) multiplies `row-h` (40 to 90 px at 2.25), `cell-h` (48 to 108), `button-h` (44 to 99), and new `chip-h`, `badge-h`, `crumb-h`, `banner-h`, `gallery-h`, `diff-row-h`, `card-h`, `sem-row-h`, `check-size`, `nav-w`; measured: grid cell 108.0 px and button 99.0 px at 2.25. The narrow layout (navigation on top, coverage as a list) now starts at 720 px x k. Result with a box-collision check (see item 4): at 2.25, Overview, Coverage and Settings have no new overlaps and nothing wider than the window; on the other six routes 108 new collisions or over-wide boxes remain, at 1.5 on those six 100 (mostly the Compare page content being wider than the window, the banner crumb row and the skills and activity list rows). Status: partial |
+
+## Item 4 - Text spacing (proof 7.4) and scroll sync
+
+Spacing tokens added: `Tokens.letter` (letter spacing, 0 px by default), `Tokens.line-factor` (line height factor, 1.0) and `Tokens.space-scale` (multiplies the 4 px spacing scale, 1.0); every `Text` reads the first two. Slint 1.19.1 `Text` has `letter-spacing` and `line-height-factor` (the first pass said there was no line-height property; that was wrong) and no word-spacing property, so word spacing cannot be raised.
+
+Proof 7.4, WCAG 1.4.12 values (letter 2.4 px, which is 0.12 of the largest text size; line height 1.5; spacing scale 2 as the paragraph spacing stand-in): outcome fail. Method: lay out nine routes in a tall window, compare the bounding boxes of the accessible elements, count pairs that overlap without one containing the other, and boxes that leave the window, each net of the same count at the design values. New collisions: Overview 10, Clients 7, Inventory 7, Coverage 14, Compare 9, Plan 8, Skills 15, Activity 12, Settings 4; Compare also has 37 boxes wider than the window (the page needs horizontal scroll). The renders show the causes: cell words elided to "Pres...", the coverage sub-line clipped, breadcrumb collapsed to "Ov", state tabs overlapping in the gallery bar (`shots/proof74-wcag-spacing-coverage.png`, `-overview.png`, `-compare.png`). Cause: fixed-width cells, chips and the banner row; the fix is a design change (wrapping cell text and a taller `cell-h` that follows `line-factor`, a two-row banner), not a token. Word spacing is not testable in 1.19.1.
+
+Side-by-side scroll sync (proof 7.5, `tests/diff_scroll.rs`): Compare, Raw, side by side, 400 synthetic lines. The sample's 14 lines show as 14 rows in each pane. Wheel notches (120) on the left pane: the right pane's `content-y` equals the left's at all 12 notches (-120 to -1,440 px); scrolling the right pane up moves both (-840 and -840); after 200 more notches both stop at the same end position; 25 rows are laid out per pane for 400 lines. Pass. Row height is 32 px at 100 percent text (`row-h` minus 8 px), not the 24 px the first-pass text says.
+
+5,000-line unified diff on the restore sheet (300 notches down, 150 up, 120 px each): content-y -36,000 after 300 down, -18,000 after 150 up; 7 rows laid out, tree 407 to 414 elements (virtualised). Cost per notch on the reference host's CPU: scroll plus layout plus tree read median 1.9 ms, p95 3.4 ms, max 7.8 ms; plus a full software render into a buffer median 17.5 ms, p95 27.8 ms, max 39 ms (runs vary by a few ms). This is CPU rendering cost, not the GPU frame gaps of the first pass.
+
+## Item 5 - Own check box, switch and progress bar
+
+`ui/controls.slint`: `AmsCheckBox`, `AmsSwitch`, `AmsProgress`, filled from `Tokens.accent`, with a focus ring, drawn tick and knob (state does not rest on colour), and the sheet-aware disabled state. They replace every stock `CheckBox`, `Switch` and `ProgressIndicator` in the sketch (Plan targets, Skills targets and telemetry, Settings, Raw, the sheet acknowledgements, the busy banner). Decision: replace the three, keep the fluent `ComboBox` (proof 9). Tests (`tests/controls.rs`, 3 tests, all pass):
+
+| Control | Role and state | Keys and actions | Fill |
+|---|---|---|---|
+| `AmsCheckBox` | role Checkbox, label (or `name`), checkable, checked, enabled | Space and Enter toggle; the accessible default action toggles; a blocked target is exposed as disabled and ignores the default action | pixel inside the box equals (91,192,248) dark, (10,92,158) light, (255,255,0) high contrast; an unchecked box is not accent-filled |
+| `AmsSwitch` | role Switch, checkable, checked | Space, Enter and the default action toggle | track pixel equals the same three accents when on |
+| `AmsProgress` | role ProgressIndicator, label, minimum 0, maximum 1, value "0.45" when determinate, no value when indeterminate | n/a | fill pixel equals the same three accents |
+
+The component count after this pass is 43 building blocks (40 plus these three) and 6 globals (`Probe`, a test probe that mirrors the scroll offset each raw pane really shows).
+
+## Item 7 - Gallery re-render and per-screen review
+
+Rendered headless (`scripts/render-gallery.ps1`, no window): 61 PNG at 1280 x 800 (scale 1.0), 211 KB at most. Every file replaces its first-pass image (the first-pass images were 1467 x 917 at 115 percent display scale). New files: `proof74-wcag-spacing-*.png`. Unchanged: `proof7-scale200-coverage-crop.png` (a real 200 percent capture from the first pass).
+
+The review below is a proposal for owner review; the owner records the final Keep, Revise or Discuss per screen.
+
+| Screen | Proposal | Reason |
+|---|---|---|
+| Overview | Keep | clear order: locations, scan, summary, cards; the page now scrolls to the surfaces |
+| Clients | Revise | the owner chip "you" draws as a large circle; the layer cards carry empty space; the segmented client picker is fine |
+| Inventory | Revise | the tree pane is too narrow: first-column labels collapse to "..." and the row text is cut; give the tree a wider minimum |
+| Coverage | Keep | matrix, glyph plus word in every cell, legend; minor: "Intentional overr..." is elided and the legend sits far below the grid |
+| Compare | Keep, with one Discuss | layout holds at 1280 x 800 now; Discuss: the raw diff is not keyboard-scrollable (A11Y-1), decide between a focusable pane and a copy-out action |
+| Plan | Keep | target list, route map and secret dependencies read well after the checkbox and route-map fixes |
+| Skills | Revise | the Discover, Installed, Initialize control stretches across the page; the list cards cut the warning text |
+| Activity | Keep | list plus detail, reason text for the disabled restore |
+| Settings | Revise | controls stretch to the full panel width (Mode, Theme, Add a folder); keep them at their natural width |
+| Raw Config | Keep | warning, redaction chip and editor are in the right order |
+| Instructions | Keep | read-only badge first, only copy and open actions |
+| Apply review sheet | Keep | risk first, targets listed, Cancel first with focus, Apply with its reason |
+| Restore sheet, confirm sheet, About | Keep | same frame and focus behaviour; About carries the Slint attribution |
+| Page states (loading, empty, error, busy, conflict, stale) | Keep | the error panel is content-sized with 44 px buttons |
+| All screens | Revise (shared) | the breadcrumb shows "Overview" on Coverage, Skills, Activity and Settings (the crumb list covers only six routes); text spacing at the WCAG values fails (item 4) |
+
+## GT-07 after the second pass
+
+Still missing, in order of weight: (1) Narrator and NVDA transcripts (blocked: no screen reader, needs a VM); (2) the UIA landmark type, deferred with the reason in item 3 and dependent on upstream AccessKit work; (3) the page behind a sheet cannot be removed from the tree, only disabled (item 3); (4) proof 7.4 fails and text size 1.5 and 2.25 still collide on six routes; (5) high-DPI captures at scales other than 1.0 cannot be produced headless, the first-pass ones stand; (6) contrast-theme and animation-setting switching (system settings); (7) owner review of the table above and acceptance of the render set; (8) the raw diff keyboard scrolling decision; (9) the Windows UIA properties (heading level, dialog, inherited live setting) were not re-read in this pass.

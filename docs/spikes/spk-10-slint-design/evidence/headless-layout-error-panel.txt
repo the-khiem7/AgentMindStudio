@@ -1,0 +1,15 @@
+L3     [pass] Coverage: Retry check height: got 44.0
+L3     [pass] Coverage: Open diagnostics height: got 44.0
+L3     [pass] Coverage: Copy issue report height: got 44.0
+L3     [pass] Coverage: Cancel height: got 44.0
+L3     [pass] Coverage: the panel is content-sized (245 px high, was stretched to the page)
+L3     [pass] Skills: Retry check height: got 44.0
+L3     [pass] Skills: Open diagnostics height: got 44.0
+L3     [pass] Skills: Copy issue report height: got 44.0
+L3     [pass] Skills: Cancel height: got 44.0
+L3     [pass] Skills: the panel is content-sized (245 px high, was stretched to the page)
+L3     [pass] Overview: Retry check height: got 44.0
+L3     [pass] Overview: Open diagnostics height: got 44.0
+L3     [pass] Overview: Copy issue report height: got 44.0
+L3     [pass] Overview: Cancel height: got 44.0
+L3     [pass] Overview: the panel is content-sized (245 px high, was stretched to the page)

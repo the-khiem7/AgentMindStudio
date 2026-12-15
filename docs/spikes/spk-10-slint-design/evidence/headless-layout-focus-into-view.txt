@@ -1,0 +1,4 @@
+L5     [pass] Tab reaches Button | Restore sheet
+L5     [pass] the focused element is inside the window (y 732 to 776 of 800)
+L5     [pass] Tab reaches ListItem | Kilo Code, Not detected
+L5     [pass] the focused element is inside the window (y 712 to 776 of 800)

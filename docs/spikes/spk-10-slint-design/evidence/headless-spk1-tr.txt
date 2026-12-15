@@ -1,0 +1,5 @@
+TR     [pass] @tr() without a catalogue returns the source string: got "Review before writing"
+TR     [pass] plural form for n = 3: got "3 files will change"
+TR     [pass] singular form for n = 1: got "1 file will change"
+TR     [pass] context form: got "Apply"
+       the design sketch itself uses @tr() in 0 of its 14 .slint files (string literals only); the harness above proves the macro compiles on 1.19.1

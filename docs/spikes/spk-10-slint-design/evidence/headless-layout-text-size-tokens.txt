@@ -1,0 +1,11 @@
+L4     [pass] text size 1: row-h: got 40.0
+L4     [pass] text size 1: cell-h: got 48.0
+L4     [pass] text size 1: button-h: got 44.0
+L4     [pass] text size 1.5: row-h: got 60.0
+L4     [pass] text size 1.5: cell-h: got 72.0
+L4     [pass] text size 1.5: button-h: got 66.0
+L4     [pass] text size 2.25: row-h: got 90.0
+L4     [pass] text size 2.25: cell-h: got 108.0
+L4     [pass] text size 2.25: button-h: got 99.0
+L4     [pass] grid cell height at 225 percent: got 108.0
+L4     [pass] button height at 225 percent: got 99.0

@@ -1,0 +1,9 @@
+C2     [pass] role: got "Switch"
+C2     [pass] checkable: got Some(true)
+C2     [pass] off at start: got Some(false)
+C2     [pass] Space turns it on: got Some(true)
+C2     [pass] Enter turns it off: got Some(false)
+C2     [pass] the accessible default action turns it on: got Some(true)
+C2     [pass] dark set: switch track pixel equals Tokens.accent when on: got (91, 192, 248)
+C2     [pass] light set: switch track pixel equals Tokens.accent when on: got (10, 92, 158)
+C2     [pass] hc set: switch track pixel equals Tokens.accent when on: got (255, 255, 0)

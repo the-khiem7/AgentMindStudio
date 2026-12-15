@@ -1,0 +1,45 @@
+S11    [pass] Mode radio reachable
+S11    Right on Mode                                -> RadioButton | Standard
+S11    [pass] Standard selected, focus follows: got "RadioButton | Standard"
+S11    [pass] Nav is in standard mode
+S11    [pass] the mode chip reads Standard mode
+S11    [pass] Review plan is reachable in Standard mode
+S11    [pass] and enabled: got Some(true)
+S11    Enter on Review plan                         -> Text | Plan: add local-tool, heading
+S11    [pass] route is Plan: got 5
+S11    [pass] focus is on the Plan heading: got "Text | Plan: add local-tool, heading"
+S12    [pass] target check box reachable
+S12    [pass] Space toggles the target check box: got Some(false)
+S12    [pass] Space again restores it: got Some(true)
+S12    Tab to combo box                             -> Combobox | Conflict action for Kiro (IDE and CLI)
+S12    [pass] Tab reaches the conflict combo box
+       combo value before Some("Merge supported fields"), after Down Some("Skip")
+S12    [pass] Down changes the value directly
+       after Space: accessible_expanded = Some(false)
+S13    [pass] Continue to final review reachable
+S13    Enter on Continue                            -> Button | Cancel
+S13    [pass] the apply sheet is open: got 1
+S13    [pass] focus is on Cancel: got "Button | Cancel"
+       Tab x10: Button | Show raw diff ; Checkbox | I reviewed the field that is not carried over ; Checkbox | Write to Kiro and Kilo, the two targets listed above ; Button | Cancel ; Button | Show raw diff ; Checkbox | I reviewed the field that is not carried over ; Checkbox | Write to Kiro and Kilo, the two targets listed above ; Button | Cancel ; Button | Show raw diff ; Checkbox | I reviewed the field that is not carried over
+S14    [pass] Tab never leaves the sheet
+S14    [pass] disabled Apply is not a stop, the wrap does not wait for it
+       Shift+Tab x10: Button | Show raw diff ; Button | Cancel ; Checkbox | Write to Kiro and Kilo, the two targets listed above ; Checkbox | I reviewed the field that is not carried over ; Button | Show raw diff ; Button | Cancel ; Checkbox | Write to Kiro and Kilo, the two targets listed above ; Checkbox | I reviewed the field that is not carried over ; Button | Show raw diff ; Button | Cancel
+S14    [pass] Shift+Tab never leaves the sheet
+S15    [pass] Apply starts disabled: got Some(false)
+S15    [pass] with its reason beside it
+S15    [pass] first acknowledgement reachable
+S15    [pass] Apply enabled after both acknowledgements: got Some(true)
+S14    [pass] with Apply enabled the cycle includes it and still stays inside
+S16    Escape before Apply                          -> Button | Continue to final review
+S16    [pass] the sheet closed: got 0
+S16    [pass] focus is back on the invoking button: got "Button | Continue to final review"
+S17    [pass] invoker focused
+S17    [pass] ack 1
+S17    [pass] Apply reachable
+S17    Enter on Apply                               -> Region | Writing, do not close the app
+S17    [pass] phase is applying: got 1
+S17    [pass] sheet title reads Writing, do not close the app
+S17    [pass] Escape has no effect while applying: got 1
+S17    [pass] Close is unavailable while files change: got Some(false)
+       Tab -> Region | Writing, do not close the app; Shift+Tab -> Region | Writing, do not close the app
+S17    [pass] Tab and Shift+Tab stay on the sheet region

@@ -1,0 +1,8 @@
+       5,000 synthetic lines; pane 512 x 240; 7 rows laid out; 407 elements in the whole tree
+       450 notches (300 down, 150 up): scroll + layout + tree read: median 1.95 ms, p95 3.35 ms, max 7.81 ms
+       same, plus a full software render into a buffer: median 17.52 ms, p95 27.79 ms, max 38.97 ms
+       content-y after 300 down: -36000; after 150 up: -18000; rows laid out 7 -> 8; tree 407 -> 414 elements
+D2     [pass] the wheel moved the list (content-y -36000)
+D2     [pass] scrolling up moved it back
+D2     [pass] the accessibility tree does not grow with scrolling (rows are virtualised)
+D2     [pass] 95th percentile of scroll plus render is 27.8 ms

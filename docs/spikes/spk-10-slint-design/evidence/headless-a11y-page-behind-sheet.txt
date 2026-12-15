@@ -1,0 +1,12 @@
+       Compare + Apply: 40 interactive elements outside the sheet stay in the tree
+A2     [pass] Compare + Apply: interactive elements behind the sheet that still report enabled: []
+       Activity + Restore: 28 interactive elements outside the sheet stay in the tree
+A2     [pass] Activity + Restore: interactive elements behind the sheet that still report enabled: []
+       Plan + ConfirmLink: 43 interactive elements outside the sheet stay in the tree
+A2     [pass] Plan + ConfirmLink: interactive elements behind the sheet that still report enabled: []
+       Overview + About: 31 interactive elements outside the sheet stay in the tree
+A2     [pass] Overview + About: interactive elements behind the sheet that still report enabled: []
+A2     [pass] the page behind remains in the tree (reported disabled, not hidden)
+A2     [pass] Skip to content reports disabled: got Some(false)
+A2     [pass] Review plan reports disabled: got Some(false)
+A2     [pass] Tab never leaves the sheet

@@ -1,0 +1,32 @@
+       kilo valid skill: 216 bytes; direct from_markdown error, 4 message line(s), 3 distinct: first "Markdown horizontal rules are not supported"; kinds ["Markdown headings are not supported", "Markdown horizontal rules are not supported", "Paragraph not started"]; after transform ok
+P1.7   [pass] kilo valid skill: the transformed text is accepted by StyledText::from_markdown
+       kilo shell-placeholder skill: 152 bytes; direct from_markdown error, 3 message line(s), 3 distinct: first "Markdown horizontal rules are not supported"; kinds ["Markdown headings are not supported", "Markdown horizontal rules are not supported", "Paragraph not started"]; after transform ok
+P1.7   [pass] kilo shell-placeholder skill: the transformed text is accepted by StyledText::from_markdown
+       copilot-vscode user-invocable-flags skill: 140 bytes; direct from_markdown error, 3 message line(s), 3 distinct: first "Markdown horizontal rules are not supported"; kinds ["Markdown headings are not supported", "Markdown horizontal rules are not supported", "Paragraph not started"]; after transform ok
+P1.7   [pass] copilot-vscode user-invocable-flags skill: the transformed text is accepted by StyledText::from_markdown
+       kiro bom-prefixed skill: 93 bytes; direct from_markdown error, 2 message line(s), 2 distinct: first "Markdown headings are not supported"; kinds ["Markdown headings are not supported", "Paragraph not started"]; after transform ok
+P1.7   [pass] kiro bom-prefixed skill: the transformed text is accepted by StyledText::from_markdown
+       generated 20 KB (20626 bytes): direct from_markdown error, 164 message line(s), 5 distinct: first "Markdown horizontal rules are not supported"; kinds ["Markdown block quotes are not supported", "Markdown code blocks are not supported", "Markdown headings are not supported", "Markdown horizontal rules are not supported", "Paragraph not started"]
+         transform 1.1 ms -> 20560 bytes; from_markdown on the result 0.9 ms: ok
+P1.7   [pass] 20 KB generated document is accepted after the transform
+         first software render of the 20 KB preview (720 x 480 window, layout of the whole text included): 27 ms, 720x480
+         10 wheel notches plus a render each: median 5 ms, max 19 ms
+       generated 200 KB (205296 bytes): direct from_markdown error, 1580 message line(s), 5 distinct: first "Markdown horizontal rules are not supported"; kinds ["Markdown block quotes are not supported", "Markdown code blocks are not supported", "Markdown headings are not supported", "Markdown horizontal rules are not supported", "Paragraph not started"]
+         transform 9.2 ms -> 204522 bytes; from_markdown on the result 8.7 ms: ok
+P1.7   [pass] 200 KB generated document is accepted after the transform
+         first software render of the 200 KB preview (720 x 480 window, layout of the whole text included): 234 ms, 720x480
+         10 wheel notches plus a render each: median 5 ms, max 6 ms
+       raw heading        -> error, 2 message line(s), 2 distinct: first "Markdown headings are not supported"; kinds ["Markdown headings are not supported", "Paragraph not started"]
+       raw bold           -> ok
+       raw inline code    -> ok
+       raw link           -> ok
+       raw unordered list -> ok
+       raw nested list    -> ok
+       raw ordered list   -> ok
+       raw fenced code    -> error, 2 message line(s), 2 distinct: first "Markdown code blocks are not supported"; kinds ["Markdown code blocks are not supported", "Paragraph not started"]
+       raw table          -> ok
+       raw block quote    -> error, 1 message line(s), 1 distinct: first "Markdown block quotes are not supported"; kinds ["Markdown block quotes are not supported"]
+       raw rule           -> error, 1 message line(s), 1 distinct: first "Markdown horizontal rules are not supported"; kinds ["Markdown horizontal rules are not supported"]
+       raw image          -> error, 1 message line(s), 1 distinct: first "Markdown images are not supported"; kinds ["Markdown images are not supported"]
+       raw html           -> error, 1 message line(s), 1 distinct: first "Markdown HTML blocks (<div>x</div>) are not supported"; kinds ["Markdown HTML blocks (<div>x</div>) are not supported"]
+       raw hard break     -> ok

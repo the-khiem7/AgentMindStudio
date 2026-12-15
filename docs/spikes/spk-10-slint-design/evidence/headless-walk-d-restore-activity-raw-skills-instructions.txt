@@ -1,0 +1,31 @@
+S18    [pass] Review restore reachable on Activity
+S18    Enter on Review restore                      -> Button | Cancel
+S18    [pass] restore sheet open: got 2
+S18    [pass] focus on Cancel: got "Button | Cancel"
+       Tab x6: Button | Restore snapshot ; Button | Cancel ; Button | Restore snapshot ; Button | Cancel ; Button | Restore snapshot ; Button | Cancel
+S18    [pass] Tab cycles Cancel and Restore snapshot only
+S18    [pass] Shift+Tab stays inside too
+S18    [pass] Escape closes: got 0
+S18    [pass] focus returns to Review restore: got "Button | Review restore"
+S19    [pass] operation list reachable
+       ListItem | op-0007, Today 09:41, Add local-tool to Kiro, Kilo, Succeeded, snapshot snap-0007, verified ; ListItem | op-0006, Yesterday 17:03, Install ams-valid-skill to Codex, Recovered, snapshot snap-0006, verified ; ListItem | op-0005, Yesterday 16:50, Update collision to Kilo, Failed, nothing written, snapshot none created ; ListItem | op-0006, Yesterday 17:03, Install ams-valid-skill to Codex, Recovered, snapshot snap-0006, verified
+S19    [pass] Down moves focus item to item
+S19    [pass] Up moves back: got "ListItem | op-0006, Yesterday 17:03, Install ams-valid-skill to Codex, Recovered, snapshot snap-0006, verified"
+S19    Tab                                          -> Button | Review restore
+S19    [pass] Tab reaches Review restore: got "Button | Review restore"
+S20    [pass] editor reachable
+       editor TextInput | Raw configuration text; Tab -> Button | Discard changes; Shift+Tab -> TextInput | Raw configuration text; Shift+Tab -> Switch | Reveal sensitive values for this edit
+S20    [pass] Tab leaves the editor
+S20    [pass] Shift+Tab returns: got "TextInput | Raw configuration text"
+S20    [pass] Shift+Tab leaves it again
+S21    [pass] Install disabled in read-only mode: got Some(false)
+S21    [pass] with its reason
+S21    [pass] Install disabled before the telemetry choice: got Some(false)
+S21    [pass] reason names the telemetry choice
+S21    [pass] telemetry switch reachable
+S21    [pass] it is exposed as a switch
+S21    [pass] Install enabled after Space on the switch: got Some(true)
+S21    Tab                                          -> Button | Install to 1 client
+S21    [pass] Install is reachable by Tab: got "Button | Install to 1 client"
+       buttons in the Tab cycle: ["Button | About AgentMindStudio", "Button | Apply sheet", "Button | Check for updates", "Button | Codex and Kiro", "Button | Copy redacted summary", "Button | Coverage", "Button | Instructions", "Button | Last change op-0007. Review restore", "Button | Open source location", "Button | Restore sheet", "Button | Skip to content"]
+S22    [pass] page actions: got ["Button | Copy redacted summary", "Button | Open source location"]

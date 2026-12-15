@@ -1,0 +1,21 @@
+D1     [pass] Compare raw diff shows 14 rows in the left pane, 14 in the right (sample has 14 lines)
+       pane size 504 x 802
+D1     [pass] both panes start at the top: got (0.0, 0.0)
+       scroll left pane, notch  1: left content-y  -120.0, right content-y  -120.0 (0.51 ms)
+       scroll left pane, notch  2: left content-y  -240.0, right content-y  -240.0 (0.58 ms)
+       scroll left pane, notch  3: left content-y  -360.0, right content-y  -360.0 (0.72 ms)
+       scroll left pane, notch  4: left content-y  -480.0, right content-y  -480.0 (0.60 ms)
+       scroll left pane, notch  5: left content-y  -600.0, right content-y  -600.0 (0.58 ms)
+       scroll left pane, notch  6: left content-y  -720.0, right content-y  -720.0 (0.58 ms)
+       scroll left pane, notch  7: left content-y  -840.0, right content-y  -840.0 (0.60 ms)
+       scroll left pane, notch  8: left content-y  -960.0, right content-y  -960.0 (0.70 ms)
+       scroll left pane, notch  9: left content-y -1080.0, right content-y -1080.0 (0.57 ms)
+       scroll left pane, notch 10: left content-y -1200.0, right content-y -1200.0 (0.60 ms)
+       scroll left pane, notch 11: left content-y -1320.0, right content-y -1320.0 (0.59 ms)
+       scroll left pane, notch 12: left content-y -1440.0, right content-y -1440.0 (0.70 ms)
+D1     [pass] the left pane scrolled: content-y -1440
+D1     [pass] right pane followed the left pane at every notch
+D1     [pass] scrolling the right pane up moves both: left -840, right -840
+D1     [pass] after 200 more notches both sit at -12026 (end of 400 lines x 24 px is about -9,600 + pane height)
+       virtualised rows laid out per pane: left 25, right 25 (400 lines); content-y before the long scroll -840
+D1     [pass] rows are virtualised (fewer than 60 laid out of 400)

@@ -1,0 +1,12 @@
+A9     [pass] 'Use left endpoint in right' is exposed as disabled: got Some(false)
+A9     [pass] 'Use left endpoint in right' description carries the reason: got Some("Read-only mode. The preview would not replace credentials.")
+A9     [pass] 'Use left endpoint in right': the reason is also visible text
+A9     [pass] 'Use left endpoint in right': the default action does nothing while disabled: got 4
+A9     [pass] 'Use right endpoint in left' is exposed as disabled: got Some(false)
+A9     [pass] 'Use right endpoint in left' description carries the reason: got Some("Kilo's adapter has no verified write row for this change.")
+A9     [pass] 'Use right endpoint in left': the reason is also visible text
+A9     [pass] 'Use right endpoint in left': the default action does nothing while disabled: got 4
+A9     [pass] 'Review plan' is exposed as disabled: got Some(false)
+A9     [pass] 'Review plan' description carries the reason: got Some("Read-only mode. Switch in Settings to plan changes.")
+A9     [pass] 'Review plan': the reason is also visible text
+A9     [pass] 'Review plan': the default action does nothing while disabled: got 4

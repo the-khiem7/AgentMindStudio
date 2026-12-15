@@ -1,0 +1,4 @@
+L2     [pass] Compare semantic list is 602 px high (>= 320)
+L2     [pass] 6 semantic rows are laid out
+L2     [pass] at 1280 x 800 the semantic list is still 372 px high (>= 320), not one row
+L2     [pass] Plan semantic list is 372 px high (>= 320)
