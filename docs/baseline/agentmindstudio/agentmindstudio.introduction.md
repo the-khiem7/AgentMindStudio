@@ -1,0 +1,436 @@
+---
+baseline_schema: "3.1.0"
+pack: "agentmindstudio"
+document: "introduction"
+status: "draft"
+updated: "2026-12-15"
+code_ref: "256c8ee"
+---
+
+# AgentMindStudio (AMS) - Introduction
+
+Product charter, domain model, capabilities, client surfaces and constraints of AgentMindStudio, a Rust + Slint desktop product for Windows. Status words used everywhere in this pack: planned (not built), implemented (code exists), verified (evidence exists), supported (discover, parse, validate, plan, write, re-read and restore all verified). At creation nothing is implemented; every statement below describes a requirement or an assumption to verify.
+
+Where each topic lives: decisions, open questions and rejected options in `agentmindstudio.hallucination.md`; architecture, safety invariants, threat model and test scenarios in `agentmindstudio.sourcecode.md`; user flows, screens, diff behaviour and accessibility in `agentmindstudio.useguide.md`; phases, gates and next action in `agentmindstudio.roadmap.md`.
+
+## 1. Product
+
+### 1.1 Purpose, problem, promise
+
+- Vision: give an AI-heavy developer one trustworthy desktop workspace to see what every AI client uses, reuse a capability across compatible clients, and safely understand or reverse every change.
+- AMS is a local-first desktop control plane for understanding and deliberately changing global (user-level) AI development configuration across several AI harnesses.
+- Problem 1: MCP servers, skills, instructions, rules and related settings are scattered across files and folders that are hard to inspect safely.
+- Problem 2: moving to another AI client means rebuilding the same setup by hand.
+- Problem 3: each client has different schemas, precedence rules and storage locations; even one client's global configuration can be split over several files and directories.
+- Problem 4: the `skills` command-line family (`npx skills ...`) is CLI-centric and lacks a desktop workflow for find, list, install, use, update, remove and init.
+- Promise: before any write the user can answer (1) what does each supported client currently have, (2) how and why do two clients differ, (3) exactly what will change and how can it be restored.
+- Success condition: a developer can reconcile or move a configuration intentionally without learning every client file format, while keeping client-specific differences and a reliable recovery path.
+- Position: a safe local configuration control plane, not a universal converter and not a file copier. The differentiator is trustworthy visibility and controlled portability: see every layer, understand effective behaviour, preview compatibility, apply intentionally, recover confidently.
+- Sync is never raw file copying. It needs a normalized inventory, client-specific semantics preserved through per-client adapters, a preview of every change, secret protection and rollback.
+- Desired outcomes: cut time to configure a new AI client from hours to minutes; make hidden configuration layers visible; prevent silent data loss, malformed config and secret exposure; make reusable AI capabilities portable assets rather than client-owned files; let users manage skills safely without remembering CLI syntax.
+
+### 1.2 Actors
+
+| Actor | Description | Phase |
+|---|---|---|
+| Multi-client AI developer (primary) | Uses several AI coding clients, experiments with MCP servers and skills, wants portability without hand-editing JSON, JSONC, TOML, YAML or Markdown. Jobs: understand what is installed and active; reuse a capability in another client; install or remove a skill safely; diagnose why a client does not see a configuration; roll back an unsuccessful change. | MVP |
+| Skill or configuration curator (secondary) | Maintains a personal or team-approved collection of reusable skills, instructions and MCP templates. | MVP |
+| Team administrator (future) | Defines approved sources, policies and bundles. Not in MVP, but the domain model must already distinguish managed (policy) layers from writable user layers. | Post-MVP |
+
+### 1.3 MVP boundary
+
+- Platform: Windows-first desktop application, single local user, local-only data, no elevation. Path resolution, process execution, credential storage, atomic write and packaging sit behind portable interfaces so macOS can be added later without replacing the domain or adapter model. Linux only if demanded.
+- Scope: global/user configuration only. Never scan repositories or drives for project-scope configuration. Discovery is limited to known client roots plus explicit custom global roots the user adds.
+- MVP harnesses: GitHub Copilot, Codex, Kiro, Kilo Code. Other clients (Claude Code, Cursor, Cline) arrive later through adapters.
+- Copilot is two distinct surfaces in the writable MVP: Copilot CLI and Copilot in VS Code. Each has its own sources, capabilities, fixtures and bindings; only their user/global sources are managed.
+- Surfaces modelled per harness: Codex (desktop app, CLI, IDE extension); Kiro (IDE, CLI); Kilo (CLI, VS Code extension, JetBrains plugin); Copilot CLI; Copilot in VS Code.
+- Artifact types: MCP servers and Agent Skills are readable and writable; instructions/rules are read-only (inventory, activation and precedence classification, coverage, semantic diff).
+- Core actions: detect, inventory, compare, and manually apply reviewed one-time MCP/skill synchronization with dry-run, conflict handling, snapshot, verification and rollback; UI workflows for the supported skills-CLI commands; a structured editor for common fields plus an advanced Raw Config editor that passes through the same safety pipeline; local metadata and audit history.
+- Structured UI is primary; Raw Config is an advanced escape hatch.
+- Local-first: no account and no cloud backend required.
+- Distribution for the private MVP: portable or simple manual Windows build. Signing and auto-update are deferred until public distribution; the mechanism is open (`AMS-Q52`).
+
+### 1.4 Non-goals for MVP
+
+- No continuous background reconciliation or automatic multi-client sync. Default is one-time synchronization; auto-sync for explicitly selected clients and assets is a later capability (it creates ownership and loop conflicts).
+- Do not treat every difference as an error or drift to repair.
+- Do not normalize credentials across clients.
+- No project-scope scanning or management.
+- No public auto-update infrastructure and no team policy management.
+- Not an AI chat client or model router.
+- Do not synchronize authentication sessions, API keys, conversation history, caches or telemetry data.
+- Do not edit enterprise-managed policy.
+- Do not promise that every client feature has an equivalent in another client.
+- Never run scripts bundled in downloaded skills automatically.
+- Do not replace each client's native settings UI for unrelated preferences.
+
+### 1.5 Deferred (post-MVP) list
+
+Automatic sync between selected clients and assets; instruction create/edit/sync/remove/conversion and Raw Config writes for instructions; project-scope discovery; named portable profiles and encrypted export bundles; additional harness adapters (Claude Code, Cursor, Cline); hooks, agents, prompts, plugins, model/provider settings, permissions; encrypted cloud or Git sync; team policy and managed catalogs; signed public distribution and auto-update; macOS then Linux.
+
+### 1.6 Success metrics (hypotheses, never validated)
+
+| Id | Target | Status |
+|---|---|---|
+| MET-1 | Median time from first launch to a complete inventory: under 60 seconds on a typical developer machine | unverified target |
+| MET-2 | Median time to synchronize one compatible MCP server or skill to another client: under 2 minutes | unverified target |
+| MET-3 | At least 95% of supported write operations complete atomically or restore the previous state automatically | unverified target |
+| MET-4 | Zero secret values in exported bundles by default | unverified target |
+| MET-5 | At least 80% of discovered artifacts display their effective scope and source layer correctly in supported clients | unverified target |
+| MET-6 | At least 70% of pilot users complete a first skill installation without opening a terminal | unverified target |
+
+The targets are proposals. Whether to adopt them as release criteria is `AMS-Q47`.
+
+## 2. Assumptions to verify
+
+Each row is stated plainly and is unverified until the gate named in `agentmindstudio.roadmap.md` passes. The probing gate for client facts is GT-03.
+
+| Id | Assumption | What breaks if false |
+|---|---|---|
+| ASM-1 | One local Windows user acts on their own global configuration paths with no elevation. | Elevation or multi-user paths change discovery and write rules. |
+| ASM-2 | The most valuable portable assets are MCP servers, skills and instructions. | MVP targets the wrong mix. Validate by ranking setup-transfer pain with users. |
+| ASM-3 | Configuration can be safely round-tripped with the chosen parsers, including comments and unknown fields. | Writes damage hand-maintained files. |
+| ASM-4 | Manual reviewed operations are enough for MVP. | Auto-sync moves earlier. |
+| ASM-5 | The chosen skills runner stays usable behind guarded semantic checks despite incomplete structured output; the isolated compatibility spike repeats for every candidate version and wrapper change. | The skills workflow cannot be trusted. |
+| ASM-6 | Client versions can be detected reliably by comparing executable, extension, package and config markers. | Version-based capability decisions are wrong. |
+| ASM-7 | Secret fields can be identified without resolving their values. | Export and diagnostics may leak. |
+| ASM-8 | Signing, installer execution and update delivery meet release requirements on Windows (tested only in the public-release phase). | Public distribution is blocked. |
+| ASM-9 | Every client fact in section 5 (paths, formats, precedence, reload behaviour, shared sources) holds on a real install on this machine. | Adapters read or write the wrong place. |
+| ASM-10 | A skill manifest with a byte-order mark before the front matter can be missed by some client or runner discovery; AMS must tolerate or flag it. | Skills appear missing or malformed with no explanation. |
+
+## 3. Domain model
+
+Vocabulary is the product's own and is shown to users with plain-language explanations (see `agentmindstudio.useguide.md`).
+
+### 3.1 Entities
+
+| Entity | Meaning and key attributes |
+|---|---|
+| Harness | A product family: Codex, Kiro, Kilo, Copilot. |
+| Surface | A concrete runtime within a harness: CLI, desktop, IDE, VS Code, JetBrains. One harness has several surfaces. |
+| Client installation | One detected harness/surface installation with version, version evidence source (executable, extension, package, config marker), executable or extension identity, status, adapter id and the adapter's verified version range. |
+| Config source | A resolved file or directory that one or more surfaces read. A resolved path is deduplicated so the same file is parsed and written once, while every consuming surface stays attached to it. |
+| Config layer | One precedence level inside a source (user settings, managed policy, compatibility path, workspace). Has scope kind, precedence, path, format, ownership, writability, fingerprint and parse status. |
+| Layer scope kinds | managed (organization or machine policy; never overwritten as user config); user/global (the writable scope); runtime/session/cache/auth (non-portable client state); plugin/extension-provided (owned by another package). |
+| Artifact | An MCP server, skill, or instruction/rule discovered in a layer. Prompts, agents, hooks and settings are later artifact kinds. |
+| Logical asset | Client-neutral identity that relates equivalent artifacts across clients. No file path and no credential value is ever its permanent identity. |
+| Alias | A client-native name of a logical asset. One logical asset can carry several aliases. |
+| Binding | The representation of one logical asset in one surface and layer: native identity, native fields, client-only extensions, credential binding, effective state, compatibility state, last observed fingerprint, and difference intent (unknown, intentional, pending review). |
+| Credential binding | The client-specific environment values, headers, token references or named credential profiles attached to an MCP binding. Compared separately from structure; preserved by default; excluded from the endpoint fingerprint. |
+| Secret reference / dependency | The name of a required environment variable or secure-store entry, never a value. Names may be portable; values and bindings are client-specific by default. |
+| Adapter | Versioned per-client logic: discover, parse, validate, normalize, compare, plan write, render, validate output, post-write check, reload guidance. Adds a client without client conditionals in shared services. |
+| Capability row | One declared capability per (surface, artifact, scope, schema evidence, client version evidence): read level and operations, write level and allowed operations, test capability (none, syntax, connection), reload behaviour, preservation guarantees, version evidence, schema evidence, limitations. A missing row means unknown, never supported. |
+| Sync plan | Dry-run description of intended changes, conversions, conflicts, losses, secret dependencies, preconditions (observed hashes), created time and status. Valid only for the exact observed source hashes it contains. |
+| Operation | One executed, audited domain action built from a confirmed plan. |
+| Snapshot | An immutable, restorable copy of every affected path made before mutation, plus an index record (opaque key, relative path, hash, byte length). Bytes live on the filesystem, the index in the metadata store. |
+| Audit record | Operation id, plan id, adapter versions, affected paths, before and after hashes, snapshot id, result, warnings, timestamp. Must drive rollback without storing secrets. |
+| Observation | What AMS saw in a source at a time: hash, parse status, safe error codes, adapter and schema version that produced it. Informational; not a second live config. |
+| Installed content and content reference | Physical skill content on disk and the set of bindings that retain it. Deleting content is blocked while any retained reference exists. |
+| Intentional difference | A recorded user judgement that a difference between bindings is deliberate (for example a different credential profile). |
+| Profile (post-MVP) | A named reusable selection of logical assets, such as "Core Dev", "Frontend", "AWS". Not an authoritative mirror and does not enforce config on clients. |
+| Version and schema evidence | Per capability row: detected client version, how it was detected, verified range, confidence (verified, compatible, unverified, unknown), schema id, format, evidence reference. |
+
+### 3.2 Identity rules
+
+- MCP display names are aliases, not identity. The endpoint fingerprint is derived from transport type plus (remote transports) the normalized URL, or (local transports) the normalized command plus identity-bearing arguments. Credentials, environment values, headers, enabled state and client-only fields are excluded. What counts as an identity-bearing argument is open (`AMS-Q20`).
+- Two MCP bindings: same name and same fingerprint is the same logical MCP candidate (compare fields and bindings); same name and different fingerprint is a name collision (never auto-merge, show a semantic diff); different name and same fingerprint is a linked-alias candidate (link as one logical MCP with two aliases after review); different name and different fingerprint are different MCPs.
+- Skill identity, in descending evidence: (1) recorded source/repository plus skill name plus pinned revision; (2) upstream manifest identity plus content fingerprint; (3) normalized content fingerprint when provenance is missing; (4) explicit user link. A folder name alone is never enough.
+- Skill classifications: same identity with different content is version drift; same name with different provenance is a name collision (no auto-merge); different names with the same provenance and equivalent content is a linked-alias candidate; copied directories without provenance are a possible duplicate until confirmed.
+- Instructions follow the same provenance/content approach, plus target path and precedence layer in the binding. Identity and drift relations exist for inventory, coverage and comparison only; instruction mutation is off.
+- Duplicate detection uses stable identity and semantic similarity and never merges automatically.
+- A shared path is an optimization and a relationship, not a reason to erase the surface model. Cross-harness sharing exists: the user skill root `$HOME/.agents/skills` is consumed by Codex, Copilot CLI and Copilot in VS Code. Model sources per resolved path with all consumers attached, across harnesses.
+- Linking aliases changes AMS metadata only; no native file is rewritten unless the user separately plans a rename. How aliases are persisted and displayed when one side is later renamed is open (`AMS-Q48`).
+
+### 3.3 Drift, coverage, compatibility and status vocabulary
+
+| Concept | Values |
+|---|---|
+| Drift types | missing binding; structural difference; version drift; name collision; alias difference; credential binding difference; unsupported field (seven; confirmation is `AMS-Q44`). |
+| Drift stance | Descriptive, not corrective. A drift record becomes a write only after the user selects an explicit operation and confirms its plan. Credential binding difference can be intentional and is never repaired by default. |
+| Coverage states | present; missing; linked alias; conflict; incompatible; intentional override. Instruction coverage is informational only. |
+| Sync compatibility per source-target pair | exact (portable, semantics match, normal confirmation); convertible (deterministic non-lossy conversion, show generated representation); partial (some fields or behaviour cannot be represented, strong warning and explicit field choices, never writes by itself); unsupported (no write); blocked (policy, permissions, version, malformed source or missing secret prerequisites; no write until resolved). Computed from behaviour, not file names or schema keys. |
+| Support level on a capability | supported, read-only, unsupported, blocked, unknown. |
+| Reload behaviour | none, automatic, reload window, restart client, new session, unknown. |
+| Parse state of a source | valid, empty, malformed, unreadable, not found, unsupported schema. An empty instruction file is a warning, not a failure (`AMS-Q46`). |
+| Client/surface status shown to users | Ready; Detected, not configured; Partially readable; Unsupported or unverified version; Permission blocked; Not detected. Final list is `AMS-Q45`. |
+| Instruction activation modes (read-only classification) | always-on; path-conditional (file match or glob); manual/invoked on request; semantic/auto (applies when a description matches the task); agent-specific definitions; ordered reference (Kilo list order); override selection (Codex override file replaces the base file in the same directory). |
+
+### 3.4 Normalized MCP shape
+
+Name (native alias), source layer, transport (remote HTTP-style or local stdio-style), endpoint URL for remote, command plus arguments for local, enabled state (may be unknown), the list of credential references (names only: environment variable names, input-style placeholders, header token references), and a list of unknown or client-only fields that must survive round trips. The MCP list view shows transport, command or URL, arguments, environment-variable names, enabled state, source layer and tool policy (meaning of tool policy is open, `AMS-Q48`).
+
+### 3.5 Business rules
+
+1. Discovery is non-destructive.
+2. No write without dry-run and explicit confirmation.
+3. A client adapter may write only to paths it positively identifies and owns.
+4. Managed, runtime, cache, authentication, session and history data are not portable user configuration.
+5. Unknown fields are preserved whenever the serializer can do so safely; otherwise the operation is blocked or marked lossy.
+6. Secret names may be portable; values and bindings are client-specific. Remote MCP tests never reuse discovered credentials automatically; the user picks a declared credential dependency.
+7. Source formatting and comments are preserved when supported, especially JSONC and TOML.
+8. Every mutation yields a verifiable result or a recoverable failure.
+9. Client version and adapter version are part of compatibility decisions.
+10. A logical asset's identity never depends on a file path or credential value.
+11. Removing one binding never deletes shared physical content; uninstalling content needs a separate reference check and confirmation.
+12. A same-name/different-endpoint conflict is never auto-resolved; a different-name/same-endpoint alias is never linked without review.
+13. Live client files are the source of truth. The metadata store records observations and operations; it is not a competing active copy and never auto-reconciles files.
+
+### 3.6 Mutation (operation) vocabulary
+
+| Operation | Meaning | Must not |
+|---|---|---|
+| AddBinding | Create a representation of an existing logical asset in a selected target. | Change other client bindings. |
+| UpdateBinding | Change selected portable or target-specific fields. | Replace target credentials unless explicitly selected. |
+| DisableBinding | Keep definition/content but mark inactive where the client supports it. | Delete the asset. |
+| RemoveBinding | Remove one client/surface reference. | Delete shared physical content still referenced elsewhere. |
+| UninstallContent | Delete mutable installed content (a skill) after proving no retained binding needs it. | Fan out to every client implicitly. |
+| RemoveEverywhere | Explicit multi-target plan of binding removals plus optional content deletion. | Run without target enumeration and a separate confirmation. |
+| RestoreSnapshot | Restore bytes from a known operation snapshot and verify parsing. | Erase the audit record being restored from. |
+
+- Conflict actions when planning a sync: keep target; overwrite target; create renamed copy; merge supported fields; skip. In diff screens: keep both; rename one binding; use left endpoint in right; use right endpoint in left; link as one logical MCP; keep separate; rename target alias.
+- User-level actions named by the product that are not all in the seven-operation vocabulary: skill install, update, disable where supported, duplicate, export, uninstall; MCP create, edit, enable, disable, duplicate, remove. How duplicate, export and create map onto the vocabulary, or are deferred, is open (`AMS-Q49`).
+
+### 3.7 Operation state machine and recovery
+
+- Normal path: planned, confirmed, snapshotting, applying, verifying, succeeded. Any non-terminal state may go to failed when no safe retry or recovery exists. Terminal states cannot transition.
+- Startup classification: operations left in snapshotting, applying, verifying or recovering are interrupted and become recovery_required (stable code for the cause: process interrupted). planned and confirmed are not flagged because no filesystem side effect began. Recovery proceeds recovery_required, recovering, then recovered, partial_recovery or failed. A recovery attempt counter increments each time recovery starts. Raw exception text or file content is never stored.
+- Recovery reports recovered or partial recovery explicitly and keeps the audit record. Rollback is itself fingerprint-checked, re-parsed, verified and audited.
+
+### 3.8 What the metadata store holds and never holds
+
+- Must record: installation, surface, resolved-source and layer topology; logical assets, aliases, bindings, content fingerprints; schema and capability evidence, parse status, safe error codes, intentional differences; reviewed plans and plan actions, operation state, affected paths, before/after hashes, result codes, snapshot index; schema version and upgrade history with a checksum per applied schema step; content references for the deletion guard.
+- Must answer: which aliases are one logical MCP; is a missing item intentional, new drift or never supported; which bindings still use shared skill content; which hashes were previewed and confirmed; did a prior write crash after snapshot but before verification; which snapshot belongs to which operation; which adapter/schema version produced an observation.
+- Must not record: client source bytes or normalized raw config documents; environment values, header values, tokens, passwords or any resolved credential; snapshot bytes; arbitrary process output, diagnostics or free-form failure payloads. For credentials keep only presence and a reference category.
+- A changed already-applied schema step must stop startup (drift detection by checksum); schema steps run transactionally.
+- Profiles are not in the first schema; add them later only if the post-MVP need is validated.
+- The store is a control-plane graph and operation state machine, not row CRUD. Writes are domain operations with safety invariants.
+
+## 4. Capabilities
+
+Each row is a user-visible behaviour with acceptance criteria. "MVP" means the first release; writes arrive after the safe mutation engine (Phase 2 in the roadmap).
+
+### 4.1 Client discovery and health (MVP, read-only)
+
+| Id | Behaviour and acceptance criteria |
+|---|---|
+| FR-DISC-1 | Detect supported clients without asking the user to find config files. Acceptance: on a Windows test matrix the app detects Copilot CLI, Copilot in VS Code, Codex, Kiro and Kilo when installed; each is reported independently. |
+| FR-DISC-2 | Discover the known global roots for the detected client version, including split roots (Kilo core config under the config dir, skills under a separate dot-dir), without scanning projects or drives. Acceptance: no recursive drive or profile scan exists anywhere. |
+| FR-DISC-3 | Show client status using the status vocabulary of section 3.3. |
+| FR-DISC-4 | Show which layers are active, their precedence, writability and whether a restart/reload is required after a change. |
+| FR-DISC-5 | Let the user add a custom global path without replacing built-in discovery rules. |
+| FR-DISC-6 | Detect Copilot CLI and Copilot in VS Code independently and show which user/global sources each consumes. A not-installed client is a valid state, not an error. |
+| FR-DISC-7 | Profile-aware resolution: for Copilot in VS Code the active-profile MCP and instruction paths are resolved by asking VS Code (or an equivalent profile-aware resolution), never guessed from the default profile path. Mechanism open (`AMS-Q19`). |
+| FR-DISC-8 | Ambiguity is reported, not resolved silently, for example both `kilo.json` and `kilo.jsonc` present in the Kilo global directory. |
+| FR-DISC-9 | Preserve the fact that a path is a reparse point/symlink/junction (a Codex global `AGENTS.md` can be one). Do not follow it blindly; apply the filesystem safety rules. |
+| FR-DISC-10 | Client version detection combines executable, extension, package and config-marker evidence. Whether a version query may launch a client process in read-only mode is open (`AMS-Q18`). |
+
+### 4.2 Unified inventory (MVP, read-only)
+
+| Id | Behaviour and acceptance criteria |
+|---|---|
+| FR-INV-1 | Client-neutral inventory of MCP servers, skills and instructions with filters for client/surface, artifact type, global layer, status and compatibility. One row per logical asset with bindings beneath. |
+| FR-INV-2 | Structured view plus an advanced Raw view; secret values redacted until the user explicitly reveals them. |
+| FR-INV-3 | Explain the effective result when the same artifact exists in several layers; a shadowed artifact stays visible. Use client-native and plain-language terms. How the effective view is produced when only global scope is read is open (`AMS-Q51`). |
+| FR-INV-4 | Detect duplicates by stable identity and semantic similarity; never merge automatically. |
+| FR-INV-5 | Report malformed, inaccessible, orphaned and shadowed configuration without modifying it. A malformed source never crashes the scan. |
+| FR-INV-6 | Every displayed item shows source path, scope, ownership and adapter confidence. |
+| FR-INV-7 | Initial scan stays responsive and cancellable; large skill folders load metadata first and content on demand. |
+| FR-INV-8 | Managed and plugin-owned layers are labelled separately from user-owned files. |
+
+### 4.3 Coverage and drift (MVP)
+
+| Id | Behaviour and acceptance criteria |
+|---|---|
+| FR-COV-1 | Cross-client coverage matrix per artifact type (MCP, Skills, Instructions) whose columns are Copilot CLI, Copilot in VS Code, Codex, Kiro, Kilo. Explicit missing bindings, for example "present in Kilo, missing in Copilot". |
+| FR-COV-2 | Selecting a cell or row opens a comparison; coverage itself never applies, removes or repairs anything. A missing MCP or skill cell may offer "Review sync plan" only after the user selects targets; instruction cells never offer it. |
+| FR-COV-3 | Structural difference and credential-binding difference are shown as separate indicators; coverage never deletes a client-only artifact or alters a credential profile just to equalize columns. |
+| FR-COV-4 | Drift is shown for items changed outside AMS after the last scan ("Changed externally"); a pending plan is then invalidated. |
+| FR-COV-5 | Drift detection after external edits needs file fingerprints and possibly watchers; watchers must debounce and avoid sync loops. Mechanism open (`AMS-Q40`). Priority P1. |
+
+### 4.4 MCP management (writes after Phase 2 safeguards)
+
+| Id | Behaviour and acceptance criteria |
+|---|---|
+| FR-MCP-1 | List MCP servers with the fields of section 3.4. |
+| FR-MCP-2 | Create, edit, enable, disable, duplicate, remove supported user-scope MCP definitions, all through the mutation pipeline. |
+| FR-MCP-3 | Validate schema and executable/URL prerequisites before write. |
+| FR-MCP-4 | Optional "Test connection": first show the exact command, working directory, network target and required environment-variable names; require a separate explicit confirmation; show sanitized connection and tool-discovery results. Never implied by saving or syncing. Unavailable until its security tests pass (INV-27). Whether it is in MVP is `AMS-Q38`. |
+| FR-MCP-5 | Convert common MCP fields across clients, surfacing every lossy or unsupported field. |
+| FR-MCP-6 | Never display, log, export or copy a resolved secret by default. |
+| FR-MCP-7 | Structure and credential binding are separate comparison dimensions; per-client environment values, headers, token references and credential profiles are preserved unless the user explicitly replaces them. |
+| FR-MCP-8 | Same name and different endpoint fingerprint is a name collision, not auto-mergeable. |
+| FR-MCP-9 | Different names with the same normalized URL or launch tuple are client-specific aliases of one logical MCP after review. |
+| FR-MCP-10 | Enable/disable is offered only where the target client supports it. |
+| FR-MCP-11 | The removal family stays separate in the UI: Remove from this client (binding only); Disable in this client (keep definition, deactivate where supported); Uninstall content (physical delete after proving no retained binding); Remove everywhere (enumerate every affected client, separate multi-target confirmation). |
+
+### 4.5 Skill management (writes after Phase 2 safeguards)
+
+| Id | Behaviour and acceptance criteria |
+|---|---|
+| FR-SKILL-1 | Display skill metadata, source, files, target clients, scope, validation state, and whether the directory name matches the manifest name where the client requires it. |
+| FR-SKILL-2 | Preview `SKILL.md` and supporting files readably. |
+| FR-SKILL-3 | Install, update, disable where supported, duplicate, export and uninstall a skill with an explicit target client and scope. |
+| FR-SKILL-4 | Detect when one physical skill directory can be referenced by several compatible clients and when a copy is required. Prefer one shared directory only when the clients officially support it and the user understands the ownership consequence; otherwise managed bindings with explicit provenance. |
+| FR-SKILL-5 | Preserve client extensions while distinguishing them from portable Agent Skills fields. |
+| FR-SKILL-6 | Validate path traversal, symlinks, executable scripts and suspicious content before installation. |
+| FR-SKILL-7 | Skill identity from provenance, manifest identity, revision and content fingerprint, never directory name alone. |
+| FR-SKILL-8 | A manifest with a byte-order mark before the front matter is tolerated or flagged (ASM-10). |
+
+### 4.6 Instruction intelligence (MVP, strictly read-only)
+
+| Id | Behaviour and acceptance criteria |
+|---|---|
+| FR-INS-1 | Inventory global/user instructions with activation rules and precedence. Project instructions are out of scope. |
+| FR-INS-2 | Distinguish always-on, path-conditional, manually invoked and agent-definition instructions. |
+| FR-INS-3 | Provide read-only compatibility and semantic-difference outcomes; no cross-client conversion. Never imply that Copilot instructions, Codex `AGENTS.md`, Kiro steering and Kilo instructions are semantically identical. |
+| FR-INS-4 | No create, edit, sync, remove, convert or Raw Config write for any instruction/rule source. Acceptance: the instruction views expose no mutation entry point; an automated check asserts it; Raw Config also refuses sources classified as instructions. |
+| FR-INS-5 | Missing referenced instruction files (Kilo) and empty instruction files (Codex, Copilot CLI) are warnings, not hard failures. |
+
+### 4.7 Cross-client synchronization (MVP, manual and one-time)
+
+| Id | Behaviour and acceptance criteria |
+|---|---|
+| FR-SYNC-1 | Select a source MCP or skill and one or more target surfaces (global/user scope). Copilot CLI and Copilot in VS Code are separate targets. No target is selected silently. Instructions are excluded. |
+| FR-SYNC-2 | Generate a dry-run plan before any write. |
+| FR-SYNC-3 | Classify each target exact, convertible, partial, unsupported or blocked; unsupported targets cannot be forced through the normal flow. |
+| FR-SYNC-4 | Show field-level differences and describe the semantic change in plain language. |
+| FR-SYNC-5 | Offer the conflict actions of section 3.6. |
+| FR-SYNC-6 | Snapshot every affected file and folder before mutation. |
+| FR-SYNC-7 | Multi-file change is transactional where possible; otherwise restore the snapshot on failure. A failed target never leaves a partially written definition. |
+| FR-SYNC-8 | Re-read and re-validate each target through its adapter after write; report reload/restart guidance per client. |
+| FR-SYNC-9 | The audit record supports rollback without storing secrets and without treating intentional credential differences as repairable drift. |
+| FR-SYNC-10 | Plans are idempotent: reapplying an already-applied plan yields no change. |
+| FR-SYNC-11 | Existing target credential bindings stay unchanged unless the user explicitly selects replacement; endpoint replacement needs a target-specific preview and never copies or replaces credentials automatically. Missing secret dependencies are surfaced before apply. |
+| FR-SYNC-12 | Capability acceptance: a portable MCP definition and a portable skill can be synchronized among supported target combinations through the UI without replacing target credentials by default; client-specific extensions survive round trips; unsupported fields block or warn per the compatibility contract; rollback restores the exact pre-operation state. |
+
+### 4.8 Skills command center (MVP, after Phase 2 safeguards)
+
+| Id | Behaviour and acceptance criteria |
+|---|---|
+| FR-MKT-1 | Search or accept a skills.sh source (owner/repository reference); show source, files and risk indicators before installation or one-time use. |
+| FR-MKT-2 | Represent the supported `skills` commands as UI workflows: find, list, add, use (one-time), update, remove, init. Init creates a new `SKILL.md` template through a guided form. Command-to-operation mapping and the exact semantics of `use` are open (`AMS-Q48`). |
+| FR-MKT-3 | Execute each operation through an argument-safe process runner or a compatible programmatic backend. The UI does not depend on human-oriented CLI text, so the backend can be swapped. |
+| FR-MKT-4 | Show the exact command, working directory, destination, progress, exit code and sanitized output. Stream sanitized progress; support cancellation. |
+| FR-MKT-5 | Show the telemetry state (anonymous CLI telemetry with an opt-out environment variable) before first use; let the user choose. To verify against the runner in use. |
+| FR-MKT-6 | Never install, update or remove silently; require confirmation after preview and target selection. |
+| FR-MKT-7 | Detect the prerequisite runtime and give an actionable message when absent. Whether the product shells out to the skills CLI at all is open (`AMS-Q35`). |
+| FR-MKT-8 | Pin the runner version in product source and require an isolated compatibility spike before changing it. Never silently upgrade the pin. |
+| FR-MKT-9 | Convert spawn, timeout, network, version, parse, contract-change and unexpected-write failures into stable error categories with actions retry, open diagnostics, copy issue report, cancel. Categories: runner unavailable, version mismatch, timeout, network failure, invocation failure, unparsable output, contract change, unexpected write. Never silently retry a mutation. |
+| FR-MKT-10 | Never trust exit code alone: verify the exact binary version, expected output shape and the resulting filesystem state. |
+| FR-MKT-11 | Mutating runner work runs in an isolated staging environment (own HOME, USERPROFILE, CODEX_HOME, working directory, package cache), then verified output is converted into a separately reviewed target plan; the runner is never pointed straight at active client roots for a production mutation. Content is inspected (file list, manifest, symlinks, executable content) before promotion. Cancellation or failure leaves no untracked partial target directory; incomplete installs are rolled back. |
+| FR-MKT-12 | Hazards to design around, to verify on the runner chosen: a short `npx skills@<version>` form can be ambiguous while `npm exec --yes --package=skills@<version> -- skills ...` selects the pinned binary; `<subcommand> --help` is not guaranteed help-only (an `update --help` may perform a real update; an `init --help` may create a skill named `--help`); an unknown command may print an error yet exit 0. Never invoke a help flag on a mutating subcommand against real roots. |
+| FR-MKT-13 | Acceptance: a new user can find, inspect, install, list, use, update, remove and initialize skills without a terminal; no skill script runs merely because a package was previewed or installed. |
+
+### 4.9 Raw Config (MVP, advanced)
+
+| Id | Behaviour and acceptance criteria |
+|---|---|
+| FR-RAW-1 | Advanced escape hatch for settings the structured UI does not expose. Open a global source, explicitly reveal sensitive values only if needed, edit with syntax validation and schema hints where available, review the generated diff, warnings and affected artifacts, confirm snapshot, save; AMS re-reads and reports whether the adapter still understands the file. Validation per format is open (`AMS-Q48`). |
+| FR-RAW-2 | Raw editing never bypasses snapshot, external-change detection, validation, audit or rollback; it uses the same pipeline as structured edits, with stronger warnings than guided forms. |
+| FR-RAW-3 | Sources classified as instructions are never raw-writable in MVP. |
+| FR-RAW-4 | Unknown client version: allow read; warn "unverified version"; block a write only when the adapter cannot parse, preserve, validate or safely round-trip the observed format. Raw Config remains available with an advanced warning plus a snapshot. Which roots Raw Config may open (custom user-approved roots) is `AMS-Q36`. |
+
+### 4.10 Backup, restore, audit (MVP)
+
+| Id | Behaviour and acceptance criteria |
+|---|---|
+| FR-SAFE-1 | Immutable local snapshots before every write; snapshots cannot be disabled for normal writes in MVP. |
+| FR-SAFE-2 | Restore preview, restore execution and post-restore verification. History view: pick an operation, review original and current fingerprints and the restore diff; if the file changed externally resolve that first; confirm; review post-restore validation. Rollback is an audited operation and never deletes the record it restores from. |
+| FR-SAFE-3 | Audit records timestamp, user action, adapter version, affected paths, hashes, result, warnings. |
+| FR-SAFE-4 | Retention by count and age; never remove the last known-good snapshot automatically. Numbers are open (`AMS-Q29`). |
+| FR-SAFE-5 | A read-only mode performs discovery and analysis with no write capability; first launch starts in it. |
+| FR-SAFE-6 | Mutation-engine acceptance: every write has a snapshot and audit record; injected failures leave the original config intact or automatically restored; reapplying an applied plan yields no additional change; rollback restores the exact pre-operation state; a documented recovery path exists for every mutating feature. |
+
+### 4.11 Diagnostics and export (gated)
+
+| Id | Behaviour and acceptance criteria |
+|---|---|
+| FR-DIAG-1 | Diagnostics export contains topology, versions, capability states, safe error codes and hashes; no configuration content and no secret values by default. Unavailable until its redaction tests pass. |
+| FR-DIAG-2 | Crash reporting is opt-in and privacy-preserving (public release phase). |
+
+### 4.12 Post-MVP capabilities (intent retained)
+
+| Id | Intent |
+|---|---|
+| FR-PROF-1 | Optional named profiles of logical assets; validate that profiles solve a real need beyond client-to-client operations before building them. |
+| FR-PROF-2 | Export a versioned manifest plus portable content, checksums and provenance, secrets replaced by declared dependencies. Export is blocked if a detected plaintext secret would be included. Authentication state, sessions, caches, histories and logs never go into a profile. |
+| FR-PROF-3 | Import into a staging area; show provenance, version, checksum, artifacts, secret dependencies, target compatibility; apply only through a normal dry-run plan; never write straight into active config. Older bundle versions are upgraded by an explicit, testable path. |
+| FR-ADPT-1 | Additional adapters (Claude Code, Cursor, Cline): global config, MCP, instruction/rule and skill adapters; deprecated-path warnings without silently moving files; per-version fixtures; unsupported features stay visible and do not vanish during unrelated writes. |
+| FR-AUTO-1 | Automatic synchronization for explicitly selected clients and assets. |
+| FR-TEAM-1 | Team policy, approved catalogs, managed deployment, encrypted cloud or Git sync. |
+
+### 4.13 Non-functional requirements
+
+| Id | Requirement |
+|---|---|
+| NFR-1 | Reliability: atomic file replacement where supported; file locking and external-change detection before commit; crash-safe operation log and snapshot metadata; idempotent plans. |
+| NFR-2 | Performance: responsive and cancellable initial scan; debounced watchers; metadata first, content on demand for large skills. Performance test with large skill inventories before public release. |
+| NFR-3 | Usability: plain-language labels beside client-native terminology; state never conveyed by colour alone; keyboard navigation and screen-reader-friendly controls; raw editing separated from guided forms. |
+| NFR-4 | Maintainability: versioned adapter contract with fixtures for every supported client and config layer; parsers and serializers isolated from UI; compatibility rules data-driven where practical; no client path or schema treated as permanent; platform-specific behaviour isolated for macOS. |
+| NFR-5 | Security and privacy: local-first; least-privilege filesystem access with explicit path boundaries; redaction in UI, logs, diagnostics, exports and crash reports; no shell interpolation; source-trust indicators for marketplace content and executable skill scripts. |
+
+Priority order of epics: P0 layer-aware discovery; P0 cross-client coverage matrix; P0 safe transaction and rollback; P0 secret-safe inventory; P0 cross-client MCP and skill sync; P1 skills UI; P1 drift detection; P2 optional profiles and export/import; P2 hooks, agents, prompts, plugins; P2 macOS platform; P3 encrypted cloud/team sync.
+
+## 5. Client surfaces (assumptions to verify)
+
+Every fact in this section is a user/global-scope assumption taken from vendor documentation and a metadata-only look at one Windows 11 host, and is unverified for this product until GT-03 passes: probe each client on this machine, record version evidence, and build fresh fixtures. Clients change paths, formats and precedence quickly. Reading is the first target for every row; MCP and skill writes are product targets for MVP but each needs adapter-specific write-preservation fixtures (comments, unknown fields, credential bindings) first. Instruction rows are read-only throughout MVP. Which clients are installed on this machine is unknown until Phase 0; a missing client is a fact about the host, not an unsupported surface, and a surface with no real install is verified from official examples only.
+
+Path tokens: `$HOME` is the user profile directory; `$APPDATA` is the roaming application-data directory; `$CODEX_HOME`, `$KIRO_HOME` and `$COPILOT_HOME` are per-client environment overrides.
+
+### 5.1 Codex (surfaces: desktop app, CLI, IDE extension)
+
+| Artifact | Facts |
+|---|---|
+| MCP | `$CODEX_HOME/config.toml`; `CODEX_HOME` defaults to a `codex` dot-folder in `$HOME`. TOML, one table per server (`mcp_servers.<name>`). No file-level schema version (the client version is the signal). Shared by desktop, CLI and IDE extension on the same host. User-owned. A trusted project `.codex/config.toml` is a closer layer: keep layer identity, do not flatten. Same-key conflict behaviour across user and project TOML is version-sensitive and must be proven before any write. Reload: the IDE flow says restart the extension; for direct CLI edits report "new session/restart", never claim hot reload. Comments must be preserved. |
+| Skill | `$HOME/.agents/skills/*/SKILL.md`. Directory plus YAML-front-matter Markdown; `name` and `description` required. User-owned. Repository, admin and bundled roots are separate owners. Same-name skills are not merged and may both appear: do not invent a winner. Codex detects changes automatically; restart if not visible. |
+| Instruction | `$CODEX_HOME/AGENTS.override.md` if present, otherwise `$CODEX_HOME/AGENTS.md`. Non-empty Markdown selected by filename. Read-only. Global guidance loads first; project-root-to-working-directory guidance is appended later; the override filename wins within one directory. The chain is built once per run or session. An empty file is ignored (warning). The global `AGENTS.md` can be a reparse point. |
+
+### 5.2 Kiro (surfaces: IDE, CLI; both consume the same user root)
+
+| Artifact | Facts |
+|---|---|
+| MCP | `$KIRO_HOME/settings/mcp.json`; `KIRO_HOME` defaults to a `kiro` dot-folder in `$HOME`. JSON object of servers; no file-level schema version; no comments. Shared by IDE and CLI. Precedence: CLI agent over workspace over global; IDE workspace over global. IDE agent-specific layers are not treated as user/global writable sources. Reload: the IDE applies on save and reconnects; the CLI watches the file and reconciles running servers without restart. |
+| Skill | `$KIRO_HOME/skills/*/SKILL.md`. Directory plus YAML front matter; `name` and `description` required. A same-name workspace skill wins over the global one. The default CLI agent loads both; custom CLI agents need explicit skill resources. IDE imports at once; the CLI discovers at chat start (start a new chat if stale). |
+| Instruction (steering) | `$KIRO_HOME/steering/*.md` including `AGENTS.md`. Markdown with optional inclusion front matter: always, file-match (needs a pattern), manual, auto (needs a name and description); `AGENTS.md` is always included. Read-only. Workspace steering wins over conflicting global steering. Order among several files of one scope is not a documented stable contract. IDE: immediately available; CLI reads steering automatically in chat. A file-match steering file missing its pattern is malformed (warning "missing activation field"). |
+
+### 5.3 Kilo Code (surfaces: CLI, VS Code, JetBrains; core config shared)
+
+| Artifact | Facts |
+|---|---|
+| MCP | `$HOME/.config/kilo/kilo.jsonc` (or an existing `.json` form). JSONC with a top-level `mcp` object; entries are remote (url, headers) or local (command array, environment map, enabled flag). No file-level schema version. Shared by CLI, VS Code and JetBrains. Project `kilo.jsonc` or `.kilo/kilo.jsonc` wins over global. Preference when both `.json` and `.jsonc` exist is undocumented: report ambiguity. Reload: the shared CLI server observes changes; advise reconnect/reload if stale. |
+| Skill | `$HOME/.kilo/skills/*/SKILL.md` plus compatibility roots and declared additional skill paths. A separate root from the core config, though the consuming surface set is the same. Project `.kilo/skills` wins over a same-name global skill. Tie order across compatibility and additional roots is unknown. Reload: new session or `/reload`. A missing primary root is a valid empty state. |
+| Instruction | `instructions` array in the global `kilo.jsonc` referencing Markdown paths or globs. Read-only. Global instructions load before project instructions; project conflicts win; array order matters, then filesystem order for glob matches. A missing referenced file is an adapter warning. Applies on the next interaction. |
+
+### 5.4 GitHub Copilot CLI (surface `copilot-cli`)
+
+| Artifact | Facts |
+|---|---|
+| MCP | `$COPILOT_HOME/mcp-config.json`; `COPILOT_HOME` defaults to a `copilot` dot-folder in `$HOME`. JSON object of servers; no schema version; no comments. Not shared with VS Code. Precedence: additional flag, then plugin, then workspace/repository, then user. Reload: `/mcp reload`, `/restart` or a new session after direct edits. |
+| Skill | `$COPILOT_HOME/skills`, `$HOME/.agents/skills`, and declared custom directories. Directory plus Agent Skills front matter. Project/inherited sources precede personal, plugin, built-in and remote sources in the documented search order. Reload: start/restart a session; `/env` shows loaded skills. |
+| Instruction | `$COPILOT_HOME/copilot-instructions.md` and `$COPILOT_HOME/instructions/*.instructions.md`. Markdown. Read-only. Personal instructions apply to all sessions; repository sources can also load; conflict resolution is not promised deterministic. Reload: exit and resume or new session. An empty file is ignored (warning). |
+
+### 5.5 GitHub Copilot in VS Code (surface `copilot-vscode`)
+
+| Artifact | Facts |
+|---|---|
+| MCP | Active-profile `mcp.json`, resolved through the VS Code command "MCP: Open User Configuration"; default-profile candidate `$APPDATA/Code/User/mcp.json`. JSONC with a `servers` object (type http or stdio; stdio uses command plus args and env; secrets referenced through `${input:...}`) and an `inputs` array. User-profile owned. Workspace and profile sources coexist; same-name winner is unknown. Reload: a changed config restarts affected servers; auto-start is optional/experimental. Never assume the default-profile path when several profiles exist. |
+| Skill | Personal skills in `$HOME/.copilot/skills`, `$HOME/.claude/skills`, `$HOME/.agents/skills`. Directory plus Agent Skills front matter; the skill name must match its parent directory name. Project and personal both discovered; same-name precedence undocumented. Reload: refresh in "Configure Skills"; restart the extension host only if stale. |
+| Instruction | User-profile `*.instructions.md` resolved through "Chat: Configure Instructions". YAML front matter with a file-match glob (`applyTo`) or a semantic description. Read-only. Priority personal over repository over organization; order within a category not guaranteed. The physical path varies by profile; AMS must not manufacture a convention. Applies to the next chat request; Chat Diagnostics lists loaded sources. Malformed front matter yields an "invalid front matter" warning. |
+
+### 5.6 Cross-surface facts
+
+- Shared sources assumed: Codex MCP across desktop, CLI, IDE; Kiro MCP across IDE and CLI; Kilo core JSONC across CLI, VS Code, JetBrains. Not shared: Copilot CLI MCP versus Copilot VS Code MCP. The skill root `$HOME/.agents/skills` is consumed by Codex, Copilot CLI and Copilot in VS Code (cross-harness).
+- Fifteen read rows (five surfaces by three artifacts) are the read target; none is authorized for writing until its write-preservation fixtures pass.
+- Unknowns that stay unknown in the UI and capability data until probed; never guess: file-level schema version anywhere; Codex user-versus-project same-key semantics; VS Code workspace-versus-profile same-name MCP and same-name skill precedence; Kilo additional-skill-path tie order; Kilo `.json` versus `.jsonc` preference; Kiro steering order within one scope; Copilot behaviour on a real install; IDE-agent layers for Kiro.
+- Documentation sources to re-check during probing: developers.openai.com/codex (mcp, skills, guides/agents-md, config-basic); kiro.dev/docs (mcp/configuration, cli/mcp/configuration, skills, cli/skills, steering, cli/steering, cli/reference/settings); kilo.ai/docs (getting-started/settings, automate/mcp/using-in-kilo-code, customize/skills, customize/custom-rules); docs.github.com Copilot CLI config-dir reference, command reference and custom instructions; code.visualstudio.com/docs/agent-customization (mcp-servers, agent-skills, custom-instructions); skills.sh/docs/cli.
+- Other clients for the later adapter phase (informational, to probe then): Claude Code (hierarchical settings, a user-level JSON settings file, project `.mcp.json`, `CLAUDE.md`, personal/project skills); Cursor (a user-level `mcp.json` global, a project-level one, distinct global/project rule semantics); Cline (a data/settings folder separate from global rules, skills and compatibility paths; also a `Documents/Cline` folder).
+- Reload guidance AMS shows after a change: Codex MCP restart/new session, skills automatic (restart fallback), instructions per run; Kiro MCP watched/reconnect, skills new chat for CLI, steering immediate in IDE; Kilo skills `/reload`, instructions next interaction; Copilot CLI `/mcp reload`, skill and instruction per session; Copilot VS Code MCP restarts affected servers, instructions next request.
+- Adapter declaration rule: an adapter declares supported surfaces; resolved global sources per surface; precedence and ownership of each layer; readable and writable capabilities; format version evidence; lossy fields and round-trip guarantees. Model Harness, Surface and its list of sources, and verify each mapping; a shared source is never a universal invariant.
+- A client or schema version outside the verified range raises a warning, not a block, unless safe parse/preserve/validate/round-trip cannot be demonstrated (`AMS-D10`).
+
+## 6. Constraints
+
+- Language and UI toolkit: Rust and Slint (`AMS-D14`). Windows is the only supported OS for MVP.
+- Local-only data, no account, no cloud backend, no telemetry by default.
+- No write capability without a verified capability row (`INV-7` in sourcecode).
+- Visual design is open and is designed natively in Slint (`AMS-Q15`, design gate GT-07).

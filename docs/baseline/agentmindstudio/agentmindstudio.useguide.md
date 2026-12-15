@@ -1,0 +1,186 @@
+---
+baseline_schema: "3.1.0"
+pack: "agentmindstudio"
+document: "useguide"
+status: "draft"
+updated: "2026-12-15"
+code_ref: "256c8ee"
+---
+
+# AgentMindStudio (AMS) - User contract: flows, screens, diff behaviour and accessibility
+
+The behaviour a user of the desktop application can rely on. Status: planned; no UI exists. This document fixes flows, screens and their purpose, diff and preview behaviour, wording rules and accessibility criteria only. Visual design (layout, colour, typography, density, iconography, component look) is open and is designed natively in Slint; see the design gate in section 8 and `AMS-Q15`.
+
+## 1. Information architecture
+
+- Primary areas: Overview; Clients; Inventory (MCP servers, Skills, Instructions marked read-only); Coverage; Skills catalog; Activity (history and rollback); Settings.
+- One persistent desktop shell with a breadcrumb or equivalent so the user always keeps client, surface, layer and artifact context. The shell shows scan health and the read-only state at all times.
+- Coverage is the primary cross-client comparison entry point; selecting a row or cell opens comparison, never applies a repair. Mutating MCP and skill actions go through plan review and then a final apply review. Instruction routes end at comparison.
+- The first experience is a read-only scan with explicit per-surface cards and expandable layer health, not a wizard that asks for writes.
+- Density: a comfortable density and a high-density option for power users; the coverage view stays usable at 200% scaling (header column and legend still understandable) and stacks at 400% or a narrow window with explicit surface headings so no meaning depends on left/right position.
+
+## 2. Screens and purpose
+
+| Id | Screen | Purpose |
+|---|---|---|
+| SCR-1 | Overview / scan health | Per-surface health, layer stack and "Scan now". |
+| SCR-2 | Clients and client detail | Layers, ownership, precedence, reload behaviour, effective view. |
+| SCR-3 | Inventory (MCP, Skills, Instructions) | Client-neutral list with filters, structured detail and a redacted raw view. |
+| SCR-4 | Coverage matrix | Cross-client presence, absence and relations; entry to comparison. |
+| SCR-5 | Comparison workspace | Semantic and raw diff; conflict and alias panels. |
+| SCR-6 | Plan review and final apply review | Compatibility, field choices, secret dependencies, final confirmation. |
+| SCR-7 | Skills catalog (discover, installed, use, update, remove, init) | Graphical front end to the skills workflow. |
+| SCR-8 | Operation error panel | Four-part explanation and safe actions. |
+| SCR-9 | Instruction comparison (read-only) | Activation and precedence analysis without mutation. |
+| SCR-10 | Activity / History | Audit list, restore preview, restore execution, post-restore validation. |
+| SCR-11 | Settings | Read-only/standard mode, custom paths, telemetry preference, diagnostics. |
+| SCR-12 | Raw Config editor | Advanced editing through the same pipeline. |
+
+## 3. Flows
+
+Each flow has an entry, an outcome and acceptance checks.
+
+### FLOW-1 First-run discovery and surface/layer health
+
+- Entry: first launch or "Scan now". Outcome: the user identifies each surface and inspects its global layers with no write.
+- Starts in a clearly labelled Read-only scan mode; no client file is created, changed or tested through a process or network call.
+- Before scanning, show the list of known global locations that will be inspected and state that no projects or drives are searched; allow adding a custom path.
+- Copilot CLI, Copilot in VS Code, Codex, Kiro and Kilo are listed independently with the status vocabulary of the introduction (section 3.3).
+- Expanding a surface shows layer path, format, ownership, precedence, writability, confidence and reload behaviour.
+- The scan is cancellable. Completion summarizes readable, warning and blocked surfaces and links to diagnostics that carry no source content.
+- Keyboard order: scan action, surface summary, expanded details. Status uses text and icon.
+
+### FLOW-2 Unified inventory and Coverage
+
+- Outcome: understand where an artifact is present, missing, related, conflicting, incompatible or intentionally different.
+- Inventory filters: client/surface, type, layer, status, compatibility, over client-neutral rows.
+- Coverage columns: Copilot CLI, Copilot VS Code, Codex, Kiro, Kilo. Six states (present, missing, linked alias, conflict, incompatible, intentional override) each shown with icon plus text.
+- Activating a cell opens comparison. Coverage never applies or removes. A missing MCP or skill cell can offer "Review sync plan" after target selection. A credential difference is separate from a structural difference. Instruction cells open comparison only.
+
+### FLOW-3 Same name, different endpoint
+
+- Entry: a name-collision cell or relation.
+- Show both bindings side by side with surface, alias, transport, normalized endpoint or command fingerprint, layer and preserved credential profile.
+- Explain why linking is unavailable ("Endpoints identify different MCP servers").
+- Offer Keep both, Rename one binding, Use left endpoint in right, Use right endpoint in left, only where the adapter capability allows. Endpoint replacement shows a target-specific preview and never replaces credentials.
+- Disabled actions show the reason beside them.
+
+### FLOW-4 Different name, same endpoint
+
+- Show aliases, the matching fingerprint, client credential profiles and layers.
+- Offer Link as one logical MCP, Keep separate, Rename target alias. Explain that linking changes AMS metadata only. Confirmation lists both bindings and keeps both aliases. The linked state is shown by icon plus text "Linked aliases".
+
+### FLOW-5 Raw plus semantic diff
+
+- Semantic and Raw tabs; side-by-side and unified views; default Semantic with raw values redacted.
+- Semantic sections: endpoint/command, arguments, enabled state, credential binding, client-only fields, compatibility/loss, source layer.
+- Raw diff has line numbers and signs. Redacted values keep labels such as "value differs, redacted". Difference marks are symbols and text, never only green and red.
+- A credential difference defaults to "Preserve target binding". Comparison never mutates; the next step is "Review plan", never immediate Apply.
+
+### FLOW-6 Final apply review
+
+- Entry: a plan has been generated and reviewed.
+- Shows: the domain operation; exact target surfaces, layers and resolved paths; semantic summary with a link to the raw diff; preserved credential bindings; compatibility and loss warnings; reload guidance; snapshot policy and location; rollback behaviour; the external-change recheck and post-write reparse as steps.
+- Explicit Apply and Cancel, Cancel first in focus order. Apply is disabled until required warnings and target confirmations are acknowledged. Focus is trapped while the review is open. Escape cancels only before execution. Closing returns focus to "Review plan".
+- Wording is phase-correct: before execution say the snapshot "will be created immediately before change"; say "created" only after it is verified. With material warnings use a risk-first hierarchy.
+- Apply never happens straight from coverage or diff. Placement of the review (side sheet, dialog or other) is a design choice (`AMS-Q15`).
+
+### FLOW-7 Skills runner incompatibility or error
+
+- A four-part error: category title (for example "Skills runner incompatible"); protection summary (no target changed, or the exact recovery result); cause with the expected pin and the sanitized observed contract (no environment, token, raw source or stack); actions Retry check, Open diagnostics, Copy issue report, Cancel as applicable.
+- Diagnostics are redacted with no config content by default. An exit code of zero with unexpected output is still an error.
+
+### FLOW-8 Read-only instruction comparison
+
+- A persistent Read-only badge in context and beside the heading, plus an explanation read before the comparison content.
+- Shows source surface and layer, precedence, activation semantics, compatibility, and redacted raw/semantic differences. Explains plainly when semantic equivalence may be impossible.
+- No create, edit, sync, remove, convert, apply or Raw write. Allowed actions: navigate, filter, copy a redacted diagnostic summary, open the source location when permitted.
+
+### FLOW-9 Inspect one client's layers
+
+Select a client; see the global layer stack separating user-owned from managed, runtime, cache, auth and plugin data; select a layer for path, format, ownership, writability and reload behaviour; "Effective view" shows which definition wins on conflicts (`AMS-Q51`); shared sources are shown once with all consumers attached.
+
+### FLOW-10 Inspect an MCP server
+
+Inventory, MCP; filter by client or scope; the detail shows transport, command/URL, arguments, environment dependency names, enabled state, layer and target compatibility; an optional Raw source with redaction; identity behaviour per the introduction (section 3.2); optional Test connection (`AMS-Q38`).
+
+### FLOW-11 Sync an MCP to another client
+
+"Sync to..." on a server; choose target surfaces; see compatibility per target (exact, convertible, partial, unsupported, blocked); resolve name conflicts and missing secret dependencies; review the diff; confirm snapshot and apply; review post-write verification and reload guidance. Removal choices stay distinct: Remove from this client, Disable in this client, Uninstall content, Remove everywhere.
+
+### FLOW-12 Skills area
+
+- Discover: search or paste owner/repository; review source identity, skill list, manifests, file trees, executable content and warnings; choose targets independently; review the exact operation; choose telemetry; confirm; watch sanitized progress and final validation.
+- Installed list; Use once; Update with a source/version preview; Remove with an affected-client preview; Initialize from a guided form.
+- Prerequisites are checked before confirmation.
+
+### FLOW-13 Reuse a skill across clients
+
+Select a skill; review portable fields and client extensions; "Add target binding"; see whether the target can reference the same directory, needs a copy or needs conversion; confirm the plan.
+
+### FLOW-14 Raw Config
+
+Open a global source; reveal sensitive values only if needed; edit with syntax validation and schema hints where available; review the diff, warnings and affected artifacts; confirm snapshot; save; AMS re-reads and reports whether the adapter still understands the file. Stronger warnings than guided forms. Instruction sources are never raw-writable.
+
+### FLOW-15 External change
+
+Items turn "Changed externally"; a pending plan is invalidated; "Rescan and compare"; build a new plan or keep the external change; never overwrite a changed fingerprint with an old plan.
+
+### FLOW-16 History and rollback
+
+Pick an operation; review original and current fingerprints and the restore diff; if the file changed externally resolve that first; confirm; review post-restore validation. Rollback is an audited operation and never deletes the record it restores from.
+
+### FLOW-17 Profiles create/export/import (post-MVP)
+
+Export is blocked on a detected plaintext secret; a secret-dependency manifest and a redaction report are shown; import is staged, previewed and applied only by a normal plan.
+
+### Cross-flow rules
+
+- Toasts are supplemental; the durable outcome of an operation stays visible in the page or the activity history.
+- Disabled actions stay discoverable with adjacent explanatory text; the disabled control is not the only carrier of the explanation.
+
+## 4. Error messages
+
+Every actionable error answers four questions: what failed; what was protected or restored; the cause if known; the safe next action. No raw stack traces, command environments, tokens or config content in default dialogs. Example: "Kilo configuration changed after this plan was created. Nothing was written. Rescan the target and review a new plan."
+
+## 5. Safety defaults
+
+First launch is read-only. Raw views are redacted. Writes need dry-run plus confirmation. Marketplace installs need a source and file preview. The telemetry choice is visible before the first runner execution. Continuous sync is off. Project scanning is off. Managed layers and unpreservable shapes are not writable. Snapshots are on.
+
+## 6. Accessibility criteria
+
+| Id | Criterion |
+|---|---|
+| A11Y-1 | Keyboard: a skip mechanism to the main content, then primary navigation, page context and main content. Surface cards expand with Enter/Space; no interactive targets nested inside a card. Coverage grid: Tab enters; arrow keys move among actionable cells; Enter opens comparison; Home/End within a row; Ctrl+Home/End to the grid bounds; a plain table alternative for screen readers. Diff controls are reachable by Tab with no keyboard trap in the raw view. |
+| A11Y-2 | Focus: visual and reading order match; a visible high-contrast focus indicator; a route change or an opened comparison moves focus to the new page heading; closing a dialog or panel restores focus to the invoker; an error heading receives programmatic focus. Scan completion is announced politely; blocking errors are announced assertively once. |
+| A11Y-3 | Non-colour state indicators: each state has icon, short text and accessible name. Present (check), Missing (dash), Linked aliases (link), Name collision (warning triangle), Incompatible (blocked circle), Intentional override (pin), Read-only (lock). Raw diff lines carry "+ Added", "- Removed", "~ Changed" text. |
+| A11Y-4 | Redacted values: keep the non-secret name (variable or header name) and replace only the value; a screen reader says "Redacted value" and "binding differs" where relevant; copy actions copy a redacted representation by default; accessible names and attributes never hold hidden secrets. |
+| A11Y-5 | Contrast and size: text and interactive states meet WCAG AA contrast; badges do not rely on pale tint alone; dense tables keep at least a 32 px row target and a 44 px primary action target where layout permits. |
+| A11Y-6 | Plain-language labels beside client-native terms; the UI never implies that instruction formats of different clients are equivalent. |
+| A11Y-7 | Honour high-contrast and forced-colour system settings; layouts survive 200% and 400% scaling and increased text spacing. |
+
+How these are met in Slint and tested is `AMS-Q17`. The verification pass is TST-53 to TST-59 in `agentmindstudio.sourcecode.md`.
+
+## 7. Unknowns the UI and diagnostics keep visible
+
+Detected client version versus the adapter verification range; whether a layer is loaded by the running client; whether an external editor or process rewrote a file after the scan; whether a target supports an exact semantic equivalent; whether an MCP command or remote endpoint is trustworthy; whether a downloaded skill's source changed since installation; whether a client needs reload, restart or a new session; whether a value is an ordinary string or an embedded secret not matching known patterns; whether a per-client credential difference is intentional (preserve unless explicitly replaced).
+
+## 8. Open design gate
+
+The visual design is open. It is designed natively in Slint after Phase 0 and accepted at gate GT-07 before production screens are built. Open items: visual identity and theme, component look, layout of the coverage matrix and apply review, density options, localization (`AMS-Q27`), and how the controls the flows need (navigation, breadcrumb, data table or matrix, tabs, toggle group, badges, alert, dialog, side sheet, tooltip, progress, collapsible, toast, radio group, checkbox, search) are provided (`AMS-Q16`). Flow behaviour in section 3 and the accessibility criteria in section 6 are the contract the design must satisfy.
+
+## 9. Terminology shown to users
+
+- Artifact: a reusable AI setup item such as an MCP server, skill or instruction.
+- Layer: one global location a client reads, with ownership and priority.
+- Binding: how one reusable item is represented in a specific client.
+- Credential binding: client-specific environment, header, token reference or credential profile kept separate from portable MCP structure.
+- Compatibility: how faithfully an item can be represented in a target client.
+- Dry-run: a preview with no files modified.
+- Snapshot: a recoverable copy made immediately before a change.
+- Drift: a source changed outside AMS after it was last scanned.
+- Secret dependency: the name of a required credential or environment variable, not its value.
+
+## 10. Journeys (acceptance walkthroughs)
+
+The seven journeys A to G are the scenarios TST-29 to TST-35 in `agentmindstudio.sourcecode.md`: first inventory, safe MCP sync, instruction comparison read-only, external edit conflict, skill installation, automatic recovery, coverage gap.
