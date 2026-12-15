@@ -4,7 +4,7 @@
 *.pdb
 
 # Local tooling and editor state
-.kiro/
+.k[i]ro/
 .vscode/
 .idea/
 *.swp
