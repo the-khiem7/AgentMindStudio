@@ -9,7 +9,7 @@ code_ref: "256c8ee"
 
 # AgentMindStudio (AMS) - Decisions, open questions and rejected options
 
-The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. Closed decisions below are the product owner's founding decisions, recorded on 2026-12-15 from the project brief. Every stack and mechanism choice is open until the Phase 0 spikes in gentmindstudio.roadmap.md produce evidence; no option listed under an open question is chosen.
+The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. Closed decisions below are the founding decisions, recorded on 2026-12-15. Every stack and mechanism choice is open until the Phase 0 spikes in gentmindstudio.roadmap.md produce evidence; no option listed under an open question is chosen.
 
 ## Entry index
 
@@ -91,7 +91,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q53 | Code signing approach for public release | open | AMS-D17 |
 | AMS-Q54 | Auto-update mechanism and policy | open | AMS-D17 |
 | AMS-Q55 | Uninstall behaviour and data retention | open | - |
-| AMS-Q56 | Which clients are installed on this machine for the probe matrix | open | - |
+| AMS-Q56 | Which clients are installed on the reference host for the probe matrix | open | - |
 | AMS-Q57 | Default timeouts, output limits and read ceilings | open | - |
 
 ## Closed decisions
@@ -179,7 +179,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 ### AMS-D14: Rust and Slint, new repository, fresh design and fixtures
 
-- Decision: The product is built with Rust and Slint as a new local git repository with no remote. The UI is designed fresh and natively in Slint. Fixtures are not carried in; scenarios become requirements and the product probes the clients on this machine and builds its own fixtures.
+- Decision: The product is built with Rust and Slint as a new local git repository with no remote. The UI is designed fresh and natively in Slint. Fixtures are synthetic and built from probes of the clients on the reference host (GT-03, GT-04); scenarios become requirements.
 - Decided by: product owner, 2026-12-15
 - Why: the product owner chose the stack and a clean start. [user]
 
@@ -244,7 +244,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-Q2: Slint backend and renderer
 
 - Options: winit backend with femtovg, Skia or software renderer; Qt backend; compare start time, text quality, accessibility bridge support, binary size and GPU-less behaviour on Windows
-- Recommendation: Decide in SPK-1 from measured results on this machine, including a high-DPI and a remote-session check.
+- Recommendation: Decide in SPK-1 from measured results on the reference host, including a high-DPI and a remote-session check.
 
 ### AMS-Q3: Rust toolchain, MSVC and build baseline
 
@@ -329,7 +329,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-Q19: How to resolve the active VS Code profile paths
 
 - Options: Read VS Code profile metadata files; call the editor command line; probe candidate profile directories; accept a user-chosen profile path; mark unresolved as unknown
-- Recommendation: Probe in SPK-7 on this machine; never guess from the default profile.
+- Recommendation: Probe in SPK-7 on the reference host; never guess from the default profile.
 
 ### AMS-Q20: Fingerprint normalization and identity-bearing arguments
 
@@ -511,7 +511,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Options: Uninstaller removes only AMS binaries and optionally AMS data; never touches client config; a documented recovery guide
 - Recommendation: Decide in SPK-11; the requirement is that upgrade and uninstall preserve user-owned configuration.
 
-### AMS-Q56: Which clients are installed on this machine for the probe matrix
+### AMS-Q56: Which clients are installed on the reference host for the probe matrix
 
 - Options: Probe whatever is installed; install the missing MVP clients for probing; accept official-example-derived fixtures for absent clients
 - Recommendation: Decide in Phase 0; a surface with no real install stays marked as unverified.

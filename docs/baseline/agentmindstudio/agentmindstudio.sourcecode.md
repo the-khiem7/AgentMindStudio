@@ -150,7 +150,7 @@ Reopen this model when any of these occur: a new mutating capability or recursiv
 - Each manifest records: provenance category (sanitized local shape plus official example; sanitized synthetic from the official contract; official-example-derived when the client is absent), sanitization date, source client version and documentation review date, whether the format supports comments, expected parse state per case, and scenario tags.
 - Fixtures contain no real secret. Credential-bearing values are placeholders referencing names (environment-variable style or input style); hosts use the reserved invalid domain. An automated scan over every fixture file reports zero hits. Fixtures authorize read/parse work only; they do not prove byte-exact round trips or write preservation.
 - The fixture verifier fails on: a missing manifest for a read-supported row, a missing scenario or activation variant, a missing expected output, a secret scan hit.
-- Fixtures are built fresh from probes on this machine (GT-03, GT-04); none are carried in from elsewhere.
+- Fixtures are synthetic and built from probes on the reference host (GT-03, GT-04).
 
 ### 5.2 MCP scenarios (run for each of the five surfaces)
 

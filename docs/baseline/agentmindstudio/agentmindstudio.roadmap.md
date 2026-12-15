@@ -32,7 +32,7 @@ Spikes (each records its evidence in the gates table and closes its open questio
 | SPK-4 | Metadata store, schema steps with checksums, snapshot format, app-data layout, hashes, identifiers, time | AMS-Q28, AMS-Q29, AMS-Q31, AMS-Q32 |
 | SPK-5 | Adapter contract proof with two structurally different adapters, error model, UI to service boundary | AMS-Q7, AMS-Q10, AMS-Q11, AMS-Q12, AMS-Q13, AMS-Q14 |
 | SPK-6 | Parser and writer round trips (JSON, JSONC, TOML, YAML front matter, Markdown), fingerprint rules, path tokens | AMS-Q20, AMS-Q21, AMS-Q22 |
-| SPK-7 | Client probes on this machine, version evidence, VS Code profile resolution, fresh fixtures | AMS-Q18, AMS-Q19, AMS-Q56 |
+| SPK-7 | Client probes on the reference host, version evidence, VS Code profile resolution, fresh fixtures | AMS-Q18, AMS-Q19, AMS-Q56 |
 | SPK-8 | Skills runner compatibility in an isolated sandbox, gateway parsing, prerequisites, optional direct fetch | AMS-Q35, AMS-Q37, AMS-Q39, AMS-Q38 |
 | SPK-9 | Secrets, redaction, diagnostics and logging, accessibility support in Slint | AMS-Q30, AMS-Q50, AMS-Q17 |
 | SPK-10 | Native Slint design exploration of the flows, diff rendering, apply review placement | AMS-Q15, AMS-Q24 |
@@ -145,7 +145,7 @@ Each gate has an owner, what it blocks, dependencies, evidence, a pass condition
 |---|---|---|---|
 | GT-01 Platform foundation primitives | planned | Phase 1 | SPK-2, SPK-3 |
 | GT-02 Adapter and capability contract proof | planned | Phase 1 adapters | GT-01 |
-| GT-03 Client surface probes on this machine | planned | adapters, fixtures | SPK-7 |
+| GT-03 Client surface probes on the reference host | planned | adapters, fixtures | SPK-7 |
 | GT-04 Fixture pack and secret scan | planned | Phase 1 adapters | GT-03 |
 | GT-05 Metadata schema and operation journal | planned | Phase 1 persistence | SPK-4 |
 | GT-06 Security entry suites | planned | read foundation, first write, snapshots, skills, exports | GT-01 |
@@ -156,9 +156,9 @@ Each gate has an owner, what it blocks, dependencies, evidence, a pass condition
 
 ### Gate details
 
-- GT-01: pass condition is TST-44 to TST-49 passing on this machine with the chosen Rust toolchain and Slint build, non-elevated, including a clean exit of the window application. Invalidation: a major toolchain, Slint or Windows platform change.
+- GT-01: pass condition is TST-44 to TST-49 passing on the reference host with the chosen Rust toolchain and Slint build, non-elevated, including a clean exit of the window application. Invalidation: a major toolchain, Slint or Windows platform change.
 - GT-02: pass condition is TST-50: two structurally different adapters through one registry with no per-client conditionals, deterministic output, a capability validator that rejects invalid write rows, instruction rows that cannot declare write, and secret-free serialized errors. Invalidation: an adapter contract major version change.
-- GT-03: pass condition is that each of the fifteen read rows (five surfaces by three artifacts) has been probed on this machine with source, format, ownership, precedence and reload evidence and a recorded client version, or is explicitly marked unverified because the client is absent. The probe records metadata only: no config bytes, no child names, no resolved user paths, no auth state. Unknowns listed in the introduction (section 5.6) are recorded as unknown. A new client version or a changed path or format reopens the gate for that row.
+- GT-03: pass condition is that each of the fifteen read rows (five surfaces by three artifacts) has been probed on the reference host with source, format, ownership, precedence and reload evidence and a recorded client version, or is explicitly marked unverified because the client is absent. The probe records metadata only: no config bytes, no child names, no resolved user paths, no auth state. Unknowns listed in the introduction (section 5.6) are recorded as unknown. A new client version or a changed path or format reopens the gate for that row.
 - GT-04: pass condition is a fixture set for every read-supported row with the scenarios of `agentmindstudio.sourcecode.md` section 5, a verifier that fails on the conditions listed there, and a secret scan with zero hits. Invalidation: new client versions or a scenario added by a new finding.
 - GT-05: pass condition is TST-47 and TST-52. Invalidation: a schema change that touches secrets, snapshots or the operation state machine.
 - GT-06: pass condition is the suites of `agentmindstudio.sourcecode.md` section 4.2 passing for the capability they block. TST-S7 blocks Phase 1; TST-S1, TST-S2 and TST-S6 block Phase 2; TST-S3 blocks Phase 4; TST-S4 blocks MCP connection tests; TST-S5 blocks diagnostics with content and exports. Invalidation: the reopening triggers in section 4.4 of that document.
@@ -182,5 +182,5 @@ Each gate has an owner, what it blocks, dependencies, evidence, a pass condition
 
 Phase 0, SPK-2 then SPK-1:
 
-1. Install and pin the MSVC Rust toolchain on this machine, create a Cargo workspace skeleton with one placeholder crate and the single check command, commit it, and record the result against AMS-Q3 and AMS-Q42.
+1. Install and pin the MSVC Rust toolchain on the reference host, create a Cargo workspace skeleton with one placeholder crate and the single check command, commit it, and record the result against AMS-Q3 and AMS-Q42.
 2. Build a minimal Slint window on that skeleton and measure the candidate renderers (SPK-1), recording the licence terms found against AMS-Q1; bring both results to the product owner to close the questions.

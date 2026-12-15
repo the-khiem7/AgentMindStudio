@@ -85,6 +85,8 @@ The targets are proposals. Whether to adopt them as release criteria is `AMS-Q47
 
 Each row is stated plainly and is unverified until the gate named in `agentmindstudio.roadmap.md` passes. The probing gate for client facts is GT-03.
 
+The reference host is the development and test host of this repository: Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM. Measured and observed facts in the repository are stated as facts on the reference host.
+
 | Id | Assumption | What breaks if false |
 |---|---|---|
 | ASM-1 | One local Windows user acts on their own global configuration paths with no elevation. | Elevation or multi-user paths change discovery and write rules. |
@@ -95,7 +97,7 @@ Each row is stated plainly and is unverified until the gate named in `agentminds
 | ASM-6 | Client versions can be detected reliably by comparing executable, extension, package and config markers. | Version-based capability decisions are wrong. |
 | ASM-7 | Secret fields can be identified without resolving their values. | Export and diagnostics may leak. |
 | ASM-8 | Signing, installer execution and update delivery meet release requirements on Windows (tested only in the public-release phase). | Public distribution is blocked. |
-| ASM-9 | Every client fact in section 5 (paths, formats, precedence, reload behaviour, shared sources) holds on a real install on this machine. | Adapters read or write the wrong place. |
+| ASM-9 | Every client fact in section 5 (paths, formats, precedence, reload behaviour, shared sources) holds on a real install on the reference host. | Adapters read or write the wrong place. |
 | ASM-10 | A skill manifest with a byte-order mark before the front matter can be missed by some client or runner discovery; AMS must tolerate or flag it. | Skills appear missing or malformed with no explanation. |
 
 ## 3. Domain model
@@ -373,7 +375,7 @@ Priority order of epics: P0 layer-aware discovery; P0 cross-client coverage matr
 
 ## 5. Client surfaces (assumptions to verify)
 
-Every fact in this section is a user/global-scope assumption taken from vendor documentation and a metadata-only look at one Windows 11 host, and is unverified for this product until GT-03 passes: probe each client on this machine, record version evidence, and build fresh fixtures. Clients change paths, formats and precedence quickly. Reading is the first target for every row; MCP and skill writes are product targets for MVP but each needs adapter-specific write-preservation fixtures (comments, unknown fields, credential bindings) first. Instruction rows are read-only throughout MVP. Which clients are installed on this machine is unknown until Phase 0; a missing client is a fact about the host, not an unsupported surface, and a surface with no real install is verified from official examples only.
+Every fact in this section is a user/global-scope assumption taken from vendor documentation and a metadata-only look at one Windows 11 host, and is unverified for this product until GT-03 passes: probe each client on the reference host, record version evidence, and build fresh fixtures. Clients change paths, formats and precedence quickly. Reading is the first target for every row; MCP and skill writes are product targets for MVP but each needs adapter-specific write-preservation fixtures (comments, unknown fields, credential bindings) first. Instruction rows are read-only throughout MVP. Which clients are installed on the reference host is unknown until Phase 0; a missing client is a fact about the host, not an unsupported surface, and a surface with no real install is verified from official examples only.
 
 Path tokens: `$HOME` is the user profile directory; `$APPDATA` is the roaming application-data directory; `$CODEX_HOME`, `$KIRO_HOME` and `$COPILOT_HOME` are per-client environment overrides.
 
@@ -381,7 +383,7 @@ Path tokens: `$HOME` is the user profile directory; `$APPDATA` is the roaming ap
 
 | Artifact | Facts |
 |---|---|
-| MCP | `$CODEX_HOME/config.toml`; `CODEX_HOME` defaults to a `codex` dot-folder in `$HOME`. TOML, one table per server (`mcp_servers.<name>`). No file-level schema version (the client version is the signal). Shared by desktop, CLI and IDE extension on the same host. User-owned. A trusted project `.codex/config.toml` is a closer layer: keep layer identity, do not flatten. Same-key conflict behaviour across user and project TOML is version-sensitive and must be proven before any write. Reload: the IDE flow says restart the extension; for direct CLI edits report "new session/restart", never claim hot reload. Comments must be preserved. |
+| MCP | `$CODEX_HOME/config.toml`; `CODEX_HOME` defaults to the `.codex` folder in `$HOME`. TOML, one table per server (`mcp_servers.<name>`). No file-level schema version (the client version is the signal). Shared by desktop, CLI and IDE extension on the same host. User-owned. A trusted project `.codex/config.toml` is a closer layer: keep layer identity, do not flatten. Same-key conflict behaviour across user and project TOML is version-sensitive and must be proven before any write. Reload: the IDE flow says restart the extension; for direct CLI edits report "new session/restart", never claim hot reload. Comments must be preserved. |
 | Skill | `$HOME/.agents/skills/*/SKILL.md`. Directory plus YAML-front-matter Markdown; `name` and `description` required. User-owned. Repository, admin and bundled roots are separate owners. Same-name skills are not merged and may both appear: do not invent a winner. Codex detects changes automatically; restart if not visible. |
 | Instruction | `$CODEX_HOME/AGENTS.override.md` if present, otherwise `$CODEX_HOME/AGENTS.md`. Non-empty Markdown selected by filename. Read-only. Global guidance loads first; project-root-to-working-directory guidance is appended later; the override filename wins within one directory. The chain is built once per run or session. An empty file is ignored (warning). The global `AGENTS.md` can be a reparse point. |
 
@@ -389,7 +391,7 @@ Path tokens: `$HOME` is the user profile directory; `$APPDATA` is the roaming ap
 
 | Artifact | Facts |
 |---|---|
-| MCP | `$KIRO_HOME/settings/mcp.json`; `KIRO_HOME` defaults to a `kiro` dot-folder in `$HOME`. JSON object of servers; no file-level schema version; no comments. Shared by IDE and CLI. Precedence: CLI agent over workspace over global; IDE workspace over global. IDE agent-specific layers are not treated as user/global writable sources. Reload: the IDE applies on save and reconnects; the CLI watches the file and reconciles running servers without restart. |
+| MCP | `$KIRO_HOME/settings/mcp.json`; `KIRO_HOME` defaults to the `.kiro` folder in `$HOME`. JSON object of servers; no file-level schema version; no comments. Shared by IDE and CLI. Precedence: CLI agent over workspace over global; IDE workspace over global. IDE agent-specific layers are not treated as user/global writable sources. Reload: the IDE applies on save and reconnects; the CLI watches the file and reconciles running servers without restart. |
 | Skill | `$KIRO_HOME/skills/*/SKILL.md`. Directory plus YAML front matter; `name` and `description` required. A same-name workspace skill wins over the global one. The default CLI agent loads both; custom CLI agents need explicit skill resources. IDE imports at once; the CLI discovers at chat start (start a new chat if stale). |
 | Instruction (steering) | `$KIRO_HOME/steering/*.md` including `AGENTS.md`. Markdown with optional inclusion front matter: always, file-match (needs a pattern), manual, auto (needs a name and description); `AGENTS.md` is always included. Read-only. Workspace steering wins over conflicting global steering. Order among several files of one scope is not a documented stable contract. IDE: immediately available; CLI reads steering automatically in chat. A file-match steering file missing its pattern is malformed (warning "missing activation field"). |
 
@@ -405,7 +407,7 @@ Path tokens: `$HOME` is the user profile directory; `$APPDATA` is the roaming ap
 
 | Artifact | Facts |
 |---|---|
-| MCP | `$COPILOT_HOME/mcp-config.json`; `COPILOT_HOME` defaults to a `copilot` dot-folder in `$HOME`. JSON object of servers; no schema version; no comments. Not shared with VS Code. Precedence: additional flag, then plugin, then workspace/repository, then user. Reload: `/mcp reload`, `/restart` or a new session after direct edits. |
+| MCP | `$COPILOT_HOME/mcp-config.json`; `COPILOT_HOME` defaults to the `.copilot` folder in `$HOME`. JSON object of servers; no schema version; no comments. Not shared with VS Code. Precedence: additional flag, then plugin, then workspace/repository, then user. Reload: `/mcp reload`, `/restart` or a new session after direct edits. |
 | Skill | `$COPILOT_HOME/skills`, `$HOME/.agents/skills`, and declared custom directories. Directory plus Agent Skills front matter. Project/inherited sources precede personal, plugin, built-in and remote sources in the documented search order. Reload: start/restart a session; `/env` shows loaded skills. |
 | Instruction | `$COPILOT_HOME/copilot-instructions.md` and `$COPILOT_HOME/instructions/*.instructions.md`. Markdown. Read-only. Personal instructions apply to all sessions; repository sources can also load; conflict resolution is not promised deterministic. Reload: exit and resume or new session. An empty file is ignored (warning). |
 
