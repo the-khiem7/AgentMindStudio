@@ -1,6 +1,6 @@
 # SPK-11 - Packaging, signing and update feasibility, uninstall behaviour
 
-Status: desk research complete; no command in this document has been run (`not yet run: toolchain absent`). Date of research: 2026-12-15. The product owner decides; recommendations are advice.
+Status: desk research complete and proofs P1 to P8 run on 2026-12-15 on the reference host where they needed no system install (results in section 11, recommendation status in section 12). Recommendations are advice.
 
 Source tags [R1] and so on are listed in section 10. Every source was read on 2026-12-15 unless a line says it was seen only in a search snippet.
 
@@ -139,7 +139,7 @@ Recommendation (AMS-Q55): adopt rules 1 to 7. Confidence: high for the principle
 | AMS-Q54 | no auto-update in MVP; notify-only opt-in at first public release; Velopack evaluated later | medium |
 | AMS-Q55 | uninstall removes binaries only; data kept by default; in-app purge; never touch client config | high |
 
-## 9. Proof procedure (all steps: not yet run: toolchain absent) and gate evidence
+## 9. Proof procedure (run on 2026-12-15; results in section 11) and gate evidence
 
 Run in a non-elevated PowerShell on a machine with the SPK-2 toolchain. Record Windows build, tool versions and hashes.
 
@@ -188,3 +188,53 @@ Proposed gate exit evidence:
 | R15 | https://learn.microsoft.com/en-us/azure/artifact-signing/how-to-signing-integrations |
 
 Not sourced and flagged in the text: the cargo-wix template's default install scope, `crt-static` behaviour with Slint renderers, `self_update` signature support, WinSparkle, cargo-dist installer details, Inno Setup and NSIS details, the timestamp URL for Artifact Signing, and the exact dlib file name.
+
+## 11. Proof results (2026-12-15)
+
+Host: the reference host, Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM, one display at 115 percent scale. The shell was not elevated (Medium integrity) but the account belongs to the Administrators group; a non-administrator account was not available, which matters for P3 (see below). Toolchain: rustc 1.100.1, Slint 1.19.1, MSVC 14.44.35207, Windows SDK 10.0.26100 `signtool`, cargo-about 0.9.3, cargo-wix 0.3.9, WiX Toolset 3.14.1.8722 (official binaries zip unpacked into a scratch folder; no installer run, no system change), Velopack `vpk` 1.2.161 (`dotnet tool install --tool-path <scratch folder>` with the .NET SDK 8.0.418 already on the host).
+
+The probe product is `spikes/hello-window/` (a Slint window with the About dialog) renamed `ams.exe` in the packages. The notify-only check is `spikes/update-check/`.
+
+| Proof | Command | Outcome | Observed |
+|---|---|---|---|
+| P1 portable zip | `spikes/hello-window/packaging/make-portable.ps1` (static-CRT build), `Expand-Archive` into a folder named with a space, launch | pass | zip 7,408,512 bytes: `ams.exe` (15,568,896 bytes), `THIRD-PARTY-NOTICES.txt` (from cargo-about), `LICENSES/LicenseRef-Slint-Royalty-free-2.0.md` (copied from the vendored crate), `README.txt` (data folder and how to delete it), `SHA256SUMS`. Launch from the unzipped folder: exit code 0, first frame 858 ms, no process left, no new top-level folder under `%APPDATA%` or `%LOCALAPPDATA%` |
+| P1 CRT | `dumpbin /dependents` on both builds | pass | default CRT build (15,389,696 bytes) imports `VCRUNTIME140.dll` and the `api-ms-win-crt-*` forwarders; `-C target-feature=+crt-static` build (15,568,896 bytes, +179 KB) imports neither and builds and runs with the FemtoVG renderer. Skia with a static CRT was not built |
+| P1 clean Windows | run on a machine without the Visual C++ redistributable | blocked | needs a clean Windows VM. Unblock: a VM image without the redistributable |
+| P2 Mark-of-the-Web | `Set-Content -Stream Zone.Identifier` (ZoneId=3) on the unzipped exe, `Start-Process` | pass | a dialog titled "Open File - Security Warning" blocks the start: "The publisher could not be verified. Are you sure you want to run this software?", fields Name, Publisher "Unknown Publisher", Type "Application", From, buttons Run and Cancel. Cancelled; no process started. Starting the same file with `CreateProcess` (no shell) runs without a prompt, so the gate is the shell launch. The blue "Windows protected your PC" SmartScreen page was not observed; it appears for reputation checks on a browser download opened from Explorer, which was not run. No screenshot is kept because the desktop was in the capture |
+| P3 MSI build | `cargo wix init`, then `cargo wix --no-build --nocapture -b <WiX bin> --target-bin-dir target\release -i 0.0.0` | pass after corrections | `cargo wix init` needs an `authors` field and generates a per-machine package with a PATH feature, which AMS must not have; replaced by a hand-written per-user source `spikes/hello-window/wix/main.wxs` (`InstallScope='perUser'`, folder under `%LOCALAPPDATA%\Programs`, one Start Menu shortcut, no PATH change, no data folder). Errors fixed: `CNDL0230` (a component with a file and a registry key cannot use `Guid='*'`; fixed GUIDs given) and `ICE64` (a `RemoveFolder` for `Programs` is required). `ICE91` warnings remain. MSI 7,340,032 bytes |
+| P3 MSI install | `msiexec /i <msi> /qn` from the non-elevated shell, then `/x` | partial | install exit 0 with no elevation prompt; files `ams.exe` and `THIRD-PARTY-NOTICES.txt` in the per-user folder; Start Menu shortcut present; user `PATH` unchanged; uninstall exit 0 removes the folder, the shortcut and the entry, leaves the `Programs` folder. Finding: the Add/Remove Programs entry is written under `HKLM\...\Uninstall`, not `HKCU`, although the package is `perUser` and no `ALLUSERS` property is set. The run used an administrator-group account; whether a standard user can install, and whether the HKLM write then fails, was not tested. Unblock: a standard (non-administrator) account |
+| P4 upgrade | install 0.0.0, create a marker file in a data folder, install 0.0.1 with the same upgrade code, uninstall | pass | one entry afterwards, version 0.0.1; the data folder marker survived the upgrade and the uninstall |
+| P5 Velopack | `vpk pack` 1.0.0, 1.0.1, 1.0.2; `AmsProbe-win-Setup.exe --silent`; `Update.exe apply --norestart -s -p <1.0.2 full package>`; `Update.exe uninstall -s` | partial | pack 3.6 s; outputs: full package 9,568,907 bytes, delta 2,508 bytes (identical exe), setup 17,083,020 bytes, portable zip. Install: exit 0, no elevation prompt, files under `%LOCALAPPDATA%\AmsProbe` (`current`, `packages`, `Update.exe`, `AmsProbe.exe`), entry under `HKCU\...\Uninstall`. Apply took 31.6 s, exit 0, `current` switched from 1.0.1 to 1.0.2, a file added in 1.0.2 present, one entry, the marker data folder untouched. Uninstall: entry removed at once, the updater process was still running after 60 s and the folder was gone shortly after. Not run: the HTTP feed (the apply step used a local package file), the `velopack` Rust crate inside an app, rollback by removing a version |
+| P5 notify-only | `spikes/update-check/target/release/update-check.exe <version> slint-ui/slint` | pass | see section 11.1 |
+| P6 MSIX virtualization | none | blocked | needs Developer Mode and `Add-AppxPackage -Register` (system settings and a registered package). Unblock: a throwaway VM with Developer Mode. MSIX stays not recommended |
+| P7 signing dry run | `New-SelfSignedCertificate -Type CodeSigningCert`, `signtool sign /fd SHA256 /sha1 <thumbprint> /tr http://timestamp.digicert.com /td SHA256 ams.exe`, `signtool verify /pa /v` | partial | signing succeeded ("Successfully signed"), the RFC 3161 timestamp from the public time-stamp service was accepted (certificate `DigiCert SHA256 RSA4096 Timestamp Responder 2026 1`), the exe grew 7,392 bytes (15,568,896 to 15,576,288); `verify /pa` reports "A certificate chain processed, but terminated in a root certificate which is not trusted by the trust provider", as expected for a test root; `Get-AuthenticodeSignature` status UnknownError. The test certificate was created in the current user store and removed afterwards. Not run: signing the MSI after the exe, the Artifact Signing chain (needs an account and identity validation) |
+| P8 uninstall preservation | marker folder next to the user data location, MSI, Velopack, portable | partial | the marker data folder survived MSI upgrade and uninstall, Velopack update and uninstall, and deleting the portable folder (the portable build writes nothing). The hash test of client fixtures before and after was not run: AMS does not write client files yet |
+
+### 11.1 Notify-only update check (AMS-Q54 design)
+
+Design proved in `spikes/update-check/`: the program runs only when the user starts it (in the product, when the user presses "Check for updates"); it makes one HTTPS GET to `https://api.github.com/repos/<owner>/<repo>/releases/latest` (placeholder repository `slint-ui/slint`), with `Accept: application/vnd.github+json`, a `User-Agent`, a 10-second timeout and a 1 MiB body limit; it ignores drafts and prereleases, strips a leading `v`, compares with the `semver` crate, and returns the release page URL, accepted only when it starts with `https://github.com/<owner>/<repo>/releases/` (otherwise rebuilt from the tag). No timer, no thread and no start-up call exist in the code; `--file` runs the same evaluation on a saved response with no network.
+
+| Case | Result |
+|---|---|
+| current 1.18.0 | `update_available`, latest 1.19.1, page `https://github.com/slint-ui/slint/releases/tag/v1.19.1`, 649 ms including connection set-up |
+| current 1.19.1 | `up_to_date`, 201 ms |
+| current 2.0.0 | `ahead`, 215 ms |
+| current `nope` | `error`, exit code 2, 10 ms, no request made |
+| repository that does not exist | `error`, `request failed: http status: 404` |
+| unit tests (`cargo test`) | 6 pass: newer gives page URL, 1.10.0 beats 1.9.0, equal and ahead, release candidate older than release, draft or prerelease or non-semver tag or empty object ignored, foreign page URL rebuilt |
+
+Binary size 2,351,616 bytes with `opt-level = "z"`, thin LTO, TLS through `ureq` 3.6.0 (rustls). The unauthenticated API returned `X-RateLimit-Remaining: 54` before the runs; the limit is a constraint for repeated checks, not for a user-triggered one. The page was opened by nothing: the product must open it only after the user confirms.
+
+## 12. Recommendation status
+
+| Question | Recommendation | Status |
+|---|---|---|
+| AMS-Q52 | private MVP: portable zip by `cargo xtask package`; public: per-user MSI via cargo-wix (or Velopack); not MSIX unless P6 passes | portable zip confirmed by P1 (builds, runs from a path with a space, exit 0, no files written outside its folder); the static-CRT variant removes the redistributable dependency but a clean-VM run (blocked) is needed before it replaces the prerequisite. MSI: changed in detail: the cargo-wix generated source is per-machine with a PATH feature, so AMS needs its own per-user `main.wxs`; build, install, upgrade and uninstall pass (P3, P4) but the entry lands in `HKLM` and a standard-user run is open. Velopack is confirmed workable per-user without elevation (P5, partial); the choice between MSI and Velopack remains a product decision. MSIX: unconfirmed (P6 blocked), stays not recommended |
+| AMS-Q53 | unsigned MVP; Artifact Signing if eligible, else OV on a HSM; no EV | the command chain is confirmed with a test certificate (P7: sign, timestamp, verify, expected untrusted root). Provider choice and the Artifact Signing chain are unconfirmed (need an account) |
+| AMS-Q54 | notify-only opt-in at first public release; Velopack evaluated later | notify-only confirmed by the update-check proof (section 11.1). Velopack evaluation partly done: local apply works without elevation; feed over HTTP, the Rust client crate and rollback are unconfirmed |
+| AMS-Q55 | uninstall removes binaries only, data kept, in-app purge, never touch client config | rules 1, 4 and 6 confirmed on MSI, Velopack and the portable build with a marker data folder (P4, P5, P8). Unconfirmed: the in-app purge (not built), the fixture hash test, the recovery guide |
+
+## 13. Gate exit evidence
+
+- GT-10: does not hold yet. Present: portable zip with notices and checksums, run from a path with a space, exit 0, no elevation (P1); per-user MSI install, upgrade and uninstall without a prompt (P3, P4). Missing: a clean-VM run for the redistributable, the standard-user MSI run and the `HKLM` entry question, the hash test of client fixtures before and after (P8, needs the write path to exist), TST-29 to TST-35.
+- AMS-Q54 closure (before Phase 8): the notify-only half holds; the update rollback and schema-upgrade tests of AMS-D17 do not exist yet.
