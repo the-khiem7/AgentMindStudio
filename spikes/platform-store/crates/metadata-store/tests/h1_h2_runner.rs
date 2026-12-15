@@ -176,7 +176,7 @@ fn h2_runner_suite() {
     assert_eq!((fk, ts, sync, bt), (1, 0, 2, 5000));
     // 11 deny list
     let deny = ["password", "token", "secret", "header", "env", "content", "bytes", "value", "credential", "key_material"];
-    let allowed = [("snapshot_entry", "target_token"), ("setting", "value")];
+    let allowed = [("snapshot_entry", "target_token"), ("binding", "target_token"), ("setting", "value")];
     let tables: Vec<String> = c.prepare("SELECT name FROM sqlite_master WHERE type='table'").unwrap().query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
     let mut hits = vec![];
     for t in &tables {
@@ -187,7 +187,7 @@ fn h2_runner_suite() {
             }
         }
     }
-    println!("RESULT H2.11 deny-list scan over {} tables: unexpected hits={hits:?}; explicitly allowed by review: snapshot_entry.target_token (path token), setting.value (kind restricted to bool|int|enum|path_token)", tables.len());
+    println!("RESULT H2.11 deny-list scan over {} tables: unexpected hits={hits:?}; explicitly allowed by review: snapshot_entry.target_token and binding.target_token (path tokens), setting.value (kind restricted to bool|int|enum|path_token)", tables.len());
     assert!(hits.is_empty());
     let _ = master(&c);
 }

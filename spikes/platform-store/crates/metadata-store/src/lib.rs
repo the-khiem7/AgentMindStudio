@@ -5,6 +5,7 @@ use std::time::Duration;
 use rusqlite::{Connection, ErrorCode, TransactionBehavior};
 use sha2::{Digest, Sha256};
 
+pub mod settings;
 pub mod snapshot;
 pub mod metrics;
 
@@ -20,6 +21,7 @@ pub struct Step {
 pub const STEPS: &[Step] = &[
     Step { n: 1, name: "core", sql: include_str!("../steps/0001_core.sql") },
     Step { n: 2, name: "note_count", sql: include_str!("../steps/0002_note_count.sql") },
+    Step { n: 3, name: "content_reference", sql: include_str!("../steps/0003_content_reference.sql") },
 ];
 
 #[derive(Debug, PartialEq, Eq, Clone)]

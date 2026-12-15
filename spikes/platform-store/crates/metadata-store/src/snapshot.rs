@@ -160,7 +160,7 @@ pub fn restore(snap: &Path, c: &Connection, snap_id: [u8; 16], expected_token: &
         return Err(SnapErr::WrongTarget);
     }
     let rows: Vec<(String, String, String, i64, Vec<u8>)> = {
-        let mut st = c.prepare("SELECT entry_key, target_token, kind, byte_length, digest FROM snapshot_entry WHERE snapshot_id=?1 ORDER BY entry_key").map_err(|e| SnapErr::Io(e.to_string()))?;
+        let mut st = c.prepare("SELECT entry_key, target_token, kind, byte_length, digest FROM snapshot_entry WHERE snapshot_id=?1 ORDER BY CAST(substr(entry_key, 2) AS INTEGER)").map_err(|e| SnapErr::Io(e.to_string()))?;
         st.query_map([&snap_id[..]], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
             .map_err(|e| SnapErr::Io(e.to_string()))?
             .collect::<Result<_, _>>()
