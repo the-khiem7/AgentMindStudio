@@ -1,0 +1,77 @@
+##### S10 segmented on Compare
+S10 on Semantic                                          -> RadioButton | Semantic
+S10 Right                                                -> RadioButton | Raw
+S10 Left                                                 -> RadioButton | Semantic
+S10 Tab out of diff area                                 -> RadioButton | Ready
+##### S12 to S17 Plan and apply sheet, Standard mode
+S12 on combo                                             -> ComboBox | Conflict action for Kiro (IDE and CLI) [Collapsed]
+S12 Space                                                -> ComboBox | Conflict action for Kiro (IDE and CLI) [Collapsed]
+S12 Down, Enter                                          -> Window | 
+S13 Enter on Continue (expect Cancel)                    -> Button | Cancel
+--- S14 Tab cycle with Apply disabled
+S14 Tab 1                                                -> Button | Show raw diff
+S14 Tab 2                                                -> CheckBox | I reviewed the field that is not carried over [Off]
+S14 Tab 3                                                -> CheckBox | Write to Kiro and Kilo, the two targets listed above [Off]
+S14 Tab 4                                                -> Button | Cancel
+S14 Tab 5                                                -> Button | Show raw diff
+S14 Tab 6                                                -> CheckBox | I reviewed the field that is not carried over [Off]
+S14 Tab 7                                                -> CheckBox | Write to Kiro and Kilo, the two targets listed above [Off]
+S14 Shift+Tab 1                                          -> CheckBox | I reviewed the field that is not carried over [Off]
+S14 Shift+Tab 2                                          -> Button | Show raw diff
+S14 Shift+Tab 3                                          -> Button | Cancel
+S14 Shift+Tab 4                                          -> CheckBox | Write to Kiro and Kilo, the two targets listed above [Off]
+S14 Shift+Tab 5                                          -> CheckBox | I reviewed the field that is not carried over [Off]
+S14 Shift+Tab 6                                          -> Button | Show raw diff
+S14 Shift+Tab 7                                          -> Button | Cancel
+--- S15
+S15 ack 1                                                -> CheckBox | I reviewed the field that is not carried over [On]
+S15 ack 2                                                -> CheckBox | Write to Kiro and Kilo, the two targets listed above [On]
+   [tree] 'Apply to 2 targets' Button enabled=True offscreen=False
+--- S14b Tab cycle with Apply enabled
+S14b Tab 1                                               -> Button | Cancel
+S14b Tab 2                                               -> Button | Apply to 2 targets
+S14b Tab 3                                               -> Button | Show raw diff
+S14b Tab 4                                               -> CheckBox | I reviewed the field that is not carried over [On]
+S14b Tab 5                                               -> CheckBox | Write to Kiro and Kilo, the two targets listed above [On]
+S14b Tab 6                                               -> Button | Cancel
+S14b Shift+Tab                                           -> CheckBox | Write to Kiro and Kilo, the two targets listed above [On]
+--- S16 / proof 5.2 Escape
+S16 after Escape                                         -> Group | Page content
+   [tree] 'Review before writing' absent
+S16 reopened                                             -> Button | Cancel
+P5.2 after Enter on Cancel                               -> Group | Page content
+S17 on Apply                                             -> Button | Show raw diff
+S17 Enter on Apply                                       -> Button | Hide raw diff
+   [tree] 'Writing, do not close the app' absent
+S17 Escape while applying                                -> Group | Page content
+   [tree] 'Writing, do not close the app' absent
+--- P5.1 page behind the open sheet in the UIA tree
+   [tree] 'Back to comparison' Button enabled=True offscreen=False
+   [tree] 'Skip to content' Button enabled=True offscreen=False
+   [tree] 'Overview' ListItem enabled=True offscreen=False
+##### S18 / P5.4 restore sheet
+S18 restore sheet start                                  -> Button | Cancel
+P5.4 restore Tab 1                                       -> Button | Restore snapshot
+P5.4 restore Tab 2                                       -> Button | Cancel
+P5.4 restore Tab 3                                       -> Button | Restore snapshot
+P5.4 restore Tab 4                                       -> Button | Cancel
+P5.4 restore Tab 5                                       -> Button | Restore snapshot
+P5.4 Escape on restore                                   -> Group | Page content
+   [tree] 'Restore snapshot' absent
+P5.4 confirm sheet start                                 -> Button | Cancel
+P5.4 confirm Tab 1                                       -> Button | Link aliases
+P5.4 confirm Tab 2                                       -> Button | Cancel
+P5.4 confirm Tab 3                                       -> Button | Link aliases
+P5.4 confirm Tab 4                                       -> Button | Cancel
+##### S19 Activity
+S19 list                                                 -> ListItem | op-0007, Today 09:41, Add local-tool to Kiro, Kilo, Succeeded, snapshot snap-0007, verified
+S19 Down                                                 -> ListItem | op-0006, Yesterday 17:03, Install ams-valid-skill to Codex, Recovered, snapshot snap-0006, verified
+S19 Down                                                 -> ListItem | op-0005, Yesterday 16:50, Update collision to Kilo, Failed, nothing written, snapshot none created
+S19 Up                                                   -> ListItem | op-0006, Yesterday 17:03, Install ams-valid-skill to Codex, Recovered, snapshot snap-0006, verified
+S19 Tab                                                  -> Button | Review restore
+   [tree] 'Review restore' Button enabled=True offscreen=False
+##### S21 Skills in Standard mode
+   [tree] 'Install to 1 client' Button enabled=False offscreen=False
+S21 Space on telemetry                                   -> Button | Allow the skills tool's anonymous telemetry [On]
+   [tree] 'Install to 1 client' Button enabled=True offscreen=False
+S21 Tab                                                  -> Button | Install to 1 client

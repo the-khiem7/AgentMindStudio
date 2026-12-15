@@ -2,7 +2,9 @@
 
 Date: 2026-12-15. Answers AMS-Q15 (visual design and exploration method), AMS-Q24 (diff engine and renderer) and supplies the evidence for the open design gate GT-07. Inputs: the pack introduction and use guide (flows FLOW-1 to FLOW-17, screens SCR-1 to SCR-12, accessibility criteria A11Y-1 to A11Y-7), `docs/spikes/spk-01-slint-foundation/` (widget inventory, accessibility limits, theming) and `fixtures/clients/` (the data the screens show).
 
-Status: desk design. Nothing here has been compiled or rendered: the reference host had no Rust toolchain at research time and no MSVC Build Tools. The deliverable is a design plus Slint sources written by hand in `spikes/design-studio/` (not built). Every claim about how it will look or behave is a design intent until the proofs in `proofs.md` run. Recommend only; the product owner decides.
+Status: proofs run on 2026-12-15 on the reference host (Slint 1.19.1, rustc 1.100.1). The Slint sources in `spikes/design-studio/` compile, every screen and state renders in dark, light and high contrast, and the keyboard walk passes after fixes; screen-reader structure, text scaling and the standard-widget accent have open findings. Outcomes and numbers: `results.md`. GT-07 does not hold yet (section 2).
+
+Decision: the design direction is C, Patchbay, because it gives the coverage matrix (the primary screen) and the safety routine (plan, interlock, snapshot, apply, restore) one visual vocabulary, and it uses what Slint draws well. Ledger (A) and Strata (B) stay below as the compared options; parts of both are reused inside Patchbay.
 
 Files in this spike
 
@@ -13,8 +15,11 @@ Files in this spike
 | `screens.md` | App shell, navigation, every screen and every state, screen list mapped to flows, fixture data used |
 | `diff-and-preview.md` | Diff and preview in detail, apply review placement, rollback reach, diff engine (AMS-Q24) |
 | `components.md` | Custom components, how each meets the SPK-1 accessibility limits, test hooks |
-| `proofs.md` | Proofs to run once a toolchain exists (renders, keyboard walk, screen reader, high DPI), known sketch risks |
-| `spikes/design-studio/` (repository root) | Slint source sketches: `ui/*.slint`, a minimal Cargo project that would load them |
+| `proofs.md` | Proof procedures (renders, keyboard walk, screen reader, high DPI), known sketch risks, GT-07 status |
+| `results.md` | Proof results: commands, outcomes, numbers, fixes made to the sketches |
+| `shots/` | 58 PNG renders: every screen ready per colour set, the sheets, all Coverage states, proof 7 captures |
+| `evidence/` | Keyboard-walk transcripts (proofs 3 and 5) |
+| `spikes/design-studio/` (repository root) | Slint sources `ui/*.slint`, the gallery host, proof scripts and tests |
 
 ## 1. Three directions
 
@@ -34,7 +39,7 @@ The product is a control room: many AI clients each keep their own configuration
 - Slint strengths used: nested `Rectangle` and `Path`, states and transitions for expand and shadow.
 - Weakness: it explains one client well and says nothing about portability across clients. Sync and the apply review have no natural home in the metaphor.
 
-### C. Patchbay (the signal room) - recommended
+### C. Patchbay (the signal room) - chosen
 
 - Reading: a binding is a plug. Each client is a socket panel, each reusable asset (an MCP server, a skill) is a cable that is plugged into some sockets and not others. Coverage is the panel; a missing binding is an empty socket; a linked alias is two jacks on one cable; a sync plan is a route set up before power is applied.
 - Character: instrument-panel hardware in a dim control room. Dark mode is the primary look: graphite panels (`#161C23` on a `#10151A` floor), crisp 1 px edges, one cold signal accent (`#5BC0F8`), state lamps (round, with a glyph inside and a word beside). Light mode is the same panel printed on cream paper (`#F3F0E8`), not an inverted dark theme. Corners are small (3 to 4 px), lamps are round, nothing floats or glows. Type: Segoe UI Variable for words, Cascadia Mono for paths, commands and diffs.
@@ -59,8 +64,11 @@ Not chosen: A as the whole app (the matrix is the main screen and A gives it no 
 - Direction: C, Patchbay. Tokens in `tokens.md` and `spikes/design-studio/ui/tokens.slint`; all 12 screens and the seven page states in `screens.md`; the diff and apply review in `diff-and-preview.md`.
 - Apply review placement (the pack puts this under AMS-Q15; the task text attaches it to AMS-Q24, so it is answered here and in `diff-and-preview.md`): a modal in-window side sheet over the comparison, 560 px wide, full window below 720 px, with an explicit focus trap, Cancel before Apply, initial focus on Cancel. Not a `PopupWindow`, not a separate window.
 - Exploration method: hand-written Slint sketches in `spikes/design-studio/` with a gallery switcher (route x state x scheme), reviewed with `slint-viewer` (crate `slint-viewer` 1.19.1, crates.io, read 2026-12-15) for fast iteration and with a host binary for real behaviour. Review output is the 12 x 7 x 3 render set in `proofs.md`.
-- Recommendation: adopt direction C and the apply-review-as-side-sheet decision, subject to proof 1 (the sketches compile) and proofs 2 to 6.
-- Confidence: medium. The direction and the screen structure are well grounded in the pack. Visual quality, contrast of drawn glyphs and the Slint syntax of about 2,400 lines of sketches are unproven until built (the sketches were written without a compiler; expect syntax corrections).
+- Direction: decided (Patchbay), see the decision line at the top. Proof 1 shows it is expressible in Slint 1.19.1 without dropping a construct; proof 2 renders it in all three colour sets.
+- Apply review as an in-window side sheet with a focus trap, Cancel first and initial focus on Cancel: unconfirmed. The keyboard side holds after fixes (proofs 3 and 5.3), but proof 5.1 failed: the page behind the sheet stays in the UIA tree and Slint 1.19.1 has no way to hide a subtree from it; on close, focus returns to the main region, not the invoker (5.2). Gap: a screen-reader session and a decision on how to make the page behind inert.
+- Exploration method: changed. Hand-written Slint sources plus a gallery host with environment switches and a snapshot hook (`Window::take_snapshot` to PNG), driven by PowerShell scripts for renders, keyboard walks and UI Automation checks. `slint-viewer` was not needed; the `build.rs` loop took about 1.5 minutes per change. The render set is 11 routes x 7 states x 3 colour sets plus 7 sheet views per set (252 images).
+- Tokens and contrast: confirmed by proofs 6.1 and 6.2 (129 pairs pass, tightest 3.02; rendered pixels equal the token hex values).
+- Confidence: medium-high for the direction and structure; medium for accessibility until landmarks, the page behind the sheet and text scaling are solved.
 
 ### AMS-Q24 - Diff engine and renderer
 
@@ -68,29 +76,35 @@ Not chosen: A as the whole app (the matrix is the main screen and A gives it no 
 - Compared: `similar` 3.3.0 (Apache-2.0; Myers default, patience available, unified diff and 3-way merge helpers); `imara-diff` 0.2.0 (Apache-2.0; Myers and Histogram, faster on large inputs, token-interned, hunk iterator and a unified-diff printer, no word-level helper; docs.rs read 2026-12-15); `diffy` 0.5.2 (MIT OR Apache-2.0; Myers, create, parse and apply patches, 3-way merge with conflict markers; docs.rs read 2026-12-15). AMS diffs are small (config files, `SKILL.md` files), so diff speed is not a deciding factor. Word-level inline spans and a simple API are, which favours `similar`. `diffy` is the candidate if AMS ever needs to apply a stored patch for rollback preview, but AMS restores from byte-exact snapshots instead (AMS-Q29), so that need is not expected.
 - Renderer: styled-line Slint model. Each line is a struct (mark, two line numbers, segments of text with an emphasis flag, a note). A `ListView` virtualises the rows. A row is a horizontal layout of one `Text` per segment, so a changed word gets its own background without rich text. No `StyledText` in diff rows (its documented subset has no per-word background, and the pack wants a sign and a word, not only colour). Side-by-side is two panes over the same model with hatched padding on the side that has no line, scroll positions bound together; unified is one pane. No syntax highlighting in MVP.
 - Order of operations that makes the privacy rule hold (TST-56): parse, normalize, plan, diff, mark preserved comments, redact, build the view model, then Slint. Redaction happens before the diff text exists in the view model, so no Slint string, label or description can contain a secret.
-- Recommendation: own semantic differ plus `similar` for raw lines, styled-line rows, no highlighting for MVP.
-- Confidence: medium. The structure is sound; the inline-span API and `ListView` performance on a few thousand lines are unproven (proof 7).
+- Raw diff with `similar` 3.3.0 and styled-line rows in a virtualised `ListView`: confirmed by proof 7.5. The inline-change API is behind the `inline` feature (`TextDiff::iter_inline_changes`, `iter_strings_lossy`). 5,000 lines scroll with a median frame gap of 16.4 ms and p95 19.6 ms; working set 135 to 150 MB.
+- Side-by-side panes with bound scroll positions: unconfirmed. Gap: the Compare page gives the diff one row at 1280 x 800, so the two-pane sync was not measured.
+- Own semantic differ and no highlighting for MVP: unconfirmed (no proof covers the differ itself).
+- Confidence: medium-high for the raw renderer; medium for the semantic differ.
 
 ### GT-07 - evidence this spike supplies
 
 | GT-07 condition (roadmap) | Evidence here | State |
 |---|---|---|
-| Accepted native Slint design for the flows | `screens.md` maps FLOW-1 to FLOW-16 to screens and states; sketches in `spikes/design-studio/` | desk design; needs proofs 1 and 2 and owner acceptance |
-| A11Y-1 to A11Y-7 achievable in the chosen Slint version | `components.md` per-criterion table, built on SPK-1 `accessibility.md` | achievable or workaround on paper; needs proofs 3 to 6 |
-| Redaction rule holds in the component API | view-model structs carry only redacted strings; no component has a reveal path except Raw Config's explicit switch; proof 8 enumerates callbacks and accessible strings (TST-54, TST-56) | designed; unproven |
-| Component inventory confirmed | 38 custom building blocks listed in `components.md` against the 12 estimated in SPK-1 | count revised upward, see section 3 |
-| Renderer decision record | owned by SPK-1; this spike adds the 12 x 7 x 3 render set to test it | open |
+| Accepted native Slint design for the flows | `screens.md`; sources compile (proof 1); 252 renders, 54 of them in `shots/` (proof 2) | not yet: design review of the render set pending; layout defects listed in `results.md` proof 2 |
+| A11Y-1 to A11Y-7 achievable in the chosen Slint version | keyboard walk 22 of 22 after fixes (proof 3); UIA tree check (proof 4); sheets (proof 5); contrast (proof 6) | not yet: no UIA landmarks, page behind a sheet reachable, text size 2.25 clips, Narrator and NVDA blocked |
+| Redaction rule holds in the component API | TST-56: 231 trees, 28,557 strings, no value-like string; TST-54: Instructions offers copy and open only (proof 8) | holds |
+| Component inventory confirmed | 40 building blocks and 5 globals after compile (estimate 38); see section 3 | holds; grows by 3 if proof 9 is decided as "replace" |
+| Renderer decision record | owned by SPK-1; the render set ran on the default renderer selection of the winit backend | open (SPK-1) |
 
-Proposed exit evidence for GT-07 (all of it new work, none of it done): the render set committed as WebP under `docs/spikes/spk-10-slint-design/renders/`, a keyboard-walk log, a Narrator and NVDA transcript for the coverage grid and the apply sheet, a high-DPI capture at 100, 150, 200 percent, the callback and accessible-string enumeration test output, and the owner's written acceptance of direction C.
+Proposed exit evidence for GT-07: the render set (done: `shots/`, PNG; WebP conversion is a later choice) with a Keep, Revise or Discuss review per screen (missing); the keyboard-walk log (done: `evidence/`); a Narrator and NVDA transcript for the coverage grid and the apply sheet (missing, blocked on the reference host); high-DPI captures at 100, 150 and 200 percent (done, simulated scales); the enumeration test output (done, proof 8); a fix or recorded deferral for landmarks, the page behind the sheet and text scaling (missing); the proof 9 widget decision (missing). GT-07 does not hold yet.
 
-## 3. Findings the owner should know
+## 3. Findings
 
-- The custom component count is higher than SPK-1's estimate. SPK-1 estimated about 12; this design needs 38 building blocks (list in `components.md`), because every screen state, the focus ring, the glyph set, the sheet frame, the segmented control and the diff rows are custom. Most are small (under 60 lines in the sketch). The three that carry the risk are unchanged: the coverage grid, the diff list, and the sheet focus trap.
-- The Slint standard widgets (`CheckBox`, `Switch`, `ComboBox`, `LineEdit`, `TextEdit`, `ProgressIndicator`, `ListView`, `ScrollView`) keep the `fluent` look and read `Palette`, not `Tokens`. The accent colour of those widgets will not match `Tokens.accent` exactly. Options: accept, or wrap each in an AMS component later. Proof 9 looks at how bad it is.
+- The custom component count is higher than SPK-1's estimate. SPK-1 estimated about 12; the design estimate was 38 building blocks. After making the sketch compile the count is 40 component declarations besides the 11 screens and the window (39 from the sketch plus the new `AboutSheet`) and 5 globals (`Tokens`, `Nav`, `Sample`, `StateWords`, `MarkWords`). No component had to be added to make it compile. Replacing the standard check box, switch and progress bar (proof 9) would add 3. The three that carry the risk are unchanged: the coverage grid, the diff list and the sheet focus trap; the focus trap needed the most fixes (proofs 3 and 5).
+- The Slint standard widgets keep the `fluent` look. Proof 9: `CheckBox`, `Switch` and `ProgressIndicator` take the user's Windows accent (amber `#F5B203` on the reference host, whose accent is `#FFB900`), not `Tokens.accent`, and ignore the high-contrast set; the fluent accent is derived from the system accent and cannot be set from `.slint`. Recommendation: replace those three with AMS components, keep `ComboBox`. Decision open.
+- Accessibility structure (proof 4): Slint 1.19.1 exposes `banner`, `navigation`, `main` and `region` as named UIA groups without a landmark type; headings have no heading level (the word "heading" is in the name); live regions work (polite 1, assertive 2) but an assertive panel passes the setting to every descendant.
+- Text size (proof 7.2): at 2.25 the fixed `row-h`, `cell-h` and `button-h` clip text; those tokens must scale with `text-scale`.
+- `Window::scale_factor()` reads 1.0 right after `show()` and the real 1.1458334 after the first frames (proof 7.1).
 - High contrast is a token set (`Tokens.high-contrast`), set by AMS code from the Windows flag, because Slint has no high-contrast signal (SPK-1 A11Y-7). The values in `tokens.slint` are defaults; the Rust side should overwrite the `hc` colours with system colours.
 - `Palette.color-scheme` is read-write in Slint 1.19.1 (set it to force light or dark; palette.mdx, read 2026-12-15), so a Settings theme choice (follow system, light, dark) is a one-line binding, not a style rebuild.
-- Several constructs in the sketches are used from memory of the Slint language and are marked in `proofs.md` "Known sketch risks": `animation-tick()`, `AccessibleLiveness` as an expression value, `@children` inside `if`, an array-valued ternary for `stroke-dash-array`, `String.to-uppercase()`, global `public function`s called from child components, `changed` callbacks on `FocusScope` ids. Each is small; proof 1 will find any that are wrong.
+- Of the constructs marked "Known sketch risks" in `proofs.md`, two failed to compile and were reshaped: `@children` inside `if` (now an always-present wrapper) and an array-valued ternary for `stroke-dash-array` (now one `Path` per dash style). `animation-tick()`, `AccessibleLiveness` as an expression value, `String.to-uppercase()`, global `public function`s and `changed` callbacks compiled unchanged.
 - Newer docs (docs.slint.dev "latest") show a `KeyBinding` element and `@keys(...)` inside `FocusScope`. The sketch uses `key-pressed` only, which is documented in the same page and is the older, safer API for 1.19.1. Check whether `KeyBinding` exists in 1.19.1 before adopting it (it would shorten the grid).
+- About and update check (design sketches, added in this run): the navigation column ends with "Check for updates" and "About AgentMindStudio" below a divider. Both open `AboutSheet` (`sheets.slint`), an in-window sheet with the version, an "Updates" panel with a status line (not checked, checking, up to date, newer version found; a polite live region) and a "Check for updates" button that only cycles the status, and the `AboutSlint` widget from `std-widgets` under "Built with", with the line "The Slint user interface toolkit is used under the Slint Royalty-free License 2.0." No network request is made; the update source and channel are not designed. Renders: `shots/<set>-sheet-about.png`.
 - Not designed in this pass, to avoid inventing behaviour: FLOW-17 (profiles, post-MVP), the four removal commands as separate buttons beyond the confirmation sheet (FR-MCP-11), localization (AMS-Q27, English-only recommended elsewhere; strings are inline in the sketch and would be wrapped with `@tr` or moved to one file when Q27 closes), the "Use once" and "Update" sub-flows of the skills area beyond the detail pane and the error panel.
 
 ## 4. Sources (all read 2026-12-15)

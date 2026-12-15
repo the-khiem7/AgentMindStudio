@@ -1,6 +1,6 @@
 # SPK-10 - Design tokens (Patchbay)
 
-Date: 2026-12-15. Source: `spikes/design-studio/ui/tokens.slint` (a Slint `global` named `Tokens`). Contrast ratios below were computed on 2026-12-15 with the WCAG 2.x relative-luminance formula (sRGB, ratio = (L1 + 0.05) / (L2 + 0.05)) over the exact hex values in the file. They are computed from token values, not measured from rendered pixels; proof 6 repeats them on a render. Thresholds: text 4.5:1 (AA), large text 3:1, non-text parts that identify a control or state 3:1 (A11Y-5, WCAG AA).
+Date: 2026-12-15. Source: `spikes/design-studio/ui/tokens.slint` (a Slint `global` named `Tokens`). Contrast ratios below were computed on 2026-12-15 with the WCAG 2.x relative-luminance formula (sRGB, ratio = (L1 + 0.05) / (L2 + 0.05)) over the exact hex values in the file. They are computed from token values; proof 6 (2026-12-15) re-computed all 129 pairs from the compiled `Tokens` global and found every token hex value unchanged in the rendered pixels, so the tables hold for solid areas (`results.md`). Thresholds: text 4.5:1 (AA), large text 3:1, non-text parts that identify a control or state 3:1 (A11Y-5, WCAG AA).
 
 ## 1. Rules
 
@@ -74,12 +74,12 @@ Design notes taken from the numbers:
 
 - The focus ring is drawn outside the control with a 2 px gap, so it is always read against a surface, never against the accent fill. Against the accent fill the ring would only reach 1.47:1 in dark.
 - `line` is decorative and is not used as the only boundary of an interactive part. Interactive edges use `line-strong`.
-- Light `line-strong` on `inset` is 3.02, the tightest pair in the set. Keep inset wells free of interactive edges in light mode or darken `line-strong` by one step (`#6E7A86`, not yet checked) if proof 6 shows a miss.
+- Light `line-strong` on `inset` is 3.02, the tightest pair in the set. Keep inset wells free of interactive edges in light mode or darken `line-strong` by one step (`#6E7A86`, not computed). Proof 6 found no miss: the pair holds at 3.02.
 - Light `text-muted` on `inset` is 4.94, just over 4.5. Do not lighten it.
 
 ## 3. Type
 
-Families: UI `Segoe UI Variable Text`, headings `Segoe UI Variable Display`, code `Cascadia Mono`. All ship with Windows 11 (stated from general knowledge; confirm on the target machine in proof 6). Slint falls back to its default family when a named family is missing; the fallback has not been observed. Scale is a 1.2 ratio around a 14 px body, multiplied by `text-scale` (Windows text size, 1.0 to 2.25), so the whole interface honours increased text size (A11Y-7).
+Families: UI `Segoe UI Variable Text`, headings `Segoe UI Variable Display`, code `Cascadia Mono`. All ship with Windows 11; proof 6.5 found Segoe UI Variable, Cascadia Mono and Cascadia Code installed on the reference host. "Segoe UI Variable Text" and "Segoe UI Variable Display" resolve (and render identically to each other); a missing family falls back to Segoe UI. Scale is a 1.2 ratio around a 14 px body, multiplied by `text-scale` (Windows text size, 1.0 to 2.25), so the whole interface honours increased text size (A11Y-7).
 
 | Token | px at scale 1.0 | Use |
 |---|---|---|
@@ -91,7 +91,7 @@ Families: UI `Segoe UI Variable Text`, headings `Segoe UI Variable Display`, cod
 | `t-display` | 28 | reserved (first-run only) |
 | `t-mono` | 13 | paths, commands, diff lines |
 
-Weights: 400, 600, 700. Letter spacing 0.6 px only on the capital labels. Slint has no line-height property; wrapped text rows are never fixed-height (layouts size from `preferred-height`), which is what allows increased text spacing (proof 7).
+Weights: 400, 600, 700. Letter spacing 0.6 px only on the capital labels. Slint has no line-height property; wrapped text rows size from `preferred-height`. Proof 7.2 found the exception: `row-h`, `cell-h` and `button-h` are fixed and clip text at text size 2.25, so they must scale with `text-scale`.
 
 ## 4. Space, size, radius
 
@@ -99,7 +99,7 @@ Weights: 400, 600, 700. Letter spacing 0.6 px only on the capital labels. Slint 
 |---|---|---|
 | `s1` to `s7` | 4, 8, 12, 16, 24, 32, 48 px | 4 px unit |
 | `row-h` | 40 px comfortable, 32 px high density | A11Y-5: dense rows keep at least 32 px |
-| `button-h` | 44 px comfortable, 36 px high density | A11Y-5 asks 44 px for primary actions where layout permits. The 36 px compact size is a recorded exception, to be confirmed by the owner |
+| `button-h` | 44 px comfortable, 36 px high density | A11Y-5 asks 44 px for primary actions where layout permits. The 36 px compact size is a recorded exception, still open |
 | `cell-h` | 48 px comfortable, 36 px high density | coverage grid cell |
 | `nav-w` | 216 px | |
 | `sheet-w` | 560 px | side sheet; full width below 720 px |

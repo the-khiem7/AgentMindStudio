@@ -1,6 +1,6 @@
 # SPK-10 - App shell, navigation, screens and states
 
-Date: 2026-12-15. Sources: the pack use guide (sections 1 to 6), `spikes/design-studio/ui/*.slint`, fixtures under `fixtures/clients/`. Everything is design intent until proofs 1 and 2 run.
+Date: 2026-12-15. Sources: the pack use guide (sections 1 to 6), `spikes/design-studio/ui/*.slint`, fixtures under `fixtures/clients/`. Proofs 1 and 2 ran on 2026-12-15: every screen and state compiles and renders (`shots/`, `results.md`); the layout defects found are listed in `results.md` proof 2.
 
 ## 1. Shell
 
@@ -85,7 +85,7 @@ All sheets are modal in-window overlays with the same frame (`SheetFrame`): a na
 | Comparison never mutates; the next step is "Review plan" | `CompareScreen` has one forward button, "Review plan"; no component on SCR-5 calls a write |
 | Apply never straight from coverage or diff | the only path to a write is Plan page, then the apply sheet; Raw Config also ends in the same sheet |
 | Instruction screens expose no mutation entry point (FR-INS-4, TST-54) | `InstructionScreen` declares only `copy-summary` and `open-location` callbacks; a test enumerates callbacks of every component reachable from the instruction route |
-| Removal family stays four separate commands (FR-MCP-11) | not drawn beyond `ConfirmSheet`; each command is a separate button in the Inventory detail with its own sheet text (to be sketched when the owner accepts the direction) |
+| Removal family stays four separate commands (FR-MCP-11) | not drawn beyond `ConfirmSheet`; each command is a separate button in the Inventory detail with its own sheet text (to be sketched next, now that the direction is decided) |
 | Phase-correct wording (before: "will be created immediately before change"; after: "created") | `Sample.steps` text and the apply sheet title and callouts per phase |
 | Four-part error | `ErrorPanel` |
 | Plain-language label beside client-native term (A11Y-6) | cards and KV rows pair both, for example "Override selection" next to the `AGENTS.override.md` file name |

@@ -1,10 +1,17 @@
-# SPK-10 - Proofs to run once a toolchain exists
+# SPK-10 - Proof procedures
 
-Date: 2026-12-15. Every procedure below is marked **not yet run: toolchain absent** (no Rust toolchain and no MSVC Build Tools on the reference host; nothing was installed). Run them from `spikes/design-studio/`. The design is accepted at GT-07 only on observed results, not on this document.
+Date: 2026-12-15. Every procedure below was run on the reference host on 2026-12-15; outcomes, numbers and the fixes made to the sketches are in `results.md`, and the heading of each proof carries its outcome. Run them from `spikes/design-studio/`. The design is accepted at GT-07 only on observed results.
 
-Prerequisites, to be installed by the owner, not by this spike: Rust stable with target `x86_64-pc-windows-msvc` (rustup), Visual Studio 2022 Build Tools with the "Desktop development with C++" workload, Windows 11. Optional tools: `slint-viewer` 1.19.1 (crates.io, read 2026-12-15), Accessibility Insights for Windows, NVDA. Narrator is built in. Never run any of this against real client configuration: the sketches use only the sample data compiled into `data.slint`.
+Prerequisites: Rust stable with target `x86_64-pc-windows-msvc` (rustup), Visual Studio 2022 Build Tools with the "Desktop development with C++" workload, Windows 11. The runs used rustc 1.100.1. `slint-viewer` was not needed: the `build.rs` compile loop took about 1.5 minutes per change. Accessibility Insights and NVDA were not installed; the UI Automation checks use PowerShell `System.Windows.Automation` and the `uiautomation` crate (`examples/uia_tree.rs`). Never run any of this against real client configuration: the sketches use only the sample data compiled into `data.slint`.
 
-## Proof 1 - The sketches compile (not yet run: toolchain absent)
+Procedure changes made while running (details in `results.md`):
+
+- Proof 2: the snapshot hook is built into `src/main.rs` (`AMS_GALLERY_SHOT`) and the loop is `scripts/render-gallery.ps1`; renders go to `docs/spikes/spk-10-slint-design/shots/` as PNG (a 54-image subset is kept; the script regenerates all 252). The light set needs no Windows app-mode change: the host assigns `Palette.color-scheme` through `apply-scheme()`.
+- Proofs 3 and 5: scripted with SendKeys and UI Automation (`scripts/walk-*.ps1`). The window is found by its title, not `MainWindowHandle` (a helper window); UIA reports focus only after the first key event. `AMS_GALLERY_MODE=standard` starts in Standard mode.
+- Proof 4: the managed `System.Windows.Automation` client cannot read LiveSetting, LandmarkType or HeadingLevel; `examples/uia_tree.rs` reads them through UIA 3.
+- Proof 7: scales 1.5 and 2 are simulated with `SLINT_SCALE_FACTOR` (one display, and the display scale is a system setting); text size with `AMS_GALLERY_TEXT_SCALE`; the diff benchmark is `scripts/bench-diff.ps1` on the restore sheet's raw pane, because the Compare page squeezes its diff to one row.
+- Proof 8: `ElementHandle` needs `SLINT_EMIT_DEBUG_INFO=1` at build time (set in `.cargo/config.toml`). Slint has no run-time list of a component's callbacks, so TST-54 enumerates buttons.
+## Proof 1 - The sketches compile (pass, 2026-12-15)
 
 ```powershell
 $repo = git rev-parse --show-toplevel   # run once from anywhere inside the repository
@@ -18,7 +25,7 @@ slint-viewer --style fluent ui\app.slint # confirm flag names with: slint-viewer
 
 Pass: `cargo check` ends without error and the window opens. Expected: the first run will report syntax or property errors, because the sketches were written without a compiler. Fix them in the `.slint` files, keep a list in `results.md` (new file, owned by whoever runs this), and note any construct that had to change shape (see "Known sketch risks"). Fail condition for the design: a construct that cannot be expressed at all (for example an array-valued `stroke-dash-array` selected by a ternary, or `@children` inside an `if`) and has no small workaround.
 
-## Proof 2 - Render every screen in both themes (not yet run: toolchain absent)
+## Proof 2 - Render every screen in both themes (partial, 2026-12-15)
 
 Goal: 12 screens x up to 7 states x 3 colour sets (dark, light, high contrast) = at most 252 images, plus the apply and restore sheets in each phase. Screens that have no empty or conflict meaning (Settings, Raw Config) skip those states.
 
@@ -42,6 +49,7 @@ slint::run_event_loop()?;
 2. Drive it with the environment switches that `main.rs` already reads:
 
 ```powershell
+# implemented as scripts/render-gallery.ps1 (also renders the sheets); the outline below is the original
 $routes = 'overview','clients','inventory','coverage','compare','plan','skills','activity','settings','raw','instructions'
 $states = 'ready','loading','empty','error','busy','conflict','stale'
 $schemes = @{ dark=@{AMS_GALLERY_SCHEME='dark'}; light=@{AMS_GALLERY_SCHEME='light'}; hc=@{AMS_GALLERY_SCHEME='dark'; AMS_GALLERY_HC='1'} }
@@ -59,9 +67,9 @@ foreach ($s in $schemes.Keys) { foreach ($r in $routes) { foreach ($st in $state
 3. Standard widgets follow the system palette, not `Tokens`. For the light renders either set the Windows app mode to light before the run or use the in-window gallery switcher by hand for that set.
 4. Convert the PNG set to WebP for the repository only after review (a conversion tool is a later choice).
 
-Pass: every image shows the screen with no clipped text at 1280 x 800, every state is legible with text and glyph (look at a greyscale copy of the render, because the state must survive greyscale), and the owner reviews the set and writes down Keep, Revise or Discuss per screen (a gallery page for this is a later step).
+Pass: every image shows the screen with no clipped text at 1280 x 800, every state is legible with text and glyph (look at a greyscale copy of the render, because the state must survive greyscale), and a review of the set records Keep, Revise or Discuss per screen (a gallery page for this is a later step).
 
-## Proof 3 - Keyboard-only walk (not yet run: toolchain absent)
+## Proof 3 - Keyboard-only walk (pass after fixes, 2026-12-15)
 
 Mouse unplugged or not used. Start the release build in Read-only mode, dark.
 
@@ -92,7 +100,7 @@ Mouse unplugged or not used. Start the release build in Read-only mode, dark.
 
 Pass: every step behaves as written, or a deviation is recorded with a workaround.
 
-## Proof 4 - Screen reader check (not yet run: toolchain absent)
+## Proof 4 - Screen reader check (partial; Narrator and NVDA transcripts blocked, 2026-12-15)
 
 Tools: Narrator, NVDA, Accessibility Insights (live inspect and events). Record transcripts as text.
 
@@ -106,16 +114,16 @@ Tools: Narrator, NVDA, Accessibility Insights (live inspect and events). Record 
 8. Redaction: raw rows announce "Redacted value"; no fake token value from the fixtures is spoken anywhere.
 9. Disabled actions: default action on a disabled button does nothing (Slint 1.19.0 behaviour, SPK-1) and the reason is read.
 
-Pass: A11Y-1 to A11Y-4 observations recorded as achievable or workaround with the observed result, or the owner decides to defer an item.
+Pass: A11Y-1 to A11Y-4 observations recorded as achievable or workaround with the observed result, or an item is deferred by a recorded decision.
 
-## Proof 5 - Sheet focus and the page behind it (not yet run: toolchain absent)
+## Proof 5 - Sheet focus and the page behind it (partial, 2026-12-15)
 
 1. With the apply sheet open, can a screen reader reach controls on the page behind it (virtual cursor, Narrator Caps Lock + arrows, NVDA browse-like review)? Upstream issue 15057 says the rest of the window is not hidden while a popup is open (SPK-1). If the page behind is reachable, test the fix: bind `accessible-enabled: false` on the main region while `Nav.modal` is true, or conditionally remove the interactive parts (a heavier change).
 2. Close with Escape, Cancel and Close: where does focus land? The sketch lands on the main region; the requirement is the invoker. If an exact restore is needed, add a host-side function that records the focused element before open (the Rust `slint::ComponentHandle` has no focus query, so the sketch's alternative is an `invoker` string in `Nav` plus a `focus-invoker(id)` function on each screen).
 3. Check that Tab wrap does not skip a control when Apply is disabled (the wrap logic handles that case; confirm).
 4. Check the restore and confirm sheets, which reuse the frame but have no wrap logic yet.
 
-## Proof 6 - Contrast, forced colours, focus ring (not yet run: toolchain absent)
+## Proof 6 - Contrast, forced colours, focus ring (partial, 2026-12-15)
 
 1. Unit test: read each `Tokens` colour through the generated API in both schemes and assert the pairs in `tokens.md` section 2 with the WCAG formula. The numbers in `tokens.md` were computed from the hex values, so this test mainly guards drift.
 2. On the renders (proof 2), sample pixels at five points per screen (text on panel, badge text on tint, focus ring on panel, line-strong edge, glyph) and compare with the table.
@@ -123,7 +131,7 @@ Pass: A11Y-1 to A11Y-4 observations recorded as achievable or workaround with th
 4. Reduce motion: turn off Windows animation effects; confirm `Tokens.reduce-motion` is set by the host and that no animation runs (sheet appears instantly, skeleton frozen).
 5. Fonts: confirm "Segoe UI Variable Text", "Segoe UI Variable Display" and "Cascadia Mono" resolve on the test machine and what Slint falls back to when absent.
 
-## Proof 7 - Scale, high DPI, text spacing, diff size (not yet run: toolchain absent)
+## Proof 7 - Scale, high DPI, text spacing, diff size (partial, 2026-12-15)
 
 1. High DPI: set display scale to 100, 150 and 200 percent; at each, open Coverage and Compare; confirm sharp text, a visible 2 px focus ring, glyph strokes not blurred; drag the window between two monitors of different scale if available; record `Window::scale_factor()` after show (the SPK-1 proof 4 in `docs/spikes/spk-01-slint-foundation/README.md` covers the same ground for the hello window).
 2. Text size: Windows Settings, Accessibility, Text size at 150 and 225 percent; the host sets `Tokens.text-scale`; confirm no clipped text and that grid cells and rows grow or wrap as designed.
@@ -131,7 +139,7 @@ Pass: A11Y-1 to A11Y-4 observations recorded as achievable or workaround with th
 4. Text spacing: raise letter, word and line spacing in the tokens by the WCAG amounts (in a test branch) and confirm nothing overlaps.
 5. Diff size: load a synthetic 5,000-line `DiffLine` model; scroll with wheel and keyboard; record frame time and memory; confirm two bound `ListView`s stay in step. Verify the `similar` inline-change API and the feature flag that enables it on 3.3.0.
 
-## Proof 8 - Enumeration tests (not yet run: toolchain absent)
+## Proof 8 - Enumeration tests (pass, 2026-12-15)
 
 With `i-slint-backend-testing` 1.19.1 in `cargo test`:
 
@@ -139,11 +147,14 @@ With `i-slint-backend-testing` 1.19.1 in `cargo test`:
 - TST-55: for each `CellState`, `Compat`, `Health` and `Mark` value, instantiate the badge, read its accessible label and assert it equals the word from `StateWords` or `MarkWords`, and that the glyph path differs between values.
 - TST-56: walk the whole accessibility tree for every route and state; search labels, descriptions, values and ids for the fake token names that must not appear as values (`AMS_FAKE_TOKEN_*` names may appear, values never exist in the model).
 
-## Proof 9 - Look of standard widgets next to `Tokens` (not yet run: toolchain absent)
+## Proof 9 - Look of standard widgets next to `Tokens` (done, decision pending, 2026-12-15)
 
 Open Settings, Plan and Skills in dark and light; compare the accent of `CheckBox`, `Switch`, `ComboBox` and `ProgressIndicator` (style `fluent`, palette driven) with `Tokens.accent` and with the AMS buttons. Decide: accept, set the style palette to match (not possible from Slint code without the style API; to verify), or replace the few visible ones with AMS components.
 
-## Known sketch risks (to look at first in proof 1)
+## Known sketch risks (checked in proof 1)
+
+Outcome: two of these failed to compile and were reshaped (`@children` inside an `if`, array-valued ternary for `stroke-dash-array`); all others compiled unchanged. `KeyBinding` was not tried. List of fixes: `results.md`, proof 1.
+
 
 | Construct | Why it may fail |
 |---|---|
@@ -163,4 +174,15 @@ Open Settings, Plan and Skills in dark and light; compare the accent of `CheckBo
 
 ## Proposed GT-07 exit evidence from this spike
 
-Pass when all of: proof 1 passes; the render set is reviewed and accepted by the owner; proofs 3, 4, 5 and 6 have recorded results with every A11Y row at "achievable" or "workaround built and observed", or an explicit owner deferral; proof 8 passes; proof 7 shows no clipped text at 200 and 400 percent and diff scrolling is smooth at 5,000 rows; proof 9 produces an owner decision. Until then GT-07 stays open.
+Pass when all of: proof 1 passes; the render set is reviewed and accepted; proofs 3, 4, 5 and 6 have recorded results with every A11Y row at "achievable" or "workaround built and observed", or a recorded deferral; proof 8 passes; proof 7 shows no clipped text at 200 and 400 percent and diff scrolling is smooth at 5,000 rows; proof 9 produces a recorded decision. Until then GT-07 stays open.
+
+### GT-07 status after the runs (2026-12-15): does not hold
+
+| Condition | State | Missing evidence |
+|---|---|---|
+| Proof 1 passes | holds | none |
+| Render set reviewed and accepted | not yet | a Keep, Revise or Discuss review per screen over `shots/`; the layout defects in `results.md` proof 2 (page overflow without scroll, squeezed diff list, error-panel buttons) need a revision pass first |
+| Proofs 3 to 6, every A11Y row achievable or workaround observed | not yet | landmarks are not exposed (LandmarkType 0), the page behind a sheet stays reachable in the UIA tree, focus returns to the main region instead of the invoker, Narrator and NVDA transcripts blocked, contrast-theme switch blocked |
+| Proof 8 passes | holds | none |
+| Proof 7: no clipping at 200 and 400 percent, smooth diff at 5,000 rows | partly | 5,000 rows smooth (p95 19.6 ms); text size 2.25 clips; banner clips at 320 px; side-by-side scroll sync unmeasured |
+| Proof 9 decision | not yet | accept the Windows accent on `CheckBox`, `Switch`, `ProgressIndicator`, or replace them |

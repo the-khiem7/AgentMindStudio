@@ -1,0 +1,19 @@
+##### S17 Apply then Escape and Tab
+S17 sheet open                                           -> Button | Cancel
+S17 on Apply                                             -> Button | Apply to 2 targets
+S17 Enter on Apply                                       -> Group | Writing, do not close the app
+   [tree] 'Writing, do not close the app' Group enabled=True
+S17 Escape while applying                                -> Group | Writing, do not close the app
+   [tree] 'Writing, do not close the app' Group enabled=True
+S17 Tab while applying                                   -> Group | Writing, do not close the app
+S17 Shift+Tab while applying                             -> Group | Writing, do not close the app
+##### S18 restore sheet from Activity
+S18 Enter on Review restore                              -> Button | Cancel
+S18 Tab 1                                                -> Button | Restore snapshot
+S18 Tab 2                                                -> Button | Cancel
+S18 Tab 3                                                -> Button | Restore snapshot
+S18 Tab 4                                                -> Button | Cancel
+S18 Shift+Tab                                            -> Button | Restore snapshot
+S18 Escape                                               -> Group | Page content
+   [tree] 'Restore op-0007' absent
+##### P5.4 confirm sheet from Compare (link scenario)

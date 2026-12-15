@@ -95,7 +95,7 @@ The plan itself is a page (SCR-6, `PlanScreen`): choose targets, resolve each co
 
 ### Behaviour
 
-- Focus: opening the sheet moves focus to Cancel. Focus order is Show raw diff, the acknowledgement checkboxes, Cancel, Apply. Tab on the last enabled control wraps to Show raw diff and Shift+Tab on Show raw diff wraps to the last enabled control. The trap is a `FocusScope` that is an ancestor of every control in the sheet, because `capture-key-pressed` only reaches ancestors of the focused element (FocusScope docs, D1). The restore and confirm sheets reuse the frame but their wrap logic is not sketched yet. Escape cancels only while the phase is "review". Closing returns focus to the page; the exact invoker restore ("Review plan" button) needs a host-side focus helper, proof 5. The sketch falls back to the main region.
+- Focus: opening the sheet moves focus to Cancel. Focus order is Show raw diff, the acknowledgement checkboxes, Cancel, Apply. Tab on the last enabled control wraps to Show raw diff and Shift+Tab on Show raw diff wraps to the last enabled control. The trap is a `FocusScope` that is an ancestor of every control in the sheet, because `capture-key-pressed` only reaches ancestors of the focused element (FocusScope docs, D1). The restore, confirm and About sheets reuse the frame with their own wrap logic and focus their first button on open (added and observed in proof 5). While applying, focus parks on the sheet region and Tab stays there; first-run defects and fixes are in `results.md` proofs 3 and 5. Escape cancels only while the phase is "review". Closing returns focus to the page; the exact invoker restore ("Review plan" button) needs a host-side focus helper, proof 5. The sketch falls back to the main region.
 - Phases: review, applying, done, failed and restored. In "applying" Cancel is unavailable with the reason in its description, and the steps list shows the running step. In "done" the title becomes "Change applied and verified", the callout names the snapshot as created, and a "Review restore" button appears. In "failed" the callout is an assertive danger callout in the four-part form ("Kilo changed after this plan was created. Nothing was written. Rescan the target and review a new plan.") with "Rescan and compare" as the primary action.
 - Wording is phase-correct: "will be created" before execution, "was created" only after the snapshot is verified.
 - Stale plan: if any observed hash differs at the re-check step, the sheet moves to the failed phase and no write begins (FLOW-15, FR-COV-4).
@@ -132,11 +132,11 @@ adapters: parse + normalize (source, target)
 | Concern | Decision | Why |
 |---|---|---|
 | Semantic differ | own code over the normalized models | a line diff cannot say "transport renamed" or "field not representable"; the pack's classification (exact, convertible, partial, unsupported, blocked) is computed here |
-| Raw line diff | `similar` 3.3.0 | one dependency with line diff, inline changes (to verify, README), unified output for tests; Apache-2.0 |
+| Raw line diff | `similar` 3.3.0 | one dependency with line diff, inline changes (feature `inline`, verified in proof 7.5), unified output for tests; Apache-2.0 |
 | Alternatives kept | `imara-diff` 0.2.0 if a large file ever makes `similar` slow; `diffy` 0.5.2 if AMS must apply a stored patch | not needed on config-sized inputs |
 | Syntax highlighting | none in MVP | `syntect` or tree-sitter add size and a second source of truth for what a comment is; the diff gets all the meaning it needs from marks, signs and notes. Revisit for Raw Config after GT-07 |
 | Row rendering | `ListView` of `DiffRow`; each row a horizontal layout of one `Text` per segment, mono font, `Rectangle` behind an emphasised segment | per-word emphasis without rich text; virtualised rows; line numbers true because lines do not wrap |
-| Large diffs | cap at about 5,000 rows per pane; beyond that show a summary and offer "Open in the default editor" (read-only copy) | `ListView` virtualises, but segment layouts per row cost; measured in proof 7 |
+| Large diffs | cap at about 5,000 rows per pane; beyond that show a summary and offer "Open in the default editor" (read-only copy) | `ListView` virtualises; proof 7.5 measured 5,000 rows at a median frame gap of 16.4 ms, p95 19.6 ms |
 | Redaction position | before the view model | so no Slint string or accessible property can hold a secret (TST-56) |
 
 ## 7. Accessibility of the diff
@@ -149,4 +149,4 @@ adapters: parse + normalize (source, target)
 
 ## 8. Still needing a hands-on proof
 
-Whether `ListView` with per-segment `Text` rows stays smooth at 5,000 rows; whether two bound `ListView`s keep scroll in step on mouse wheel and keyboard; the `similar` inline API and feature flag; how Narrator reads a `list` of `list-item`s with these labels; whether the mono font metrics keep columns aligned under the Windows text size at 225 percent (proof 7).
+Answered on 2026-12-15 (`results.md` proof 7.5): 5,000 per-segment rows scroll smoothly in one pane; the `similar` inline API is `iter_inline_changes` behind feature `inline`. Still open: whether two bound `ListView`s keep scroll in step (the Compare page squeezes the diff to one row, so it was not measured); keyboard scrolling of the raw panes (they have no tab stop); how Narrator reads the `list-item` labels (screen reader blocked); mono column alignment at text size 2.25.

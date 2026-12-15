@@ -1,6 +1,6 @@
 # SPK-10 - Custom components and the accessibility limits they work within
 
-Date: 2026-12-15. Sources: `spikes/design-studio/ui/*.slint`; the SPK-1 limits in `docs/spikes/spk-01-slint-foundation/accessibility.md` and `widget-inventory.md` (Slint 1.19.1: no grid, row, cell, heading, dialog, alert, status or link roles; `StandardTableView` has no cell focus and reads as flat text, upstream issues 14965 and 15291; popup tree work open, issue 15057; no high-contrast signal). Design intent; none of it has been built or run.
+Date: 2026-12-15. Sources: `spikes/design-studio/ui/*.slint`; the SPK-1 limits in `docs/spikes/spk-01-slint-foundation/accessibility.md` and `widget-inventory.md` (Slint 1.19.1: no grid, row, cell, heading, dialog, alert, status or link roles; `StandardTableView` has no cell focus and reads as flat text, upstream issues 14965 and 15291; popup tree work open, issue 15057; no high-contrast signal). Compiled with Slint 1.19.1 and run on the reference host on 2026-12-15; the State column of section 3 carries the proof outcomes (`results.md`).
 
 ## 1. The SPK-1 limits and the design's answer
 
@@ -18,7 +18,7 @@ Date: 2026-12-15. Sources: `spikes/design-studio/ui/*.slint`; the SPK-1 limits i
 
 ## 2. Component inventory
 
-38 building blocks plus 12 screens plus the window. Files are in `spikes/design-studio/ui/`.
+Design estimate: 38 building blocks plus 12 screens plus the window. Counted after compile (proof 1): 40 component declarations besides the 11 screen components and the window (39 from the sketch plus `AboutSheet`, added for the About and update-check sketch) and 5 globals, in 13 `.slint` files under `spikes/design-studio/ui/`. No component was needed only to make the sketch compile.
 
 ### Foundation (`tokens.slint`, `parts.slint`, `state.slint`, `data.slint`)
 
@@ -74,6 +74,7 @@ Date: 2026-12-15. Sources: `spikes/design-studio/ui/*.slint`; the SPK-1 limits i
 | `ApplyReview` | final apply review | Cancel before Apply, initial focus on Cancel, acknowledgement checkboxes before both; phase-correct text; the live callout announces done or failed |
 | `RestoreReview` | restore review | same frame; restore disabled with reason when a target changed |
 | `ConfirmSheet` | link and removal confirmations | same frame |
+| `AboutSheet` | version, update status and "Check for updates" (sketch, no request), `AboutSlint` attribution | same frame; status line is a polite live region; focus on Close, Tab wraps Close and Check for updates |
 
 ### Screens (`screens-a.slint`, `-b`, `-c`)
 
@@ -81,34 +82,35 @@ Date: 2026-12-15. Sources: `spikes/design-studio/ui/*.slint`; the SPK-1 limits i
 
 ## 3. Mapping to A11Y-1 to A11Y-7
 
-State words as in SPK-1: achievable, workaround, blocked, unknown. "Designed" means the sketch contains the mechanism; the run is in `proofs.md`.
+State words as in SPK-1: achievable, workaround, blocked, unknown. "Observed" means the proof ran on the reference host on 2026-12-15 (`results.md`).
 
 | Criterion | Mechanism in the design | State | Proof |
 |---|---|---|---|
-| A11Y-1 skip, then navigation, page context, content | first button "Skip to content"; landmarks banner, navigation, main | workaround, designed | 3 |
-| A11Y-1 cards expand with Enter and Space, no nested targets | `SurfaceCard` | achievable, designed | 3 |
-| A11Y-1 coverage grid keys | `CoverageGrid` | workaround for keys, blocked for grid semantics upstream | 3, 4 |
-| A11Y-1 plain table alternative | `PlainTable`, also auto at narrow width | workaround, designed | 4 |
-| A11Y-1 no keyboard trap in the raw view | `TextEdit` default Tab behaviour (unknown); diff panes have no focusable text | unknown | 3 |
-| A11Y-2 visible focus indicator | `Tokens.focus` ring on every custom control; at least 7.55:1 | achievable, designed | 6 |
-| A11Y-2 focus to the new page heading | `PageHeading.focus-heading()` from `init` | workaround, designed | 3 |
-| A11Y-2 close restores focus to invoker | `Nav.focus-return-tick`; exact invoker needs a host helper | unknown | 5 |
-| A11Y-2 error heading gets focus; announcements | `ErrorPanel` assertive; scan status polite | achievable, unverified | 4 |
-| A11Y-3 icon, word, accessible name | `StateGlyph` plus `StateWords`; raw rows signs and words | achievable, designed | 2, 8 |
-| A11Y-4 redaction | strings redacted before the view model; Raw reveal is the one switch | achievable, designed | 8 |
-| A11Y-5 contrast and targets | tokens.md; 32 px rows, 44 px buttons (36 px compact exception) | achievable, designed | 6 |
+| A11Y-1 skip, then navigation, page context, content | first button "Skip to content"; landmarks banner, navigation, main | skip link achievable, observed; landmarks blocked: UIA LandmarkType is 0 on every element | 3, 4 |
+| A11Y-1 cards expand with Enter and Space, no nested targets | `SurfaceCard` | achievable, observed | 3 |
+| A11Y-1 coverage grid keys | `CoverageGrid` | workaround observed for keys (roving stop, arrows, Home, End, Ctrl+Home, Ctrl+End); grid semantics blocked upstream; cells expose PositionInSet and SizeOfSet | 3, 4 |
+| A11Y-1 plain table alternative | `PlainTable`, also auto at narrow width | workaround, observed at 640 and 320 px | 4, 7 |
+| A11Y-1 no keyboard trap in the raw view | `TextEdit` default Tab behaviour; diff panes have no focusable text | achievable, observed (Tab and Shift+Tab leave `TextEdit`); raw diff panes cannot be scrolled by keyboard | 3 |
+| A11Y-2 visible focus indicator | `Tokens.focus` ring on every custom control; at least 7.55:1 | achievable, observed (ring pixels match the token; sharp at scale 2) | 6, 7 |
+| A11Y-2 focus to the new page heading | `PageHeading.focus-heading()` from `init` | workaround, observed; no UIA heading level | 3, 4 |
+| A11Y-2 close restores focus to invoker | `Nav.focus-return-tick`; exact invoker needs a host helper | workaround observed: focus returns to the main region, not the invoker | 5 |
+| A11Y-2 error heading gets focus; announcements | `ErrorPanel` assertive; scan status polite | live settings observed in UIA (polite 1, assertive 2, inherited by every descendant of the panel); announcements not heard (screen reader blocked) | 4 |
+| A11Y-3 icon, word, accessible name | `StateGlyph` plus `StateWords`; raw rows signs and words | achievable, observed (TST-55) | 2, 8 |
+| A11Y-4 redaction | strings redacted before the view model; Raw reveal is the one switch | achievable, observed (TST-56) | 8 |
+| A11Y-5 contrast and targets | tokens.md; 32 px rows, 44 px buttons (36 px compact exception) | achievable, observed (129 pairs pass) | 6 |
 | A11Y-6 plain language beside client terms | copy in the sketches; no screen implies instruction equivalence | design | review |
-| A11Y-7 high contrast | `Tokens.high-contrast` and host detection | workaround, designed | 6 |
-| A11Y-7 200 and 400 percent, text spacing | `text-scale`, no fixed text heights, 320 px minimum width, stacked layouts | unknown | 7 |
+| A11Y-7 high contrast | `Tokens.high-contrast` and host detection | workaround built (host reads `SPI_GETHIGHCONTRAST`); theme switch not observed; standard widgets ignore the set | 6, 9 |
+| A11Y-7 200 and 400 percent, text spacing | `text-scale`, 320 px minimum width, stacked layouts | partial: narrow layouts work, text size 2.25 clips in fixed-height rows and cells, banner clips at 320 px; text spacing untested (no spacing tokens) | 7 |
 
 ## 4. Tests the design makes expressible (AMS-Q16, TST-54 to TST-56)
 
-- TST-54 (instruction routes expose no mutation): `InstructionScreen` declares exactly `copy-summary` and `open-location`; a test using the testing backend enumerates the callbacks of that component and of every component it instantiates and asserts the set.
+- TST-54 (instruction routes expose no mutation): `InstructionScreen` declares exactly `copy-summary` and `open-location`. Built as `tests/enumeration.rs`: Slint has no run-time list of callbacks, so the test lists every button on the Instructions route and asserts that, beyond the shell and breadcrumb, only "Copy redacted summary" and "Open source location" exist (pass).
 - TST-55 (state has icon, word, accessible name): iterate `CellState` and `Mark` values, read the `accessible-label` of a `StateBadge` or `MarkBadge` and assert it is non-empty and equals `StateWords` or `MarkWords`; assert the glyph path differs per state.
 - TST-56 (no secret in any accessible string): load every sample view model, walk all items with `i-slint-backend-testing` 1.19.1 and scan `accessible-label`, `-description`, `-value` and `accessible-id` for the planted fake token values (all fake, from the fixtures).
-- Contrast test from tokens.md section 6.
-- Grid key test: dispatch arrow, Home, End, Ctrl+Home, Ctrl+End events at a `CoverageGrid` and assert the focused item index.
+- Contrast test from tokens.md section 2: built as `tests/contrast.rs` (pass, 129 pairs).
+- TST-55 and TST-56 are built in `tests/enumeration.rs` (pass). The grid key test below was run as a UI Automation walk (proof 3), not as a unit test.
+- Grid key test: send arrow, Home, End, Ctrl+Home, Ctrl+End events at a `CoverageGrid` and assert the focused item index.
 
 ## 5. Std widgets still used
 
-`LineEdit`, `ComboBox`, `CheckBox`, `Switch`, `TextEdit`, `ListView`, `ScrollView`, `ProgressIndicator` from `std-widgets.slint` with the `fluent` style. They are not re-skinned; their accent follows the style palette, not `Tokens.accent`, so a small colour mismatch is expected (proof 9). `ComboBox` default action on a screen reader is an open upstream issue (15203, SPK-1).
+`LineEdit`, `ComboBox`, `CheckBox`, `Switch`, `TextEdit`, `ListView`, `ScrollView`, `ProgressIndicator` from `std-widgets.slint` with the `fluent` style. They are not re-skinned. Proof 9: `CheckBox`, `Switch` and `ProgressIndicator` use the Windows accent (amber on the reference host), not `Tokens.accent`, and ignore the high-contrast set; the fluent `ComboBox` has no accent. Replacing those three adds 3 components; decision open. `ComboBox` default action on a screen reader is an open upstream issue (15203, SPK-1).

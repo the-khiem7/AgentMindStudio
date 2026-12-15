@@ -1,0 +1,122 @@
+##### Part A: read-only, dark, Overview
+S1 start point                                           -> Text | Overview, heading
+S3 on skip link                                          -> Button | Skip to content
+S3 Enter on Skip to content                              -> Group | Page content
+S3 next Tab                                              -> Text | Overview, heading
+S4 Enter on Scan now                                     -> Button | Scanning [disabled]
+S4 Tab                                                   -> Button | Add a custom global path
+S4 Tab                                                   -> Button | Cancel
+S5 card                                                  -> ListItem | Codex, Ready. AGENTS.md is a reparse point [Collapsed]
+S5 Enter                                                 -> ListItem | Codex, Ready. AGENTS.md is a reparse point [Expanded]
+S5 Right                                                 -> ListItem | Codex, Ready. AGENTS.md is a reparse point [Expanded]
+S5 Left                                                  -> ListItem | Codex, Ready. AGENTS.md is a reparse point [Collapsed]
+S5 Space                                                 -> ListItem | Codex, Ready. AGENTS.md is a reparse point [Expanded]
+S6 Enter on Coverage                                     -> Text | Coverage, heading
+S7 grid entered                                          -> ListItem | collision, Copilot CLI, Present. token reference AMS_FAKE_TOKEN_ONE
+S7 Tab again (leaves grid?)                              -> RadioButton | Ready
+S7 Shift+Tab back                                        -> ListItem | collision, Copilot CLI, Present. token reference AMS_FAKE_TOKEN_ONE
+S8 Right                                                 -> ListItem | collision, Copilot VS Code, Present. input reference ams-fake-token-one
+S8 Down                                                  -> ListItem | primary-alias, Copilot VS Code, Present, credential binding differs. input ams-fake-token-a
+S8 End                                                   -> ListItem | primary-alias, Kilo, Present, credential binding differs. env reference AMS_FAKE_TOKEN_A
+S8 Home                                                  -> ListItem | primary-alias, row. remote https://shared.example.invalid/mcp
+S8 Ctrl+End                                              -> ListItem | remote-beta, Kilo, Missing
+S8 Ctrl+Home                                             -> ListItem | collision, row. remote https://one.example.invalid/mcp
+S8 Up at top                                             -> ListItem | collision, row. remote https://one.example.invalid/mcp
+S9 Enter on a cell                                       -> Text | collision: Kiro and Copilot CLI, heading
+S10 Tab 1                                                -> Button | Cancel
+S10 Tab 2                                                -> Button | Keep both
+S10 Tab 3                                                -> Button | Rename one binding
+S10 Tab 4                                                -> RadioButton | Semantic
+S10 Right on segmented                                   -> RadioButton | Raw
+S10 Left                                                 -> RadioButton | Semantic
+   [tree] 'Review plan' Button enabled=False offscreen=False
+   [tree] 'Use left endpoint in right' Button enabled=False offscreen=False
+   [tree] 'Read-only mode. Switch in Settings to plan changes.' Text enabled=True offscreen=False
+##### Part B: Standard mode, plan and apply sheet
+S11a Settings mode Right                                 -> RadioButton | Standard
+   [tree] 'Standard mode' Text enabled=True offscreen=False
+S11b grid cell                                           -> ListItem | local-tool, Copilot CLI, Present. env AMS_FAKE_LOCAL_TOKEN
+S11c Compare                                             -> Text | collision: Kiro and Copilot CLI, heading
+S11d on Review plan                                      -> Button | Review plan
+S11e Enter on Review plan                                -> Text | Plan: add local-tool, heading
+S12 Space on target checkbox                             -> CheckBox | Target Kiro (IDE and CLI) [Off]
+S12 Space again                                          -> CheckBox | Target Kiro (IDE and CLI) [On]
+S12 Tab to combo                                         -> ComboBox | Conflict action for Kiro (IDE and CLI) [Collapsed]
+S12 Alt+Down                                             -> ComboBox | Conflict action for Kiro (IDE and CLI) [Collapsed]
+S12 Down in popup                                        -> ComboBox | Conflict action for Kiro (IDE and CLI) [Collapsed]
+S12 Escape popup                                         -> ComboBox | Conflict action for Kiro (IDE and CLI) [Collapsed]
+S13 on Continue                                          -> Button | Continue to final review
+S13 Enter on Continue                                    -> Button | Cancel
+   [tree] 'Review before writing' Group enabled=True offscreen=False
+S14 Tab 1                                                -> Button | Show raw diff
+S14 Tab 2                                                -> CheckBox | I reviewed the field that is not carried over [Off]
+S14 Tab 3                                                -> CheckBox | Write to Kiro and Kilo, the two targets listed above [Off]
+S14 Tab 4                                                -> Button | Cancel
+S14 Tab 5                                                -> Button | Show raw diff
+S14 Tab 6                                                -> CheckBox | I reviewed the field that is not carried over [Off]
+S14 Tab 7                                                -> CheckBox | Write to Kiro and Kilo, the two targets listed above [Off]
+S14 Tab 8                                                -> Button | Cancel
+S14 Shift+Tab 1                                          -> CheckBox | Write to Kiro and Kilo, the two targets listed above [Off]
+S14 Shift+Tab 2                                          -> CheckBox | I reviewed the field that is not carried over [Off]
+S14 Shift+Tab 3                                          -> Button | Show raw diff
+S14 Shift+Tab 4                                          -> Button | Cancel
+S14 Shift+Tab 5                                          -> CheckBox | Write to Kiro and Kilo, the two targets listed above [Off]
+S14 Shift+Tab 6                                          -> CheckBox | I reviewed the field that is not carried over [Off]
+S14 Shift+Tab 7                                          -> Button | Show raw diff
+S14 Shift+Tab 8                                          -> Button | Cancel
+   [tree] 'Apply to 2 targets' Button enabled=False offscreen=False
+   [tree] 'Confirm the targets to enable Apply.' Text enabled=True offscreen=False
+S15 Space ack 1                                          -> CheckBox | I reviewed the field that is not carried over [On]
+S15 Space ack 2                                          -> CheckBox | Write to Kiro and Kilo, the two targets listed above [On]
+   [tree] 'Apply to 2 targets' Button enabled=True offscreen=False
+S16 Escape before Apply                                  -> Group | Page content
+   [tree] 'Review before writing' absent
+S17 sheet reopened                                       -> Button | Cancel
+S17 on Apply                                             -> Button | Show raw diff
+S17 Enter on Apply                                       -> Button | Hide raw diff
+   [tree] 'Writing, do not close the app' absent
+S17 Escape while applying                                -> Group | Page content
+   [tree] 'Writing, do not close the app' absent
+   [tree] 'Close' Button enabled=True offscreen=False
+##### Part C: apply sheet done phase and restore
+S18 start                                                -> Button | Close
+S18 on Review restore                                    -> Button | Review restore
+S18 Enter                                                -> Button | Cancel
+   [tree] 'Restore snapshot' Button enabled=True offscreen=False
+S18 reach Restore snapshot                               -> Button | Restore snapshot
+##### Part D: Activity, Raw Config, Skills, Instructions
+S19 list                                                 -> ListItem | op-0007, Today 09:41, Add local-tool to Kiro, Kilo, Succeeded, snapshot snap-0007, verified
+S19 Down                                                 -> ListItem | op-0006, Yesterday 17:03, Install ams-valid-skill to Codex, Recovered, snapshot snap-0006, verified
+S19 Down                                                 -> ListItem | op-0005, Yesterday 16:50, Update collision to Kilo, Failed, nothing written, snapshot none created
+S19 Enter                                                -> ListItem | op-0005, Yesterday 16:50, Update collision to Kilo, Failed, nothing written, snapshot none created
+S19 Tab                                                  -> RadioButton | Ready
+   [tree] 'Review restore' Button enabled=False offscreen=False
+S20 in editor                                            -> Edit | Raw configuration text
+S20 Tab out of editor                                    -> Button | Discard changes
+S20 Shift+Tab back                                       -> Edit | Raw configuration text
+S20 Shift+Tab out                                        -> Button | Reveal sensitive values for this edit [Off]
+   [tree] 'Install to 1 client' Button enabled=False offscreen=False
+S21 Space on telemetry                                   -> Button | Allow the skills tool's anonymous telemetry [On]
+   [tree] 'Install to 1 client' Button enabled=False offscreen=False
+S22 buttons on Instructions:
+   MenuBar | System Menu Bar
+   MenuItem | System
+   Button | Skip to content
+   Button | Coverage
+   Button | Instructions
+   Button | Codex and Kiro
+   Button | Last change op-0007. Review restore
+   ListItem | Overview
+   ListItem | Clients
+   ListItem | Inventory
+   ListItem | Coverage
+   ListItem | Skills
+   ListItem | Activity
+   ListItem | Settings
+   Button | Check for updates
+   Button | About AgentMindStudio
+   Text | Instructions: Codex and Kiro, heading
+   Button | Copy redacted summary
+   Button | Open source location
+   Button | Apply sheet
+   Button | Restore sheet
