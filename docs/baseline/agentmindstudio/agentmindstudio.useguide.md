@@ -156,6 +156,10 @@ Every actionable error answers four questions: what failed; what was protected o
 
 First launch is read-only. Raw views are redacted. Writes need dry-run plus confirmation. Marketplace installs need a source and file preview. The telemetry choice is visible before the first runner execution. Continuous sync is off. Project scanning is off. Managed layers and unpreservable shapes are not writable. Snapshots are on.
 
+## 5a. Choosing the graphics processor
+
+On a laptop with an integrated and a discrete GPU, AMS renders on the default GPU of Windows, normally the integrated one, which gives a fast first frame and keeps the discrete GPU asleep. AMS does not ask for the discrete GPU. To change it, open Settings > System > Display > Graphics, choose AgentMindStudio, then Options, and select High performance or Power saving. The setting applies the next time AMS starts (AMS-D47).
+
 ## 6. Accessibility criteria
 
 | Id | Criterion |

@@ -87,7 +87,7 @@ The targets are proposals. Whether to adopt them as release criteria is `AMS-Q47
 
 Each row is stated plainly and is unverified until the gate named in `agentmindstudio.roadmap.md` passes. The probing gate for client facts is GT-03.
 
-The reference host is the development and test host of this repository: Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM. Measured and observed facts in the repository are stated as facts on the reference host.
+The reference host is the development and test host of this repository: Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM. The host has two GPUs: the integrated AMD Radeon Graphics (drives the 1920x1080 display, driver 31.0.12024.2005) and an NVIDIA GeForce RTX 3050 Laptop GPU with 4 GB (render offload only, no display attached, driver 32.0.15.6607). Results recorded before the hybrid-GPU proof (SPK-1 section 17) used the integrated GPU only. Measured and observed facts in the repository are stated as facts on the reference host.
 
 | Id | Assumption | What breaks if false |
 |---|---|---|

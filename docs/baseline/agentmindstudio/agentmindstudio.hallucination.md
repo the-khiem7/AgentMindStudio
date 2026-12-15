@@ -61,6 +61,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D44 | Secret handling, redaction, logging, crashes and diagnostics | closed | AMS-Q30, AMS-Q50, AMS-Q63 |
 | AMS-D45 | Raw diff engine and renderer | closed | AMS-Q24, AMS-Q64 |
 | AMS-D46 | Check box, switch and progress bar are own components | closed | AMS-D26 |
+| AMS-D47 | Render on the default GPU and never export a high-performance GPU request | closed | AMS-D34 |
 | AMS-Q4 | Application shell and lifecycle | open | - |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q9 | How platform ports are expressed | open | AMS-D36 |
@@ -342,9 +343,18 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided by: product owner, 2026-12-15
 - Why: on the reference host FemtoVG shows the first frame in 796 to 1,013 ms (median 925 ms) at 159 MB working set, and Skia costs +10.6 MB of executable and about +80 MB of working set (241 to 242 MB) for no measured gain; the software renderer runs at 24.5 MB. [user]
 - What breaks if ignored: a heavier renderer for no gain, or a renderer that fails on a machine without GPU acceleration.
-- Rejected: Skia (size and memory above) and Qt (needs a Qt installation; not built). [agent]
+- Rejected: Skia (size and memory above; if it is ever added it must request an explicit graphics API with `require_opengl()` or `require_d3d()`, because Skia selected without one renders on the CPU on the reference host) and Qt (needs a Qt installation; not built). [agent]
 - Evidence: SPK-1 P1.1 to P1.3 in `docs/spikes/spk-01-slint-foundation/README.md` section 14. Unconfirmed: automatic fallback to software on a failed GL start and the remote-session behaviour (P1.5 blocked; follow-up AMS-Q60), non-Latin text in the software renderer.
+- Hybrid-GPU evidence: with no preference set, FemtoVG, Skia OpenGL and Skia Direct3D 12 render on the integrated AMD GPU with zero NVIDIA dedicated memory and zero NVIDIA engine use; FemtoVG on the integrated GPU shows the first frame in 473 ms at 144 MB working set with a frame gap median of 16.28 ms and p95 of 17.33 ms (median of 5 runs, release build, 60 Hz display). Forcing the NVIDIA GPU by per-app preference or an `NvOptimusEnablement` export works, but the first frame rises to about 1.15 s with no frame-gap gain. Skia with no explicit graphics API falls back to CPU rendering. The decision still holds. Evidence: `docs/spikes/spk-01-slint-foundation/hybrid-gpu.md` and section 17 of the SPK-1 README.
 
+### AMS-D47: Render on the default GPU and never export a high-performance GPU request
+
+- Decision: the product renders on the default GPU of Windows, which on a hybrid laptop is the integrated GPU, and never exports `NvOptimusEnablement` or `AmdPowerXpressRequestHighPerformance` from any build. Users who want the discrete GPU set it in the Windows per-app graphics setting, which the use guide documents. The product has no code for GPU selection.
+- Decided by: product owner, 2026-12-15
+- Why: on the reference host the integrated GPU renders at the display refresh rate (FemtoVG frame gap median 16.28 ms, p95 17.33 ms), shows the first frame in 473 ms against about 1.15 s on the NVIDIA GPU, and leaves the discrete GPU asleep, so power use is lower (battery use was not measured) and the frame gap is the same on both GPUs. The export forces the NVIDIA GPU for every user and costs 0.7 s of start time and 37 to 115 MB of NVIDIA dedicated memory for no visible gain. [user]
+- What breaks if ignored: a slower start and a woken discrete GPU on every hybrid laptop with no smoothness gain, and users unable to choose the integrated GPU for AMS.
+- Rejected: exporting `NvOptimusEnablement` or `AmdPowerXpressRequestHighPerformance` (forces the discrete GPU for everyone); a GPU choice setting inside AMS (the Windows per-app setting and the user's driver profile already override the default and every renderer follows them). [agent]
+- Evidence: `docs/spikes/spk-01-slint-foundation/hybrid-gpu.md` G1 to G5, median of 5 runs, release build, Slint 1.19.1. The per-app preference and the export both worked for OpenGL and Direct3D 12 (a `gpu-probe-nv` binary existed only to prove the export). Battery use was not measured.
 ### AMS-D35: Bounded filesystem, atomic replace and locks
 
 - Decision: reads and writes go through a `cap-std` 4.0.3 `Dir` with link following off, plus an AMS component validator (rejects `~digit` components, trailing dot or space and stream names, length limit 255), a reparse-tag check that refuses every tag outside {symlink, mount point} and a read that fails with OS error 363 ("unclassifiable, refuse"), and a final path comparison. Atomic replace is: same-directory temporary file, `sync_all`, fingerprint recheck, `ReplaceFileW` without ignore flags; `MoveFileExW` write-through only creates new files. A read-only attribute on a target is reported as a conflict and never cleared. Locks are taken only on AMS-owned, empty lock files with `std::fs::File::try_lock`; the fingerprint recheck is the real guard. Long paths use the manifest plus verbatim paths. A directory flush call is allowed, no durability claim is made. Closes AMS-Q33.
@@ -613,7 +623,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 - Options: Automatic software fallback on a failed GL start; an explicit setting or environment switch; software renderer by default in a remote session
 - Recommendation: Automatic fallback if a run on a basic display adapter shows it works, otherwise a documented switch (`SLINT_BACKEND=winit-software`).
-- Evidence so far: the default selection on the reference host picks the GL renderer; the software renderer runs at 24.5 MB (SPK-1 P1.2).
+- Evidence so far: the default selection on the reference host picks the GL renderer; the software renderer runs at 24.5 MB (SPK-1 P1.2). Skia selected without a graphics API falls back to CPU rendering when no GPU surface is usable (SPK-1 section 17).
 - Missing: a run on a Windows VM with a basic display adapter or an RDP loop-back session (SPK-1 P1.5, blocked). Split from AMS-Q2 when AMS-D34 closed it.
 
 ### AMS-Q61: Parse-time or size cap for editable formats
