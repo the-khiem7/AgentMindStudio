@@ -1,6 +1,6 @@
 # SPK-2 - Proposed skeleton files and proof procedure
 
-Status: proposal text, run as `spikes/toolchain-skeleton/` on 2026-12-15 (results in `README.md` section 10). Corrections found by the run are listed there and already applied in the skeleton; this file keeps the original proposal text where it differs. Date: 2026-12-15. Versions are those found on 2026-12-15 (see `README.md` section 1); re-check them when the skeleton is created.
+Status: proposal text, run as `spikes/toolchain-skeleton/` on 2026-12-15 and extended on 2026-12-16 with the fixtures verifier, `insta`, `assert_fs` and `cargo-deny` wrappers (results in `README.md` sections 10 and 13). Corrections found by the run are listed there and already applied in the skeleton; this file keeps the original proposal text where it differs. Date: 2026-12-15. Versions are those found on 2026-12-15 (see `README.md` section 1); re-check them when the skeleton is created.
 
 ## 1. Proposed repository layout
 
