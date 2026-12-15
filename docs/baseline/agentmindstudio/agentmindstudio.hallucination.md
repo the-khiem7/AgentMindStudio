@@ -4,12 +4,12 @@ pack: "agentmindstudio"
 document: "hallucination"
 status: "active"
 updated: "2026-12-15"
-code_ref: "75d6ec2"
+code_ref: "41c24fd"
 ---
 
 # AgentMindStudio (AMS) - Decisions, open questions and rejected options
 
-The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D44 record the product decisions and the Phase 0 spike results accepted as decisions; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
+The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D46 record the product decisions and the Phase 0 spike results accepted as decisions; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
 
 ## Entry index
 
@@ -40,7 +40,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D23 | Product code licence is Apache-2.0 | closed | AMS-D22 |
 | AMS-D24 | Distribution: public GitHub repository, unsigned, no checksum file | closed | AMS-Q53, AMS-D17, AMS-D41 |
 | AMS-D25 | Updates are notify-only | closed | AMS-Q54, AMS-D17 |
-| AMS-D26 | UI design direction is Patchbay | closed | AMS-Q15, AMS-Q58 |
+| AMS-D26 | UI design direction is Patchbay | closed | AMS-Q15, AMS-Q58, AMS-D46 |
 | AMS-D27 | Installed-client probe matrix and unverified surfaces | closed | AMS-Q56, AMS-D2 |
 | AMS-D28 | Comment above a removed JSON or JSONC property is kept and flagged | closed | AMS-D40 |
 | AMS-D29 | Two Kilo config sources both present blocks writes | closed | AMS-D40 |
@@ -59,15 +59,17 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D42 | Skills runner wraps the official CLI | closed | AMS-Q35, AMS-D13 |
 | AMS-D43 | Metadata store engine, layout, hashes, identifiers and time | closed | AMS-Q28, AMS-Q31, AMS-Q32 |
 | AMS-D44 | Secret handling, redaction, logging, crashes and diagnostics | closed | AMS-Q30, AMS-Q50, AMS-Q63 |
+| AMS-D45 | Raw diff engine and renderer | closed | AMS-Q24, AMS-Q64 |
+| AMS-D46 | Check box, switch and progress bar are own components | closed | AMS-D26 |
 | AMS-Q4 | Application shell and lifecycle | open | - |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q9 | How platform ports are expressed | open | AMS-D36 |
-| AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26 |
+| AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46 |
 | AMS-Q17 | Accessibility implementation and test method in Slint | open | - |
 | AMS-Q18 | May version detection launch client processes in read-only mode | open | AMS-D10 |
 | AMS-Q19 | How to resolve the active VS Code profile paths | open | - |
 | AMS-Q23 | Table, matrix and large-list implementation | open | - |
-| AMS-Q24 | Diff engine and renderer | open | AMS-D26 |
+| AMS-Q64 | Semantic differ and side-by-side scroll sync | open | AMS-D45 |
 | AMS-Q25 | Markdown and skill preview in Slint | open | - |
 | AMS-Q26 | UI platform helpers (clipboard, open in explorer, file dialogs, notifications) | open | - |
 | AMS-Q27 | Localization | open | - |
@@ -274,7 +276,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: it fits the coverage matrix, which is the primary screen, and the safe apply flow. [user]
 - What breaks if ignored: a direction that gives the matrix no identity (Ledger) or has no story for cross-client flows (Strata) leaves the main screen undesigned.
 - Rejected: Ledger (the five-column comparison looks like a spreadsheet) and Strata (explains one client's layers and says nothing about portability); both compared in SPK-10. [agent]
-- Evidence: `docs/spikes/spk-10-slint-design/README.md` section 1. The SPK-10 proofs are in progress and GT-07 (screens, accessibility and redaction acceptance) is open; this decision fixes the direction only.
+- Evidence: `docs/spikes/spk-10-slint-design/README.md` section 1. SPK-10 proofs are partial (`docs/spikes/spk-10-slint-design/results.md`: sketches compile, 252 renders, keyboard walk 22 of 22 after fixes, 129 contrast pairs pass, TST-54 to TST-56 pass) and GT-07 (screens, accessibility and redaction acceptance) is open; this decision fixes the direction only.
 
 ### AMS-D27: Installed-client probe matrix and unverified surfaces
 
@@ -425,6 +427,22 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - What breaks if ignored: a plain `String` reaching a sink (compile-fail case proved) or a secret in a log, diagnostic file or clipboard.
 - Evidence: S1 to S10 in `docs/spikes/spk-09-secrets-logging/results.md`. Accepted residual risks: false negatives (lookalike keys, bare secrets, fragments of split values), same-user readability, zeroization clears only the live buffer. The default `tracing-appender` queue is lossy under a flood: 64 percent of 1,000,000 events from 4 threads were dropped and counted exactly; `lossy(false)` keeps all lines at 4.54 s against 1.17 s caller time; the choice is AMS-Q63.
 
+### AMS-D45: Raw diff engine and renderer
+
+- Decision: the raw text diff uses `similar` 3.3.0 with feature `inline` (`TextDiff::iter_inline_changes`, `iter_strings_lossy`) and is rendered as styled-line rows in a virtualised `ListView`; each row is a horizontal layout with one `Text` per segment so a changed word gets its own background without rich text; no syntax highlighting in the MVP. Redaction happens before the diff text exists in the view model. Closes AMS-Q24; the own semantic differ and the side-by-side scroll sync move to AMS-Q64.
+- Decided by: product owner, 2026-12-15
+- Why: scrolling a 5,000-line diff on the reference host gave a median frame gap of 16.4 ms and p95 19.6 ms (max 70.1 ms, 790 frames), working set 135 MB after start and 150 MB after scrolling, and the pane's UIA subtree stayed at 44 elements because rows are virtualised (SPK-10 proof 7.5). [user]
+- What breaks if ignored: a `StyledText` diff row has no per-word background and an empty UIA name; a non-virtualised list grows the accessibility tree with the line count.
+- Rejected: `imara-diff` 0.2.0 (no word-level helper) and `diffy` 0.5.2 (stored-patch apply is not needed because rollback restores byte-exact snapshots, AMS-D30). [agent]
+- Evidence: proof 7.5 and the `similar_inline` test in `docs/spikes/spk-10-slint-design/results.md`; `spikes/design-studio/scripts/bench-diff.ps1`.
+
+### AMS-D46: Check box, switch and progress bar are own components
+
+- Decision: `CheckBox`, `Switch` and `ProgressIndicator` are replaced by own components styled from `Tokens.accent`; the fluent `ComboBox` stays. The design then has 43 building blocks plus 5 globals (`Tokens`, `Nav`, `Sample`, `StateWords`, `MarkWords`).
+- Decided by: product owner, 2026-12-15
+- Why: the stock widgets take the Windows accent colour (`#F5B203` in dark and high contrast, `#8F5100` in light on the reference host, whose accent is `#FFB900`) instead of `Tokens.accent` (`#5BC0F8` dark, `#0A5C9E` light), ignore the high-contrast token set, and the fluent accent cannot be set from `.slint` in 1.19.1, so the stock widgets break the Patchbay palette and its contrast checks. [user]
+- What breaks if ignored: a check box and a switch in a colour the contrast tests never covered, and a state that is not visible in the high-contrast set.
+- Evidence: SPK-10 proof 9 in `docs/spikes/spk-10-slint-design/results.md` (`CheckBox` fill sampled; `Switch` and `ProgressIndicator` read the same accent in the fluent sources and were not sampled). The estimate in SPK-1 was about 12 custom components; SPK-10 designed 38 and counted 40 after compile.
 ## Open questions
 
 ### AMS-Q4: Application shell and lifecycle
@@ -451,16 +469,17 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-Q16: Slint component set and enforcing the component API rules
 
 - Options: Standard widgets with one built-in style; fully custom components; mixed; a shared design-system module; separate components with no mutation callbacks for the instruction screen; view-model structs that carry only redacted strings; tests that enumerate a component callbacks
-- Recommendation: Standard widgets for basics, custom components for matrix, badge, alert, toast, breadcrumb, split and collapsible, a design-system module, redaction by crate graph. TST-54 and TST-56 must be expressible.
-- Evidence so far: the crate-graph half is shown (layering test catches a forbidden edge, SPK-2 P4 fault e; `ams-ui` allowlist, SPK-5 P5-15). SPK-10 counts 38 custom building blocks against the SPK-1 estimate of 12.
-- Missing: the custom-component half, built and enumerated in the SPK-10 proofs (in progress), and the look of standard widgets next to the design tokens (SPK-10 proof 9).
+- Recommendation: Standard widgets for basics (the fluent `ComboBox`, `LineEdit`, `TextEdit`, `ListView`, `ScrollView`), own components for the rest (including check box, switch and progress bar, AMS-D46), a design-system module, redaction by crate graph.
+- Evidence so far: the sketches compile (SPK-10 proof 1: 13 files, 11 kinds of fix, no construct dropped) with 40 building blocks and 5 globals, 43 after AMS-D46; the crate-graph half is shown (SPK-2 P4 fault e, SPK-5 P5-15); TST-54 (Instructions offers only "Copy redacted summary" and "Open source location"), TST-55 (6 states, glyph paths distinct) and TST-56 (231 trees, 28,557 strings, no value-like string) pass (SPK-10 proof 8).
+- Missing: the three replacement components and a check of the remaining standard widgets in the high-contrast set; run-time enumeration lists buttons, not callbacks, because Slint has no run-time list of a component's callbacks; the screen review of GT-07.
 
 ### AMS-Q17: Accessibility implementation and test method in Slint
 
 - Options: Slint accessibility properties over the platform bridge to UI Automation; manual checks with Narrator and NVDA; Accessibility Insights for Windows; keyboard-only scripts; custom grid navigation code
-- Recommendation: Slint accessibility properties with a custom grid that has list semantics plus a plain-table alternative, own high-contrast detection and token set, in-window overlay panels instead of `PopupWindow` for blocking dialogs, UIA-tree unit tests in the check command and a manual pass per Slint minor release.
-- Evidence so far (SPK-1 accessibility pass, Slint 1.19.1): UIA tree, roles and focus order observed (A1); `LiveRegionChanged` raised on a status change (A2); no keyboard trap in the raw editor (A4); `StandardTableView` exposes no row, cell or header elements (A8); a `StyledText` element has an empty UIA name; `accessible-id` needs an `accessible-role`.
-- Missing: Narrator and NVDA output (A2), focus return after a dialog (A5), high contrast (A6, blocked), 400 percent and text-spacing overrides (A7), disabled actions (A9), a custom grid with acceptable semantics.
+- Recommendation: Slint accessibility properties with a custom grid that has list semantics plus a plain-table alternative, own high-contrast detection and token set, UIA-tree tests in the check command and a manual pass per Slint minor release; fix or defer, with a recorded reason, the findings below.
+- Evidence so far (Slint 1.19.1): SPK-1 UIA tree, live region event, no keyboard trap in the raw editor. SPK-10: keyboard walk 22 of 22 passes after fixes; the grid cell is a `ListItem` with a full sentence name and `PositionInSet` 1 to 24 of 24; live settings polite (1) and assertive (2) exist; high-contrast flag read by `SystemParametersInfoW(SPI_GETHIGHCONTRAST)` is implemented and reads false on the reference host.
+- Findings to fix or defer: `LandmarkType` is 0 on all 161 elements (no landmarks for NVDA D or Narrator landmark navigation); headings have no level; the page behind a sheet stays in the UIA tree and enabled, and Slint 1.19.1 cannot hide a subtree; focus returns to the main region and not to the invoker; an assertive panel passes its setting to every descendant; the reason of a disabled button is a separate text and not its description; a conflict `ComboBox` reports no expanded state; text size 2.25 clips because `row-h`, `cell-h` and `button-h` do not scale with `text-scale`; text spacing cannot be tested because no spacing tokens exist.
+- Missing: Narrator and NVDA transcripts (blocked by the host), Windows contrast themes (blocked), real display scale changes (blocked).
 
 ### AMS-Q18: May version detection launch client processes in read-only mode
 
@@ -480,15 +499,8 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 - Options: StandardTableView; ListView with a custom row; a custom grid; a paged model
 - Recommendation: A custom grid for the matrix with a plain-table alternative; `StandardTableView` only for plain lists.
-- Evidence so far: `StandardTableView` exposes a Table with three header Text children and a List of nine Text cells, no row, cell or header elements (SPK-1 P1.6, A8; upstream issues 14965 and 15291).
-- Missing: a custom grid with arrow-key navigation and per-cell accessible names, built and observed (SPK-10 proofs 3 and 4, in progress).
-
-### AMS-Q24: Diff engine and renderer
-
-- Options: Line-diff crates (similar, imara-diff, diffy); an own semantic differ over normalized models; styled-line Slint models; syntax highlighting via syntect or tree-sitter, or none
-- Recommendation: An own semantic differ plus `similar` 3.3.0 for raw lines, styled-line rows in a `ListView`, no highlighting for the MVP; redaction before the diff text exists in the view model.
-- Evidence so far: desk comparison of `similar`, `imara-diff` 0.2.0 and `diffy` 0.5.2 (SPK-10 README section 2).
-- Missing: the SPK-10 proofs (in progress), in particular the `similar` inline-change API and feature flag on 3.3.0 and 5,000-row diff scrolling.
+- Evidence so far: `StandardTableView` exposes no row, cell or header elements (SPK-1 P1.6, A8). The custom grid is built (SPK-10): roving focus with Tab entering at one cell, arrows, Home, End, Ctrl+Home and Ctrl+End pass (proof 3 steps 7 and 8), each cell is a `ListItem` with `PositionInSet` and `SizeOfSet`, narrow layouts fall back to a list with surface headings at 640 logical px.
+- Missing: a screen reader reading the cells (blocked by the host); at 320 logical px the banner clips the breadcrumb and chips.
 
 ### AMS-Q25: Markdown and skill preview in Slint
 
@@ -585,9 +597,10 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-Q58: Apply-review placement
 
 - Options: A modal in-window side sheet (560 px wide, full window below 720 px, focus trap, Cancel before Apply, initial focus on Cancel); a dialog; a `PopupWindow`; a separate window
-- Recommendation: The in-window side sheet from SPK-10; not a `PopupWindow`, because the rest of the window is not hidden from assistive technology while a popup is open (upstream issue 15057).
-- Evidence so far: desk design in `docs/spikes/spk-10-slint-design/diff-and-preview.md`; the SPK-10 proofs are in progress.
-- Missing: SPK-10 proofs 3 to 5 (keyboard walk, screen reader, focus and reachability of the page behind the sheet). Split from AMS-Q15 when AMS-D26 closed the design direction.
+- Recommendation: Keep the in-window side sheet and fix the two failures below; not a `PopupWindow` (upstream issue 15057: the rest of the window is not hidden from assistive technology while a popup is open).
+- Evidence so far (SPK-10 proofs 3 and 5): the modal side sheet passes the Tab trap in all four sheets (apply, restore, confirm link, About) after fixes, Escape works before execution and does nothing while applying, Cancel comes first in focus order. It fails screen-reader isolation: the page behind stays in the UIA tree, enabled and not offscreen, so a review cursor can reach it. It fails focus return: Escape, Cancel and Close land on the main region, not on the invoker.
+- Fix targets: make the page behind inert for assistive technology (Slint 1.19.1 has no property that hides a subtree; removing the page's interactive parts while the sheet is open also removes the evidence the sheet shows), and restore focus to the invoker (the `invoker` pattern in `docs/spikes/spk-10-slint-design/proofs.md` proof 5).
+- Missing: a screen-reader session on the sheet (blocked by the host) and the fixes above. Split from AMS-Q15 when AMS-D26 closed the design direction.
 
 ### AMS-Q59: Fixtures verifier and the unused parts of the test stack
 
@@ -623,3 +636,10 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Recommendation: Backpressure for the audit-relevant log and a counted drop (`error_counter().dropped_lines()`) reported at shutdown if the lossy queue is kept.
 - Evidence so far: with 1,000,000 events from 4 threads the lossy queue finished in 1.17 s and dropped 644,074 lines, `lossy(false)` finished in 4.54 s and dropped none (SPK-9 S8 3a and 3b); a hard kill loses the queued tail either way.
 - Missing: a decision on whether dropped log lines are acceptable for a personal tool.
+
+### AMS-Q64: Semantic differ and side-by-side scroll sync
+
+- Options: An own semantic differ over the normalized MCP and skill models that speaks in fields; side-by-side panes over one model with hatched padding and bound scroll positions, or unified only
+- Recommendation: Own semantic differ plus the raw `similar` diff of AMS-D45; side-by-side with bound scroll positions after the Compare page layout gives the diff more than one row.
+- Evidence so far: the raw diff scrolls smoothly at 5,000 lines in the unified pane (AMS-D45).
+- Missing: no proof covers the semantic differ itself; the two-pane scroll sync was not measured because the Compare diff `ListView` is squeezed to one row at 1280 x 800 logical px (SPK-10 proof 2). Split from AMS-Q24 when AMS-D45 closed it.
