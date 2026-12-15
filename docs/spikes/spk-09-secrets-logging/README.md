@@ -1,10 +1,10 @@
 # SPK-9 - Secrets, redaction, logging and diagnostics (desk research)
 
-Status: research complete, no hands-on proof run (`not yet run: toolchain absent`). Tags: **documented**, **source-read**, **inference**. Date of research: 2026-12-15. Crate versions are the crates.io `max_stable_version` on that date.
+Status: research complete and hands-on proofs S1 to S10 run on 2026-12-15 on the reference host (Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM) with rustc 1.100.1: all ten pass; two statements in section 3 were corrected by the proofs (the Credential Manager store crate defaults to Enterprise persistence and counts the size limit in UTF-16, so 1,280 ASCII characters), and the redaction false negatives are listed in `results.md`. Results, numbers and per-recommendation status are in `results.md`; the proof code is in `spikes/platform-store/`. Where a proof contradicts a statement below, the recommendation table in section 8 and `results.md` take precedence. Tags: **documented**, **source-read**, **inference**. Date of research: 2026-12-15. Crate versions are the crates.io `max_stable_version` on that date.
 
 Scope note: the roadmap lists AMS-Q17 (accessibility implementation and test method in Slint) under SPK-9. The Slint accessibility part is out of scope for this document. **AMS-Q17 is not answered here** and remains open for the SPK-9 remainder. The one overlap is that accessible names and the clipboard are redaction sinks (section 4).
 
-Companion file: `proof-procedure.md` (proofs S1 to S10).
+Companion files: `proof-procedure.md` (proofs S1 to S10) and `results.md` (results of the runs).
 
 ## 1. Questions answered
 
@@ -138,30 +138,30 @@ Confidence: high for the metadata-only allowlist design; medium for "include log
 
 ## 8. Recommendation summary
 
-| AMS-Q | Recommendation | Confidence |
-|---|---|---|
-| AMS-Q30 store | No secret storage in MVP; later Credential Manager (`keyring-core` 1.1.0 + `windows-native-keyring-store` 1.1.0, persistence **Local**, serialized per entry, 2,560-byte limit) and DPAPI via `windows` crate for larger blobs | high (no storage now), medium (later design) |
-| AMS-Q30 types | `SensitiveText` over `secrecy` 0.10.3 `SecretString` and `zeroize`; `RedactedText` as the only sink input; no `Serialize` on secrets | high |
-| AMS-Q30 placement | One policy and engine in core; classify at adapter output and again at every sink constructor; position-based classification first, `regex` patterns second; external scanner only as a developer and CI tool | medium-high |
-| AMS-Q50 logging | `tracing` 0.1.45 + `tracing-subscriber` 0.3.24 + `tracing-appender` 0.2.6, daily rotation, `max_log_files(8)`, non-blocking writer with guard held, stable codes and typed safe fields, redacting `FormatFields` wrapper as a safety net | high / medium (numbers) |
-| AMS-Q50 crashes | Panic hook logs code, location, incident id only; no minidumps or remote reports in MVP; opt-in design deferred to Phase 8 | high |
-| AMS-Q50 diagnostics | Typed allowlist report, path tokens, no logs by default, fail-closed final redaction check, user preview, JSON plus summary | high |
-| AMS-Q17 | Not answered (excluded from this task) | n/a |
+| AMS-Q | Recommendation | Confidence | Proof status (2026-12-15) |
+|---|---|---|---|
+| AMS-Q30 store | No secret storage in MVP; later Credential Manager (`keyring-core` 1.1.0 + `windows-native-keyring-store` 1.1.0, persistence **Local**, serialized per entry, 2,560-byte limit) and DPAPI via `windows` crate for larger blobs | high (no storage now), medium (later design) | **confirmed** by proof S1, S2, S3, S4, S5 with changes: persistence must be explicit (default is Enterprise); limit is 1,280 ASCII characters (UTF-16) |
+| AMS-Q30 types | `SensitiveText` over `secrecy` 0.10.3 `SecretString` and `zeroize`; `RedactedText` as the only sink input; no `Serialize` on secrets | high | **confirmed** by proof S6, S7 |
+| AMS-Q30 placement | One policy and engine in core; classify at adapter output and again at every sink constructor; position-based classification first, `regex` patterns second; external scanner only as a developer and CI tool | medium-high | **confirmed** by proof S7 (false negatives listed in results.md) |
+| AMS-Q50 logging | `tracing` 0.1.45 + `tracing-subscriber` 0.3.24 + `tracing-appender` 0.2.6, daily rotation, `max_log_files(8)`, non-blocking writer with guard held, stable codes and typed safe fields, redacting `FormatFields` wrapper as a safety net | high / medium (numbers) | **confirmed** by proof S8 (default queue is lossy under a flood: 64 percent dropped at 1,000,000 events from 4 threads) |
+| AMS-Q50 crashes | Panic hook logs code, location, incident id only; no minidumps or remote reports in MVP; opt-in design deferred to Phase 8 | high | **confirmed** by proof S9 |
+| AMS-Q50 diagnostics | Typed allowlist report, path tokens, no logs by default, fail-closed final redaction check, user preview, JSON plus summary | high | **confirmed** by proof S10 |
+| AMS-Q17 | Not answered (excluded from this task) | n/a | not in this spike |
 
 ## 9. What still needs hands-on proof
 
-| Id | Proof | Settles |
-|---|---|---|
-| S1 | `keyring-core` + `windows-native-keyring-store` write, read, delete round trip with persistence Local, 2,560-byte limit and 2,561-byte failure, delimiter collision, concurrent access | AMS-Q30 later store |
-| S2 | Inspect the entry in Credential Manager UI and `cmdkey /list` (target names only, never print values); confirm persistence label | persistence choice |
-| S3 | A second process as the same user reads the entry (shows the same-user limit) | documented residual risk |
-| S4 | Credential Manager versus DPAPI file round trip, entropy parameter, tamper test (flip one byte, decryption must fail) | AMS-Q30 |
-| S5 | `windows` crate feature name for `CryptProtectData` and `CredWriteW`; build check | dependency recipe |
-| S6 | Leak test: store a sentinel, run the process under a memory scan for the sentinel after drop (documents what `zeroize` achieves and does not) | honest statement of memory protection |
-| S7 | Redaction adversarial suite (TST-S5 seed): nested secrets, URL user-info, header and argument values, unicode lookalikes, split across lines, values in error text, clipboard payload, accessible-name strings, diagnostics JSON, log lines | AMS-Q30 placement |
-| S8 | Rolling log: rotation at midnight (simulate by constructing the appender with a fixed clock where possible, or by `Rotation::MINUTELY` in the test), `max_log_files` count after N rotations, ACL of the log directory, guard flush at clean exit, drop counter under a flood | AMS-Q50 logging |
-| S9 | Panic hook: panic in a worker thread and in the UI thread, log record content, incident id shown, process exit path; no payload text in the log | AMS-Q50 crashes |
-| S10 | Diagnostics build from a fixture with planted secrets: export fails closed on a planted secret in a field that slipped past the allowlist, succeeds otherwise; byte-compare shows no sentinel | AMS-Q50 diagnostics |
+| Id | Proof | Settles | Outcome |
+|---|---|---|---|
+| S1 | `keyring-core` + `windows-native-keyring-store` write, read, delete round trip with persistence Local, 2,560-byte limit and 2,561-byte failure, delimiter collision, concurrent access | AMS-Q30 later store | pass (two corrections) |
+| S2 | Inspect the entry in Credential Manager UI and `cmdkey /list` (target names only, never print values); confirm persistence label | persistence choice | pass |
+| S3 | A second process as the same user reads the entry (shows the same-user limit) | documented residual risk | pass |
+| S4 | Credential Manager versus DPAPI file round trip, entropy parameter, tamper test (flip one byte, decryption must fail) | AMS-Q30 | pass |
+| S5 | `windows` crate feature name for `CryptProtectData` and `CredWriteW`; build check | dependency recipe | pass |
+| S6 | Leak test: store a sentinel, run the process under a memory scan for the sentinel after drop (documents what `zeroize` achieves and does not) | honest statement of memory protection | pass |
+| S7 | Redaction adversarial suite (TST-S5 seed): nested secrets, URL user-info, header and argument values, unicode lookalikes, split across lines, values in error text, clipboard payload, accessible-name strings, diagnostics JSON, log lines | AMS-Q30 placement | pass (pattern-only misses listed) |
+| S8 | Rolling log: rotation at midnight (simulate by constructing the appender with a fixed clock where possible, or by `Rotation::MINUTELY` in the test), `max_log_files` count after N rotations, ACL of the log directory, guard flush at clean exit, drop counter under a flood | AMS-Q50 logging | pass |
+| S9 | Panic hook: panic in a worker thread and in the UI thread, log record content, incident id shown, process exit path; no payload text in the log | AMS-Q50 crashes | pass |
+| S10 | Diagnostics build from a fixture with planted secrets: export fails closed on a planted secret in a field that slipped past the allowlist, succeeds otherwise; byte-compare shows no sentinel | AMS-Q50 diagnostics | pass |
 
 ## 10. Proposed gate exit evidence
 
@@ -170,6 +170,8 @@ Confidence: high for the metadata-only allowlist design; medium for "include log
 3. Written closed decisions for AMS-Q30 and AMS-Q50 and the owner's yes or no on "no secret storage in MVP".
 4. Log retention and rotation numbers confirmed by the owner, S8 results recorded.
 5. A document of the residual risk (false negatives, same-user readability of Credential Manager and DPAPI data) in the pack's secret policy.
+
+Status after the proofs of 2026-12-15 (details in `results.md`): item 2 holds (compile-fail test for a plain `String` and for `SecretString`, plus `Serialize` and raw log fields); item 1 holds in part (view-model strings, clipboard and accessible-name strings, log lines and the diagnostics file are covered, toolkit behaviour for clipboard and accessibility and the export are not); item 4 holds in part (S8 results recorded, the owner's confirmation of 8 files is open); item 5 holds in part (evidence for the residual-risk document is in S3, S4, S6 and S7); item 3 is open (decision records, the owner's yes or no on "no secret storage in the MVP").
 
 ## 11. Sources (all read 2026-12-15)
 

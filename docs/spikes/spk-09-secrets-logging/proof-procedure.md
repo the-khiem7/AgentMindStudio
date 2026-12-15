@@ -1,6 +1,6 @@
 # SPK-9 proof procedure
 
-Status of every step: `not yet run: toolchain absent`. Nothing here has been compiled or executed. Rules for every proof: use only sentinel values generated for the test (for example `AMS-SENTINEL-` plus a random hex string), never a real token, password or any client configuration under the user profile; scratch files live in a directory created in step 0; credential-store tests use a target-name prefix `AMS-SPIKE-` and delete every entry they create (verify with `cmdkey /list`, which lists target names only).
+Status: run on 2026-12-15 on the reference host with rustc 1.100.1 (results, numbers and the corrections made to this procedure are in `results.md`; the proof code is `spikes/platform-store/crates/secrets-logging/`). The procedure text is kept as the plan that was executed; where it differs from what ran, `results.md` section "Procedure corrections made while running" lists the difference. Rules for every proof: use only sentinel values generated for the test (for example `AMS-SENTINEL-` plus a random hex string), never a real token, password or any client configuration under the user profile; scratch files live in a directory created in step 0; credential-store tests use a target-name prefix `AMS-SPIKE-` and delete every entry they create (verify with `cmdkey /list`, which lists target names only).
 
 ## 0. Setup
 
