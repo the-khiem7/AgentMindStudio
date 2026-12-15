@@ -1,6 +1,6 @@
 # SPK-3 proof procedure
 
-Status: run on 2026-12-15 on the reference host with rustc 1.100.1 (results, numbers and the corrections made to this procedure are in `results.md`; the proof code is `spikes/platform-store/crates/platform-primitives/` and `spikes/platform-store/crates/slint-bridge/`). The version pins below resolved as written; `cap-fs-ext` "4" resolved to 4.0.3. The procedure text is kept as the plan that was executed; where it differs from what ran, `results.md` section "Procedure corrections made while running" lists the difference.
+Status: P1 to P12 run on 2026-12-15 and P13 to P16 on 2026-12-16 on the reference host with rustc 1.100.1 (results, numbers and the corrections made to this procedure are in `results.md`; the proof code is `spikes/platform-store/crates/platform-primitives/` and `spikes/platform-store/crates/slint-bridge/`). The version pins below resolved as written; `cap-fs-ext` "4" resolved to 4.0.3. The procedure text is kept as the plan that was executed; where it differs from what ran, `results.md` section "Procedure corrections made while running" lists the difference.
 
 Rules for every proof: run non-elevated; use only the scratch directory created in step 0; never point a test at a real client configuration or any directory under the user profile other than the scratch directory (INV-37); record machine, Windows build (`winver`), `rustc --version` and `cargo tree` output with the results.
 
@@ -142,6 +142,15 @@ Minimal window (SPK-1 skeleton) with a progress bar and a `Weak<MainWindow>`. A 
 
 1. `trybuild` compile-fail test: a function with signature `fn scan(root: &ReadRoot)` cannot call `root.replace(...)` and cannot construct `WriteRoot` without a `WriteAuthority`.
 2. Runtime test: hash the entire scratch tree (path, size, mtime, content hash) before and after a full read-only scan with fake process and network ports that count calls. Pass: tree hash unchanged, zero process calls, zero network calls (TST-48).
+
+## P13 to P16 (second pass, 2026-12-16)
+
+Code: `spikes/platform-store/crates/platform-primitives/` (`src/ports.rs`, `src/port_bodies.rs`, `src/aclswap.rs`, `src/casefs.rs`). Each proof is a test file run with `cargo test --release -p platform-primitives --test <name> -- --nocapture --test-threads=1`; results are in `results.md`, section "Second pass".
+
+- **P13 `p13_ports`** (AMS-Q9, TST-44, TST-45, TST-46, TST-48). Define the ports `FsPort`, `RunPort` and `NetPort` once, implement each with a fake and with the Windows implementation, and write each test body once as a generic function over the ports. Run every body twice, with the fake and with the real implementation. Pass: all eight runs pass; a fake or a real implementation with its escape check removed makes the TST-44 body fail (negative control). The root of the real filesystem has spaces and non-ASCII characters and sits beside a file outside the root.
+- **P14 `p14_modegate`** (AMS-Q41). Wrap the ports in `Gated<P>` with a shared `ModeGate` that starts read-only. Pass: in read-only mode `write_new`, `replace`, `lock_exclusive`, `run` and `get` return `ReadOnly`, no call reaches a wrapped implementation, the tree digest is unchanged and reads pass; after the mode switch hands out a `WriteAuthority` the same calls work; `deny_writes()` takes effect again at once; four writer threads land no write after the flip.
+- **P15 `p15_rename_acl`** (AMS-Q33 atomic replace fallback). Make a target with an explicit ACE for the built-in Users group (`icacls <file> /grant *S-1-5-32-545:(R)`), a creation time in 2020 and a named stream; replace it with `ReplaceFileW`, `MoveFileExW`, `std::fs::rename` and with `rename_replace_with_acl`, once with another reader open and once without. Compare the DACL as an SDDL string, the explicit ACE, the creation time and the stream. Pass: the fallback keeps the DACL and the creation time; the plain rename loses the explicit ACE; a rename that fails changes nothing.
+- **P16 `p16_case_sensitive`** (AMS-Q33 case rule). Query `FileCaseSensitiveInfo` on a default directory (expect 0). Then, on an empty scratch directory only, try to set the flag; if the host refuses without elevation, record the proof as blocked. If it succeeds, check detection, two files that differ only by case, inheritance by a new subdirectory, and that the parent is unaffected.
 
 ## Cleanup
 
