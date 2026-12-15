@@ -1,4 +1,4 @@
-//! Registry and capability validator. SKETCH, NOT COMPILED (not yet run: toolchain absent).
+//! Registry and capability validator (SPK-5).
 //! No client is named here (INV-10). Machine-checks INV-7, INV-8 and "missing row means unknown".
 #![forbid(unsafe_code)]
 
@@ -107,17 +107,5 @@ fn check_write(e: &AdapterEntry, r: &CapabilityRow, i: Option<usize>, push: &mut
     if e.planner.is_none() || e.applier.is_none() { push(Rule::V13WriteNeedsPlannerAndApplier, i); }
 }
 
-#[cfg(test)]
-#[allow(clippy::unwrap_used)]
-mod tests {
-    // Test list (each is a TST-50 sub-claim; to be written when the sketch is built):
-    // 1. registry_of_two_adapters_builds_without_per_client_code
-    // 2. missing_row_lookup_is_unknown
-    // 3. write_row_without_verified_range_is_rejected   (V02)
-    // 4. instruction_row_with_write_is_rejected          (V08)
-    // 5. toml_or_jsonc_write_without_comment_proof_is_rejected (V06)
-    // 6. supported_without_proof_tests_is_rejected       (V07)
-    // 7. read_twice_gives_identical_output               (determinism)
-    // 8. every_adapter_error_serializes_without_the_sentinel_secret
-    // 9. descriptor_files_parse_with_deny_unknown_fields
-}
+// The tests of this crate live in crates/ams-proofs/tests/p5_contract.rs, so that the registry source
+// names no client (INV-10): the tests build registries from real adapter crates.

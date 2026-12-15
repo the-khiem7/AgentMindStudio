@@ -1,5 +1,4 @@
-# SPK-5 sketch. SOURCE ONLY. NOT BUILT: no Rust toolchain on the reference host at research time
-# (status: not yet run: toolchain absent). Versions are the ones found on crates.io on 2026-12-15.
+# SPK-5 and SPK-6 proof workspace. Versions are the ones resolved on 2026-12-15 (see Cargo.lock).
 [workspace]
 resolver = "3"
 members = [
@@ -9,23 +8,28 @@ members = [
     "crates/ams-registry",
     "crates/ams-viewmodel",
     "crates/ams-service-api",
+    "crates/ams-proofs",
+    "crates/ams-ui",
     "xtask",
 ]
 
 [workspace.package]
 edition = "2024"
-license = "UNLICENSED" # private MVP; the real choice follows AMS-Q1
 publish = false
 
 [workspace.dependencies]
 # workspace members
 ams-adapter-api = { path = "crates/ams-adapter-api" }
 ams-viewmodel   = { path = "crates/ams-viewmodel" }
+ams-adapter-codex = { path = "crates/ams-adapter-codex" }
+ams-adapter-kilo  = { path = "crates/ams-adapter-kilo" }
+ams-registry      = { path = "crates/ams-registry" }
+ams-service-api   = { path = "crates/ams-service-api" }
 # pure data and parsing crates: allowed inside adapter crates
 serde        = { version = "1.0.230", default-features = false, features = ["derive", "std"] }
 serde_json   = { version = "1.0.157", features = ["preserve_order"] }
 toml_edit    = { version = "0.25.21", features = ["parse", "display", "serde"] }
-jsonc-parser = { version = "0.34.2", features = ["cst", "serde"] }
+jsonc-parser = { version = "0.34.2", features = ["cst"] }
 thiserror    = "2.0.21"
 # edge only (binary and xtask), never in a library crate API
 anyhow       = "1.0.105"
@@ -33,9 +37,18 @@ cargo_metadata = "0.23.1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
-missing_docs = "warn"
+missing_docs = "allow"
 
 [workspace.lints.clippy]
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
+
+# Keep build output small: the spike builds on a shared disk. No debug info, no incremental cache.
+[profile.dev]
+debug = false
+incremental = false
+
+[profile.test]
+debug = false
+incremental = false

@@ -1,12 +1,19 @@
-# Crate-boundary half of adapter purity (AMS-Q11). Sketch, not yet run: toolchain absent.
+# Crate-boundary half of adapter purity (AMS-Q11).
 # `wrappers` lets only the named crates depend directly on the banned crate.
 # Docs: https://embarkstudios.github.io/cargo-deny/checks/bans/cfg.html (read 2026-12-15)
+
+# The bans apply to the crates that must stay pure. The UI crate (links Slint, which links OS crates by
+# design), the proof harness (test dependencies) and the task runner are outside this graph; the UI crate
+# has its own direct-dependency check (`cargo run -p xtask -- ui-deps`).
+[graph]
+exclude = ["ams-ui", "ams-proofs", "xtask"]
 
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+allow-wildcard-paths = true # workspace members are referenced by path
 
-# Capability-bearing crates. Only the platform crate (not part of this sketch) may use them.
+# Capability-bearing crates. Only the platform crate (not part of this spike) may use them.
 deny = [
     { crate = "windows",          wrappers = ["ams-platform"], reason = "OS authority belongs to the platform crate (INV-9, INV-14)" },
     { crate = "windows-sys",      wrappers = ["ams-platform"], reason = "OS authority belongs to the platform crate" },

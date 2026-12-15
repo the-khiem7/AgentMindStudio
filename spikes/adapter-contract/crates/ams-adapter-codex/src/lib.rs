@@ -1,9 +1,10 @@
 //! Adapter A: Codex, TOML source `mcp_servers.<name>` tables, edited through toml_edit.
-//! SKETCH, NOT COMPILED. Field names (`command`, `args`, `env`, `url`) are illustrative until SPK-7.
+//! Field names (`command`, `args`, `env`, `url`) are illustrative until SPK-7.
 #![forbid(unsafe_code)]
 
-use ams_adapter_api::error::{AdapterError, BoundedName, ErrorCode, ParseDiag, SafeWarning};
+use ams_adapter_api::error::{line_col, AdapterError, BoundedName, ErrorCode, ParseDiag, SafeWarning};
 use ams_adapter_api::model::*;
+use ams_adapter_api::text::restore;
 use ams_adapter_api::tokens::TokenDef;
 use ams_adapter_api::{AdapterEntry, Applier, Planner, Reader};
 use toml_edit::{value, Array, DocumentMut, Item, Table};
@@ -32,12 +33,11 @@ pub fn register() -> AdapterEntry {
 
 struct CodexAdapter;
 
-fn diag_of(e: &toml_edit::TomlError) -> ParseDiag {
+fn diag_of(e: &toml_edit::TomlError, text: &str) -> ParseDiag {
     // NEVER format `e`: its Display prints a source excerpt. Use the span only.
-    // Line/column are recomputed by the caller from the byte offset; here a placeholder 0:0
-    // stands for "offset known, position computed by a helper in the real crate".
-    let _ = e.span();
-    ParseDiag { line: 0, column: 0, kind: "toml syntax" }
+    let offset = e.span().map_or(0, |s| s.start);
+    let (line, column) = line_col(text, offset);
+    ParseDiag { line, column, kind: "toml syntax" }
 }
 
 impl Reader for CodexAdapter {
@@ -61,7 +61,7 @@ impl Reader for CodexAdapter {
         let doc = match text.parse::<DocumentMut>() {
             Ok(d) => d,
             Err(e) => {
-                out.warnings.push(SafeWarning { code: ErrorCode::SourceMalformed, subject: None, diag: Some(diag_of(&e)) });
+                out.warnings.push(SafeWarning { code: ErrorCode::SourceMalformed, subject: None, diag: Some(diag_of(&e, text)) });
                 out.parse_states.insert(id, ParseState::Malformed);
                 return Ok(out);
             }
@@ -128,7 +128,7 @@ impl Planner for CodexAdapter {
 impl Applier for CodexAdapter {
     fn apply(&self, plan: &PlanOutput, base: &ObservationSet) -> Result<Candidate, AdapterError> {
         let src = base.get(&SourceId(SOURCE.into())).ok_or(AdapterError::Internal { site: "codex.apply.source" })?;
-        let (bom, body) = split_bom(&src.bytes);
+        let (_, body) = split_bom(&src.bytes);
         let text = std::str::from_utf8(body).map_err(|_| AdapterError::ValidationFailed { rule: "utf8" })?;
         let mut doc = text.parse::<DocumentMut>().map_err(|_| AdapterError::ValidationFailed { rule: "toml reparse" })?;
 
@@ -146,11 +146,14 @@ impl Applier for CodexAdapter {
             }
             // SetField and RemoveNode follow the same pattern: locate by pointer, edit one key.
         }
-        let new_text = doc.to_string();
-        // Envelope: the real implementation derives byte ranges from toml_edit spans before the edit.
-        let mut bytes = bom.to_vec();
-        bytes.extend_from_slice(new_text.as_bytes());
-        Ok(Candidate { files: vec![CandidateFile { source: SourceId(SOURCE.into()), bytes, envelope: vec![0..src.bytes.len()] }] })
+        // toml_edit renders CRLF input with LF and adds a missing final newline: put the original
+        // BOM, EOL and final-newline state back (SPK-6 proof T1, T6, T7).
+        let bytes = restore(&src.bytes, &doc.to_string());
+        // Insertions land at the end of the document; other edit kinds keep the whole-file stub
+        // envelope until their spans are derived (SPK-6 section 2).
+        let only_inserts = plan.edits.iter().all(|e| matches!(e, PlannedEdit::InsertNode { .. }));
+        let envelope = if only_inserts { std::iter::once(src.bytes.len()..src.bytes.len()).collect() } else { std::iter::once(0..src.bytes.len()).collect() };
+        Ok(Candidate { files: vec![CandidateFile { source: SourceId(SOURCE.into()), bytes, envelope }] })
     }
 
     fn verify(&self, _plan: &PlanOutput, reread: &ObservationSet) -> Result<Verification, AdapterError> {

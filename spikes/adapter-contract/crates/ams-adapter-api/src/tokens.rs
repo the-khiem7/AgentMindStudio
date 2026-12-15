@@ -1,4 +1,4 @@
-//! Pure path-token resolution (AMS-Q22). SKETCH, NOT COMPILED.
+//! Pure path-token resolution (AMS-Q22).
 //! No `std::env`, no `std::fs`: the platform layer fills an `EnvSnapshot` once per scan and hands
 //! it to adapters. The same snapshot makes tests deterministic. Algorithm: spk-06-fingerprint-and-path-tokens.md, part B.
 use std::collections::BTreeMap;
@@ -38,7 +38,13 @@ pub struct TokenDef {
 pub enum Origin { Default, EnvOverride(String) } // variable NAME only, never its value
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ResolvedPath { pub path: String, pub origin: Origin }
+pub struct ResolvedPath {
+    pub path: String,
+    pub origin: Origin,
+    /// True when a segment looks like an 8.3 short name (`~1`): core must real-path it before the
+    /// dedupe key is trusted (rule T9).
+    pub short_name: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TokenError {
@@ -66,7 +72,63 @@ pub fn resolve(template: &str, env: &EnvSnapshot, defs: &[TokenDef]) -> Result<R
             path.push_str(seg);
         }
     }
-    Ok(ResolvedPath { path, origin })
+    let short_name = path.split('\\').any(is_short_name);
+    Ok(ResolvedPath { path, origin, short_name })
+}
+
+fn is_short_name(seg: &str) -> bool {
+    let b = seg.as_bytes();
+    b.windows(2).any(|w| w[0] == b'~' && w[1].is_ascii_digit())
+}
+
+/// Dedupe key (rule T8, INV-36): each character replaced by its single-character Unicode uppercase
+/// mapping when one exists. An approximation of NTFS case-insensitive comparison.
+pub fn dedupe_key(path: &str) -> String {
+    path.chars()
+        .map(|c| {
+            let mut up = c.to_uppercase();
+            match (up.next(), up.next()) {
+                (Some(u), None) => u,
+                _ => c,
+            }
+        })
+        .collect()
+}
+
+/// Resolved (token, base path) pairs of a snapshot: `HOME`, `APPDATA` and every declared token.
+pub fn token_bases(env: &EnvSnapshot, defs: &[TokenDef]) -> Vec<(String, String)> {
+    let mut v = Vec::new();
+    for t in ["HOME", "APPDATA"] {
+        if let Ok(b) = base_for(t, env, defs).and_then(|(b, _)| normalize_abs(&b)) {
+            v.push((t.to_owned(), b));
+        }
+    }
+    for d in defs {
+        if let Ok(b) = base_for(d.token, env, defs).and_then(|(b, _)| normalize_abs(&b)) {
+            v.push((d.token.to_owned(), b));
+        }
+    }
+    v
+}
+
+/// Inverse of `resolve`, for display and diagnostics (rule T9 text): replace the longest
+/// case-insensitive prefix that equals a token base with the token. `None` when no base matches.
+pub fn tokenize(path: &str, env: &EnvSnapshot, defs: &[TokenDef]) -> Option<String> {
+    let norm = normalize_abs(path).ok()?;
+    let key = dedupe_key(&norm);
+    let mut best: Option<(usize, String)> = None;
+    for (token, base) in token_bases(env, defs) {
+        let bk = dedupe_key(&base);
+        let bk = bk.trim_end_matches('\\');
+        let under = key == bk || key.strip_prefix(bk).is_some_and(|r| r.starts_with('\\'));
+        if under && best.as_ref().is_none_or(|(l, _)| bk.chars().count() > *l) {
+            let rest: String = norm.chars().skip(bk.chars().count()).collect();
+            let rest = rest.trim_start_matches('\\').replace('\\', "/");
+            let out = if rest.is_empty() { format!("${token}") } else { format!("${token}/{rest}") };
+            best = Some((bk.chars().count(), out));
+        }
+    }
+    best.map(|(_, s)| s)
 }
 
 fn base_for(token: &str, env: &EnvSnapshot, defs: &[TokenDef]) -> Result<(String, Origin), TokenError> {

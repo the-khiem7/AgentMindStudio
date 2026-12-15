@@ -1,4 +1,4 @@
-//! `cargo run -p xtask -- purity`. SKETCH, NOT COMPILED (not yet run: toolchain absent).
+//! `cargo run -p xtask -- purity` and `-- clippy-copies`.
 //! Fails when an adapter crate's normal-dependency closure contains a capability-bearing crate,
 //! or when its direct dependencies leave the allowlist. Complements clippy.toml (std calls) and
 //! deny.toml (direct bans with `wrappers`).
@@ -35,10 +35,11 @@ pub fn run() -> Result<()> {
         while let Some(id) = stack.pop() {
             let Some(node) = nodes.get(id) else { continue };
             for dep in &node.deps {
-                if dep.dep_kinds.iter().any(|k| k.kind == DependencyKind::Normal) {
-                    if let Some(n) = names.get(&dep.pkg) {
-                        if seen.insert(n) { stack.push(&dep.pkg); }
-                    }
+                if dep.dep_kinds.iter().any(|k| k.kind == DependencyKind::Normal)
+                    && let Some(n) = names.get(&dep.pkg)
+                    && seen.insert(n)
+                {
+                    stack.push(&dep.pkg);
                 }
             }
         }
@@ -47,4 +48,24 @@ pub fn run() -> Result<()> {
         }
     }
     if failures.is_empty() { println!("purity: ok"); Ok(()) } else { bail!("purity failed:\n{}", failures.join("\n")) }
+}
+
+/// The adapter crates each carry their own `clippy.toml` (clippy looks in the crate directory
+/// first). They must stay identical; the `ams-adapter-api` copy is the reference.
+pub fn clippy_copies() -> Result<()> {
+    let md = MetadataCommand::new().no_deps().exec()?;
+    let mut copies: Vec<(String, String)> = Vec::new();
+    for p in md.workspace_packages().into_iter().filter(|p| p.name.starts_with(ADAPTER_PREFIX)) {
+        let Some(dir) = p.manifest_path.parent() else { continue };
+        let text = std::fs::read_to_string(dir.join("clippy.toml")).unwrap_or_default();
+        copies.push((p.name.to_string(), text));
+    }
+    let Some((ref_name, reference)) = copies.first().cloned() else { bail!("no adapter crates found") };
+    let bad: Vec<String> = copies.iter().filter(|(_, t)| t.is_empty() || *t != reference).map(|(n, _)| format!("{n}: clippy.toml differs from {ref_name} or is missing")).collect();
+    if bad.is_empty() {
+        println!("clippy-copies: ok ({} crates)", copies.len());
+        Ok(())
+    } else {
+        bail!("clippy-copies failed:\n{}", bad.join("\n"))
+    }
 }

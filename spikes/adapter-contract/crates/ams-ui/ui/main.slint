@@ -1,0 +1,24 @@
+// Minimal window for the boundary smoke test (P5-14): one continuously animated bar, so every frame
+// is a redraw, and a progress label fed by the coalesced service events.
+export component MainWindow inherits Window {
+    title: "AMS boundary smoke";
+    width: 480px;
+    height: 160px;
+    in property <int> done;
+    in property <int> total;
+    in property <string> phase;
+
+    Text {
+        x: 12px;
+        y: 10px;
+        text: root.phase + ": " + root.done + " / " + root.total;
+        font-size: 16px;
+    }
+    Rectangle {
+        x: 12px + Math.mod(animation-tick() / 1ms * 0.3px, 400px);
+        y: 60px;
+        width: 40px;
+        height: 24px;
+        background: #3b82f6;
+    }
+}

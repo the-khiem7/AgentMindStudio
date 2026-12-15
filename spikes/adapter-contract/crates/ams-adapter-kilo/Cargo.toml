@@ -7,7 +7,7 @@ publish.workspace = true
 [dependencies]
 ams-adapter-api.workspace = true
 jsonc-parser.workspace = true
-toml_edit.workspace = true # descriptor parsing only; moves to the registry crate when the sketch is built
+toml_edit.workspace = true # descriptor parsing only; could move to the registry crate
 
 [lints]
 workspace = true

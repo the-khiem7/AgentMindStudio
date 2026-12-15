@@ -1,0 +1,17 @@
+# Standalone scratch workspace for two small probes that must not leak into the main workspace:
+# P5-8 (can clippy ban `anyhow::Context::with_context`?) and the J11 follow-up (does serde_json's
+# `arbitrary_precision` keep an out-of-range integer spelling?).
+[package]
+name = "scratch-probes"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+anyhow = "1.0.105"
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+
+[features]
+arbitrary = ["serde_json/arbitrary_precision"]

@@ -1,4 +1,4 @@
-# Method-level half of adapter purity (AMS-Q11). Sketch, not yet run: toolchain absent.
+# Method-level half of adapter purity (AMS-Q11). Proven in SPK-5 (P5-2a, P5-2c): each listed call fails `cargo clippy -- -D warnings`.
 # Clippy searches CARGO_MANIFEST_DIR first, so each adapter crate carries its own copy
 # (xtask checks the copies are identical). Keep the platform crate free of this file.
 # Docs: https://doc.rust-lang.org/clippy/lint_configuration.html (read 2026-12-15)

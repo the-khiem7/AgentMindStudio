@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 publish.workspace = true
 
-# Core-side crate. Names no client. The aggregation crate (not in this sketch) calls `Registry::new`
+# Core-side crate. Names no client. The aggregation crate (not part of this spike) calls `Registry::new`
 # with the `register()` functions it was compiled with.
 [dependencies]
 ams-adapter-api.workspace = true

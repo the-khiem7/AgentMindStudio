@@ -56,6 +56,17 @@ pub struct ParseDiag {
     pub kind: &'static str,
 }
 
+/// 1-based line and column (in characters) of a byte offset. Offsets past the end clamp to the end,
+/// and an offset inside a character rounds down to the character start. Never panics.
+pub fn line_col(text: &str, offset: usize) -> (u32, u32) {
+    let mut end = offset.min(text.len());
+    while !text.is_char_boundary(end) { end -= 1; }
+    let before = &text[..end];
+    let line = before.matches('\n').count() + 1;
+    let col = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
+    (u32::try_from(line).unwrap_or(u32::MAX), u32::try_from(col).unwrap_or(u32::MAX))
+}
+
 /// A bounded, charset-checked name (field or server name). Constructor lives in this crate.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct BoundedName(String);

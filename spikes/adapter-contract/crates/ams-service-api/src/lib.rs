@@ -1,4 +1,4 @@
-//! Message vocabulary between the Slint UI thread and the core service thread. SKETCH, NOT COMPILED.
+//! Message vocabulary between the Slint UI thread and the core service thread.
 //! The UI holds a `ServiceHandle` and nothing else. It has no filesystem, process or network API.
 #![forbid(unsafe_code)]
 

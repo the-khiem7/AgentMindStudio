@@ -1,4 +1,4 @@
-//! What may cross from the service thread to the UI thread. SKETCH, NOT COMPILED.
+//! What may cross from the service thread to the UI thread.
 //! Rules: owned data, `Send + 'static`, already redacted and formatted, opaque ids instead of paths
 //! or domain entities. Nothing here derives `Serialize` for client-derived text; see `SafeText`.
 #![forbid(unsafe_code)]
@@ -9,7 +9,7 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub struct OpId(pub u64);
 
 /// Text that passed the central redactor (AMS-Q30, INV-18). Constructible only inside the
-/// redaction component through `pub(crate)`-style sealing; shown here as a public newtype for the sketch.
+/// redaction component through `pub(crate)`-style sealing; shown here as a public newtype for the spike.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SafeText(String);
 impl SafeText {

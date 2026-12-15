@@ -1,0 +1,24 @@
+[package]
+name = "ams-ui"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+# The UI crate may depend on slint, ams-viewmodel and ams-service-api, and on nothing else of AMS.
+# `cargo run -p xtask -- ui-deps` enforces the direct list (P5-15).
+[dependencies]
+ams-viewmodel.workspace = true
+ams-service-api.workspace = true
+slint = { version = "1.19.1", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-2"] }
+
+[build-dependencies]
+slint-build = "1.19.1"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"

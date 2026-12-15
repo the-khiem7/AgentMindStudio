@@ -1,4 +1,4 @@
-//! Adapter contract. SKETCH, NOT COMPILED (not yet run: toolchain absent).
+//! Adapter contract (SPK-5).
 //!
 //! Design points (see docs/spikes/spk-05-adapter-contract):
 //! * Read, plan and apply are three separate traits. An adapter implements the ones its rows allow.
@@ -10,6 +10,7 @@
 pub mod capability;
 pub mod error;
 pub mod model;
+pub mod text;
 pub mod tokens;
 
 use error::AdapterError;

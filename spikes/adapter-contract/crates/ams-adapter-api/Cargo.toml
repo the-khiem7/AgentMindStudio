@@ -7,8 +7,10 @@ publish.workspace = true
 # Pure by construction: data types, serde, thiserror. No IO, no process, no network, no OS crate.
 [dependencies]
 serde.workspace = true
-serde_json.workspace = true
 thiserror.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

@@ -1,0 +1,5 @@
+# P5-8: ban the formatted-context forms, which can embed a path or a value in an error chain.
+disallowed-methods = [
+    { path = "anyhow::Context::with_context", reason = "a formatted context can embed a value; use `.context(\"static text\")`" },
+    { path = "anyhow::Error::context", reason = "use a static context" },
+]

@@ -1,12 +1,9 @@
 //! Adapter B: Kilo, JSONC source with a top-level `mcp` object, edited through the jsonc-parser CST.
-//! SKETCH, NOT COMPILED. Field names are illustrative until SPK-7.
-//! Only these CST calls are confirmed by docs.rs/jsonc-parser (read 2026-12-15): `CstRootNode::parse`,
-//! `object_value`, `object_value_or_create`, `CstObject::{get, properties, append, object_value,
-//! array_value, object_value_or_create, remove}`. The literal accessors (`as_string_lit`,
-//! `decoded_value`, `as_boolean_lit`, `elements`) are guesses to confirm on the first `cargo check`.
+//! Field names are illustrative until SPK-7.
+//! The CST calls used here compile against jsonc-parser 0.34.2 (SPK-5 proof P5-1).
 #![forbid(unsafe_code)]
 
-use ams_adapter_api::error::{AdapterError, BoundedName, ErrorCode, ParseDiag, SafeWarning};
+use ams_adapter_api::error::{line_col, AdapterError, BoundedName, ErrorCode, ParseDiag, SafeWarning};
 use ams_adapter_api::model::*;
 use ams_adapter_api::{AdapterEntry, Applier, Planner, Reader};
 use jsonc_parser::cst::CstRootNode;
@@ -49,7 +46,32 @@ fn strict_jsonc() -> ParseOptions {
     }
 }
 
+/// Where an appended `mcp` property may land: from the end of the last property (or just after
+/// `{`) to just before `}`. `None` when `mcp` does not exist yet (then the whole file is allowed).
+fn append_envelope(text: &str) -> Option<std::ops::Range<usize>> {
+    let parsed = jsonc_parser::parse_to_ast(text, &jsonc_parser::CollectOptions::default(), &strict_jsonc()).ok()?;
+    let jsonc_parser::ast::Value::Object(root) = parsed.value? else { return None };
+    let mcp = root.properties.iter().find(|p| p.name.as_str() == "mcp")?;
+    let jsonc_parser::ast::Value::Object(o) = &mcp.value else { return None };
+    Some(o.properties.last().map_or(o.range.start + 1, |p| p.range.end)..o.range.end - 1)
+}
+
 impl Reader for KiloAdapter {
+    fn read_followup(&self, _first: &ReadOutput, more: &ObservationSet) -> Result<ReadOutput, AdapterError> {
+        // One parse state per instruction file core resolved; the bodies stay bytes-in, bytes-out.
+        let mut out = ReadOutput::default();
+        for s in &more.sources {
+            let st = match s.state {
+                ReadState::NotFound => ParseState::NotFound,
+                ReadState::Unreadable | ReadState::TooLarge => ParseState::Unreadable,
+                ReadState::Present if s.bytes.iter().all(u8::is_ascii_whitespace) => ParseState::Empty,
+                ReadState::Present => ParseState::Valid,
+            };
+            out.parse_states.insert(s.source.clone(), st);
+        }
+        Ok(out)
+    }
+
     fn read(&self, obs: &ObservationSet) -> Result<ReadOutput, AdapterError> {
         let mut out = ReadOutput::default();
         let id = SourceId(SOURCE.into());
@@ -69,10 +91,11 @@ impl Reader for KiloAdapter {
         // (documented warning on CstRootNode::parse).
         let root = match CstRootNode::parse(text, &strict_jsonc()) {
             Ok(r) => r,
-            Err(_e) => {
-                // Do not format `_e`; take its position only (helper in the real crate).
+            Err(e) => {
+                // Do not format `e`; take its byte offset only.
+                let (line, column) = line_col(text, e.range().start);
                 out.warnings.push(SafeWarning { code: ErrorCode::SourceMalformed, subject: None,
-                    diag: Some(ParseDiag { line: 0, column: 0, kind: "jsonc syntax" }) });
+                    diag: Some(ParseDiag { line, column, kind: "jsonc syntax" }) });
                 out.parse_states.insert(id, ParseState::Malformed);
                 return Ok(out);
             }
@@ -80,6 +103,15 @@ impl Reader for KiloAdapter {
         out.parse_states.insert(id.clone(), ParseState::Valid);
 
         let Some(obj) = root.object_value() else { return Ok(out) };
+        // Instruction references are only nameable after reading: hand them to core as follow-ups.
+        // Core resolves each glob with its own bounded discovery and calls `read_followup`.
+        if let Some(list) = obj.array_value("instructions") {
+            for e in list.elements() {
+                if let Some(glob) = e.as_string_lit().and_then(|s| s.decoded_value().ok()) {
+                    out.followups.push(FollowUp { source: id.clone(), glob });
+                }
+            }
+        }
         let Some(mcp) = obj.object_value("mcp") else { return Ok(out) };
         for prop in mcp.properties() {
             let Some(name) = prop.name().and_then(|n| n.decoded_value().ok()) else { continue };
@@ -169,7 +201,13 @@ impl Applier for KiloAdapter {
         }
         let mut bytes = if has_bom { vec![0xEF, 0xBB, 0xBF] } else { Vec::new() };
         bytes.extend_from_slice(root.to_string().as_bytes());
-        Ok(Candidate { files: vec![CandidateFile { source: SourceId(SOURCE.into()), bytes, envelope: vec![0..src.bytes.len()] }] })
+        let only_inserts = plan.edits.iter().all(|e| matches!(e, PlannedEdit::InsertNode { .. }));
+        let shift = if has_bom { 3 } else { 0 };
+        let envelope = match append_envelope(text) {
+            Some(r) if only_inserts => std::iter::once(r.start + shift..r.end + shift).collect(),
+            _ => std::iter::once(0..src.bytes.len()).collect(),
+        };
+        Ok(Candidate { files: vec![CandidateFile { source: SourceId(SOURCE.into()), bytes, envelope }] })
     }
 
     fn verify(&self, _plan: &PlanOutput, reread: &ObservationSet) -> Result<Verification, AdapterError> {
