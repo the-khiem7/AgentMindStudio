@@ -1,10 +1,10 @@
 # SPK-3 - Platform primitives (desk research)
 
-Status: research complete, no hands-on proof run. Reason: `not yet run: toolchain absent` (no Rust toolchain and no MSVC Build Tools on the reference host). Every behaviour below is tagged **documented** (a cited page says so), **source-read** (read in a crate's or the standard library's source on the date given) or **inference** (derived from documented behaviour and not yet observed). Inference items are the first proofs to run (section 8).
+Status: research complete and hands-on proofs run on 2026-12-15 on the reference host (Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM) with rustc 1.100.1. Proofs P1 to P12: 11 pass, 1 partial (P5, the `LongPathsEnabled` = 0 combinations need elevation); sub-items that stay open are the 1176 and 1177 partial states in P6, a real cloud placeholder file in P3, and a case-sensitive directory in P4. Results, numbers and per-recommendation status are in `results.md`; the proof code is in `spikes/platform-store/`. Every behaviour below is tagged **documented** (a cited page says so), **source-read** (read in a crate's or the standard library's source on the date given) or **inference** (derived from documented behaviour); the inference items were the first proofs to run and are now answered in `results.md`. Where a proof contradicts a statement below, the recommendation table in section 11 and `results.md` take precedence.
 
 Date of research: 2026-12-15. Crate versions are the `max_stable_version` returned by the crates.io API on that date.
 
-Companion file: `proof-procedure.md` (exact commands and test skeletons for the proofs).
+Companion files: `proof-procedure.md` (exact commands and test skeletons for the proofs) and `results.md` (results of the runs).
 
 ## 1. Questions answered
 
@@ -26,7 +26,7 @@ Options:
 
 | Option | Static cost | Test fakes | Fits Windows-only MVP with a macOS path later |
 |---|---|---|---|
-| Traits in a core crate, `cfg(windows)` implementation module in a platform crate, generics at service level | Compile-time dispatch, no vtable | Trivial (a fake type per trait) | Yes: a second `cfg` module adds macOS |
+| Traits in a core crate, `cfg(windows)` implementation module in a platform crate, generics at service level | Calls resolved at compile time, no vtable | Trivial (a fake type per trait) | Yes: a second `cfg` module adds macOS |
 | Same traits, `dyn Trait` everywhere | One vtable call per operation, negligible next to file or process I/O | Trivial | Yes |
 | Cargo feature flags per platform | Feature unification across the workspace can enable both | Awkward | Poor |
 
@@ -222,36 +222,36 @@ These are **proposals with no measurement behind them** (no toolchain). Each is 
 
 ## 11. Recommendation summary
 
-| AMS-Q | Recommendation | Confidence |
-|---|---|---|
-| AMS-Q33 bounded fs | `cap-std` `Dir` plus an AMS component and reparse verification layer; no string containment checks | medium |
-| AMS-Q33 atomic replace | Same-directory temp, `sync_all`, recheck, `ReplaceFileW` without ignore flags; `MoveFileExW` write-through for new files; snapshot covers partial states 1176 and 1177 | medium |
-| AMS-Q33 locks | Lock only AMS-owned lock files with `std::fs::File::try_lock`; fingerprint recheck is the real guard | high (principle), medium (crate) |
-| AMS-Q34 process | `std::process::Command` wrapped by `process-wrap` `JobObject` plus bounded reader threads, environment allowlist, no shell, no free text into `.cmd` | high (principle), medium (carrier) |
-| AMS-Q5 concurrency | Threads and channels, cooperative `CancelToken`, coalesced progress through `Weak::upgrade_in_event_loop`; tokio deferred | medium |
-| AMS-Q6 process model | Single process; runner is already a child under a job object | medium |
-| AMS-Q9 ports | Traits in application layer, `cfg(windows)` implementation crate, generics in services | medium |
-| AMS-Q41 read-only | Capability types plus runtime `ModeGate`; compile-fail and tree-diff tests | medium-high |
-| AMS-Q57 limits | Proposal table in section 10, to be fixed by measurement | low until measured |
+| AMS-Q | Recommendation | Confidence | Proof status (2026-12-15) |
+|---|---|---|---|
+| AMS-Q33 bounded fs | `cap-std` `Dir` plus an AMS component and reparse verification layer; no string containment checks | medium | **confirmed** by proof P1, P2, P3, P4 (additions: reject `~digit`, refuse unknown reparse tags) |
+| AMS-Q33 atomic replace | Same-directory temp, `sync_all`, recheck, `ReplaceFileW` without ignore flags; `MoveFileExW` write-through for new files; snapshot covers partial states 1176 and 1177 | medium | **confirmed** by proof P6, P7, with changes: `MoveFileExW` and `persist` fail with 5 whenever another handle is open, so they are not fallbacks for existing targets; a read-only attribute is a conflict; states 1176 and 1177 were not reached (**unconfirmed**) |
+| AMS-Q33 locks | Lock only AMS-owned lock files with `std::fs::File::try_lock`; fingerprint recheck is the real guard | high (principle), medium (crate) | **confirmed** by proof P8 |
+| AMS-Q34 process | `std::process::Command` wrapped by `process-wrap` `JobObject` plus bounded reader threads, environment allowlist, no shell, no free text into `.cmd` | high (principle), medium (carrier) | **confirmed** by proof P9 (std quotes `&`; `InvalidInput` came for a newline) |
+| AMS-Q5 concurrency | Threads and channels, cooperative `CancelToken`, coalesced progress through `Weak::upgrade_in_event_loop`; tokio deferred | medium | **confirmed** by proof P11 |
+| AMS-Q6 process model | Single process; runner is already a child under a job object | medium | **unconfirmed** (design choice only) |
+| AMS-Q9 ports | Traits in application layer, `cfg(windows)` implementation crate, generics in services | medium | **unconfirmed** (fake and real implementation not run on the same tests) |
+| AMS-Q41 read-only | Capability types plus runtime `ModeGate`; compile-fail and tree-diff tests | medium-high | **confirmed** by proof P12 (runtime `ModeGate` not built, unconfirmed) |
+| AMS-Q57 limits | Proposal table in section 10, to be fixed by measurement | low until measured | **changed**: scan, hash and cancel numbers measured (P10), the table stays a policy table; 50,000 entries is a guard, not a performance need |
 
 ## 12. What still needs hands-on proof
 
 See `proof-procedure.md`. Ordered by risk:
 
-| Id | Proof | Settles |
-|---|---|---|
-| P1 | Junction, symlink and file-symlink escape against `cap-std` on the reference host, follow off and on | AMS-Q33 bounded fs, TST-S7 junction escape |
-| P2 | Component validation: `NUL`, `aux.txt`, `a:b`, trailing dot and space, 8.3 alias, long path, composed and decomposed Unicode, spaces and non-ASCII root | TST-44 |
-| P3 | Reparse tag survey: which tags `is_symlink` and the attribute check see (junction, symlink, OneDrive placeholder if present) | policy for unknown tags |
-| P4 | Case-sensitive directory flag detection and behaviour of the comparison key | case rules |
-| P5 | Long path with and without `LongPathsEnabled` and manifest | long path policy |
-| P6 | `ReplaceFileW`, `MoveFileExW`, `std::fs::rename` against a target held open by another process with each share mode; record error codes and what the holder sees afterwards | AMS-Q33 atomic replace and fallback |
-| P7 | Directory `FlushFileBuffers` after replace: compile and run; no durability measurement possible without power loss, so only whether the call succeeds | durability statement |
-| P8 | `std::fs::File::try_lock` from two processes; behaviour on clone and drop; `fd-lock` as comparison | TST-45 |
-| P9 | Process suite: spaces and non-ASCII arguments, exit code, separate streams, sentinel environment variable absent, timeout kills a grandchild, cancel kills a grandchild, `.cmd` argument rejection | TST-46, AMS-Q34 |
-| P10 | Large-folder scan and hash measurement (10,000 and 100,000 files) to fix section 10 | AMS-Q57 |
-| P11 | Slint bridge responsiveness: scan on a worker with 20 Hz progress against UI frame time; flood test of `invoke_from_event_loop` | AMS-Q5 |
-| P12 | Read-only compile-fail test and tree-diff test | TST-48, AMS-Q41 |
+| Id | Proof | Settles | Outcome |
+|---|---|---|---|
+| P1 | Junction, symlink and file-symlink escape against `cap-std` on the reference host, follow off and on | AMS-Q33 bounded fs, TST-S7 junction escape | pass |
+| P2 | Component validation: `NUL`, `aux.txt`, `a:b`, trailing dot and space, 8.3 alias, long path, composed and decomposed Unicode, spaces and non-ASCII root | TST-44 | pass |
+| P3 | Reparse tag survey: which tags `is_symlink` and the attribute check see (junction, symlink, OneDrive placeholder if present) | policy for unknown tags | pass (cloud placeholder row partial) |
+| P4 | Case-sensitive directory flag detection and behaviour of the comparison key | case rules | pass |
+| P5 | Long path with and without `LongPathsEnabled` and manifest | long path policy | partial (registry value 0 blocked) |
+| P6 | `ReplaceFileW`, `MoveFileExW`, `std::fs::rename` against a target held open by another process with each share mode; record error codes and what the holder sees afterwards | AMS-Q33 atomic replace and fallback | pass (injection of 1176 and 1177 partial) |
+| P7 | Directory `FlushFileBuffers` after replace: compile and run; no durability measurement possible without power loss, so only whether the call succeeds | durability statement | pass |
+| P8 | `std::fs::File::try_lock` from two processes; behaviour on clone and drop; `fd-lock` as comparison | TST-45 | pass |
+| P9 | Process suite: spaces and non-ASCII arguments, exit code, separate streams, sentinel environment variable absent, timeout kills a grandchild, cancel kills a grandchild, `.cmd` argument rejection | TST-46, AMS-Q34 | pass |
+| P10 | Large-folder scan and hash measurement (10,000 and 100,000 files) to fix section 10 | AMS-Q57 | pass |
+| P11 | Slint bridge responsiveness: scan on a worker with 20 Hz progress against UI frame time; flood test of `invoke_from_event_loop` | AMS-Q5 | pass |
+| P12 | Read-only compile-fail test and tree-diff test | TST-48, AMS-Q41 | pass |
 
 ## 13. Proposed gate exit evidence (GT-01 part owned by this spike)
 
@@ -259,6 +259,8 @@ See `proof-procedure.md`. Ordered by risk:
 2. TST-44, TST-45, TST-46 and TST-48 implemented as automated tests against the real implementation and against a fake, both passing non-elevated.
 3. A written decision record entry for each AMS-Q in section 11 signed off by the product owner, with the open policy question on linked config files answered.
 4. A list of the exact crate versions and Cargo features adopted, checked for licence (all candidates above are MIT or Apache-2.0 or dual; `cap-std` is Apache-2.0 with LLVM exception or Apache-2.0 or MIT).
+
+Status after the proofs of 2026-12-15 (details in `results.md`): item 1 holds (results table for P1 to P12 with host, Windows build, Rust version and crate versions; open sub-items: the registry value 0 combinations of P5, the 1176 and 1177 injection, a real cloud placeholder file). Item 2 holds in part: TST-44, TST-45, TST-46 and TST-48 run as automated tests non-elevated against the real implementation, TST-48 also against fake process and network ports, but the same test bodies were not yet run against both a fake and a real implementation. Item 3 is open (owner sign-off, linked-config policy). Item 4 holds in part: versions and features are listed, the licence check was not run.
 
 ## 14. Sources (all read 2026-12-15)
 

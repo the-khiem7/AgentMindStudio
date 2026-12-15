@@ -1,6 +1,6 @@
 # SPK-3 proof procedure
 
-Status of every step here: `not yet run: toolchain absent`. Nothing in this file has been compiled. Version pins are the crates.io values read on 2026-12-15 and must be re-checked when the toolchain is installed (SPK-2).
+Status: run on 2026-12-15 on the reference host with rustc 1.100.1 (results, numbers and the corrections made to this procedure are in `results.md`; the proof code is `spikes/platform-store/crates/platform-primitives/` and `spikes/platform-store/crates/slint-bridge/`). The version pins below resolved as written; `cap-fs-ext` "4" resolved to 4.0.3. The procedure text is kept as the plan that was executed; where it differs from what ran, `results.md` section "Procedure corrections made while running" lists the difference.
 
 Rules for every proof: run non-elevated; use only the scratch directory created in step 0; never point a test at a real client configuration or any directory under the user profile other than the scratch directory (INV-37); record machine, Windows build (`winver`), `rustc --version` and `cargo tree` output with the results.
 
