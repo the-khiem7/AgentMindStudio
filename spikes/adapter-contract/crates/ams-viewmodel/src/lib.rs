@@ -1,0 +1,61 @@
+//! What may cross from the service thread to the UI thread. SKETCH, NOT COMPILED.
+//! Rules: owned data, `Send + 'static`, already redacted and formatted, opaque ids instead of paths
+//! or domain entities. Nothing here derives `Serialize` for client-derived text; see `SafeText`.
+#![forbid(unsafe_code)]
+
+/// Opaque handles. The UI echoes them back; it cannot build or interpret them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub struct ItemKey(pub u64);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub struct PlanId(pub u64);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub struct OpId(pub u64);
+
+/// Text that passed the central redactor (AMS-Q30, INV-18). Constructible only inside the
+/// redaction component through `pub(crate)`-style sealing; shown here as a public newtype for the sketch.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SafeText(String);
+impl SafeText {
+    pub fn as_str(&self) -> &str { &self.0 }
+    #[doc(hidden)] pub fn __from_redactor(s: String) -> Self { Self(s) }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Badge { Present, Missing, LinkedAlias, Conflict, Incompatible, IntentionalOverride } // TST-55: six states
+
+#[derive(Clone, Debug)]
+pub struct InventoryRow {
+    pub key: ItemKey,
+    pub name: SafeText,
+    pub client_label: SafeText,
+    pub source_display: SafeText, // tokenized path such as `$HOME/...`, never a resolved user path
+    pub badge: Badge,
+    pub badge_text: SafeText,     // icon plus text plus accessible name come from this (TST-55)
+    pub credential_note: Option<SafeText>, // "bindings differ, values redacted"
+}
+
+#[derive(Clone, Debug)]
+pub struct InventoryView { pub generation: u64, pub rows: std::sync::Arc<[InventoryRow]> }
+
+/// Four-part actionable error (INV-15). The code comes from the catalogue, the rest is catalogue text.
+#[derive(Clone, Debug)]
+pub struct UserFacingError {
+    pub code: &'static str,       // "AMS-ADP-012"
+    pub what_failed: SafeText,
+    pub what_was_protected: SafeText,
+    pub cause: Option<SafeText>,
+    pub next_action: SafeText,
+}
+
+#[derive(Clone, Debug)]
+pub struct PlanView {
+    pub plan: PlanId,
+    pub paths: Vec<SafeText>,
+    pub diff_lines: Vec<DiffLine>,   // redacted before building (AMS-Q24)
+    pub snapshot_note: SafeText,
+    pub rollback_note: SafeText,
+    pub warnings: Vec<SafeText>,
+    /// Minted by the service when the review is shown. Apply without it is rejected, so a UI bug
+    /// cannot skip dry-run and confirmation (INV-2, INV-3).
+    pub confirm_token: ConfirmToken,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)] pub struct ConfirmToken(pub u128);
+#[derive(Clone, Debug)] pub struct DiffLine { pub mark: DiffMark, pub text: SafeText }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)] pub enum DiffMark { Context, Added, Removed, Redacted }

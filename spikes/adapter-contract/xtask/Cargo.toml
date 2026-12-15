@@ -1,0 +1,12 @@
+[package]
+name = "xtask"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true          # edge only: anyhow is allowed here and in the app binary
+cargo_metadata.workspace = true
+
+[lints]
+workspace = true

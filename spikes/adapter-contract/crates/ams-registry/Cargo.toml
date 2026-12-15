@@ -1,0 +1,14 @@
+[package]
+name = "ams-registry"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# Core-side crate. Names no client. The aggregation crate (not in this sketch) calls `Registry::new`
+# with the `register()` functions it was compiled with.
+[dependencies]
+ams-adapter-api.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,66 @@
+# Method-level half of adapter purity (AMS-Q11). Sketch, not yet run: toolchain absent.
+# Clippy searches CARGO_MANIFEST_DIR first, so each adapter crate carries its own copy
+# (xtask checks the copies are identical). Keep the platform crate free of this file.
+# Docs: https://doc.rust-lang.org/clippy/lint_configuration.html (read 2026-12-15)
+
+disallowed-methods = [
+    # filesystem
+    { path = "std::fs::read",              reason = "adapters receive bytes; core owns IO (INV-9)" },
+    { path = "std::fs::read_to_string",    reason = "adapters receive bytes; core owns IO" },
+    { path = "std::fs::read_dir",          reason = "core owns discovery" },
+    { path = "std::fs::write",             reason = "core owns effects" },
+    { path = "std::fs::create_dir",        reason = "core owns effects" },
+    { path = "std::fs::create_dir_all",    reason = "core owns effects" },
+    { path = "std::fs::remove_file",       reason = "core owns effects" },
+    { path = "std::fs::remove_dir",        reason = "core owns effects" },
+    { path = "std::fs::remove_dir_all",    reason = "core owns effects" },
+    { path = "std::fs::rename",            reason = "core owns effects" },
+    { path = "std::fs::copy",              reason = "core owns effects" },
+    { path = "std::fs::metadata",          reason = "core owns observation" },
+    { path = "std::fs::symlink_metadata",  reason = "core owns observation" },
+    { path = "std::fs::canonicalize",      reason = "core owns real-path checks (INV-24)" },
+    { path = "std::fs::File::open",        reason = "core owns IO" },
+    { path = "std::fs::File::create",      reason = "core owns IO" },
+    { path = "std::fs::OpenOptions::open", reason = "core owns IO" },
+    { path = "std::path::Path::exists",    reason = "hidden filesystem probe" },
+    { path = "std::path::Path::try_exists",reason = "hidden filesystem probe" },
+    { path = "std::path::Path::is_file",   reason = "hidden filesystem probe" },
+    { path = "std::path::Path::is_dir",    reason = "hidden filesystem probe" },
+    { path = "std::path::Path::metadata",  reason = "hidden filesystem probe" },
+    { path = "std::path::Path::canonicalize", reason = "hidden filesystem probe" },
+    { path = "std::path::Path::read_dir",  reason = "hidden filesystem probe" },
+    # environment: tokens resolve through the injected EnvSnapshot
+    { path = "std::env::var",              reason = "use the injected EnvSnapshot" },
+    { path = "std::env::var_os",           reason = "use the injected EnvSnapshot" },
+    { path = "std::env::vars",             reason = "use the injected EnvSnapshot" },
+    { path = "std::env::vars_os",          reason = "use the injected EnvSnapshot" },
+    { path = "std::env::current_dir",      reason = "use the injected EnvSnapshot" },
+    { path = "std::env::current_exe",      reason = "use the injected EnvSnapshot" },
+    { path = "std::env::temp_dir",         reason = "use the injected EnvSnapshot" },
+    # process and network
+    { path = "std::process::Command::new", reason = "core owns process execution (INV-30)" },
+    { path = "std::process::exit",         reason = "adapters never end the process" },
+    { path = "std::net::TcpStream::connect", reason = "no network authority" },
+    { path = "std::net::UdpSocket::bind",  reason = "no network authority" },
+    # nondeterminism
+    { path = "std::time::SystemTime::now", reason = "deterministic output; time is injected if needed" },
+    { path = "std::time::Instant::now",    reason = "deterministic output" },
+    { path = "std::thread::spawn",         reason = "adapters are single-call pure functions" },
+    { path = "std::thread::sleep",         reason = "adapters are single-call pure functions" },
+]
+
+disallowed-types = [
+    { path = "std::fs::File",              reason = "no filesystem authority" },
+    { path = "std::fs::OpenOptions",       reason = "no filesystem authority" },
+    { path = "std::process::Command",      reason = "no process authority" },
+    { path = "std::net::TcpStream",        reason = "no network authority" },
+    { path = "std::collections::HashMap",  reason = "iteration order is not deterministic; use BTreeMap or IndexMap" },
+    { path = "std::collections::HashSet",  reason = "iteration order is not deterministic; use BTreeSet" },
+]
+
+# `println!` and friends are output side effects too.
+disallowed-macros = [
+    { path = "std::println",  reason = "no stdout in adapters" },
+    { path = "std::eprintln", reason = "no stderr in adapters" },
+    { path = "std::dbg",      reason = "no stderr in adapters; also leaks values" },
+]

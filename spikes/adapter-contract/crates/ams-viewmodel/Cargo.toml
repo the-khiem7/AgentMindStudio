@@ -1,0 +1,11 @@
+[package]
+name = "ams-viewmodel"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# Plain data crossing the UI boundary. No Slint types, no domain types, no OS crates.
+[dependencies]
+
+[lints]
+workspace = true

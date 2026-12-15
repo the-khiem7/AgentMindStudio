@@ -1,0 +1,41 @@
+# SPK-5 sketch. SOURCE ONLY. NOT BUILT: no Rust toolchain on the research machine
+# (status: not yet run: toolchain absent). Versions are the ones found on crates.io on 2026-12-15.
+[workspace]
+resolver = "3"
+members = [
+    "crates/ams-adapter-api",
+    "crates/ams-adapter-codex",
+    "crates/ams-adapter-kilo",
+    "crates/ams-registry",
+    "crates/ams-viewmodel",
+    "crates/ams-service-api",
+    "xtask",
+]
+
+[workspace.package]
+edition = "2024"
+license = "UNLICENSED" # private MVP; the real choice follows AMS-Q1
+publish = false
+
+[workspace.dependencies]
+# workspace members
+ams-adapter-api = { path = "crates/ams-adapter-api" }
+ams-viewmodel   = { path = "crates/ams-viewmodel" }
+# pure data and parsing crates: allowed inside adapter crates
+serde        = { version = "1.0.230", default-features = false, features = ["derive", "std"] }
+serde_json   = { version = "1.0.157", features = ["preserve_order"] }
+toml_edit    = { version = "0.25.21", features = ["parse", "display", "serde"] }
+jsonc-parser = { version = "0.34.2", features = ["cst", "serde"] }
+thiserror    = "2.0.21"
+# edge only (binary and xtask), never in a library crate API
+anyhow       = "1.0.105"
+cargo_metadata = "0.23.1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"

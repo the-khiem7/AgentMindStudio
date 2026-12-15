@@ -1,0 +1,12 @@
+[package]
+name = "ams-service-api"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# The UI crate may depend on this crate and on ams-viewmodel, and on nothing else of AMS.
+[dependencies]
+ams-viewmodel.workspace = true
+
+[lints]
+workspace = true

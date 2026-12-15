@@ -1,0 +1,14 @@
+[package]
+name = "ams-adapter-api"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# Pure by construction: data types, serde, thiserror. No IO, no process, no network, no OS crate.
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

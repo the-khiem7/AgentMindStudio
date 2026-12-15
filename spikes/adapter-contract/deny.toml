@@ -1,0 +1,23 @@
+# Crate-boundary half of adapter purity (AMS-Q11). Sketch, not yet run: toolchain absent.
+# `wrappers` lets only the named crates depend directly on the banned crate.
+# Docs: https://embarkstudios.github.io/cargo-deny/checks/bans/cfg.html (read 2026-12-15)
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+# Capability-bearing crates. Only the platform crate (not part of this sketch) may use them.
+deny = [
+    { crate = "windows",          wrappers = ["ams-platform"], reason = "OS authority belongs to the platform crate (INV-9, INV-14)" },
+    { crate = "windows-sys",      wrappers = ["ams-platform"], reason = "OS authority belongs to the platform crate" },
+    { crate = "cap-std",          wrappers = ["ams-platform"], reason = "filesystem authority belongs to the platform crate" },
+    { crate = "tempfile",         wrappers = ["ams-platform"], reason = "filesystem authority" },
+    { crate = "walkdir",          wrappers = ["ams-platform"], reason = "filesystem authority" },
+    { crate = "dirs",             wrappers = ["ams-platform"], reason = "environment and known-folder access" },
+    { crate = "known-folders",    wrappers = ["ams-platform"], reason = "known-folder access" },
+    { crate = "tokio",            wrappers = ["ams-service"],  reason = "runtime is a service-layer choice (AMS-Q5)" },
+    { crate = "reqwest",          reason = "no network in MVP read path (TST-48)" },
+]
+
+# A transitive dependency that sneaks one of the above into an adapter crate is still caught by
+# `cargo run -p xtask -- purity`, which checks the normal-dependency closure per crate.

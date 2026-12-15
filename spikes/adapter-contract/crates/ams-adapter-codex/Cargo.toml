@@ -1,0 +1,14 @@
+[package]
+name = "ams-adapter-codex"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+# Allowed direct dependencies of an adapter: the api crate and a pure parser. Nothing else.
+# `xtask purity` fails the build if this list grows beyond the allowlist.
+[dependencies]
+ams-adapter-api.workspace = true
+toml_edit.workspace = true
+
+[lints]
+workspace = true
