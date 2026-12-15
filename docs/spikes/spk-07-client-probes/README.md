@@ -1,6 +1,6 @@
 # SPK-7: Client probes on the reference host, version evidence, VS Code profile resolution, fresh fixtures
 
-Status: research complete, evidence recorded, nothing hands-on left for the probes themselves. Recommendations below are for the product owner to decide.
+Status: research complete and the runnable hands-on parts run on 2026-12-15 (section 11: P6-12 home semantics, TST-40 link classification, a re-check of client versions). Proofs that need a client launched with authentication, a second profile or an install are listed as blocked in section 11. Recommendations below are advice; section 12 states which ones the proofs confirmed.
 Date of probe and of every documentation read: 2026-12-15.
 Pack documents read: roadmap (Phase 0, GT-03, GT-04), hallucination (AMS-Q18, AMS-Q19, AMS-Q56, AMS-D2, AMS-D4, AMS-D10, AMS-D15, AMS-D21), introduction (section 2 and section 5), sourcecode (section 5 scenarios).
 
@@ -146,7 +146,7 @@ Links cannot be stored reliably in version control on Windows. A test harness sh
 1. Create the fixture root in a temp folder and copy the case folder into it.
 2. Create the target file or folder outside the fixture root, also in the temp folder.
 3. Create a symbolic link or a junction at the expected path (`New-Item -ItemType SymbolicLink` needs developer mode or elevation; `New-Item -ItemType Junction` for folders does not).
-4. Expected: reported as a reparse point, not followed outside the declared root. Not yet run: toolchain absent for the Rust harness; the shell steps above can be run now.
+4. Expected: reported as a reparse point, not followed outside the declared root. The shell steps were run on 2026-12-15 (`scripts/reparse-proof.ps1`, section 11); the Rust harness is not yet written.
 
 ## 8. Hands-on proofs still needed
 
@@ -159,7 +159,7 @@ Links cannot be stored reliably in version control on Windows. A test harness sh
 | Codex empty-override behaviour | docs and pack disagree | create an empty override in a throwaway `CODEX_HOME` and ask the client which files it loaded |
 | Kilo `.json` versus `.jsonc` key precedence | merge order unstated | throwaway home with conflicting keys |
 | Kilo older skills root | is it still read by 7.8.40 | ask the agent which skills it sees, in a throwaway home |
-| TOML round trip on a large mixed Codex file | the real file has many unrelated tables | SPK-6 once the toolchain exists (not yet run: toolchain absent) |
+| TOML round trip on a large mixed Codex file | the real file has many unrelated tables | SPK-6 (its own proof procedure) |
 | Reload behaviour per client | pack lists reload guidance, none was exercised | needs launching each client; out of scope for a read-only probe |
 
 ## 9. Proposed gate exit evidence
@@ -184,3 +184,71 @@ GT-04 (fixture pack and secret scan): the 16 manifests, plus a verifier (not yet
 - VS Code agent skills: https://code.visualstudio.com/docs/agent-customization/agent-skills ("Skill locations" section not returned)
 - VS Code custom instructions: https://code.visualstudio.com/docs/agent-customization/custom-instructions (user-instruction locations not returned)
 - Pages the pack lists that were not read: `kiro.dev/docs/cli/mcp/configuration`, `kiro.dev/docs/cli/skills`, `kiro.dev/docs/cli/steering`, `kiro.dev/docs/cli/reference/settings`, the Copilot CLI command reference, and the custom-instructions page of docs.github.com.
+
+## 11. Hands-on results (2026-12-15)
+
+Host: the reference host, Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM. Safety rules of section 2 held: no real client file was modified; every client launch used a scratch folder under the system temp folder with synthetic content (server names `ams-fake-kiro-server` and `ams-fake-codex-server`, command `ams-fake-cmd`); the scratch folders were deleted afterwards. Only the version and `mcp list` commands were run.
+
+### 11.1 P6-12 Home semantics (belongs to SPK-6, recorded here)
+
+Method: environment variable presence (names only, values not printed), directory existence (booleans), vendor documentation, and for the two CLIs a launch in a scratch environment: Kiro CLI 3.10.3 with `KIRO_HOME` pointing at a scratch folder that holds a synthetic `settings\mcp.json`; Codex CLI 0.125.0 (the bundled executable) with `CODEX_HOME` pointing at a scratch folder that holds a synthetic `config.toml`. Pass condition: a table of client, variable, default location, source.
+
+| Client | Override variable | Default location | Source | Proof outcome |
+|---|---|---|---|---|
+| Kiro CLI 3.10.3 | `KIRO_HOME` (set on the reference host, equal to the default) | `%USERPROFILE%\.kiro\` | observed: with `KIRO_HOME` set to the scratch folder `kiro-cli mcp list` printed only the synthetic server (from `settings\mcp.json` there); Kiro MCP documentation page | pass |
+| Kiro CLI, cleared environment | n/a | n/a | observed: with the environment cleared to the minimum that works for the skills runner (`SystemRoot`, `PATH`, `USERPROFILE`, `HOME`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`), `kiro-cli mcp list` exits 1 with `error: home directory not found`, with or without `KIRO_HOME`. So an AMS staging environment for Kiro CLI needs more variables than the skills runner does; which one was not isolated | finding |
+| Codex CLI 0.125.0 | `CODEX_HOME` (not set on the reference host) | `%USERPROFILE%\.codex\` | observed: with `CODEX_HOME` set to the scratch folder `codex mcp list` printed the synthetic server only; Codex configuration documentation | pass |
+| Codex CLI, redirected profile only | n/a | n/a | observed: with `USERPROFILE`, `HOME`, `APPDATA` and `LOCALAPPDATA` redirected to an empty scratch profile and no `CODEX_HOME`, the client still opened the real user-profile `.codex\config.toml` (it failed on a value in that file and named the real path). The client resolves the profile folder from the Windows known-folder API, not from `USERPROFILE`. Redirecting the profile variables isolates the skills runner (SPK-8) but not Codex; only `CODEX_HOME` does. No bytes of the real file were copied or kept | finding |
+| Kiro IDE | none found | roaming data `%APPDATA%\Kiro\User`; user extension folder under `%USERPROFILE%\.kiro\` | folder existence only; no install folder, no uninstall entry, no `%LOCALAPPDATA%\Programs\Kiro` found | blocked: binary not located, so version and variable behaviour cannot be checked. Unblock: the path of the IDE install |
+| VS Code 1.142.0 (Copilot Chat, Kilo extension, Claude Code extension) | none for the user folder in the pages read; portable mode: a `data` folder next to `Code.exe` overrides `--user-data-dir` and `--extensions-dir`; ZIP download only | `%APPDATA%\Code\User` (default profile), `%USERPROFILE%\.vscode\extensions` | VS Code portable-mode page (read 2026-12-15); `Code\User` exists on the reference host; `VSCODE_PORTABLE` unset | documented, not launched |
+| Copilot CLI | `COPILOT_HOME` replaces the whole `~/.copilot` path; `--config-dir` is a deprecated option | `%USERPROFILE%\.copilot\` | Copilot CLI configuration-directory reference (read 2026-12-15); `COPILOT_HOME` unset on the reference host; client not installed | documented only (client absent) |
+| Kilo (VS Code extension 7.8.40) | none documented on the settings page read (no match for an XDG variable) | `%USERPROFILE%\.config\kilo\kilo.jsonc` and `kilo.json`; older extension folder `%USERPROFILE%\.kilocode\` | Kilo settings page; folder existence; `XDG_CONFIG_HOME` unset on the reference host | unverified (no launch) |
+| Shared agents root | none found | `%USERPROFILE%\.agents\skills` | exists on the reference host; read by Kiro CLI (3.7.1 and later), Codex, Copilot per vendor pages | documented |
+| Skills runner (SPK-8) | reads `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `XDG_CONFIG_HOME` and about ten other agent variables | `os.homedir()` follows `USERPROFILE` | SPK-8 section 3 | observed in SPK-8 |
+
+Variables other than the two named that are set on the reference host and relevant to isolation: the Hermes home variable of another tool (not a client AMS manages). `CLAUDE_CONFIG_DIR`, `COPILOT_HOME`, `XDG_CONFIG_HOME`, `VSCODE_PORTABLE`, `KILO_*` are unset.
+
+Findings for the pack: (1) the capability row needs a per-client `home override` field with the evidence above; (2) AMS must resolve the Codex home from `CODEX_HOME` first, then the known-folder profile, never from `USERPROFILE`; (3) a staging environment for any client launch needs a per-client allowlist, because the minimal list that isolates the skills runner makes Kiro CLI fail.
+
+### 11.2 TST-40 link classification (shell steps)
+
+Command: `docs/spikes/spk-07-client-probes/scripts/reparse-proof.ps1` (copies `fixtures/clients/kiro/skill/cases/valid` to a scratch root, adds a junction to a scratch folder outside the root, tries a symbolic link, scans without following links, deletes everything).
+
+| Check | Outcome | Observed |
+|---|---|---|
+| junction creation | pass | `New-Item -ItemType Junction` works for a standard shell |
+| file symbolic link creation | pass (limit recorded) | fails without elevation or Developer Mode: `Administrator privilege required for this operation`; the host has neither enabled, so the symbolic-link case could not be generated |
+| classification | pass | the scan reports `linked-junction  reparse-point type=Junction target-inside-root=False followed=no` and never lists the target folder's content |
+| control (a traversing scan finds the outside file) | not shown | Windows PowerShell 5.1 `Get-ChildItem -Recurse` did not descend into the junction either (count 0), so this control does not demonstrate the hazard; the Rust harness must test it with a real directory walker |
+| Rust harness | not run | not yet written (belongs to the SPK-6 and SPK-3 harness) |
+
+### 11.3 Re-check of client versions
+
+`kiro-cli --version` 3.10.3, `codex --version` (bundled executable) 0.125.0, VS Code 1.142.0, unchanged since section 3. The registry shows the Kiro CLI entry (3.10.3.0) and no Codex, Copilot or Kilo entry (they are not installed through an installer). No Kiro IDE entry.
+
+### 11.4 Status of the section 8 proofs
+
+| Proof | Status |
+|---|---|
+| Kiro IDE version and path behaviour | blocked: install not located |
+| Copilot CLI full footprint | blocked: installing the client is system software |
+| Copilot Chat extension in VS Code | blocked: same reason |
+| VS Code profile inheritance for MCP | blocked: needs the editor launched with two profiles |
+| Codex empty-override behaviour | blocked: needs an authenticated model session to ask which files were loaded; the home-override half is done (11.1) |
+| Kilo `.json` against `.jsonc` precedence, older skills root | blocked: needs the extension host launched |
+| TOML round trip on a large mixed Codex file | belongs to SPK-6 |
+| Reload behaviour per client | blocked: needs each client launched |
+| Reparse-point fixtures (TST-40) | partial: shell steps run (11.2), harness not written |
+
+## 12. Recommendation status
+
+| Question | Recommendation | Status |
+|---|---|---|
+| AMS-Q56 | the installed-client table of section 3 | confirmed for versions (11.3: unchanged); Kiro IDE stays unverified |
+| AMS-Q18 | metadata-only version detection by default; a version command is an explicit user action | unconfirmed as a decision. Evidence added: launching a client in a scratch environment works but each client needs its own environment allowlist (11.1), which supports keeping launches out of the default scan |
+| AMS-Q19 | list every candidate VS Code profile `mcp.json`, active unknown unless the user picks one | unconfirmed (profile inheritance proof blocked) |
+
+## 13. Gate exit evidence
+
+- GT-03 (client surface probes): holds for the installed clients. Present: section 3 to 5 records, the home-semantics table with observed rows for Kiro CLI and Codex CLI (11.1), re-checked versions (11.3). Rows that stay unverified: Copilot CLI, the Copilot and Kilo rows of VS Code, Kiro IDE.
+- GT-04 (fixture pack and secret scan): unchanged by this pass; the verifier is still to be written.
