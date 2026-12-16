@@ -11,7 +11,10 @@ fn version_flag_prints_the_package_version_and_exits_zero() {
     let out = ams().arg("--version").output().expect("ams starts");
     assert!(out.status.success());
     let text = String::from_utf8(out.stdout).expect("utf-8 output");
-    assert_eq!(text.trim_end(), format!("ams {}", env!("CARGO_PKG_VERSION")));
+    assert_eq!(
+        text.trim_end(),
+        format!("ams {}", env!("CARGO_PKG_VERSION"))
+    );
     assert!(out.stderr.is_empty());
 }
 

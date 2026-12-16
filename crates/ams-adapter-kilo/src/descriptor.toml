@@ -1,0 +1,62 @@
+# Adapter B descriptor. Structurally different from Codex: JSONC instead of TOML, a single
+# `mcp` object with a `type` discriminator, a command ARRAY instead of command plus args.
+# Surface ids and field names are illustrative until SPK-7 probes the real install.
+id = "kilo"
+harness = "Kilo"
+contract = { major = 1, minor = 0 }
+surfaces = ["kilo-cli", "kilo-vscode", "kilo-jetbrains"]
+
+[[sources]]
+id = "kilo.config"
+template = "$HOME/.config/kilo/kilo.jsonc"
+format = "jsonc"
+consumers = ["kilo-cli", "kilo-vscode", "kilo-jetbrains"]
+scope = "user"
+
+[[sources]]
+id = "kilo.config.json"          # the `.json` form; both present is an ambiguity, not a choice (TST-39)
+template = "$HOME/.config/kilo/kilo.json"
+format = "jsonc"
+consumers = ["kilo-cli", "kilo-vscode", "kilo-jetbrains"]
+scope = "user"
+
+[[rows]]
+surface = "kilo-cli"
+artifact = "mcp_server"
+scope = "user"
+source = "kilo.config"
+read = "supported"
+maturity = "implemented"
+reload = "automatic"
+evidence = []
+
+[[rows]]
+surface = "kilo-vscode"
+artifact = "mcp_server"
+scope = "user"
+source = "kilo.config"
+read = "supported"
+maturity = "implemented"
+reload = "unknown"
+evidence = []
+
+[[rows]]
+surface = "kilo-jetbrains"
+artifact = "mcp_server"
+scope = "user"
+source = "kilo.config"
+read = "supported"
+maturity = "implemented"
+reload = "unknown"
+evidence = []
+
+# Instruction rows exist for reading only and carry no [rows.write] table (INV-8).
+[[rows]]
+surface = "kilo-cli"
+artifact = "instruction"
+scope = "user"
+source = "kilo.config"
+read = "read_only"
+maturity = "implemented"
+reload = "unknown"
+evidence = []

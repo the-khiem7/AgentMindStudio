@@ -1,0 +1,16 @@
+[package]
+name = "ams-registry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# Core-side crate. Names no client: the wiring crate calls `Registry::new` with the `register()` functions
+# of the adapters it was compiled with.
+[dependencies]
+ams-adapter-api.workspace = true
+thiserror.workspace = true

@@ -1,0 +1,15 @@
+[package]
+name = "ams-adapter-kilo"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ams-adapter-api.workspace = true
+jsonc-parser.workspace = true
+toml_edit.workspace = true # descriptor parsing only

@@ -1,0 +1,47 @@
+# Embedded with include_str! and parsed into AdapterDescriptor at startup (AMS-Q13).
+# Surface ids and field names are illustrative until SPK-7 probes the real install.
+id = "codex"
+harness = "Codex"
+contract = { major = 1, minor = 0 }
+surfaces = ["codex-desktop", "codex-cli", "codex-ide"]
+
+[[sources]]
+id = "codex.config"
+template = "$CODEX_HOME/config.toml"
+format = "toml"
+consumers = ["codex-desktop", "codex-cli", "codex-ide"]   # one shared source, three consumers (INV-12, INV-36)
+scope = "user"
+
+# One row per (surface, artifact, scope). Three surfaces share the source, so three rows.
+[[rows]]
+surface = "codex-cli"
+artifact = "mcp_server"
+scope = "user"
+source = "codex.config"
+read = "supported"
+maturity = "implemented"        # not verified: no fixtures yet, so no write table below
+reload = "new_session"
+evidence = []
+
+[[rows]]
+surface = "codex-desktop"
+artifact = "mcp_server"
+scope = "user"
+source = "codex.config"
+read = "supported"
+maturity = "implemented"
+reload = "new_session"
+evidence = []
+
+[[rows]]
+surface = "codex-ide"
+artifact = "mcp_server"
+scope = "user"
+source = "codex.config"
+read = "supported"
+maturity = "implemented"
+reload = "restart_client"
+evidence = []
+
+# A row with a [rows.write] table is only valid when every INV-7 condition holds
+# (see ams-registry::validate). These rows deliberately have none: MVP write needs fixtures first.

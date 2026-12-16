@@ -1,0 +1,14 @@
+[package]
+name = "ams-service-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# The UI crate may depend on this crate and on ams-view, and on nothing else of AMS.
+[dependencies]
+ams-view.workspace = true

@@ -4,6 +4,12 @@
 
 use std::process::ExitCode;
 
+/// Builds the adapter registry from the adapters compiled into this binary. This is the only place
+/// that names clients (INV-10); adding a client is adding one line here.
+fn registry() -> Result<ams_registry::Registry, Vec<ams_registry::Finding>> {
+    ams_registry::Registry::new(&[ams_adapter_codex::register, ams_adapter_kilo::register])
+}
+
 /// The text printed by `ams --version`.
 fn version_line() -> String {
     format!("ams {}", env!("CARGO_PKG_VERSION"))
@@ -16,7 +22,16 @@ fn main() -> ExitCode {
             println!("{}", version_line());
             ExitCode::SUCCESS
         }
-        _ => ExitCode::SUCCESS,
+        _ => match registry() {
+            Ok(_) => ExitCode::SUCCESS,
+            Err(findings) => {
+                eprintln!(
+                    "the adapter registry is invalid: {} finding(s)",
+                    findings.len()
+                );
+                ExitCode::FAILURE
+            }
+        },
     }
 }
 

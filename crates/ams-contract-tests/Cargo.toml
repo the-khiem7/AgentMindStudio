@@ -1,0 +1,33 @@
+[package]
+name = "ams-contract-tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "Contract tests for the adapter API, the adapters, the registry and the UI boundary (test harness, not linked into the application)"
+
+[lints]
+workspace = true
+
+[dependencies]
+ams-adapter-api.workspace = true
+ams-service-api.workspace = true
+ams-view.workspace = true
+sha2.workspace = true
+unicode-normalization.workspace = true
+url.workspace = true
+similar.workspace = true
+
+[dev-dependencies]
+ams-adapter-codex.workspace = true
+ams-adapter-kilo.workspace = true
+ams-registry.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+jsonc-parser.workspace = true
+toml_edit.workspace = true
+saphyr.workspace = true
+pulldown-cmark.workspace = true
+proptest.workspace = true
+json-strip-comments.workspace = true

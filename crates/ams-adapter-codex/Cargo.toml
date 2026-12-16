@@ -1,0 +1,16 @@
+[package]
+name = "ams-adapter-codex"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+# Allowed direct dependencies of an adapter: the API crate and a pure parser. `cargo xtask purity`
+# fails when this list leaves the allowlist.
+[dependencies]
+ams-adapter-api.workspace = true
+toml_edit.workspace = true
