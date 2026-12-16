@@ -8,3 +8,16 @@ retries = 0
 
 [profile.ci.junit]
 path = "junit.xml"
+
+# Tests that start child processes, hold named locks or measure timings run one at a time, so a
+# loaded machine does not turn a time limit inside a test into a failure.
+[test-groups]
+serial = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = 'binary(p18_single_instance) | binary(p9_process) | binary(p8_locks) | binary(p14_modegate) | binary(p6_p7_replace) | binary(h4_wal) | binary(p17_net)'
+test-group = 'serial'
+
+[[profile.ci.overrides]]
+filter = 'binary(p18_single_instance) | binary(p9_process) | binary(p8_locks) | binary(p14_modegate) | binary(p6_p7_replace) | binary(h4_wal) | binary(p17_net)'
+test-group = 'serial'

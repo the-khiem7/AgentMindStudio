@@ -7,4 +7,5 @@
 pub mod mode;
 pub mod ports;
 pub mod process;
+pub mod redact;
 pub mod snapshot;

@@ -1,0 +1,16 @@
+error[E0423]: cannot initialize a tuple struct which contains private fields
+ --> tests/ui_s7/redactedtext_forge.rs:3:14
+  |
+3 |     let _r = RedactedText("forged".to_string());
+  |              ^^^^^^^^^^^^
+  |
+  = note: a struct named `RedactedText` exists in another namespace
+note: constructor is not visible here due to private fields
+ --> src/redact.rs
+  |
+  | pub struct RedactedText(String);
+  |                         ^^^^^^ private field
+help: you might have meant to use the `code` associated function
+  |
+3 |     let _r = RedactedText::code("forged".to_string());
+  |                          ++++++

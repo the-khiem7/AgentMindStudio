@@ -117,6 +117,10 @@ serde_yaml_ng            = "=0.10.0"
 debug = false
 incremental = false
 
+# Dependencies are built optimized so the hashing and parsing in the tests do not run at debug speed.
+[profile.dev.package."*"]
+opt-level = 2
+
 [profile.test]
 debug = false
 incremental = false
