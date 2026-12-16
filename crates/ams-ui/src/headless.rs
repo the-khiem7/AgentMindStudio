@@ -73,6 +73,15 @@ pub struct Headless {
     _writes: Option<Arc<WriteController>>,
 }
 
+impl Drop for Headless {
+    /// Hides the window and lets the pending timers run, so the testing backend lets go of the
+    /// window and every service the screens hold is released with it.
+    fn drop(&mut self) {
+        let _ = self.ui.hide();
+        settle();
+    }
+}
+
 impl std::fmt::Debug for Headless {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Headless")

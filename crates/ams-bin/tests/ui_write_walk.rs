@@ -11,8 +11,6 @@
 //! run on the Slint testing backend: no window opens and no operating-system input is sent.
 mod common;
 
-use std::sync::Arc;
-
 use ams_app::app::WriteHooks;
 use ams_ui::Appearance;
 use ams_ui::headless::{Headless, Page};
@@ -39,6 +37,15 @@ fn has(ui: &Headless, needle: &str) -> bool {
 fn compare_plan_review_apply_activity_and_restore_run_on_the_real_service() {
     let w = World::new("ui-walk", WriteHooks::default());
     let pre = std::fs::read(w.codex_path()).unwrap();
+    // the window lives on its own thread: the testing backend keeps the window state in thread
+    // locals, so the service (and its database) is released when the thread ends
+    std::thread::scope(|s| {
+        s.spawn(|| walk(&w, &pre)).join().unwrap();
+    });
+    assert_eq!(w.history().rows.len(), 2);
+}
+
+fn walk(w: &World, pre: &[u8]) {
     let ui = Headless::open_with_writes(w.svc.clone(), w.write.clone(), Appearance::default());
     ui.resize(1280.0, 6000.0);
     ui.scan();
@@ -129,5 +136,4 @@ fn compare_plan_review_apply_activity_and_restore_run_on_the_real_service() {
         rows.len()
     );
     drop(ui);
-    let _ = Arc::strong_count(&w.svc);
 }

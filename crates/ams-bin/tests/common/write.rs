@@ -92,11 +92,12 @@ pub fn sha(p: &Path) -> String {
     }
 }
 
+/// Fields drop in order: the service closes its database before the sandbox folder is removed.
 pub struct World {
-    pub p: Profile,
-    pub svc: Arc<AppService>,
     pub write: Arc<ams_app::app::WriteSide>,
+    pub svc: Arc<AppService>,
     pub counts: Arc<Counts>,
+    pub p: Profile,
 }
 
 impl World {
@@ -116,10 +117,10 @@ impl World {
         svc.scan(&CancelToken::default()).unwrap();
         let write = svc.write_service();
         World {
-            p,
-            svc,
             write,
+            svc,
             counts,
+            p,
         }
     }
 
