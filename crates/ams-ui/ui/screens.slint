@@ -168,6 +168,10 @@ export component InventoryScreen inherits VerticalLayout {
                         HorizontalLayout { spacing: Tokens.s3; alignment: start;
                             AmsButton { text: "Raw view (redacted)"; return-key: "inv-raw"; enabled: Store.detail-has-raw; hint: "Opens the redacted source text, read only"; clicked => { Actions.open-raw(); } }
                         }
+                        // Instructions are compared, never changed (FLOW-8): no plan entry for them
+                        if Store.inv-kind != 2: HorizontalLayout { spacing: Tokens.s3; alignment: start;
+                            GuardedButton { text: "Plan a change"; return-key: "inv-plan"; enabled: !Nav.read-only; reason: "Read-only mode. Switch to Standard mode in Settings to plan changes."; clicked => { Actions.plan-from-detail(); } }
+                        }
                     }
                 }
             }
@@ -267,7 +271,7 @@ export component SettingsScreen inherits VerticalLayout {
 export component RawScreen inherits VerticalLayout {
     public function focus-heading() { heading.focus-heading(); }
     spacing: Tokens.s4;
-    heading := PageHeading { text: "Raw view: " + Store.raw-title; sub: "Redacted source text. Read only: this version has no edit and no save."; }
+    heading := PageHeading { text: "Raw view: " + Store.raw-title; sub: "Redacted source text. This view is read only; Raw Config is the reviewed way to edit."; }
     StateFrame {
         st: Store.raw-state; vertical-stretch: 1;
         loading-text: "Reading the source";
@@ -287,6 +291,10 @@ export component RawScreen inherits VerticalLayout {
             // Tab leaves the viewer (no keyboard trap, A11Y-1)
             TextEdit { enabled: !Nav.modal; changed has-focus => { if (self.has-focus) { FocusProbe.label = self.accessible-label; } } read-only: true; wrap: no-wrap; text: Store.raw-text; font-size: Tokens.t-mono; vertical-stretch: 1; min-height: 8 * Tokens.row-h; accessible-label: "Redacted raw text, " + Store.raw-count; }
             Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Store.raw-count; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+            // Instruction sources are never raw-writable (FLOW-14)
+            if Store.inv-kind != 2: HorizontalLayout { spacing: Tokens.s3; alignment: start;
+                GuardedButton { text: "Edit as Raw Config"; return-key: "raw-config"; enabled: !Nav.read-only; reason: "Read-only mode. Switch to Standard mode in Settings to edit."; clicked => { Actions.open-raw-config(); } }
+            }
         }
     }
 }

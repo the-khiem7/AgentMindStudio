@@ -28,6 +28,8 @@ pub(crate) enum Reply {
     About(AboutView),
     Update(u64, Result<UpdateCheck, ServiceError>),
     ReleaseOpened(Result<(), ServiceError>),
+    /// A step of the write flow that runs on the UI thread once its service call is done (see `writectl`).
+    Ui(Box<dyn FnOnce() + Send>),
 }
 
 type Work = Box<dyn FnOnce() -> Reply + Send>;
@@ -203,13 +205,23 @@ impl Controller {
         c
     }
 
+    /// The item whose detail is open, if any (the write flow plans changes for it).
+    pub(crate) fn detail_key(&self) -> Option<ItemKey> {
+        self.lock().detail_key
+    }
+
+    /// The read service, for the one read the write flow needs (the raw text of a source).
+    pub(crate) fn service(&self) -> Arc<dyn Service> {
+        Arc::clone(&self.service)
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    fn submit(self: &Arc<Self>, work: Work) {
+    pub(crate) fn submit(self: &Arc<Self>, work: Work) {
         let me = Arc::clone(self);
         self.runner
             .submit(work, Box::new(move |reply| me.apply(reply)));
@@ -336,7 +348,15 @@ impl Controller {
             Route::Inventory => self.load_inventory(),
             Route::Coverage => self.load_coverage(),
             Route::Settings => self.load_settings(),
-            Route::Overview | Route::Clients | Route::Raw => {}
+            // the write routes load through `writectl`, which reads the same navigation
+            Route::Overview
+            | Route::Clients
+            | Route::Raw
+            | Route::Compare
+            | Route::Plan
+            | Route::Activity
+            | Route::Restore
+            | Route::RawConfig => {}
         }
     }
 
@@ -552,6 +572,7 @@ impl Controller {
                     self.show_update_error(&e);
                 }
             }
+            Reply::Ui(step) => step(),
         }
     }
 

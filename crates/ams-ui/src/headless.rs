@@ -14,8 +14,9 @@ use std::time::Duration;
 
 use crate::controller::{Controller, Reply, Runner};
 use crate::generated::{Actions, Nav, Route, SheetKind, Store};
+use crate::writectl::WriteController;
 use crate::{AppWindow, Appearance, apply_appearance};
-use ams_service_api::Service;
+use ams_service_api::{Service, WriteService};
 use ams_view::ArtifactKind;
 use i_slint_backend_testing::{ElementHandle, ElementRoot, TestingBackend, TestingBackendOptions};
 use slint::ComponentHandle;
@@ -59,6 +60,9 @@ pub enum Page {
     Clients,
     Inventory,
     Coverage,
+    Compare,
+    Plan,
+    Activity,
     Settings,
 }
 
@@ -66,6 +70,7 @@ pub enum Page {
 pub struct Headless {
     ui: AppWindow,
     _controller: Arc<Controller>,
+    _writes: Option<Arc<WriteController>>,
 }
 
 impl std::fmt::Debug for Headless {
@@ -77,10 +82,28 @@ impl std::fmt::Debug for Headless {
 impl Headless {
     /// Opens the window with the service and the appearance of the host and runs the first loads.
     pub fn open(service: Arc<dyn Service>, appearance: Appearance) -> Self {
+        Self::open_inner(service, None, appearance)
+    }
+
+    /// [Headless::open] with the write side: Compare, Plan, Activity and the apply review call write.
+    pub fn open_with_writes(
+        service: Arc<dyn Service>,
+        write: Arc<dyn WriteService>,
+        appearance: Appearance,
+    ) -> Self {
+        Self::open_inner(service, Some(write), appearance)
+    }
+
+    fn open_inner(
+        service: Arc<dyn Service>,
+        write: Option<Arc<dyn WriteService>>,
+        appearance: Appearance,
+    ) -> Self {
         init();
         let ui = AppWindow::new().expect("create the window");
         apply_appearance(&ui, appearance);
         let controller = Controller::install(&ui, service, Arc::new(InlineRunner));
+        let writes = write.map(|w| WriteController::install(&ui, Arc::clone(&controller), w));
         ui.show().expect("show on the testing backend");
         let w = ui.window();
         w.dispatch_event(WindowEvent::WindowActiveChanged(true));
@@ -89,6 +112,7 @@ impl Headless {
         Headless {
             ui,
             _controller: controller,
+            _writes: writes,
         }
     }
 
@@ -99,6 +123,9 @@ impl Headless {
             Page::Clients => Route::Clients,
             Page::Inventory => Route::Inventory,
             Page::Coverage => Route::Coverage,
+            Page::Compare => Route::Compare,
+            Page::Plan => Route::Plan,
+            Page::Activity => Route::Activity,
             Page::Settings => Route::Settings,
         };
         self.ui.global::<Nav>().set_route(route);

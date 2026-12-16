@@ -1,0 +1,211 @@
+// Compare components: the semantic table, the raw diff pane of DR-7 (AMS-D65) and the tab and layout
+// switch that holds them. Rust builds every row (semantic differ, raw line diff, redaction before any
+// text exists, AMS-D45); Slint only draws rows. A mark is a sign, a word and a glyph, never colour alone
+// (A11Y-3). Raw lines never wrap, so line numbers stay meaningful.
+import { Tokens } from "tokens.slint";
+import { Nav, FocusProbe } from "state.slint";
+import { Store } from "store.slint";
+import { DiffMark, DiffLineRow, ChangeLineRow } from "data.slint";
+import { Glyph, Label } from "parts.slint";
+import { Segmented, AmsCombo } from "controls.slint";
+import { ListView } from "std-widgets.slint";
+
+export global DiffWords {
+    public pure function word(m: DiffMark) -> string {
+        if (m == DiffMark.added) { return "Added"; }
+        if (m == DiffMark.removed) { return "Removed"; }
+        if (m == DiffMark.redacted) { return "Value differs, redacted"; }
+        if (m == DiffMark.gap) { return "Lines not shown"; }
+        return "Unchanged";
+    }
+    public pure function sign(m: DiffMark) -> string {
+        if (m == DiffMark.added) { return "+"; }
+        if (m == DiffMark.removed) { return "-"; }
+        if (m == DiffMark.redacted) { return "~"; }
+        if (m == DiffMark.gap) { return "."; }
+        return " ";
+    }
+}
+
+// Test aid: the scroll offset each raw pane really shows. Nothing in the interface reads it.
+export global DiffProbe {
+    in-out property <length> left-y: 0px;
+    in-out property <length> right-y: 0px;
+    in-out property <length> unified-y: 0px;
+}
+
+// One drawn line. `pane` 0 = unified (both numbers), 1 = old side, 2 = new side.
+component DiffRowView inherits Rectangle {
+    in property <DiffLineRow> line;
+    in property <int> pane: 0;
+    property <bool> pad: (root.pane == 1 && root.line.mark == DiffMark.added) || (root.pane == 2 && root.line.mark == DiffMark.removed);
+    height: Tokens.diff-row-h;
+    background: root.pad ? Tokens.inset
+        : root.line.mark == DiffMark.added ? Tokens.diff-add
+        : root.line.mark == DiffMark.removed ? Tokens.diff-del
+        : root.line.mark == DiffMark.redacted ? Tokens.pin-tint
+        : root.line.kept ? Tokens.link-tint : transparent;
+    accessible-role: list-item;
+    accessible-label: root.pad ? "No line on this side"
+        : DiffWords.sign(root.line.mark) + " " + DiffWords.word(root.line.mark)
+          + (root.line.new-no != "" ? ", new line " + root.line.new-no : root.line.old-no != "" ? ", old line " + root.line.old-no : "")
+          + (root.line.kept ? ", comment kept, its entry was removed" : "")
+          + (root.line.mark == DiffMark.gap ? "" : ": " + root.line.text);
+    // hatched padding on the side that has no line keeps the two panes aligned without losing meaning
+    if root.pad: Path {
+        commands: "M 0 24 L 24 0 M 12 24 L 36 0 M 24 24 L 48 0 M 36 24 L 60 0";
+        stroke: Tokens.line; stroke-width: 1px; width: parent.width; height: parent.height;
+        viewbox-width: 60; viewbox-height: 24; clip: true;
+    }
+    if !root.pad: HorizontalLayout {
+        spacing: Tokens.s2;
+        padding-left: Tokens.s2; padding-right: Tokens.s2;
+        if root.pane != 2: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.line.old-no; min-width: 36px; max-width: 36px; horizontal-alignment: right; color: Tokens.text-muted; font-family: Tokens.font-mono; font-size: Tokens.t-small; vertical-alignment: center; }
+        if root.pane != 1: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.line.new-no; min-width: 36px; max-width: 36px; horizontal-alignment: right; color: Tokens.text-muted; font-family: Tokens.font-mono; font-size: Tokens.t-small; vertical-alignment: center; }
+        // the sign is text, so the mark survives greyscale, forced colours and screen readers
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: DiffWords.sign(root.line.mark); min-width: 14px; max-width: 14px; color: Tokens.text; font-family: Tokens.font-mono; font-size: Tokens.t-mono; font-weight: Tokens.w-heavy; vertical-alignment: center; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.line.mark == DiffMark.gap ? "..." : root.line.text; color: Tokens.text; font-family: Tokens.font-mono; font-size: Tokens.t-mono; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; min-width: 0px; }
+        if root.line.kept && root.pane != 1: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "comment kept"; color: Tokens.link; font-size: Tokens.t-caption; font-weight: Tokens.w-strong; vertical-alignment: center; }
+    }
+}
+
+component RawPane inherits Rectangle {
+    in property <[DiffLineRow]> lines;
+    in property <int> pane: 0;
+    in property <string> title;
+    in-out property <length> vy;
+    in-out property <length> vh;   // height of the list viewport, reported to RawDiff for the page keys
+    background: Tokens.inset;
+    border-width: 1px; border-color: Tokens.line;
+    border-radius: Tokens.r-panel;
+    accessible-role: list;
+    accessible-label: root.title;
+    property <length> shown-y: lv.content-y;
+    property <length> shown-h: lv.visible-height;
+    init => { root.vh = lv.visible-height; }
+    changed shown-h => { root.vh = lv.visible-height; }
+    changed shown-y => {
+        if (root.pane == 1) { DiffProbe.left-y = lv.content-y; } else if (root.pane == 2) { DiffProbe.right-y = lv.content-y; } else { DiffProbe.unified-y = lv.content-y; }
+    }
+    VerticalLayout {
+        Rectangle { height: Tokens.chip-h; background: Tokens.panel; Label { text: root.title; x: Tokens.s3; y: (parent.height - self.height) / 2; } }
+        lv := ListView {
+            content-y <=> root.vy;
+            for l in root.lines: DiffRowView { line: l; pane: root.pane; }
+        }
+    }
+}
+
+// The raw diff as one tab stop (AMS-D65, DR-7). Up and Down move one line, Page Up and Page Down one
+// viewport, Home and End the first and last line. Both side-by-side panes follow one shared offset, so
+// they stay in sync. Every other key (Tab, Shift+Tab, Escape) is rejected and goes on up to the
+// window, so the pane never traps focus. `focusable` is off in sheets (AMS-D65).
+export component RawDiff inherits Rectangle {
+    in property <[DiffLineRow]> lines;
+    in property <bool> unified: false;
+    in property <string> left-title: "Current file";
+    in property <string> right-title: "After write";
+    in property <bool> focusable: false;
+    property <length> shared-y: 0px;
+    property <length> view-h: 0px;
+    property <length> content-h: root.lines.length * Tokens.diff-row-h;
+    property <length> max-scroll: max(0px, root.content-h - root.view-h);
+    function scroll-by(dy: length) {
+        root.shared-y = max(-root.max-scroll, min(0px, root.shared-y + dy));
+    }
+    // a new diff starts at its first line
+    property <int> line-count: root.lines.length;
+    changed line-count => { root.shared-y = 0px; }
+    fs := FocusScope {
+        enabled: root.focusable && !Nav.modal;
+        accessible-role: groupbox;
+        accessible-label: "Raw diff, " + root.lines.length + " lines";
+        accessible-description: "Up and Down scroll one line. Page Up and Page Down scroll one page. Home and End go to the first and last line. Tab leaves the pane.";
+        changed has-focus => { if (self.has-focus) { FocusProbe.label = self.accessible-label; } }
+        key-pressed(e) => {
+            if (e.text == Key.DownArrow) { root.scroll-by(-Tokens.diff-row-h); return accept; }
+            if (e.text == Key.UpArrow) { root.scroll-by(Tokens.diff-row-h); return accept; }
+            if (e.text == Key.PageDown) { root.scroll-by(-root.view-h); return accept; }
+            if (e.text == Key.PageUp) { root.scroll-by(root.view-h); return accept; }
+            if (e.text == Key.Home) { root.shared-y = 0px; return accept; }
+            if (e.text == Key.End) { root.shared-y = -root.max-scroll; return accept; }
+            return reject;
+        }
+        if root.unified: RawPane { lines: root.lines; pane: 0; title: "Unified: current file to after write"; vy <=> root.shared-y; vh <=> root.view-h; }
+        if !root.unified: HorizontalLayout {
+            spacing: Tokens.s2;
+            RawPane { lines: root.lines; pane: 1; title: root.left-title; vy <=> root.shared-y; vh <=> root.view-h; }
+            RawPane { lines: root.lines; pane: 2; title: root.right-title; vy <=> root.shared-y; }
+        }
+    }
+    // focus ring from the tokens, inside the bounds so the pane clip does not cut it
+    Rectangle {
+        border-width: Tokens.focus-width; border-color: Tokens.focus; border-radius: Tokens.r-panel;
+        visible: root.focusable && fs.has-focus;
+    }
+}
+
+// The semantic summary: one item per changed field, with both values and the entry it belongs to.
+export component SemanticTable inherits Rectangle {
+    in property <[ChangeLineRow]> rows;
+    accessible-role: list;
+    accessible-label: "Semantic changes. Each item names the entry, the field and both values.";
+    ListView {
+        for r[i] in root.rows: Rectangle {
+            min-height: Tokens.sem-row-h;
+            preferred-height: max(Tokens.sem-row-h, lay.preferred-height);
+            border-width: 1px; border-color: Tokens.line;
+            accessible-role: list-item;
+            accessible-item-index: i;
+            accessible-item-count: root.rows.length;
+            accessible-enabled: !Nav.modal;
+            accessible-label: r.entry + ", " + r.field + ". Before: " + r.before + ". After: " + r.after + ".";
+            lay := VerticalLayout {
+                padding: Tokens.s3; spacing: Tokens.s2;
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: r.entry + ", " + r.field; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-strong; wrap: word-wrap; }
+                if !Tokens.stack-columns: HorizontalLayout { spacing: Tokens.s4;
+                    VerticalLayout { horizontal-stretch: 1; spacing: 2px;
+                        Label { text: "BEFORE"; wrap: word-wrap; }
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: r.before; color: Tokens.text; font-family: Tokens.font-mono; font-size: Tokens.t-small; wrap: char-wrap; }
+                    }
+                    VerticalLayout { horizontal-stretch: 1; spacing: 2px;
+                        Label { text: "AFTER WRITE"; wrap: word-wrap; }
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: r.after; color: Tokens.text; font-family: Tokens.font-mono; font-size: Tokens.t-small; wrap: char-wrap; }
+                    }
+                }
+                if Tokens.stack-columns: VerticalLayout { spacing: Tokens.s2;
+                    VerticalLayout { spacing: 2px;
+                        Label { text: "BEFORE"; wrap: word-wrap; }
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: r.before; color: Tokens.text; font-family: Tokens.font-mono; font-size: Tokens.t-small; wrap: char-wrap; }
+                    }
+                    VerticalLayout { spacing: 2px;
+                        Label { text: "AFTER WRITE"; wrap: word-wrap; }
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: r.after; color: Tokens.text; font-family: Tokens.font-mono; font-size: Tokens.t-small; wrap: char-wrap; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// The comparison surface: tabs, layout switch, file picker, summary, body. It never mutates (FLOW-5).
+export component DiffView inherits VerticalLayout {
+    in property <[string]> target-names;
+    callback pick-target(int);
+    spacing: Tokens.s3;
+    min-height: Tokens.button-h + 8 * Tokens.sem-row-h;
+    HorizontalLayout {
+        spacing: Tokens.s4;
+        Segmented { label: "Diff view"; options: ["Semantic", "Raw"]; current <=> Store.diff-tab; }
+        if Store.diff-tab == 1 && !Tokens.stack-columns: Segmented { label: "Raw layout"; options: ["Side by side", "Unified"]; current <=> Store.diff-layout; }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    if Store.diff-tab == 1 && Tokens.stack-columns: Segmented { label: "Raw layout"; options: ["Side by side", "Unified"]; current <=> Store.diff-layout; }
+    if root.target-names.length > 1: AmsCombo { name: "File shown"; model: root.target-names; current-index <=> Store.diff-target; selected(i) => { root.pick-target(i); } }
+    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Store.diff-summary; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+    if Store.diff-tab == 0: SemanticTable { rows: Store.review-changes; vertical-stretch: 1; min-height: 5 * Tokens.sem-row-h; }
+    if Store.diff-tab == 1: VerticalLayout { vertical-stretch: 1; spacing: Tokens.s2;
+        if Store.diff-truncated: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "The diff is cut here: only its first lines are shown. The review still lists every changed file."; color: Tokens.warn; font-size: Tokens.t-small; wrap: word-wrap; }
+        RawDiff { focusable: true; lines: Store.diff-lines; unified: Store.diff-layout == 1 || Tokens.stack-columns; vertical-stretch: 1; min-height: Tokens.chip-h + 10 * Tokens.diff-row-h; }
+    }
+}

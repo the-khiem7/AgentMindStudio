@@ -1,0 +1,244 @@
+// Phase 2 screens: Compare (SCR-5), Plan (SCR-6, the page before the final review), Activity (SCR-10),
+// Restore (FLOW-16) and Raw Config (SCR-12). Each takes its page state and data from `Store`; none of
+// them writes anything. A plan is built, reviewed and applied only through the apply sheet (sheets.slint),
+// and every action that could lead to a write is off in read-only mode with the reason beside it.
+import { Tokens } from "tokens.slint";
+import { Nav, FocusProbe } from "state.slint";
+import { Store, Actions } from "store.slint";
+import { PageState, Route, ButtonKind, ErrorInfo } from "data.slint";
+import { AmsButton, GuardedButton, Callout, Chip, Label, Mono, KV, Panel, PageHeading } from "parts.slint";
+import { AmsCombo } from "controls.slint";
+import { StateFrame } from "frames.slint";
+import { DiffView } from "diff.slint";
+import { TextEdit } from "std-widgets.slint";
+
+component ReadOnlyNote inherits Text {
+    letter-spacing: Tokens.letter;
+    line-height-factor: Tokens.line-factor;
+    text: "Read-only mode: switch to Standard mode in Settings to plan a change.";
+    color: Tokens.text-2;
+    font-size: Tokens.t-small;
+    wrap: word-wrap;
+}
+
+// ---- SCR-5 Compare: semantic and raw diff of the plan under review (FLOW-5) -------------------------------
+export component CompareScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Compare"; sub: "Comparison never writes. The next step is Review plan, never Apply."; }
+    StateFrame {
+        st: Store.compare-state; vertical-stretch: 1;
+        loading-text: "Building the comparison";
+        empty-title: "Nothing to compare yet";
+        empty-body: "Plan a change from an item in Inventory. Its semantic and raw diff appear here before anything is written.";
+        empty-action: "Go to Inventory";
+        busy-text: "Building the comparison against the current files";
+        error: Store.compare-error;
+        can-cancel: false;
+        empty-act => { Nav.navigate(Route.inventory); }
+        rescan => { Actions.rescan-after-conflict(); }
+        retry => { Actions.reload-plan(); }
+        VerticalLayout {
+            spacing: Tokens.s4;
+            for w in Store.review-warnings: Callout { kind: w.kept ? "info" : "warn"; title: w.word; body: w.text; }
+            DiffView { target-names: Store.review-target-names; vertical-stretch: 1; pick-target(i) => { Actions.pick-diff-target(i); } }
+            HorizontalLayout { alignment: end; spacing: Tokens.s3;
+                // the only forward action is Review plan, never Apply (FLOW-5, FLOW-6)
+                GuardedButton { text: "Review plan"; kind: ButtonKind.primary; enabled: !Nav.read-only && Store.has-review;
+                    reason: Nav.read-only ? "Read-only mode. Switch to Standard mode in Settings to plan changes." : "There is no plan to review yet.";
+                    clicked => { Nav.navigate(Route.plan); } }
+            }
+        }
+    }
+}
+
+// ---- SCR-6 Plan: the operation, its targets and what it fixes, before the final review ----------------------
+export component PlanScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    spacing: Tokens.s4;
+    heading := PageHeading {
+        text: "Plan";
+        sub: Store.plan-subject != "" ? "Plan for " + Store.plan-subject + ". Nothing is written until the final review." : "Choose an item, then an operation. Nothing is written until the final review.";
+    }
+    StateFrame {
+        st: Store.plan-state; vertical-stretch: 1;
+        loading-text: "Loading the plan";
+        empty-title: "No item chosen";
+        empty-body: "Open an item in Inventory and choose Plan a change. Nothing is selected for you.";
+        empty-action: "Go to Inventory";
+        busy-text: "Building the plan against the current files";
+        confirm-title: "Build this plan?";
+        confirm-body: Store.plan-confirm-text;
+        confirm-text: "Build plan";
+        error: Store.plan-error;
+        can-cancel: false;
+        empty-act => { Nav.navigate(Route.inventory); }
+        rescan => { Actions.rescan-after-conflict(); }
+        retry => { Actions.reload-plan(); }
+        confirmed => { Actions.accept-plan-request(); }
+        declined => { Actions.decline-plan-request(); }
+        VerticalLayout {
+            spacing: Tokens.s4; alignment: start;
+            Panel { preferred-height: op.preferred-height;
+                op := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                    Label { text: "OPERATION"; wrap: word-wrap; }
+                    KV { k: "Item"; v: Store.plan-subject; }
+                    AmsCombo { name: "Operation"; model: ["Add to another client", "Enable", "Disable in this client", "Remove from this client", "Remove everywhere"]; current-index <=> Store.plan-op; }
+                    if Store.plan-op == 0: AmsCombo { name: "Target client"; model: Store.columns; current-index <=> Store.plan-client; }
+                    if Store.plan-op == 0: AmsCombo { name: "If the name exists on the target"; model: ["Keep target", "Overwrite target", "Create renamed copy", "Merge supported fields", "Skip"]; current-index <=> Store.plan-conflict; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap;
+                        text: "Every file the plan would change is listed with its resolved path in the final review. There is no implicit fan-out."; }
+                    HorizontalLayout { alignment: start;
+                        GuardedButton { text: "Build plan"; kind: ButtonKind.primary; enabled: !Nav.read-only && Store.plan-subject != "";
+                            reason: Nav.read-only ? "Read-only mode. Switch to Standard mode in Settings to plan changes." : "Choose an item first.";
+                            clicked => { Actions.build-plan(Store.plan-op, Store.plan-client, Store.plan-conflict); } }
+                    }
+                }
+            }
+            if Store.has-review: Panel { preferred-height: rv.preferred-height;
+                rv := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                    Label { text: "THE PLAN"; wrap: word-wrap; }
+                    KV { k: "Operation"; v: Store.review-operation; }
+                    KV { k: "Compatibility"; v: Store.review-compat; }
+                    KV { k: "Summary"; v: Store.review-summary; }
+                    Label { text: "WHAT IT FIXES (ENTRY, FIELD, BEFORE AND AFTER)"; wrap: word-wrap; }
+                    for c in Store.review-changes: KV { k: c.entry + ", " + c.field; v: c.before + " to " + c.after; mono: true; }
+                    Label { text: "TARGETS"; wrap: word-wrap; }
+                    for t in Store.review-targets: VerticalLayout { spacing: Tokens.s1;
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+                        Mono { text: t.resolved-path; wrap: char-wrap; }
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.layer + ". Reload: " + t.reload; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                    }
+                    for w in Store.review-warnings: Callout { kind: w.kept ? "info" : "warn"; title: w.word; body: w.text; }
+                    HorizontalLayout { spacing: Tokens.s3; alignment: end;
+                        AmsButton { text: "Compare"; clicked => { Nav.navigate(Route.compare); } }
+                        GuardedButton { text: "Continue to final review"; kind: ButtonKind.primary; return-key: "plan-review"; enabled: !Nav.read-only;
+                            reason: "Read-only mode."; clicked => { Actions.open-review(); } }
+                    }
+                }
+            }
+            if Nav.read-only: ReadOnlyNote { }
+        }
+    }
+}
+
+// ---- SCR-10 Activity: the audit list with restore and recovery (FLOW-16) ----------------------------------------
+export component ActivityScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Activity"; sub: "Every operation with its state. Restoring is itself an audited operation and never deletes the record it restores from."; }
+    StateFrame {
+        st: Store.activity-state; vertical-stretch: 1;
+        loading-text: "Reading the operation history";
+        empty-title: "No operations yet";
+        empty-body: "Nothing was changed through AMS. Each change you apply appears here with its snapshot and its result.";
+        busy-text: "Working on the operation";
+        confirm-title: "Recover this operation?";
+        confirm-body: Store.activity-confirm-text;
+        confirm-text: "Recover";
+        error: Store.activity-error;
+        can-cancel: false;
+        rescan => { Actions.reload-activity(); }
+        retry => { Actions.reload-activity(); }
+        confirmed => { Actions.accept-recover(); }
+        declined => { Actions.decline-recover(); }
+        VerticalLayout {
+            spacing: Tokens.s3; alignment: start;
+            if Store.recovery-count > 0: Callout { kind: "danger"; title: "An operation needs recovery";
+                body: Store.recovery-count + " operation(s) were interrupted before they finished. Choose Recover on the row to restore its files from the snapshot."; assertive: false; }
+            if Store.activity-note != "": Callout { kind: "info"; title: "Done"; body: Store.activity-note; }
+            for op[i] in Store.history: Panel { preferred-height: oc.preferred-height;
+                oc := VerticalLayout { padding: Tokens.s3; spacing: Tokens.s2;
+                    HorizontalLayout { spacing: Tokens.s3;
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: op.what; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; wrap: word-wrap; horizontal-stretch: 1; }
+                        Chip { text: op.state; tone: op.attention ? Tokens.warn : Tokens.ok; tint: op.attention ? Tokens.warn-tint : Tokens.ok-tint;
+                               glyph: op.attention ? "M 8 2 L 14.5 13.5 L 1.5 13.5 Z M 8 6.5 L 8 9.5 M 8 11.5 L 8 11.6" : "M 3 8.5 L 6.5 12 L 13 4"; }
+                    }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: op.when + ". " + op.targets; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                    if op.code != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Result code " + op.code + ". " + op.attempts; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                    if op.can-restore || op.can-recover: HorizontalLayout { spacing: Tokens.s3; alignment: start;
+                        if op.can-recover: AmsButton { text: "Recover: " + op.what; kind: ButtonKind.primary; return-key: "activity-recover-" + i; clicked => { Actions.ask-recover(i); } }
+                        if op.can-restore: AmsButton { text: "Restore: " + op.what; return-key: "activity-restore-" + i; clicked => { Actions.restore-preview(i); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---- Restore: the preview of one earlier operation, then the same review sheet ---------------------------------
+export component RestoreScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Restore: " + Store.restore-title; sub: "The diff from the current files to the snapshot. Restoring is audited and the record it restores from stays."; }
+    StateFrame {
+        st: Store.restore-state; vertical-stretch: 1;
+        loading-text: "Reading the snapshot";
+        empty-title: "No operation chosen"; empty-body: "Open Activity and choose Restore on an operation.";
+        empty-action: "Go to Activity"; empty-act => { Nav.navigate(Route.activity); }
+        busy-text: "Restoring the files from the snapshot";
+        conflict-title: "A file changed after this restore was prepared";
+        conflict-body: "Nothing was restored. Rescan the target, then prepare the restore again.";
+        error: Store.restore-error;
+        can-cancel: false;
+        rescan => { Actions.rescan-after-conflict(); }
+        retry => { Actions.reload-restore(); }
+        VerticalLayout {
+            spacing: Tokens.s4;
+            for w in Store.review-warnings: Callout { kind: w.kept ? "info" : "warn"; title: w.word; body: w.text; }
+            Panel { preferred-height: rs.preferred-height;
+                rs := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s2;
+                    Label { text: "FINGERPRINTS (CURRENT FILE, AFTER RESTORE) AND SNAPSHOT"; wrap: word-wrap; }
+                    for t in Store.review-targets: KV { k: t.name; v: t.digests; mono: true; }
+                    KV { k: "Snapshot"; v: Store.snapshot-location; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "After the restore AMS reads each file again and reports whether its adapter still parses it."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                }
+            }
+            DiffView { target-names: Store.review-target-names; vertical-stretch: 1; pick-target(i) => { Actions.pick-diff-target(i); } }
+            HorizontalLayout { alignment: end; spacing: Tokens.s3;
+                AmsButton { text: "Back to Activity"; clicked => { Nav.navigate(Route.activity); } }
+                GuardedButton { text: "Review and restore"; kind: ButtonKind.primary; return-key: "restore-review"; enabled: !Nav.read-only && Store.has-review;
+                    reason: Nav.read-only ? "Read-only mode. Switch to Standard mode in Settings to restore." : "There is no restore to review.";
+                    clicked => { Actions.open-review(); } }
+            }
+        }
+    }
+}
+
+// ---- SCR-12 Raw Config: an advanced edit that becomes a plan like every other change (AMS-D12, FLOW-14) -----------
+export component RawConfigScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Raw Config: " + Store.rawedit-title; sub: "Advanced edit of one source. It goes through the same plan, review, snapshot and check as every other change."; }
+    StateFrame {
+        st: Store.rawedit-state; vertical-stretch: 1;
+        loading-text: "Reading the source";
+        empty-title: "No source chosen"; empty-body: "Open an item in Inventory, then its Raw view, and choose Edit as Raw Config.";
+        empty-action: "Go to Inventory"; empty-act => { Nav.navigate(Route.inventory); }
+        busy-text: "Building the plan from your text";
+        conflict-title: "The file changed after you opened it";
+        conflict-body: "Nothing was written. Your text is kept. Rescan, then open the source again to edit the current file.";
+        error: Store.rawedit-error;
+        can-cancel: false;
+        rescan => { Actions.rescan-after-conflict(); }
+        retry => { Actions.reload-rawedit(); }
+        VerticalLayout { spacing: Tokens.s3;
+            HorizontalLayout { spacing: Tokens.s3; alignment: start;
+                Chip { text: "Advanced"; tone: Tokens.warn; tint: Tokens.warn-tint; glyph: "M 8 2 L 14.5 13.5 L 1.5 13.5 Z M 8 6.5 L 8 9.5 M 8 11.5 L 8 11.6"; }
+                Chip { text: "Values redacted"; tone: Tokens.pin; tint: Tokens.pin-tint; }
+            }
+            Callout { kind: "warn"; title: "Stronger warnings than the guided forms";
+                body: "Raw Config bypasses the guided forms. The text below is redacted. The review lists exactly what will change, the files it touches and the snapshot, and nothing is written before you confirm."; }
+            Mono { text: Store.rawedit-source; wrap: char-wrap; }
+            // Tab leaves the editor (no keyboard trap, A11Y-1): the editor hands Tab to the page
+            TextEdit { enabled: !Nav.modal; text <=> Store.rawedit-text; wrap: no-wrap; font-size: Tokens.t-mono; vertical-stretch: 1; min-height: 8 * Tokens.row-h; accessible-label: "Raw Config text";
+                changed has-focus => { if (self.has-focus) { FocusProbe.label = self.accessible-label; } } }
+            HorizontalLayout { alignment: end; spacing: Tokens.s3;
+                AmsButton { text: "Back to Raw view"; clicked => { Nav.navigate(Route.raw); } }
+                GuardedButton { text: "Review the change"; kind: ButtonKind.primary; return-key: "rawconfig-review"; enabled: !Nav.read-only && Store.rawedit-text != "";
+                    reason: Nav.read-only ? "Read-only mode. Switch to Standard mode in Settings to edit." : "The text is empty.";
+                    clicked => { Actions.build-raw-plan(Store.rawedit-text); } }
+            }
+        }
+    }
+}

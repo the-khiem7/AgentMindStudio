@@ -19,6 +19,11 @@ fn name(route: Route) -> &'static str {
         Route::Coverage => "coverage",
         Route::Settings => "settings",
         Route::Raw => "raw",
+        Route::Compare => "compare",
+        Route::Plan => "plan",
+        Route::Activity => "activity",
+        Route::Restore => "restore",
+        Route::RawConfig => "raw-config",
     }
 }
 
@@ -105,4 +110,60 @@ fn screenshots() {
         t.set_space_scale(WCAG_SPACING.2);
         shoot(&r, &format!("{}-wcag-spacing", name(route)));
     }
+}
+
+/// The write screens and the apply sheet in the dark set, for a look by eye. Evidence, not repository content.
+#[test]
+#[ignore = "writes PNG files to the temporary directory"]
+fn write_screenshots() {
+    use super::fakewrite::WBehavior;
+    use super::wrig::WRig;
+    let dir = std::env::temp_dir().join("ams-b3-write-shots");
+    let open = |size: (f32, f32)| {
+        WRig::open(
+            WBehavior {
+                cap: true,
+                ..Default::default()
+            },
+            &Config {
+                size,
+                ..Config::default()
+            },
+        )
+    };
+    let shot = |r: &WRig, file: &str| {
+        h::settle();
+        let (w, hh) = h::save_png(&r.ui, &dir.join(format!("{file}.png")));
+        println!("{file}.png {w}x{hh}");
+    };
+    let r = open((1280.0, 900.0));
+    r.build_default_plan();
+    r.go(Route::Plan);
+    shot(&r, "plan");
+    r.go(Route::Compare);
+    shot(&r, "compare-semantic");
+    r.store().set_diff_tab(1);
+    shot(&r, "compare-raw");
+    r.go(Route::Plan);
+    r.actions().invoke_open_review();
+    shot(&r, "sheet-review");
+    r.acknowledge_all();
+    shot(&r, "sheet-acknowledged");
+    r.actions().invoke_apply();
+    shot(&r, "sheet-done");
+    let r = open((1280.0, 900.0));
+    r.go(Route::Activity);
+    shot(&r, "activity");
+    r.actions().invoke_restore_preview(0);
+    shot(&r, "restore");
+    let r = open((420.0, 800.0));
+    r.build_default_plan();
+    r.go(Route::Plan);
+    r.actions().invoke_open_review();
+    shot(&r, "narrow-sheet");
+    let r = open((1280.0, 1000.0));
+    r.build_default_plan();
+    r.go(Route::Plan);
+    r.ui.global::<Tokens>().set_text_scale(1.5);
+    shot(&r, "plan-text-1-5");
 }

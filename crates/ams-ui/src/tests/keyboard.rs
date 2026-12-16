@@ -18,7 +18,7 @@ fn skip_link_is_the_first_stop_and_moves_focus_to_the_main_region() {
     // the page heading has focus at start; Shift+Tab walks back through the banner to the skip link
     assert_eq!(h::focus_label(&r.ui), "Overview, heading");
     let mut seen = vec![];
-    for _ in 0..12 {
+    for _ in 0..16 {
         h::shift_tab(&r.ui);
         seen.push(h::focus_label(&r.ui));
         if seen.last().is_some_and(|s| s == "Skip to content") {

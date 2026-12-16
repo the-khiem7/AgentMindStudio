@@ -1,6 +1,6 @@
 // Data the screens show (filled by the Rust controller from the service) and the intents they raise.
 // Every property holds redacted text only. Tests and the controller write the page states directly.
-import { PageState, ClientRow, DiagRow, InvNode, KvRow, CredRow, CoverageRow, FolderRow, ErrorInfo, CellState, Route } from "data.slint";
+import { PageState, ClientRow, DiagRow, InvNode, KvRow, CredRow, CoverageRow, FolderRow, ErrorInfo, CellState, Route, ApplyPhase, DiffLineRow, ChangeLineRow, PreservedRow, TargetRow, WarnRow, StepRow, PathRow, OpRow } from "data.slint";
 
 export global Store {
     // ---- Overview and Clients -------------------------------------------------------------
@@ -60,6 +60,69 @@ export global Store {
     in-out property <string> folder-message: "";
     in-out property <ErrorInfo> settings-error;
 
+    // ---- Plan, Compare and the apply review (the one review that is open) ------------------------------------
+    in-out property <PageState> plan-state: PageState.empty;
+    in-out property <ErrorInfo> plan-error;
+    in-out property <string> plan-subject: "";          // the item the plan is about; empty until one is chosen
+    in-out property <int> plan-op: 0;                   // 0 add to another client, 1 enable, 2 disable, 3 remove from this client, 4 remove everywhere
+    in-out property <int> plan-client: 0;               // target client of an add, 0 to 4 in the order of `columns`
+    in-out property <int> plan-conflict: 3;             // 0 keep target, 1 overwrite, 2 renamed copy, 3 merge supported fields, 4 skip
+    in-out property <string> plan-confirm-text: "";
+    in-out property <bool> has-review: false;
+    in-out property <int> review-kind: 0;               // 0 operation, 1 raw edit, 2 restore
+    in-out property <string> review-operation: "";
+    in-out property <string> review-compat: "";
+    in-out property <string> review-reload: "";
+    in-out property <string> review-summary: "";
+    in-out property <[TargetRow]> review-targets: [];
+    in-out property <[string]> review-target-names: [];
+    in-out property <[ChangeLineRow]> review-changes: [];
+    in-out property <[PreservedRow]> review-preserved: [];
+    in-out property <[WarnRow]> review-warnings: [];
+    in-out property <[StepRow]> review-steps: [];
+    in-out property <string> snapshot-location: "";
+    in-out property <string> snapshot-wording: "";
+    in-out property <string> snapshot-size: "";
+    in-out property <string> cap-warning: "";           // empty unless the new snapshot passes the total cap (AMS-D30)
+    in-out property <string> rollback-text: "";
+    // the diff on screen: one file at a time, so 5,000 lines are converted once
+    in-out property <PageState> compare-state: PageState.empty;
+    in-out property <ErrorInfo> compare-error;
+    in-out property <int> diff-target: 0;
+    in-out property <[DiffLineRow]> diff-lines: [];
+    in-out property <bool> diff-truncated: false;
+    in-out property <int> diff-tab: 0;                  // 0 semantic, 1 raw
+    in-out property <int> diff-layout: 0;               // 0 side by side, 1 unified
+    in-out property <string> diff-summary: "";
+    // the apply sheet
+    in-out property <ApplyPhase> apply-phase: ApplyPhase.review;
+    in-out property <bool> ack-targets: false;
+    in-out property <int> ack-pending: 0;               // warnings that need acknowledgement and have none yet
+    in-out property <float> apply-progress: -1;
+    in-out property <[PathRow]> apply-paths: [];
+    in-out property <string> apply-title: "";
+    in-out property <string> apply-body: "";
+    in-out property <ErrorInfo> apply-error;
+    in-out property <string> apply-live: "";
+
+    // ---- Activity and Restore ---------------------------------------------------------------------------------
+    in-out property <PageState> activity-state: PageState.empty;
+    in-out property <ErrorInfo> activity-error;
+    in-out property <[OpRow]> history: [];
+    in-out property <int> recovery-count: 0;
+    in-out property <string> activity-confirm-text: "";
+    in-out property <string> activity-note: "";
+    in-out property <PageState> restore-state: PageState.empty;
+    in-out property <ErrorInfo> restore-error;
+    in-out property <string> restore-title: "";
+
+    // ---- Raw Config ---------------------------------------------------------------------------------------------
+    in-out property <PageState> rawedit-state: PageState.empty;
+    in-out property <ErrorInfo> rawedit-error;
+    in-out property <string> rawedit-title: "";
+    in-out property <string> rawedit-source: "";
+    in-out property <string> rawedit-text: "";
+
     // ---- About and update check -----------------------------------------------------------------
     in-out property <string> about-version: "";
     in-out property <string> about-licence: "";
@@ -95,4 +158,27 @@ export global Actions {
     callback cancel-update();
     callback open-release-page();
     callback navigated(Route);
+    callback write-navigated(Route);
+    // write flow
+    callback plan-from-detail();
+    callback build-plan(int, int, int);
+    callback accept-plan-request();
+    callback decline-plan-request();
+    callback reload-plan();
+    callback pick-diff-target(int);
+    callback open-review();
+    callback toggle-ack(int);
+    callback apply();
+    callback cancel-apply();
+    callback close-review();
+    callback rescan-after-conflict();
+    callback reload-activity();
+    callback restore-preview(int);
+    callback ask-recover(int);
+    callback accept-recover();
+    callback decline-recover();
+    callback open-raw-config();
+    callback build-raw-plan(string);
+    callback reload-rawedit();
+    callback reload-restore();
 }

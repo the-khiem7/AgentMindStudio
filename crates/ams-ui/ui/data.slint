@@ -3,11 +3,15 @@
 // no field at all, only a name and the fixed words "Redacted value" (A11Y-4).
 
 export enum CellState { present, missing, linked, conflict, incompatible, intentional }
-export enum PageState { ready, loading, empty, error, busy, stale }
+export enum PageState { ready, loading, empty, error, busy, stale, conflict, confirm }
 export enum Health { ready, not-configured, partial, unverified, blocked, not-detected }
 export enum ButtonKind { primary, secondary, danger, quiet }
-export enum Route { overview, clients, inventory, coverage, settings, raw }
-export enum SheetKind { none, about }
+export enum Route { overview, clients, inventory, coverage, compare, plan, activity, restore, raw-config, settings, raw }
+export enum SheetKind { none, about, apply }
+// A line of the raw diff: context, added, removed, a changed line whose difference is redacted, or the gap between hunks.
+export enum DiffMark { context, added, removed, redacted, gap }
+// The apply sheet: the review, the run, the verified result, a plan that is no longer valid (a file changed), a failed run.
+export enum ApplyPhase { review, running, done, conflict, failed }
 
 export struct DiagRow {
     source: string,
@@ -97,4 +101,74 @@ export struct ErrorInfo {
 export struct Crumb {
     text: string,
     route: Route,
+}
+
+// ---- write flow (Phase 2) ---------------------------------------------------------------------------------------
+// One row of the raw diff. `kept` marks a comment that stays after its entry was removed (AMS-D28).
+export struct DiffLineRow {
+    mark: DiffMark,
+    old-no: string,
+    new-no: string,
+    text: string,
+    kept: bool,
+}
+
+// One row of the semantic summary: the entry, the field and both values as redacted display text.
+export struct ChangeLineRow {
+    entry: string,
+    field: string,
+    before: string,
+    after: string,
+}
+
+// A credential binding that stays as it is: the entry, the binding's name and its form. The value has no field.
+export struct PreservedRow {
+    entry: string,
+    name: string,
+    form: string,
+}
+
+// One file the plan changes.
+export struct TargetRow {
+    name: string,       // every surface that reads the file
+    layer: string,
+    display-path: string,
+    resolved-path: string,
+    digests: string,
+    reload: string,
+    lines: int,
+    truncated: bool,
+}
+
+// A warning of the review. Needs-ack ones must be acknowledged before Apply.
+export struct WarnRow {
+    word: string,
+    text: string,
+    needs-ack: bool,
+    acked: bool,
+    kept: bool,
+}
+
+// A pipeline step: state 0 pending, 1 in progress, 2 done.
+export struct StepRow {
+    text: string,
+    state: int,
+}
+
+export struct PathRow {
+    path: string,
+    state: string,
+}
+
+// One row of Activity. State words come from the operation state machine.
+export struct OpRow {
+    what: string,
+    when: string,
+    state: string,
+    attention: bool,     // recovery_required or partial recovery: the row names its action
+    targets: string,
+    code: string,
+    can-restore: bool,
+    can-recover: bool,
+    attempts: string,
 }

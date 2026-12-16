@@ -2,18 +2,21 @@
 //! and talks to the application through the service API. No filesystem, process or network
 //! authority (INV-9, AMS-D32). This is the only crate that depends on Slint.
 //!
-//! The Phase 1 screens are Overview, Clients, Inventory with structured detail, Coverage, Settings and
-//! the redacted Raw view, plus the About dialog. They write nothing: Compare, Plan, Skills and Activity
-//! have no navigation entry until the release that builds them.
+//! The read screens are Overview, Clients, Inventory with structured detail, Coverage, Settings and the
+//! redacted Raw view, plus the About dialog. The write flow adds Compare, Plan, Activity, Restore and
+//! Raw Config and the apply review sheet. They reach a client file only through a `WriteService` and
+//! only in Standard mode; without one the write pages stay empty. Skills has no entry until Phase 4.
 //!
 //! [`run`] is the one entry the shell calls. Tests build the window through the same controller on the
 //! Slint testing backend and never call it.
 
 mod controller;
 mod convert;
+mod convert_write;
 #[cfg(feature = "headless")]
 pub mod headless;
 mod placement;
+mod writectl;
 
 /// The generated Slint module. Generated code uses `unwrap` and `panic`, so the lints are relaxed
 /// for this module only.
@@ -33,7 +36,7 @@ mod generated {
 pub use generated::AppWindow;
 pub use placement::{Geometry, Screen};
 
-use ams_service_api::Service;
+use ams_service_api::{Service, WriteService};
 use generated::Tokens;
 use slint::ComponentHandle;
 use std::sync::Arc;
@@ -120,10 +123,32 @@ pub fn run_hosted(
     appearance: Appearance,
     host: Host,
 ) -> Result<(), slint::PlatformError> {
+    run_inner(Arc::new(service), None, appearance, host)
+}
+
+/// [`run_hosted`] with the write side: Compare, Plan, Activity, Restore, Raw Config and the apply
+/// review reach the files through `write`, which the UI calls on worker threads.
+pub fn run_writable(
+    service: impl Service,
+    write: impl WriteService,
+    appearance: Appearance,
+    host: Host,
+) -> Result<(), slint::PlatformError> {
+    run_inner(Arc::new(service), Some(Arc::new(write)), appearance, host)
+}
+
+fn run_inner(
+    service: Arc<dyn Service>,
+    write: Option<Arc<dyn WriteService>>,
+    appearance: Appearance,
+    host: Host,
+) -> Result<(), slint::PlatformError> {
     let ui = AppWindow::new()?;
     apply_appearance(&ui, appearance);
-    let _controller =
-        controller::Controller::install(&ui, Arc::new(service), Arc::new(controller::ThreadRunner));
+    let controller =
+        controller::Controller::install(&ui, service, Arc::new(controller::ThreadRunner));
+    let _writes =
+        write.map(|w| writectl::WriteController::install(&ui, Arc::clone(&controller), w));
     let hosted = install_host(&ui, host);
     let result = ui.run();
     hosted.save_now(&ui);

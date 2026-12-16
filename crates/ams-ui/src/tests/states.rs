@@ -50,6 +50,8 @@ fn anchor(route: Route, st: PageState) -> &'static str {
         (Route::Coverage, PageState::Ready) => "Coverage matrix",
         (Route::Settings, PageState::Ready) => "Mode",
         (Route::Raw, PageState::Ready) => "Redacted raw text",
+        // the write routes and the conflict and confirmation states are covered in `writestates`
+        _ => "",
     }
 }
 

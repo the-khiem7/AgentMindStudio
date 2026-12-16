@@ -145,13 +145,37 @@ fn tst_54_no_route_offers_a_mutation_of_a_client_file() {
             r.store().set_coverage_kind(kind);
             r.store().set_inv_kind(kind);
             h::settle();
-            for (role, label) in h::interactive(&r.ui) {
+            if route == Route::Inventory {
+                r.ui.global::<crate::generated::Actions>()
+                    .invoke_open_node(1);
+                h::settle();
+            }
+            // Phase 2: a mutation-looking control may exist only as an inert one (read-only mode, the
+            // default), with its reason beside it, and an instruction detail offers none at all (FLOW-8)
+            for e in h::all(&r.ui) {
+                let role = h::role_of(&e);
+                let Some(label) = e.accessible_label() else {
+                    continue;
+                };
+                if !matches!(
+                    role.as_str(),
+                    "Button" | "Switch" | "Checkbox" | "RadioButton" | "Combobox" | "TextInput"
+                ) {
+                    continue;
+                }
                 let l = label.to_lowercase();
                 for d in DENY {
-                    assert!(
-                        !l.contains(d),
-                        "{route:?}/kind {kind}: {role} {label:?} looks like a mutation ({d})"
-                    );
+                    if l.contains(d) {
+                        assert_eq!(
+                            e.accessible_enabled(),
+                            Some(false),
+                            "{route:?}/kind {kind}: {role} {label:?} looks like a mutation ({d}) and is enabled in read-only mode"
+                        );
+                        assert!(
+                            !(kind == 2 && route == Route::Inventory),
+                            "{route:?}/kind {kind}: an instruction offers {label:?}"
+                        );
+                    }
                 }
                 checked += 1;
             }

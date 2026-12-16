@@ -7,8 +7,10 @@
 import { Tokens } from "tokens.slint";
 import { Nav } from "state.slint";
 import { Store, Actions } from "store.slint";
-import { ButtonKind, SheetKind } from "data.slint";
-import { AmsButton, Callout, Label, KV, Panel } from "parts.slint";
+import { ButtonKind, SheetKind, ApplyPhase } from "data.slint";
+import { AmsButton, GuardedButton, Callout, Label, Mono, KV, Panel, Glyph } from "parts.slint";
+import { AmsCheckBox, AmsCombo, AmsProgress } from "controls.slint";
+import { RawDiff } from "diff.slint";
 import { ScrollView, AboutSlint } from "std-widgets.slint";
 
 export component SheetFrame inherits Rectangle {
@@ -140,5 +142,126 @@ export component AboutSheet inherits SheetFrame {
     }
     HorizontalLayout { alignment: end;
         a-close := AmsButton { in-sheet: true; text: "Close"; clicked => { Nav.close-sheet(); } }
+    }
+}
+
+// ---- Final apply review (FLOW-6, SCR-6, INV-3) ---------------------------------------------------------------------
+// A modal side sheet over the page (AMS-D55): the page stays on screen but disabled, Tab and Shift+Tab cycle inside,
+// Cancel takes the first focus, Escape cancels only before execution, and closing returns focus to the invoker. Apply
+// stays inert until every warning that needs it and the targets are acknowledged. The same sheet runs a restore.
+export component ApplySheet inherits SheetFrame {
+    property <bool> review: Store.apply-phase == ApplyPhase.review;
+    property <bool> running: Store.apply-phase == ApplyPhase.running;
+    property <bool> done: Store.apply-phase == ApplyPhase.done;
+    property <bool> conflict: Store.apply-phase == ApplyPhase.conflict;
+    property <bool> failed: Store.apply-phase == ApplyPhase.failed;
+    property <bool> restore: Store.review-kind == 2;
+    property <bool> can-apply: root.review && Store.ack-pending == 0 && Store.ack-targets;
+    // the last stop is Apply when it is a stop (a disabled button is not one), else Cancel
+    property <bool> apply-on: root.can-apply || root.conflict;
+    property <bool> show-raw: false;
+
+    open: Nav.sheet == SheetKind.apply;
+    title: root.review ? (root.restore ? "Review before restoring" : "Review before writing")
+        : root.running ? "Writing, do not close the app"
+        : root.done ? (root.restore ? "Snapshot restored and verified" : "Change applied and verified")
+        : root.conflict ? "Nothing was changed" : "The change did not complete";
+    sub: root.review ? "Nothing has been written yet. This is the last step before files change." : "";
+    escape => { if (!root.running) { Actions.close-review(); Nav.close-sheet(); } }
+    // every opening starts with nothing acknowledged: the controller resets the flags, the sheet its own toggles
+    changed open => { if (root.open) { root.show-raw = false; cancel.focus-me(); } }
+    property <ApplyPhase> phase-now: Store.apply-phase;
+    changed phase-now => { if (root.open) { cancel.focus-me(); } }
+    tab-wrap(back) => {
+        if (back && raw-toggle.has-focus) { if (root.apply-on) { apply.focus-me(); } else { cancel.focus-me(); } return true; }
+        if (!back && (apply.has-focus || (cancel.has-focus && !root.apply-on))) { raw-toggle.focus-me(); return true; }
+        return false;
+    }
+
+    ScrollView {
+        VerticalLayout {
+            spacing: Tokens.s4;
+            if root.running: Callout { kind: "info"; title: "Applying"; body: "Each file is written atomically, then read back. Cancel works until the first file is written; after that the run finishes or restores itself."; }
+            if root.done: Callout { kind: "ok"; title: Store.apply-title; body: Store.apply-body; }
+            if root.conflict: Callout { kind: "danger"; assertive: true; title: "A file changed after this plan was made";
+                body: "Nothing was written. Rescan the target and review a new plan."; }
+            if root.failed: Callout { kind: "danger"; assertive: true; title: Store.apply-error.title;
+                body: Store.apply-error.protection + " " + Store.apply-error.cause + " " + Store.apply-error.next + (Store.apply-error.code != "" ? " (" + Store.apply-error.code + ")" : ""); }
+            // risk first: the warnings, kept comments and the cap before the routine facts (FLOW-6)
+            for w in Store.review-warnings: Callout { kind: w.kept ? "info" : "warn"; title: w.word; body: w.text; }
+            if Store.cap-warning != "": Callout { kind: "warn"; title: "Snapshot size cap"; body: Store.cap-warning; }
+
+            Label { text: "WHAT WILL CHANGE"; wrap: word-wrap; }
+            KV { k: "Operation"; v: Store.review-operation; }
+            KV { k: "Compatibility"; v: Store.review-compat; }
+            KV { k: "Summary"; v: Store.review-summary; }
+            for c in Store.review-changes: KV { k: c.entry + ", " + c.field; v: c.before + " to " + c.after; mono: true; }
+            Label { text: "FILES (SURFACES, LAYER AND RESOLVED PATH)"; wrap: word-wrap; }
+            for t in Store.review-targets: Panel { preferred-height: tcol.preferred-height;
+                tcol := VerticalLayout { padding: Tokens.s3; spacing: Tokens.s1;
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+                    Mono { text: t.display-path; wrap: char-wrap; }
+                    Mono { text: "Resolved path: " + t.resolved-path; wrap: char-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.layer + ". Reload: " + t.reload; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Fingerprint " + t.digests; color: Tokens.text-2; font-size: Tokens.t-small; wrap: char-wrap; }
+                }
+            }
+            if Store.review-preserved.length > 0: Label { text: "CREDENTIAL BINDINGS THAT STAY (NAMES ONLY)"; wrap: word-wrap; }
+            for p in Store.review-preserved: KV { k: p.name; v: "Redacted value, " + p.form + ", kept in " + p.entry; mono: true; }
+
+            raw-toggle := AmsButton { in-sheet: true; text: root.show-raw ? "Hide raw diff" : "Show raw diff"; kind: ButtonKind.quiet; clicked => { root.show-raw = !root.show-raw; } }
+            if root.show-raw: VerticalLayout { spacing: Tokens.s2;
+                if Store.review-target-names.length > 1: AmsCombo { in-sheet: true; name: "File shown in the raw diff"; model: Store.review-target-names; current-index <=> Store.diff-target; selected(i) => { Actions.pick-diff-target(i); } }
+                Rectangle { min-height: 220px * Tokens.k; RawDiff { lines: Store.diff-lines; unified: true; } }
+            }
+
+            Label { text: "WHAT HAPPENS, IN ORDER"; wrap: word-wrap; }
+            for s in Store.review-steps: HorizontalLayout {
+                spacing: Tokens.s3; min-height: Tokens.chip-h;
+                accessible-role: text;
+                accessible-label: (s.state == 2 ? "Done: " : s.state == 1 ? "In progress: " : "Pending: ") + s.text;
+                Glyph { d: s.state == 2 ? "M 3 8.5 L 6.5 12 L 13 4" : s.state == 1 ? "M 5 3 L 12 8 L 5 13 Z" : "M 4 8 L 12 8";
+                        tone: s.state == 2 ? Tokens.ok : s.state == 1 ? Tokens.accent : Tokens.text-muted; y: 6px; }
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: s.text; color: Tokens.text; font-size: Tokens.t-body; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+            }
+            if root.running: AmsProgress { progress: Store.apply-progress; label: "Apply progress"; }
+            if Store.apply-live != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Store.apply-live; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap;
+                accessible-role: AccessibleRole.text; accessible-live-region: AccessibleLiveness.polite; }
+            for p in Store.apply-paths: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: p.path + ": " + p.state; color: Tokens.text; font-family: Tokens.font-mono; font-size: Tokens.t-small; wrap: char-wrap; }
+
+            Label { text: "SNAPSHOT AND ROLLBACK"; wrap: word-wrap; }
+            KV { k: "Snapshot location"; v: Store.snapshot-location; mono: true; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Store.snapshot-wording + " " + Store.snapshot-size; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Store.rollback-text; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+            KV { k: "After a change"; v: Store.review-reload; }
+        }
+    }
+    // Acknowledgements and the footer sit outside the scroll area, so they are always on screen. Cancel is first in focus
+    // order and Apply last and primary, with the reason beside it while it is inert.
+    VerticalLayout {
+        spacing: Tokens.s2;
+        if root.review: VerticalLayout { spacing: Tokens.s2;
+            for w[i] in Store.review-warnings: VerticalLayout {
+                if w.needs-ack: AmsCheckBox { in-sheet: true; text: "I reviewed: " + w.word; checked: w.acked; toggled => { Actions.toggle-ack(i); } }
+            }
+            AmsCheckBox { in-sheet: true; text: "Write to the " + Store.review-targets.length + " file(s) listed above"; checked <=> Store.ack-targets; }
+        }
+        HorizontalLayout {
+            spacing: Tokens.s3;
+            alignment: end;
+            cancel := AmsButton { in-sheet: true;
+                text: root.review || root.running ? "Cancel" : "Close";
+                hint: root.running ? "Stops before the first file is written. After that the run finishes or restores itself." : "";
+                clicked => { if (root.running) { Actions.cancel-apply(); } else { Actions.close-review(); Nav.close-sheet(); } }
+            }
+            apply := GuardedButton { in-sheet: true;
+                text: root.conflict ? "Rescan and compare" : root.restore ? "Restore snapshot" : "Apply to " + Store.review-targets.length + " file(s)";
+                kind: root.restore ? ButtonKind.danger : ButtonKind.primary;
+                visible: root.review || root.conflict;
+                enabled: root.conflict || root.can-apply;
+                reason: Store.ack-pending > 0 ? "Acknowledge each warning above to enable Apply." : "Confirm the files to enable Apply.";
+                clicked => { if (root.conflict) { Actions.rescan-after-conflict(); Actions.close-review(); Nav.close-sheet(); } else { Actions.apply(); } }
+            }
+        }
     }
 }

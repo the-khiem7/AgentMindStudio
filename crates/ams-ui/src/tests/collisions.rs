@@ -10,19 +10,19 @@ use crate::generated::{Actions, Route, SheetKind, Tokens};
 use slint::ComponentHandle;
 use std::collections::BTreeSet;
 
-const W: f32 = 1280.0;
-const H: f32 = 3200.0;
+pub(crate) const W: f32 = 1280.0;
+pub(crate) const H: f32 = 3200.0;
 
 #[derive(Clone)]
-struct B {
-    name: String,
-    x0: f32,
-    y0: f32,
-    x1: f32,
-    y1: f32,
+pub(crate) struct B {
+    pub(crate) name: String,
+    pub(crate) x0: f32,
+    pub(crate) y0: f32,
+    pub(crate) x1: f32,
+    pub(crate) y1: f32,
 }
 
-fn boxes(ui: &crate::AppWindow, sheet_only: bool) -> Vec<B> {
+pub(crate) fn boxes(ui: &crate::AppWindow, sheet_only: bool) -> Vec<B> {
     let all = h::all(ui);
     // the sheet is the last child of the window: its elements follow its region element in tree order
     let skip = if sheet_only {
@@ -67,19 +67,19 @@ fn boxes(ui: &crate::AppWindow, sheet_only: bool) -> Vec<B> {
         .collect()
 }
 
-fn inter(a: &B, b: &B) -> f32 {
+pub(crate) fn inter(a: &B, b: &B) -> f32 {
     let w = a.x1.min(b.x1) - a.x0.max(b.x0);
     let hh = a.y1.min(b.y1) - a.y0.max(b.y0);
     if w > 1.0 && hh > 1.0 { w * hh } else { 0.0 }
 }
 
-fn contains(a: &B, b: &B) -> bool {
+pub(crate) fn contains(a: &B, b: &B) -> bool {
     let t = 2.0;
     a.x0 <= b.x0 + t && a.y0 <= b.y0 + t && a.x1 + t >= b.x1 && a.y1 + t >= b.y1
 }
 
 /// Partly overlapping pairs and boxes wider than the window.
-fn collisions(
+pub(crate) fn collisions(
     ui: &crate::AppWindow,
     sheet_only: bool,
 ) -> (BTreeSet<String>, BTreeSet<String>, usize) {

@@ -6,6 +6,8 @@
 //   error     SCR-8 four-part panel; announced assertively once (A11Y-2)
 //   busy      children stay visible but inert, with a progress banner and Cancel
 //   stale     "Changed externally" banner (FLOW-15); the data stays visible, a rescan is offered
+//   conflict  a file changed after the plan was made: the plan is invalid and hidden, a rescan is offered (FLOW-15)
+//   confirm   a decision the user must confirm first; Cancel takes focus and the page stays visible
 import { Tokens } from "tokens.slint";
 import { PageState, ButtonKind, ErrorInfo } from "data.slint";
 import { AmsButton, Callout, Skeleton, Glyph, Label, Panel } from "parts.slint";
@@ -71,6 +73,36 @@ export component ErrorPanel inherits Panel {
     }
 }
 
+// A confirmation the user has to answer before the page goes on. Cancel is first and takes focus (the safe
+// answer), the confirming button names what it does.
+export component ConfirmPanel inherits Panel {
+    in property <string> title;
+    in property <string> body;
+    in property <string> confirm-text: "Confirm";
+    callback confirmed();
+    callback declined();
+    border-color: Tokens.warn;
+    border-width: 2px;
+    preferred-height: cp.preferred-height;
+    accessible-role: text;
+    accessible-label: root.title + ". " + root.body;
+    accessible-live-region: AccessibleLiveness.polite;
+    // a control created now cannot take focus in its own init, so a short timer hands it over
+    focus-timer := Timer { interval: 1ms; running: true; triggered => { self.running = false; cancel-btn.focus-me(); } }
+    cp := VerticalLayout {
+        padding: Tokens.s4; spacing: Tokens.s3;
+        HorizontalLayout { spacing: Tokens.s3;
+            Glyph { d: "M 8 2 L 14.5 13.5 L 1.5 13.5 Z M 8 6.5 L 8 9.5 M 8 11.5 L 8 11.6"; tone: Tokens.warn; size: 24px; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.title; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.body; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+        HorizontalLayout { spacing: Tokens.s3; alignment: start;
+            cancel-btn := AmsButton { text: "Cancel"; clicked => { root.declined(); } }
+            AmsButton { text: root.confirm-text; kind: ButtonKind.primary; clicked => { root.confirmed(); } }
+        }
+    }
+}
+
 export component StateFrame inherits Rectangle {
     in property <PageState> st: PageState.ready;
     in property <string> empty-title: "Nothing to show yet";
@@ -79,6 +111,11 @@ export component StateFrame inherits Rectangle {
     in property <string> loading-text: "Loading";
     in property <string> stale-body: "A source changed after the last scan. Nothing was written. Rescan to see the current files.";
     in property <string> busy-text: "Working";
+    in property <string> conflict-title: "Changed after this plan was made";
+    in property <string> conflict-body: "Nothing was written. The plan is no longer valid. Rescan, then review a new plan.";
+    in property <string> confirm-title: "Confirm";
+    in property <string> confirm-body: "";
+    in property <string> confirm-text: "Confirm";
     in property <float> progress: -1;      // -1 = indeterminate
     in property <ErrorInfo> error;
     in property <bool> can-cancel: true;
@@ -86,6 +123,8 @@ export component StateFrame inherits Rectangle {
     callback cancel();
     callback rescan();
     callback retry();
+    callback confirmed();
+    callback declined();
 
     VerticalLayout {
         spacing: Tokens.s3;
@@ -104,6 +143,16 @@ export component StateFrame inherits Rectangle {
             body: root.stale-body;
             AmsButton { text: "Rescan"; kind: ButtonKind.primary; clicked => { root.rescan(); } }
         }
+        if root.st == PageState.conflict: Callout {
+            kind: "danger"; title: root.conflict-title; assertive: true;
+            body: root.conflict-body;
+            AmsButton { text: "Rescan and compare"; kind: ButtonKind.primary; clicked => { root.rescan(); } }
+        }
+        if root.st == PageState.confirm: ConfirmPanel {
+            title: root.confirm-title; body: root.confirm-body; confirm-text: root.confirm-text;
+            confirmed => { root.confirmed(); }
+            declined => { root.declined(); }
+        }
         if root.st == PageState.loading: VerticalLayout {
             spacing: Tokens.s3;
             accessible-role: text; accessible-label: root.loading-text; accessible-live-region: AccessibleLiveness.polite;
@@ -114,7 +163,7 @@ export component StateFrame inherits Rectangle {
         if root.st == PageState.error: ErrorPanel { info: root.error; retry => { root.retry(); } }
         Rectangle {
             // @children cannot sit inside an `if`, so the wrapper is always present and collapses in the other states
-            property <bool> shown: root.st == PageState.ready || root.st == PageState.busy || root.st == PageState.stale;
+            property <bool> shown: root.st == PageState.ready || root.st == PageState.busy || root.st == PageState.stale || root.st == PageState.confirm;
             vertical-stretch: self.shown ? 1 : 0;
             max-height: self.shown ? 100000px : 0px;
             visible: self.shown;
