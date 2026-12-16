@@ -105,21 +105,33 @@ export global Tokens {
     // Heights that hold text grow with the Windows text size, otherwise 225 percent text clips (proof 7.2).
     // Never below 1, so the design sizes are unchanged at 100 percent.
     out property <float> k: max(1.0, text-scale);
+    // Line-height factor above 1 (WCAG 1.4.12 asks for 1.5) grows every height that holds text by the same factor, so lines never overlap
+    // the next row. kh is the height multiplier: text size and line height together (proof 7.4 fix).
+    out property <float> kl: max(1.0, line-factor);
+    out property <float> kh: k * kl;
+    // How much wider text runs than the design: text size times the extra width of letter spacing (about 7 px per character at 14 px).
+    // At or above banner-two-rows-at the banner puts the mode and health chips on a second row (proof 7.2, 7.4).
+    out property <float> text-load: text-scale * (1.0 + letter / 7px);
+    out property <float> banner-two-rows-at: 1.25;
+    out property <bool> banner-two-rows: text-load >= banner-two-rows-at;
+    // Two-column page bodies (list and detail, card and card) become one column at the same threshold, so content reflows
+    // instead of squeezing a column below its words (WCAG 1.4.10 reflow, proof 7.2).
+    out property <bool> stack-columns: text-load >= banner-two-rows-at;
 
     // Target sizes (A11Y-5): rows >= 32 px, primary actions 44 px where the layout permits.
-    out property <length> row-h:    (density == Density.compact ? 32px : 40px) * k;
+    out property <length> row-h:    (density == Density.compact ? 32px : 40px) * kh;
     out property <length> button-h: (density == Density.compact ? 36px : 44px) * k;
-    out property <length> cell-h:   (density == Density.compact ? 36px : 48px) * k;
-    out property <length> chip-h:   28px * k;
-    out property <length> badge-h:  24px * k;
-    out property <length> crumb-h:  32px * k;
-    out property <length> banner-h: 56px * k;
+    out property <length> cell-h:   (density == Density.compact ? 36px : 48px) * kh;
+    out property <length> chip-h:   28px * kh;
+    out property <length> badge-h:  24px * kh;
+    out property <length> crumb-h:  32px * kh;
+    out property <length> banner-h: 56px * kh;
     out property <length> gallery-h: 52px * k;
-    out property <length> diff-row-h: row-h - 8px * k;   // 32 px mono rows at 100 percent
-    out property <length> card-h:   84px * k;            // list card with a two-line description
-    out property <length> sem-row-h: 64px * k;
+    out property <length> diff-row-h: row-h - 8px * kh;   // 32 px mono rows at 100 percent
+    out property <length> card-h:   84px * kh;            // list card with a two-line description
+    out property <length> sem-row-h: 64px * kh;
     out property <length> check-size: 24px * k;          // own check box and switch track height
-    out property <length> nav-w: 216px * k;
+    out property <length> nav-w: 216px * max(k, text-load);
     out property <length> sheet-w: 560px;
 
     // ---- radius: hardware, not bubbles -------------------------------------------------------
@@ -137,4 +149,5 @@ export global Tokens {
     out property <duration> d-slow:  reduce-motion ? 0ms : 320ms;  // route cable draw, toast
     out property <duration> d-loop:  reduce-motion ? 0ms : 1400ms; // skeleton sweep (off when reduced)
 }
+
 

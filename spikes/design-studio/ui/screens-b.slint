@@ -33,9 +33,16 @@ component BindingCard inherits Panel {
 
 // ---- SCR-5 Comparison workspace (FLOW-3, FLOW-4, FLOW-5) ----------------------------------------
 // scenario 0 = name collision, 1 = alias candidate, 2 = plain difference
-export component CompareScreen inherits VerticalLayout {
+// Compare is the one page that may be wider than the window: two bindings side by side, a raw and a semantic diff.
+// Its minimum width comes from the content, so at large text or wide spacing the page scrolls sideways instead of
+// squeezing or overlapping (proof 7.2, 7.4). A Rectangle root exposes that width and lets the headless proof find the page.
+export component CompareScreen inherits Rectangle {
     public function focus-heading() { heading.focus-heading(); }
     in-out property <int> scenario: 0;
+    min-width: col.min-width;
+    min-height: col.min-height;
+    preferred-height: col.preferred-height;
+    col := VerticalLayout {
     spacing: Tokens.s4;
     heading := PageHeading {
         text: root.scenario == 0 ? "collision: Kiro and Copilot CLI" : root.scenario == 1 ? "primary-alias and secondary-alias" : "local-tool: Copilot CLI and Kilo";
@@ -84,6 +91,7 @@ export component CompareScreen inherits VerticalLayout {
             }
         }
     }
+}
 }
 
 // ---- SCR-6 Plan review (page) then final apply review (sheet) (FLOW-11, FLOW-13) ----------------
@@ -148,26 +156,26 @@ export component SkillsScreen inherits VerticalLayout {
         empty-title: "No skills installed yet"; empty-body: "Skill folders in the known global roots appear here. Search a source to find some.";
         empty-action: "Search a source"; empty-act => { root.tab = 0; }
         busy-text: "Installing ams-valid-skill into a staging area, then verifying"; progress: 0.45;
-        HorizontalLayout { spacing: Tokens.s5;
-            VerticalLayout { horizontal-stretch: 2; spacing: Tokens.s3;
+        GridLayout { spacing: Tokens.s5;
+            VerticalLayout { row: 0; col: 0; spacing: Tokens.s3;
                 LineEdit { enabled: !Nav.modal; placeholder-text: "owner/repository"; accessible-label: "Skills source"; height: Tokens.button-h; }
                 ListView { min-height: 3 * Tokens.card-h;
                     for sk[i] in Sample.skills: Rectangle {
-                        height: Tokens.card-h; border-width: 1px; border-color: Tokens.line; background: i == 0 ? Tokens.hover : Tokens.panel;
+                        min-height: Tokens.card-h; preferred-height: max(Tokens.card-h, skcol.preferred-height); border-width: 1px; border-color: Tokens.line; background: i == 0 ? Tokens.hover : Tokens.panel;
                         accessible-role: list-item; accessible-item-index: i; accessible-item-count: Sample.skills.length;
                         accessible-label: sk.name + ", " + sk.state + ". " + sk.desc + (sk.warn != "" ? " Warning: " + sk.warn : "");
-                        VerticalLayout { padding: Tokens.s3; spacing: 2px;
+                        skcol := VerticalLayout { padding: Tokens.s3; spacing: 2px;
                             HorizontalLayout { spacing: Tokens.s2;
-                                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: sk.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; horizontal-stretch: 1; overflow: elide; }
+                                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: sk.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; horizontal-stretch: 1; wrap: word-wrap; }
                                 StateBadge { state: sk.warn == "" ? CellState.present : CellState.conflict; text: sk.state; }
                             }
-                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: sk.desc; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; overflow: elide; }
-                            if sk.warn != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: sk.warn; color: Tokens.warn; font-size: Tokens.t-small; }
+                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: sk.desc; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                            if sk.warn != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: sk.warn; color: Tokens.warn; font-size: Tokens.t-small; wrap: word-wrap; }
                         }
                     }
                 }
             }
-            Panel { horizontal-stretch: 3;
+            Panel { row: Tokens.stack-columns ? 1 : 0; col: Tokens.stack-columns ? 0 : 1;
                 VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3; alignment: start;
                     Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "ams-valid-skill"; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; }
                     KV { k: "Source"; v: "owner/repository, revision pinned"; }

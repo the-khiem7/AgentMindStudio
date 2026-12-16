@@ -5,7 +5,8 @@
 #   .\scripts\render-gallery.ps1 -All -OutDir <dir> # every route x state x colour set plus sheets (252 files)
 param([string]$OutDir = "", [switch]$All)
 $studio = Split-Path -Parent $PSScriptRoot
-$exe = Join-Path $studio "target\debug\ams-design-studio.exe"
+$targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $studio "target" }
+$exe = Join-Path $targetDir "debug\ams-design-studio.exe"
 if (-not (Test-Path $exe)) { $exe = Join-Path $studio "target\release\ams-design-studio.exe" }
 if (-not $OutDir) { $OutDir = Join-Path (git -C $studio rev-parse --show-toplevel) "docs\spikes\spk-10-slint-design\shots" }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
@@ -46,7 +47,10 @@ foreach ($s in $sets.Keys) {
 foreach ($st in 'loading','empty','error','busy','conflict','stale') { Shot "dark-coverage-$st" 'coverage' $st $sets['dark'] '' 0 }
 foreach ($p in 1..3) { Shot "dark-sheet-apply-phase$p" 'compare' 'ready' $sets['dark'] 'apply' $p }
 # proof 7: text size 225 percent, narrow widths, WCAG text spacing. Display scales other than 1.0 cannot be snapshotted on the testing backend (proof 7.1).
-Shot 'proof7-textscale225-coverage' 'coverage' 'ready' $sets['dark'] '' 0 @{ AMS_GALLERY_TEXT_SCALE='2.25' }
 Shot 'proof7-width640-coverage' 'coverage' 'ready' $sets['dark'] '' 0 @{ AMS_GALLERY_SIZE='640x800' }
 Shot 'proof7-width320-coverage' 'coverage' 'ready' $sets['dark'] '' 0 @{ AMS_GALLERY_SIZE='320x640' }
-foreach ($r in 'coverage','overview','compare') { Shot "proof74-wcag-spacing-$r" $r 'ready' $sets['dark'] '' 0 @{ AMS_GALLERY_SPACING='wcag' } }
+# text spacing and text size fixes: every route at WCAG 1.4.12 spacing and at text size 225 percent (design-review bar off, tall window)
+foreach ($r in $routes) {
+  Shot "fix-wcag-spacing-$r" $r 'ready' $sets['dark'] '' 0 @{ AMS_GALLERY_SPACING='wcag'; AMS_GALLERY_SIZE='1280x1800'; AMS_GALLERY_BAR='0' }
+  Shot "fix-textscale225-$r" $r 'ready' $sets['dark'] '' 0 @{ AMS_GALLERY_TEXT_SCALE='2.25'; AMS_GALLERY_SIZE='1280x1300'; AMS_GALLERY_BAR='0' }
+}

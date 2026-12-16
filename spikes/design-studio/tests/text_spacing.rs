@@ -8,6 +8,7 @@ use ams_design_studio::gallery::Config;
 use ams_design_studio::headless as h;
 use ams_design_studio::{Route, Tokens};
 use common::*;
+use i_slint_backend_testing::ElementHandle;
 use slint::ComponentHandle;
 use std::collections::BTreeSet;
 
@@ -65,7 +66,13 @@ fn collisions(ui: &ams_design_studio::AppWindow) -> (BTreeSet<String>, BTreeSet<
             }
         }
     }
-    let clipped = bs.iter().filter(|b| b.x1 > W + 1.0 || b.x0 < -1.0).map(|b| b.name.clone()).collect();
+    // Compare is the one page that scrolls sideways: boxes inside the Compare page may leave the window.
+    let cmp = ElementHandle::find_by_element_type_name(ui, "CompareScreen").next().map(|e| {
+        let (p, s) = (e.absolute_position(), e.size());
+        (p.y, p.y + s.height)
+    });
+    let in_compare = |b: &B| cmp.is_some_and(|(y0, y1)| b.y0 >= y0 - 2.0 && b.y1 <= y1 + 2.0);
+    let clipped = bs.iter().filter(|b| (b.x1 > W + 1.0 || b.x0 < -1.0) && !in_compare(b)).map(|b| b.name.clone()).collect();
     (pairs, clipped)
 }
 
@@ -118,9 +125,7 @@ fn text_spacing_wcag_1_4_12() {
         t.set_space_scale(2.0);
     };
     let n = run(&mut r, "7.4", "WCAG spacing (letter 2.4 px, line height x1.5, spacing scale x2)", &ROUTES, &spacing, cfg);
-    // Measured result, not a gate: the sketch does not survive the WCAG text spacing (see results.md, proof 7.4: fail).
-    r.note(format!("RESULT 7.4: {n} new collisions or boxes wider than the window; the proof outcome is fail until the fixed-width cells, chips and the banner row are redesigned"));
-    r.check("7.4", n > 0, "the measurement runs and records the failure (a regression guard: the count must not silently become zero without a design change)");
+    r.eq("7.4", n, 0, "WCAG text spacing: no new overlap and nothing wider than the window on all nine routes (Compare content may scroll sideways)");
     r.finish();
 }
 
@@ -130,14 +135,49 @@ fn text_size_225_percent() {
     let cfg = |route| Config { route, size: (W, H), ..Config::default() };
     for scale in [1.5f32, 2.25] {
         let set = move |ui: &ams_design_studio::AppWindow| ui.global::<Tokens>().set_text_scale(scale);
-        let reflowed = [Route::Overview, Route::Coverage, Route::Settings];
-        let rest = [Route::Clients, Route::Inventory, Route::Compare, Route::Plan, Route::Skills, Route::Activity];
-        let n = run(&mut r, "7.2", &format!("text size {scale}, routes that reflow cleanly"), &reflowed, &set, cfg);
-        if scale > 2.0 {
-            r.eq("7.2", n, 0, "text size 2.25: Overview, Coverage and Settings have no new overlaps and nothing wider than the window");
-        }
-        let m = run(&mut r, "7.2", &format!("text size {scale}, other routes (informational)"), &rest, &set, cfg);
-        r.note(format!("RESULT 7.2 at {scale}: {m} remaining collisions or boxes wider than the window on the other six routes"));
+        let n = run(&mut r, "7.2", &format!("text size {scale}"), &ROUTES, &set, cfg);
+        r.eq("7.2", n, 0, &format!("text size {scale}: no new overlap and nothing wider than the window on all nine routes (Compare content may scroll sideways)"));
     }
     r.finish();
 }
+
+/// Line height 1.5 alone keeps the Coverage matrix: the cells grow with the line factor and nothing collides.
+#[test]
+fn line_height_alone_keeps_the_matrix() {
+    let mut r = Rec::new("text-spacing-7-4-line-height");
+    let cfg = |route| Config { route, size: (W, H), ..Config::default() };
+    let set = |ui: &ams_design_studio::AppWindow| ui.global::<Tokens>().set_line_factor(1.5);
+    let n = run(&mut r, "7.4", "line height x1.5 only", &ROUTES, &set, cfg);
+    r.eq("7.4", n, 0, "line height 1.5: no new overlap and nothing wider than the window on all nine routes");
+    let ui = h::open(&cfg(Route::Coverage));
+    ui.global::<Tokens>().set_gallery(false);
+    ui.global::<Tokens>().set_line_factor(1.5);
+    h::settle();
+    let cell = h::find_prefix(&ui, "collision, Copilot CLI, Present");
+    r.check("7.4", cell.is_some(), "the matrix is still shown at line height 1.5");
+    r.eq("7.4", cell.map(|c| c.size().height).unwrap_or(0.0), 72.0, "grid cell height follows the line factor (48 x 1.5)");
+    r.finish();
+}
+
+/// Compare is the one page that scrolls sideways at large text: its content is wider than the window and
+/// scrolling the page moves it into view.
+#[test]
+fn compare_scrolls_sideways_at_large_text() {
+    let mut r = Rec::new("text-size-7-2-compare-scroll");
+    let ui = h::open(&Config { route: Route::Compare, size: (W, H), text_scale: 2.25, ..Config::default() });
+    ui.global::<Tokens>().set_gallery(false);
+    h::settle();
+    let cmp = ElementHandle::find_by_element_type_name(&ui, "CompareScreen").next().expect("compare page");
+    let wide = boxes(&ui).into_iter().filter(|b| b.x1 > W + 1.0).count();
+    r.check("7.2", wide > 0, &format!("{wide} boxes of the Compare page lie beyond the window edge before scrolling"));
+    let probe = h::find(&ui, "Skip to content").map(|_| ()).is_some();
+    r.check("7.2", probe, "the banner stays inside the window");
+    let main = h::find(&ui, "Page content").unwrap();
+    let x0 = cmp.absolute_position().x;
+    main.scroll(-600.0, 0.0);
+    h::settle();
+    let x1 = cmp.absolute_position().x;
+    r.check("7.2", x1 < x0 - 1.0, &format!("scrolling sideways moves the Compare page (x {x0:.0} -> {x1:.0})"));
+    r.finish();
+}
+

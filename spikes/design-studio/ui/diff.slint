@@ -31,7 +31,7 @@ export global MarkWords {
 export component MarkBadge inherits Rectangle {
     in property <Mark> mark: Mark.same;
     preferred-width: lay.preferred-width;
-    preferred-height: Tokens.badge-h;
+    preferred-height: max(Tokens.badge-h, lay.preferred-height);
     accessible-role: text;
     accessible-label: MarkWords.word(root.mark);
     lay := HorizontalLayout {
@@ -50,7 +50,7 @@ export component MarkBadge inherits Rectangle {
                 : root.mark == Mark.changed ? Tokens.warn : root.mark == Mark.preserved ? Tokens.link
                 : root.mark == Mark.redacted ? Tokens.pin : Tokens.text-muted;
         }
-        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: MarkWords.word(root.mark); color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; vertical-alignment: center; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: MarkWords.word(root.mark); color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; vertical-alignment: center; wrap: word-wrap; }
     }
 }
 

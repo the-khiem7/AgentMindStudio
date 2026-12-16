@@ -77,11 +77,11 @@ export component ClientsScreen inherits VerticalLayout {
         empty-title: "Codex was not detected"; empty-body: "No config file or executable was found. Nothing is wrong. If you use a custom CODEX_HOME, add it in Settings.";
         empty-action: "Open Settings";
         empty-act => { Nav.navigate(Route.settings); }
-        HorizontalLayout {
+        GridLayout {
             spacing: Tokens.s5;
-            LayerStack { layers: Sample.codex-layers; selected <=> root.sel-layer; effective: root.effective; horizontal-stretch: 3; }
+            LayerStack { row: 0; col: 0; layers: Sample.codex-layers; selected <=> root.sel-layer; effective: root.effective; }
             Panel {
-                horizontal-stretch: 2;
+                row: Tokens.stack-columns ? 1 : 0; col: Tokens.stack-columns ? 0 : 1;
                 VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3; alignment: start;
                     Label { text: "SELECTED LAYER"; }
                     KV { k: "Name"; v: Sample.codex-layers[root.sel-layer].name; }
@@ -115,9 +115,9 @@ export component InventoryScreen inherits VerticalLayout {
         st: Nav.page-state; vertical-stretch: 1;
         empty-title: root.tab == 0 ? "No MCP servers found" : root.tab == 1 ? "No skills found" : "No instruction files found";
         empty-body: "The known global locations are readable and contain none. Nothing is missing from AMS's side.";
-        HorizontalLayout { spacing: Tokens.s5;
-            TreeInventory { min-height: 8 * Tokens.row-h; nodes: Sample.inventory; horizontal-stretch: 2; }
-            Panel { horizontal-stretch: 3;
+        GridLayout { spacing: Tokens.s5;
+            TreeInventory { row: 0; col: 0; min-height: 8 * Tokens.row-h; nodes: Sample.inventory; }
+            Panel { row: Tokens.stack-columns ? 1 : 0; col: Tokens.stack-columns ? 0 : 1;
                 VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3; alignment: start;
                     HorizontalLayout { spacing: Tokens.s3;
                         Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "primary-alias"; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; horizontal-stretch: 1; }
@@ -166,8 +166,9 @@ export component CoverageScreen inherits VerticalLayout {
         st: Nav.page-state; vertical-stretch: 1;
         empty-title: "Nothing to compare yet"; empty-body: "Run a scan first. Coverage needs at least one readable surface.";
         empty-action: "Go to Overview"; empty-act => { Nav.navigate(Route.overview); }
-        if root.view == 0 && !Nav.narrow: CoverageGrid { min-height: 2 * Tokens.row-h + 6 * Tokens.cell-h; rows: root.rows; open-cell(r, c) => { root.open-cell-any(r, c); } }
-        if root.view == 1 || Nav.narrow: PlainTable { min-height: 2 * (40px * Tokens.k + 5 * Tokens.row-h); rows: root.rows; open-row(r) => { root.open-cell-any(r, 0); } }
+        // The matrix needs five readable columns; at large text or wide letter spacing the same data is shown as the list (the matrix reflows into it).
+        if root.view == 0 && !Nav.narrow && !Tokens.stack-columns: CoverageGrid { min-height: 2 * Tokens.row-h + 6 * Tokens.cell-h; rows: root.rows; open-cell(r, c) => { root.open-cell-any(r, c); } }
+        if root.view == 1 || Nav.narrow || Tokens.stack-columns: PlainTable { min-height: 2 * (40px * Tokens.kh + Tokens.s3 + 5 * Tokens.row-h); rows: root.rows; open-row(r) => { root.open-cell-any(r, 0); } }
     }
 }
 

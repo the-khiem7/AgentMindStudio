@@ -80,15 +80,15 @@ component GridCell inherits Rectangle {
     if root.head: VerticalLayout {
         padding-left: Tokens.s3; padding-right: Tokens.s3; padding-top: Tokens.s1; padding-bottom: Tokens.s1;
         alignment: center;
-        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.data.label; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-strong; overflow: elide; }
-        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.data.sub; color: Tokens.text-muted; font-size: Tokens.t-caption; overflow: elide; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.data.label; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-strong; wrap: word-wrap; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.data.sub; color: Tokens.text-muted; font-size: Tokens.t-caption; wrap: word-wrap; }
     }
     if !root.head: HorizontalLayout {
         padding-left: Tokens.s3; padding-right: Tokens.s2;
         spacing: Tokens.s2;
         alignment: start;
         StateGlyph { state: root.st; size: 16px; y: (parent.height - self.height) / 2; }
-        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.word; color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; vertical-alignment: center; overflow: elide; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.word; color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; vertical-alignment: center; wrap: word-wrap; }
         // credential difference is its own indicator, not folded into the structural state (FR-COV-3)
         if root.data.credential-differs && root.st != CellState.missing: Rectangle {
             width: 8px; height: 8px; y: (parent.height - self.height) / 2;
@@ -144,7 +144,7 @@ export component CoverageGrid inherits Rectangle {
                     accessible-role: text;
                     accessible-label: "Column " + (i + 1) + ", " + name;
                     Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: name; x: Tokens.s3; width: parent.width - Tokens.s3 * 2; color: Tokens.text; font-size: Tokens.t-small;
-                           font-weight: Tokens.w-strong; vertical-alignment: center; overflow: elide; }
+                           font-weight: Tokens.w-strong; vertical-alignment: center; wrap: word-wrap; }
                 }
             }
         }
@@ -198,7 +198,7 @@ export component PlainTable inherits Rectangle {
     accessible-label: "Coverage as a list. Each item names every client and its state.";
     ListView {
         for row[ri] in root.rows: Rectangle {
-            height: 40px * Tokens.k + 5 * Tokens.row-h;
+            height: 40px * Tokens.kh + Tokens.s3 + 5 * Tokens.row-h;
             accessible-role: list-item;
             accessible-item-index: ri;
             accessible-item-count: root.rows.length;
@@ -210,7 +210,7 @@ export component PlainTable inherits Rectangle {
             TouchArea { enabled: !Nav.modal; clicked => { root.open-row(ri); } }
             VerticalLayout {
                 padding: Tokens.s3; spacing: 0px;
-                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: row.label; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; height: 40px * Tokens.k - Tokens.s3; }
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: row.label; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; height: 40px * Tokens.kh - Tokens.s3; }
                 for cell[ci] in row.cells: HorizontalLayout {
                     height: Tokens.row-h; spacing: Tokens.s3;
                     Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.columns[ci]; width: 160px; color: Tokens.text-2; font-size: Tokens.t-small; vertical-alignment: center; }

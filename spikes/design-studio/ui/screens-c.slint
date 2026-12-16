@@ -23,10 +23,10 @@ export component ActivityScreen inherits VerticalLayout {
     StateFrame {
         st: Nav.page-state; vertical-stretch: 1;
         empty-title: "No changes yet"; empty-body: "AMS has not written anything. Every future write will appear here with a snapshot you can restore.";
-        HorizontalLayout { spacing: Tokens.s5;
-            ListView { horizontal-stretch: 3; min-height: 3 * 88px * Tokens.k;
+        GridLayout { spacing: Tokens.s5;
+            ListView { row: 0; col: 0; min-height: 3 * 88px * Tokens.kh;
                 for op[i] in Sample.operations: Rectangle {
-                    height: 88px * Tokens.k; background: i == root.cur ? Tokens.hover : Tokens.panel; border-width: 1px; border-color: Tokens.line;
+                    min-height: 88px * Tokens.kh; preferred-height: max(88px * Tokens.kh, opcol.preferred-height); background: i == root.cur ? Tokens.hover : Tokens.panel; border-width: 1px; border-color: Tokens.line;
                     accessible-role: list-item; accessible-item-index: i; accessible-item-count: Sample.operations.length;
                     accessible-label: op.id + ", " + op.when + ", " + op.what + " to " + op.targets + ", " + op.result + ", snapshot " + op.snapshot;
                     accessible-enabled: !Nav.modal;
@@ -43,19 +43,19 @@ export component ActivityScreen inherits VerticalLayout {
                             if (e.text == Key.Return) { root.review-restore(i); return accept; }
                             return reject;
                         } }
-                    VerticalLayout { padding: Tokens.s3; spacing: 2px;
+                    opcol := VerticalLayout { padding: Tokens.s3; spacing: 2px;
                         HorizontalLayout { spacing: Tokens.s3;
-                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: op.what; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; horizontal-stretch: 1; }
+                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: op.what; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; horizontal-stretch: 1; wrap: word-wrap; }
                             StateBadge { state: op.result == "Succeeded" ? CellState.present : op.result == "Recovered" ? CellState.linked : CellState.conflict; text: op.result; }
                         }
-                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: op.when + ". " + op.targets; color: Tokens.text-2; font-size: Tokens.t-small; }
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: op.when + ". " + op.targets; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
                         Mono { text: op.id + "  " + op.snapshot; font-size: Tokens.t-small; }
                     }
                     Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
                         border-width: Tokens.focus-width; border-color: Tokens.focus; visible: fs.has-focus; }
                 }
             }
-            Panel { horizontal-stretch: 2;
+            Panel { row: Tokens.stack-columns ? 1 : 0; col: Tokens.stack-columns ? 0 : 1;
                 VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3; alignment: start;
                     Label { text: "SELECTED OPERATION"; }
                     Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Sample.operations[root.cur].what; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; wrap: word-wrap; }

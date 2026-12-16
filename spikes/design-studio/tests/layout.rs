@@ -85,10 +85,12 @@ fn size_tokens_scale_with_text_size() {
         r.eq("L4", t.get_cell_h(), want_cell, &format!("text size {scale}: cell-h"));
         r.eq("L4", t.get_button_h(), want_button, &format!("text size {scale}: button-h"));
     }
-    // measured: a grid cell and a button at 225 percent
-    let ui = h::open(&Config { route: Route::Coverage, text_scale: 2.25, size: (1800.0, 1600.0), ..Config::default() }); // wide enough to keep the matrix (the narrow layout starts below 720 x 2.25 = 1,620 px)
+    // measured: a grid cell at 120 percent (the matrix reflows into the list from 125 percent, see text_spacing.rs) and a button at 225 percent
+    let ui = h::open(&Config { route: Route::Coverage, text_scale: 1.2, size: (1800.0, 1600.0), ..Config::default() });
     let cell = h::find_prefix(&ui, "collision, Copilot CLI, Present").unwrap();
-    r.eq("L4", cell.size().height, 108.0, "grid cell height at 225 percent");
+    r.check("L4", (cell.size().height - 57.6).abs() < 0.01, &format!("grid cell height at 120 percent is {} (48 x 1.2)", cell.size().height));
+    let ui = h::open(&Config { route: Route::Coverage, text_scale: 2.25, size: (1800.0, 1600.0), ..Config::default() });
+    r.check("L4", h::find_prefix(&ui, "collision, Copilot CLI, Present").is_none(), "at 225 percent the matrix has reflowed into the list");
     let b = h::find(&ui, "Skip to content").unwrap();
     r.eq("L4", b.size().height, 99.0, "button height at 225 percent");
     r.finish();
