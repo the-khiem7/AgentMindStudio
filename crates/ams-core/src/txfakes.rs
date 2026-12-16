@@ -634,6 +634,18 @@ impl JournalPort for FakeJournal {
 
     fn audit(&self, record: AuditRecord) -> Result<(), JournalError> {
         self.hit("journal.audit")?;
+        // the same rule as the database journal: a stored code has the `AMS-XXX-NNN` shape
+        let code_shape = |c: &str| {
+            let b = c.as_bytes();
+            b.len() == 11
+                && b.starts_with(b"AMS-")
+                && b[4..7].iter().all(u8::is_ascii_uppercase)
+                && b[7] == b'-'
+                && b[8..].iter().all(u8::is_ascii_digit)
+        };
+        if !record.codes.iter().all(|c| code_shape(c)) {
+            return Err(JournalError::Io(22));
+        }
         lock(&self.audits).push(record);
         Ok(())
     }

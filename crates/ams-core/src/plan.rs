@@ -81,6 +81,20 @@ impl Request {
     }
 }
 
+/// The stable code of a warning kind, as the audit record stores it (`AMS-WRN-NNN`).
+pub const fn warning_code(kind: WarningKind) -> &'static str {
+    match kind {
+        WarningKind::CommentKept => "AMS-WRN-001",
+        WarningKind::FieldsNotCarried => "AMS-WRN-002",
+        WarningKind::CredentialsNotCopied => "AMS-WRN-003",
+        WarningKind::SnapshotCap => "AMS-WRN-004",
+        WarningKind::UnverifiedVersion => "AMS-WRN-005",
+        WarningKind::RawEdit => "AMS-WRN-006",
+        WarningKind::MultiTarget => "AMS-WRN-007",
+        WarningKind::ChangedSincePlan => "AMS-WRN-008",
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlanWarning {
     pub kind: WarningKind,

@@ -459,7 +459,10 @@ pub fn history(
                     .collect(),
                 code: r.code.as_deref().and_then(static_code),
                 can_restore: r.snapshot.is_some()
-                    && matches!(r.state, OpState::Succeeded | OpState::Recovered),
+                    && matches!(
+                        r.state,
+                        OpState::Succeeded | OpState::Recovered | OpState::PartialRecovery
+                    ),
                 recovery_attempts: r.attempts,
             }
         })

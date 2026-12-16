@@ -1328,11 +1328,14 @@ impl Engine {
         } else {
             AuditResult::Succeeded
         };
-        let codes: Vec<String> = plan
+        // the warnings the user acknowledged, as stable codes (the journal stores codes only)
+        let mut codes: Vec<String> = plan
             .warnings
             .iter()
-            .map(|w| format!("{:?}", w.kind))
+            .map(|w| crate::plan::warning_code(w.kind).to_owned())
             .collect();
+        codes.sort();
+        codes.dedup();
         if j.audit(self.audit_of(op, plan, result, Some(info.id), codes))
             .is_err()
         {
