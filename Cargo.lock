@@ -279,6 +279,7 @@ version = "0.1.0"
 dependencies = [
  "ams-adapter-api",
  "ams-registry",
+ "ams-service-api",
  "ams-view",
  "http",
  "proptest",

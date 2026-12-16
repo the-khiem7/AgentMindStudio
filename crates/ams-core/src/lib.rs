@@ -7,6 +7,7 @@
 pub mod analysis;
 pub mod conflict;
 pub mod diff;
+pub mod drift;
 pub mod engine;
 pub mod envelope;
 pub mod error;
@@ -22,6 +23,7 @@ pub mod process;
 pub mod redact;
 pub mod retention;
 pub mod scan;
+pub mod service;
 pub mod snapshot;
 pub mod txfakes;
 pub mod txports;

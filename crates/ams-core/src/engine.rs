@@ -1030,6 +1030,23 @@ impl Engine {
         Ok(())
     }
 
+    /// The audit list: operation records with their audit record, newest first.
+    pub fn history(
+        &self,
+    ) -> Result<Vec<(OperationRecord, Option<crate::txports::AuditRecord>)>, EngineError> {
+        Ok(self.ports.journal.history()?)
+    }
+
+    /// Where snapshots live, as display text.
+    pub fn snapshot_location(&self) -> String {
+        self.ports.snapshots.location()
+    }
+
+    /// The total snapshot cap in bytes.
+    pub fn snapshot_cap_bytes(&self) -> u64 {
+        self.ports.snapshots.policy().cap_bytes
+    }
+
     /// The plan the engine holds, for the review and the apply.
     pub fn plan(&self, id: PlanId) -> Option<Arc<Plan>> {
         lock(&self.plans).get(&id).map(|e| e.plan.clone())

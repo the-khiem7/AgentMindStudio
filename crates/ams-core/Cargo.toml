@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 ams-adapter-api.workspace = true
 ams-view.workspace = true
+ams-service-api.workspace = true
 ams-registry.workspace = true
 http.workspace = true
 regex.workspace = true
