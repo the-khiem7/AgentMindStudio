@@ -956,4 +956,63 @@ mod tests {
         insta::assert_snapshot!(verify(t.path()).render());
         Ok(())
     }
+
+    fn copy_tree(from: &Path, to: &Path) -> Result<(), Box<dyn Error>> {
+        fs::create_dir_all(to)?;
+        for e in fs::read_dir(from)? {
+            let e = e?;
+            let (src, dst) = (e.path(), to.join(e.file_name()));
+            if e.file_type()?.is_dir() {
+                copy_tree(&src, &dst)?;
+            } else {
+                fs::copy(&src, &dst)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// GT-06 part S7-17 (TST-S7 fixture secret scan): the step of `cargo xtask check` passes on the
+    /// repository fixtures, and a copy with four planted secret forms fails without printing a value.
+    #[test]
+    fn s7_17_fixture_secret_scan_on_the_repository_fixtures() -> R {
+        let root = default_root().ok_or("no fixtures folder")?;
+        let clean = verify(&root);
+        assert!(clean.findings.is_empty(), "{}", clean.render());
+        let t = TempDir::new()?;
+        let copy = t.path().join("fixtures");
+        copy_tree(&root, &copy)?;
+        let codex = copy.join("clients/codex/mcp/cases/empty/codex-home/config.toml");
+        // the samples are assembled at run time so this file holds no scannable secret
+        let hunter = format!("hunter{}", 22);
+        let bearer = "9f8e7d6c".repeat(3);
+        let ghp = format!("gh{}_0123456789abcdefghijklmnopqrstuvwxyz", "p");
+        let planted = [
+            format!("Authorization = \"Bearer {bearer}\""),
+            format!("-----BEGIN RSA {}-----", "PRIVATE KEY"),
+            format!("url = \"postgres://admin:{hunter}@db.internal/app\""),
+            format!("token = \"{ghp}\""),
+        ];
+        let mut text = fs::read_to_string(&codex)?;
+        text.push('\n');
+        text.push_str(&planted.join("\n"));
+        fs::write(&codex, text)?;
+        let bad = verify(&copy);
+        let out = bad.render();
+        let secret_findings = bad
+            .findings
+            .iter()
+            .filter(|f| f.code.starts_with("secret:"))
+            .count();
+        assert!(secret_findings >= 3, "{out}");
+        for v in [&hunter, &bearer, &ghp] {
+            assert!(
+                !out.contains(v.as_str()),
+                "the report printed a planted value"
+            );
+        }
+        println!(
+            "PART S7-17 | TST-S7 fixture secret scan | repository fixtures and a copy with 4 planted forms | clean: 0 findings; planted: {secret_findings} secret findings, 0 values printed"
+        );
+        Ok(())
+    }
 }

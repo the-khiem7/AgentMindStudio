@@ -50,6 +50,7 @@ fn the_five_surfaces_are_detected_and_every_item_shows_the_four_facts() {
         assert!(!c.layers.is_empty(), "{:?}", c.id);
         assert!(c.layers.iter().all(|l| !l.writable), "read-only mode");
     }
+    let home = p.home.to_string_lossy().to_lowercase();
     let facts = |what: &str, path: &str, scope: &str, own: &str, conf: &str| {
         assert!(
             !path.is_empty() && !scope.is_empty() && !own.is_empty() && !conf.is_empty(),
@@ -59,10 +60,7 @@ fn the_five_surfaces_are_detected_and_every_item_shows_the_four_facts() {
             !path.contains(':') || path.starts_with('$'),
             "{what}: a resolved path: {path}"
         );
-        assert!(
-            !path.contains("\\Users\\"),
-            "{what}: {path}"
-        );
+        assert!(!path.to_lowercase().contains(&home), "{what}: {path}");
     };
     let mut items = 0;
     for kind in ArtifactKind::ALL {
