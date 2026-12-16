@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "useguide"
 status: "active"
 updated: "2026-12-17"
-code_ref: "41a74da"
+code_ref: "67891ff"
 ---
 
 # AgentMindStudio (AMS) - User contract: flows, screens, diff behaviour and accessibility

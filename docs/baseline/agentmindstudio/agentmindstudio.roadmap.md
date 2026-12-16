@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "41a74da"
+code_ref: "67891ff"
 ---
 
 # AgentMindStudio (AMS) - Roadmap and gates
@@ -235,7 +235,7 @@ Exit criteria:
 
 ### Phase 2 deliverables status
 
-Code state 41a74da, reference host, rustc 1.100.1, Slint 1.19.1. Full `cargo xtask check` exit 0, 771 tests (`agentmindstudio.sourcecode.md` section 7.2). Every write test runs on a sandbox profile under `%TEMP%` with a test registry whose Codex and Kilo MCP rows carry a verified write table; the shipped descriptors stay read-only (AMS-D80), so no real client file is writable in this phase.
+Code state 67891ff, reference host, rustc 1.100.1, Slint 1.19.1. Full `cargo xtask check` exit 0, 771 tests (`agentmindstudio.sourcecode.md` section 7.2). Every write test runs on a sandbox profile under `%TEMP%` with a test registry whose Codex and Kilo MCP rows carry a verified write table; the shipped descriptors stay read-only (AMS-D80), so no real client file is writable in this phase.
 
 | Deliverable | State | Evidence |
 |---|---|---|
