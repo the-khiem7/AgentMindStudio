@@ -32,6 +32,12 @@ cargo xtask check                           # the full check
 cargo xtask check --fast                    # the same without cargo-deny
 ```
 
+### Build output and scratch files
+
+- Every build of this workspace, from any checkout or worktree, uses the one project target folder, `target\` at the repository root. Do not set `CARGO_TARGET_DIR` to another folder, temporary folders included, and do not keep a target folder per worktree.
+- Keep incremental compilation on (the Cargo default). Do not set `CARGO_INCREMENTAL=0`.
+- When a task is finished, delete the temporary files and scratch folders it created, for example sandboxes and test installs under `%TEMP%`.
+
 ## Run
 
 ```powershell
