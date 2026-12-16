@@ -292,6 +292,7 @@ name = "ams-platform"
 version = "0.1.0"
 dependencies = [
  "ams-core",
+ "ams-registry",
  "arboard",
  "blake3",
  "cap-fs-ext",

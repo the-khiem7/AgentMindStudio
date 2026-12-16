@@ -50,6 +50,11 @@ impl RealFs {
         })
     }
 
+    /// The canonical root folder this filesystem is bounded to.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// Negative control: the same type without its lexical check (cap-std alone still refuses).
     pub fn without_lexical_check(root: &Path) -> io::Result<Self> {
         let mut r = Self::open(root)?;
@@ -57,7 +62,7 @@ impl RealFs {
         Ok(r)
     }
 
-    fn comps(&self, rel: &str) -> PortResult<Vec<String>> {
+    pub(crate) fn comps(&self, rel: &str) -> PortResult<Vec<String>> {
         if self.skip_escape_check {
             Ok(rel
                 .split(['/', '\\'])

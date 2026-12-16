@@ -66,6 +66,20 @@ pub struct ReadService<'r, F> {
     roots: Vec<FsRoot<F>>,
     limits: Limits,
     redactor: Redactor,
+    long_paths: Option<LongPaths>,
+}
+
+/// Expands an 8.3 short name to the long name of the same path (rule T9). The platform layer
+/// provides it (GetLongPathNameW); None means the path cannot be expanded.
+pub type LongPathFn = dyn Fn(&str) -> Option<String> + Send + Sync;
+
+/// Holder of the optional long-path resolver, so the service stays Debug.
+struct LongPaths(Box<LongPathFn>);
+
+impl std::fmt::Debug for LongPaths {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("LongPaths")
+    }
 }
 
 /// A resolved source before observation.
@@ -148,7 +162,20 @@ impl<'r, F: FsPort + LinkPort> ReadService<'r, F> {
             roots,
             limits,
             redactor: Redactor::new(),
+            long_paths: None,
         }
+    }
+
+    /// Sets the resolver that expands an 8.3 short name before the dedupe key is built, so one
+    /// file never appears under a short and a long spelling (rule T9). Without it a path with a
+    /// short-name segment is used as written.
+    #[must_use]
+    pub fn with_long_paths(
+        mut self,
+        resolver: impl Fn(&str) -> Option<String> + Send + Sync + 'static,
+    ) -> Self {
+        self.long_paths = Some(LongPaths(Box::new(resolver)));
+        self
     }
 
     /// The declared roots, in the order given to `new`.
@@ -176,6 +203,24 @@ impl<'r, F: FsPort + LinkPort> ReadService<'r, F> {
         let (i, len) = best?;
         let rest: String = norm.chars().skip(len).collect();
         Some((i, rest.trim_matches('\\').replace('\\', "/")))
+    }
+
+    /// Reads one file below a declared root for the raw view: at most max bytes, a linked file
+    /// through the explicit display read. None when the path lies outside the declared roots,
+    /// is not a file or cannot be read; Some((_, true)) with no bytes when the file is over max.
+    pub fn read_for_display(&self, abs: &str, max: usize) -> Option<(Vec<u8>, bool)> {
+        let (root, rel) = self.locate(abs)?;
+        let fs = &self.roots[root].fs;
+        let res = match fs.node_kind(&rel).ok()? {
+            NodeKind::File => fs.read(&rel, max),
+            NodeKind::Link => fs.read_linked(&rel, max),
+            NodeKind::Missing | NodeKind::Dir => return None,
+        };
+        match res {
+            Ok(b) => Some((b, false)),
+            Err(PortError::TooLarge) => Some((Vec::new(), true)),
+            Err(_) => None,
+        }
     }
 
     fn observe_file(&self, root: usize, rel: &str) -> ObservedSource {
@@ -551,13 +596,20 @@ impl<'r, F: FsPort + LinkPort> ReadService<'r, F> {
                 position: None,
             });
         };
-        let r = match resolve(&decl.template, &inst.env, &e.tokens) {
+        let mut r = match resolve(&decl.template, &inst.env, &e.tokens) {
             Ok(r) => r,
             Err(_) => {
                 diag(DiagCode::PathUnresolved, None);
                 return None;
             }
         };
+        if r.short_name
+            && let Some(lp) = &self.long_paths
+            && let Some(long) = (lp.0)(&r.path)
+            && let Ok(n) = normalize_abs(&long)
+        {
+            r.path = n;
+        }
         let Some((root, rel)) = self.locate(&r.path) else {
             diag(DiagCode::OutsideDeclaredRoots, Some(r.path));
             return None;

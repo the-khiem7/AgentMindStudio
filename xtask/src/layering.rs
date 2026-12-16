@@ -77,7 +77,10 @@ pub fn allowed() -> BTreeMap<&'static str, Vec<&'static str>> {
             "ams-registry",
         ],
     );
-    m.insert("ams-platform", vec!["ams-core", "ams-domain"]);
+    m.insert(
+        "ams-platform",
+        vec!["ams-core", "ams-domain", "ams-registry"],
+    );
     m.insert("ams-store", vec!["ams-core", "ams-domain"]);
     m.insert("ams-ui", vec!["ams-view", "ams-service-api"]);
     m.insert(BIN_PACKAGE, PRODUCT.to_vec());

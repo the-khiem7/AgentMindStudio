@@ -15,6 +15,8 @@ pub mod clipboard;
 pub mod diag;
 #[allow(unsafe_code)] // Win32 calls and process environment access
 pub mod fsx;
+pub mod hostenv;
+pub mod link;
 pub mod logging;
 #[allow(unsafe_code)] // Win32 calls and process environment access
 pub mod metrics;
@@ -28,6 +30,8 @@ pub mod netproxy;
 )] // test bodies panic when the contract breaks
 pub mod port_bodies;
 pub mod ports;
+#[allow(unsafe_code)] // the version resource and long path calls are Win32
+pub mod probe;
 #[allow(unsafe_code)] // Win32 calls and process environment access
 pub mod proc;
 #[allow(unsafe_code)] // Win32 calls and process environment access
@@ -40,5 +44,7 @@ pub mod scan;
 pub mod single_instance;
 pub mod snapshot;
 pub mod update;
+#[allow(unsafe_code)] // Win32 window and shell calls
+pub mod window;
 #[allow(unsafe_code)] // Win32 token and registry calls
 pub mod winenv;
