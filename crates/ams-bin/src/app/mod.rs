@@ -114,7 +114,7 @@ fn id_hex(id: &Id) -> String {
 }
 
 impl AppService {
-    /// Opens (and migrates) the database and loads the saved settings and custom folders.
+    /// Opens the database (applying any missing schema step) and loads the saved settings and custom folders.
     pub fn open(registry: Registry, cfg: AppConfig, ports: Ports) -> Result<Self, ServiceError> {
         if let Some(dir) = cfg.db_path.parent() {
             std::fs::create_dir_all(dir).map_err(|_| err_store())?;
