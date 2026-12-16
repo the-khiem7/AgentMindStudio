@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "introduction"
 status: "active"
 updated: "2026-12-17"
-code_ref: "26a3458"
+code_ref: "41a74da"
 ---
 
 # AgentMindStudio (AMS) - Introduction
@@ -175,7 +175,7 @@ Versioned data. `CRED_PARAMS`: token, access_token, api_key, apikey, key, secret
 
 | Concept | Values |
 |---|---|
-| Drift types | missing binding; structural difference; version drift; name collision; alias difference; credential binding difference; unsupported field (seven; confirmation is `AMS-Q44`). |
+| Drift types | missing binding; structural difference; version drift; name collision; alias difference; credential binding difference; unsupported field (seven, `AMS-D79`). A plan review names the drift types the plan fixes: an add of an entry the target lacks fixes a missing binding, an add over an entry of that name fixes a name collision, an update or a disable fixes a structural difference; remove, restore and Raw Config fix none. |
 | Drift stance | Descriptive, not corrective. A drift record becomes a write only after the user selects an explicit operation and confirms its plan. Credential binding difference can be intentional and is never repaired by default. |
 | Coverage states | present; missing; linked alias; conflict; incompatible; intentional override. Instruction coverage is informational only. |
 | Sync compatibility per source-target pair | exact (portable, semantics match, normal confirmation); convertible (deterministic non-lossy conversion, show generated representation); partial (some fields or behaviour cannot be represented, strong warning and explicit field choices, never writes by itself); unsupported (no write); blocked (policy, permissions, version, malformed source or missing secret prerequisites; no write until resolved). Computed from behaviour, not file names or schema keys. |
@@ -218,12 +218,12 @@ Name (native alias), source layer, transport (remote HTTP-style or local stdio-s
 | RestoreSnapshot | Restore bytes from a known operation snapshot and verify parsing. | Erase the audit record being restored from. |
 
 - Conflict actions when planning a sync: keep target; overwrite target; create renamed copy; merge supported fields; skip. In diff screens: keep both; rename one binding; use left endpoint in right; use right endpoint in left; link as one logical MCP; keep separate; rename target alias.
-- User-level actions named by the product that are not all in the seven-operation vocabulary: skill install, update, disable where supported, duplicate, export, uninstall; MCP create, edit, enable, disable, duplicate, remove. How duplicate, export and create map onto the vocabulary, or are deferred, is open (`AMS-Q49`).
+- User-level actions named by the product map onto the seven operations (`AMS-D80`): create and duplicate are AddBinding; edit and enable are UpdateBinding; disable and remove are DisableBinding and RemoveBinding; skill install, update and uninstall wait for the content-reference store of Phase 4 (UninstallContent is refused with a stable code until then); export is deferred. Raw Config is a separate plan kind that runs the same pipeline and is not an operation.
 
 ### 3.7 Operation state machine and recovery
 
-- Normal path: planned, confirmed, snapshotting, applying, verifying, succeeded. Any non-terminal state may go to failed when no safe retry or recovery exists. Terminal states cannot transition.
-- Startup classification: operations left in snapshotting, applying, verifying or recovering are interrupted and become recovery_required (stable code for the cause: process interrupted). planned and confirmed are not flagged because no filesystem side effect began. Recovery proceeds recovery_required, recovering, then recovered, partial_recovery or failed. A recovery attempt counter increments each time recovery starts. Raw exception text or file content is never stored.
+- Normal path: planned, confirmed, snapshotting, applying, verifying, succeeded. Any non-terminal state may go to failed when no safe retry or recovery exists. Terminal states cannot transition. Five transitions serve the engine (`AMS-D84`): confirmed to succeeded (a reapplied plan that changes nothing), snapshotting, applying or verifying to recovering (a failure inside the process after a side effect began starts the automatic restore at once) and recovery_required to failed (a recovery that cannot start).
+- Startup classification: operations left in snapshotting, applying, verifying or recovering are interrupted and become recovery_required (stable cause code `AMS-ENG-016`, process interrupted; `AMS-D87`). planned and confirmed are not flagged because no filesystem side effect began. Recovery proceeds recovery_required, recovering, then recovered, partial_recovery or failed. A recovery attempt counter increments each time recovery starts. Raw exception text or file content is never stored.
 - Recovery reports recovered or partial recovery explicitly and keeps the audit record. Rollback is itself fingerprint-checked, re-parsed, verified and audited.
 
 ### 3.8 What the metadata store holds and never holds

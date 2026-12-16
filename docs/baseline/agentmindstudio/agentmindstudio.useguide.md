@@ -4,12 +4,12 @@ pack: "agentmindstudio"
 document: "useguide"
 status: "active"
 updated: "2026-12-17"
-code_ref: "c4d71c9"
+code_ref: "41a74da"
 ---
 
 # AgentMindStudio (AMS) - User contract: flows, screens, diff behaviour and accessibility
 
-The behaviour a user of the desktop application can rely on. Status: planned; no product UI exists. This document fixes flows, screens and their purpose, diff and preview behaviour, wording rules and accessibility criteria. The visual design direction is Patchbay (`AMS-D26`), designed natively in Slint; screens and accessibility are accepted at the design gate in section 8, and the apply-review placement is open (`AMS-Q58`).
+The behaviour a user of the desktop application can rely on. Status: the read screens of Phase 1 and the write flow of Phase 2 (Compare, Plan, the apply review, Activity, Restore, Raw Config) are built; in this release no client is writable, because no capability row of a shipped adapter has a verified write table (INV-7), so the write flow refuses every plan on a real client with a stable code. This document fixes flows, screens and their purpose, diff and preview behaviour, wording rules and accessibility criteria. The visual design direction is Patchbay (`AMS-D26`), designed natively in Slint; screens and accessibility are accepted at the design gate in section 8, and the apply-review placement is open (`AMS-Q58`).
 
 ## 1. Information architecture
 
@@ -124,7 +124,7 @@ Select a skill; review portable fields and client extensions; "Add target bindin
 
 ### FLOW-14 Raw Config
 
-Open a global source; reveal sensitive values only if needed; edit with syntax validation and schema hints where available; review the diff, warnings and affected artifacts; confirm snapshot; save; AMS re-reads and reports whether the adapter still understands the file. Stronger warnings than guided forms. Instruction sources are never raw-writable.
+Open a global source; reveal sensitive values only if needed; edit with syntax validation and schema hints where available; review the diff, warnings and affected artifacts; confirm snapshot; save; AMS re-reads and reports whether the adapter still understands the file. Stronger warnings than guided forms. Instruction sources are never raw-writable. The editor starts from the redacted text: a line left exactly as shown keeps its hidden value; changing a line that shows `[redacted]`, or typing `[redacted]`, is refused with `AMS-ENG-028` ("The text still holds a hidden value that AMS cannot put back") and nothing is written; type the real value in place of the marker or undo the change on that line (`AMS-D85`).
 
 ### FLOW-15 External change
 
@@ -161,6 +161,26 @@ First launch is read-only. Raw views are redacted. Writes need dry-run plus conf
 ## 5a. Choosing the graphics processor
 
 On a laptop with an integrated and a discrete GPU, AMS renders on the default GPU of Windows, normally the integrated one, which gives a fast first frame and keeps the discrete GPU asleep. AMS does not ask for the discrete GPU. To change it, open Settings > System > Display > Graphics, choose AgentMindStudio, then Options, and select High performance or Power saving. The setting applies the next time AMS starts (AMS-D47).
+
+## 5b. Recovery path of every mutating feature
+
+Every mutating feature runs the same pipeline: a snapshot is created and verified before the first write, and every finished operation leaves an audit record in Activity. The recovery path of each:
+
+| Feature | When it fails during the run | Afterwards |
+|---|---|---|
+| Add binding | Automatic restore of every written file | Activity, Restore |
+| Update, enable | Automatic restore | Activity, Restore |
+| Disable binding | Automatic restore | Activity, Restore |
+| Remove binding | Automatic restore | Activity, Restore |
+| Remove everywhere | Automatic restore of each written file | Activity, Restore (all files) |
+| Raw Config | Automatic restore | Activity, Restore |
+| Restore snapshot | Automatic restore of the restore | Restore the restore |
+| Uninstall content | Refused until Phase 4 | not applicable |
+
+- During the run: when a write or the check after it fails, AMS restores every file it wrote from the snapshot, verifies the bytes and reports "Recovered"; a file someone else changed in the meantime is never overwritten and is reported as "Partial recovery" with the path.
+- Afterwards: Activity lists every operation; "Restore" previews the diff from the current files to the snapshot and runs as its own audited operation with its own snapshot, so a restore can be restored too. An operation that ended in partial recovery offers Restore as well.
+- After a crash or a forced close: the next start shows the operation as "Recovery required" with the code `AMS-ENG-016` in Activity, in either mode; "Recover" (Standard mode) restores every file that still holds the new bytes and reports per path. Snapshot folders that a crash left without a manifest are removed before the next snapshot, and a temporary file left next to a client file is removed at the next write to that folder.
+- Read-only mode: every write, restore and recovery is refused with `AMS-ENG-027` ("AMS is in read-only mode"); switch to Standard mode in Settings.
 
 ## 6. Accessibility criteria
 

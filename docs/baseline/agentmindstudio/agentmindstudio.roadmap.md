@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "26a3458"
+code_ref: "41a74da"
 ---
 
 # AgentMindStudio (AMS) - Roadmap and gates
@@ -54,7 +54,7 @@ Evidence paths (under `docs/spikes/`, code under `spikes/`):
 - SPK-12: `spk-12-security-suite/README.md` (TST-S7 as one suite, plus TST-S5 and TST-S2 parts: 22 of 22 parts pass in one `cargo test` run of about 10 s, non-elevated, 2026-12-16); code `spikes/security-suite/` (own workspace, path dependencies on the proof crates of SPK-2, SPK-3, SPK-4, SPK-5, SPK-8 and SPK-9). Not in the suite: the compile-fail checks, the product workspace re-run and the parts listed under GT-06 missing.
 - SPK-11: `spk-11-packaging-signing/README.md` sections 11 to 13; code `spikes/hello-window/packaging/`, `spikes/hello-window/wix/`, `spikes/update-check/`.
 
-Product questions answered in this phase with the owner: AMS-Q36, AMS-Q40, AMS-Q44, AMS-Q45, AMS-Q46, AMS-Q47, AMS-Q48, AMS-Q49, AMS-Q51 (all still open).
+Product questions answered in this phase with the owner: AMS-Q36, AMS-Q40, AMS-Q44, AMS-Q45, AMS-Q46, AMS-Q47, AMS-Q48, AMS-Q49, AMS-Q51 (open at Phase 0 exit; AMS-Q44 is closed by AMS-D79 and AMS-Q49 by AMS-D80 in Phase 2).
 
 ### Phase 0 exit rule
 
@@ -216,7 +216,7 @@ Phase 1 exit: done on 2026-12-17 by the product owner's decision. GT-06 is passe
 
 ## Phase 2 - Safe mutation engine
 
-Status: planned. Depends on: Phase 1 and the write-related entry suites of GT-06. Goal: transactional writes before broad sync.
+Status: in progress (started 2026-12-17; every exit criterion passes on a sandbox profile, the exit needs the product owner's decision). Depends on: Phase 1 and the write-related entry suites of GT-06. Goal: transactional writes before broad sync.
 
 Deliverables: file fingerprints and external-change detection; snapshot creation, retention (AMS-D30), restore preview and verification; declarative sync plan with field diffs; endpoint and provenance identity, alias links, collisions and intentional-difference classification; raw and semantic diff UI; conflict actions and lossy-conversion warnings (including the kept-comment flag of AMS-D28); the seven operations; atomic replace and multi-file orchestration; post-write adapter re-read; audit history and one-click rollback; Raw Config through the same pipeline; failure-injection tests.
 
@@ -232,6 +232,58 @@ Exit criteria:
 - Rollback restores the exact pre-operation state.
 - A documented recovery path exists for every mutating feature.
 - The entry suites TST-S1, TST-S2 and TST-S6 pass.
+
+### Phase 2 deliverables status
+
+Code state 41a74da, reference host, rustc 1.100.1, Slint 1.19.1. Full `cargo xtask check` exit 0, 771 tests (`agentmindstudio.sourcecode.md` section 7.2). Every write test runs on a sandbox profile under `%TEMP%` with a test registry whose Codex and Kilo MCP rows carry a verified write table; the shipped descriptors stay read-only (AMS-D80), so no real client file is writable in this phase.
+
+| Deliverable | State | Evidence |
+|---|---|---|
+| Fingerprints, external change | done | AMS-D81 |
+| Snapshot, retention, restore | done | `tx_snapshot.rs` |
+| Declarative plan, field diffs | done | `engine_pipeline.rs` |
+| Identity, aliases, collisions | partial | `engine_drift.rs` |
+| Raw and semantic diff UI | done | DR-7 |
+| Conflict actions, loss warnings | partial | Plan screen |
+| The seven operations | done | AMS-D80 |
+| Atomic replace, multi-file | done | `tx_write.rs` |
+| Post-write re-read | done | `engine_failure.rs` |
+| Audit history, rollback | done | Activity, Restore |
+| Raw Config in the pipeline | done | AMS-D85 |
+| Failure-injection tests | done | TST-43 below |
+| Write side in the service | done | `writeside.rs` |
+| DR-7 raw diff pane | done | `writekeys.rs` |
+
+- Identity, aliases, collisions: drift classification with the seven types, alias links and intentional differences runs in `ams-core` (`engine_drift.rs`, 8 tests) and a plan review names the drift it fixes (`a_plan_review_names_the_drift_it_fixes`); alias links and intentional differences are not stored in the database yet and no screen offers "link as one" or "mark intentional".
+- Conflict actions, loss warnings: the five sync conflict actions are offered on the Plan screen and the kept-comment, fields-not-carried and credentials-not-copied warnings need their acknowledgement; the diff-screen actions (keep both, rename, use left or right endpoint, link, keep separate) exist as `conflict::diff_outcome` in `ams-core` without a screen.
+- The seven operations: six run end to end; uninstall content is refused with `AMS-ENG-014` until the content-reference store of Phase 4.
+- Write side in the service: `ams_app::app::WriteSide` over `FileDiscover`, `FileWrite`, `FileSnapshots`, `SqliteJournal` and `SystemClockIds`, with the `ItemResolver`, path tokens in the journal and the snapshot index, and the read-only gates; the product entry passes it to the window (`run_writable`).
+- DR-7: the focusable raw diff pane in the production Compare screen: Up and Down by line, Page Up and Page Down by viewport, Home and End, side-by-side panes in sync, a focus ring, no trap; on a 5,000-row diff a key takes 0.20 ms median (`crates/ams-ui/src/tests/writekeys.rs`: `raw_pane_keys_scroll_the_side_by_side_panes_in_sync`, `raw_pane_keys_scroll_the_unified_pane`, `raw_pane_keys_hold_on_a_5000_line_diff_and_are_timed`, `the_focused_pane_draws_the_focus_ring_and_loses_it_with_focus`, `every_new_route_walks_by_tab_without_a_trap_and_names_its_controls`).
+- Contract fixes: a read-only error of the snapshot store (`AMS-SNP-006`) and the engine (`AMS-ENG-027`) with its user text; the drift types on the plan review; the stray temporary file sweep (AMS-D86); acknowledged warnings stored as stable codes (AMS-D87).
+
+### Phase 2 exit status
+
+| Exit criterion | Result |
+|---|---|
+| Every write: snapshot and audit | pass |
+| TST-43 injected failures | pass |
+| TST-36 reapply changes nothing | pass |
+| Rollback restores exact state | pass |
+| Recovery path per feature | pass |
+| TST-S1, TST-S2, TST-S6 | pass |
+| Headless UI walk | pass |
+| A client writable in this release | needs-owner-yes |
+
+- Every write: `every_write_has_a_snapshot_and_an_audit_record` runs disable, update, remove, add, remove everywhere (two files), Raw Config and restore: 7 operations, 7 snapshot folders with a manifest, 7 index rows, 7 succeeded audit records with a snapshot, every journal path token present in its snapshot index, 0 resolved paths in 8 journal path rows; failed operations also leave a snapshot and an audit record (TST-43 cases).
+- TST-43: `tst_43_a_failure_at_every_write_step_of_every_path_leaves_the_originals`: 12 cases (6 write points x 2 files, disk-full error 112), originals hash-equal in all 12, each ended as recovered, 0 temporary files left, 0 recovery required; three snapshot failure points write nothing; an outside edit before the apply and inside the write of the second file is never overwritten and the first file is restored; permission loss on either file; a file held with no sharing; a reparse swap after the replace (partial recovery, the swapped file kept); a failed rollback reported as partial recovery and restored later from Activity. Crash (`crash_write.rs`): a child process killed between two files, after the second temporary file and during the snapshot; each next start shows 1 operation as recovery required with `AMS-ENG-016`, recovery restores both files hash-equal, the stray temporary file is gone after the next write and the orphan snapshot folder is removed.
+- TST-36: `tst_36_reapplying_an_applied_plan_changes_nothing`: the second apply reports no change, both files byte-identical, 0 new snapshots, 0 new audit rows; the same request again is `AMS-ENG-019`.
+- Rollback: `rollback_restores_the_exact_pre_operation_bytes_and_is_itself_audited`: 2 paths hash-equal and byte-equal to the pre-operation files, the restore is one audit record with `restore_snapshot`, the restored operation and its own snapshot (2 snapshots), both records kept; a restore over a newer change needs its acknowledgement and can be restored in turn.
+- Recovery path: `agentmindstudio.useguide.md` section 5b lists the path of every mutating feature.
+- TST-S1 (write safety): reparse swap, lock contention (`a_second_writer_on_the_same_file_waits_then_reports_locked`, the held file), stale fingerprint and external-change injection (the outside-edit cases), same-root atomic replace (`tx_write.rs` stages and no temporary file left). TST-S2 (snapshot): read-only copies with opaque names, path tokens in the index, integrity and corrupt copies, retention with the cap (`the_total_cap_prunes_older_snapshots_and_the_review_says_so` and the three prune tests of `tx_snapshot.rs`), wrong target, restore verification. TST-S6 (failure injection): crash between files, disk full, permission loss, failed post-parse (`AMS-ENG-012`), rollback failure. The GT-06 state change to passed for Phase 2 is the product owner's review.
+- Headless UI walk: `ui_write_walk.rs` on the Slint testing backend: read-only first launch with the reason beside the inert action, the Settings switch, Plan with the drift type and the resolved path, Compare with the semantic diff and only Review plan, the review with Apply inert until the files are acknowledged, Apply with the progress to "1 of 1 file(s) verified", Activity with the operation and Restore back to the original bytes; no window, no OS input.
+- A client writable: the shipped Codex and Kilo descriptors stay read-only in Phase 2 (AMS-D80 note); making a row writable is Phase 3 with TST-41 and TST-42.
+
+Phase 2 exit: not done; the product owner decides.
 
 ## Phase 3 - MVP writable adapters
 
@@ -413,9 +465,10 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 ## Next action
 
-Phase 1 is done (2026-12-17, product owner exit decision; GT-06 passed for Phase 1). Phase 2 starts on a separate go from the product owner.
+Phase 1 is done (2026-12-17, product owner exit decision; GT-06 passed for Phase 1). Phase 2 is in progress: every exit criterion passes on a sandbox profile (Phase 2 exit status above).
 
-1. Before Phase 2 starts, the product owner gives the go and the retention numbers of large skill folders for the snapshot work (AMS-D30, SPK-4 H8).
-2. Phase 2 builds the mutation pipeline of sourcecode section 2 on the write-related entry suites of GT-06 (TST-S1, TST-S2, TST-S6).
-3. Answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) when their phase needs them.
-4. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).
+1. The product owner reviews the Phase 2 exit status and decides the exit, the GT-06 state for Phase 2 (TST-S1, TST-S2, TST-S6) and the reasons of AMS-D81 to AMS-D87.
+2. Open in Phase 2, not blocking an exit criterion: storing alias links and intentional differences and the diff-screen conflict actions on a screen; the pinned checksum of step 0008.
+3. Phase 3 makes the first capability rows writable with TST-41 and TST-42 per row.
+4. Answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) when their phase needs them.
+5. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).
