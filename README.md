@@ -2,7 +2,20 @@
 
 AgentMindStudio is a local-first desktop control plane for understanding and deliberately changing global (user-level) AI development configuration across several AI harnesses. It shows what each AI client uses (MCP servers, skills, instructions and rules), lets a capability be reused across compatible clients, and makes every change reviewable and reversible: nothing is written without a dry run, an explicit confirmation and a snapshot to restore from. The product is a Windows desktop application written in Rust with the Slint UI toolkit.
 
-The project is in its read-only foundation phase: the workspace, the layered crates, the platform ports, the metadata store and the adapter contract exist and are tested; the main window and the screens come next.
+The current release is the read-only foundation (version 0.1.0). It reads the settings of five AI client surfaces and never writes them.
+
+## What this release does
+
+- Detects five client surfaces from file metadata only, without starting any client: Codex (desktop app, CLI and IDE extension), Kiro (IDE and CLI), GitHub Copilot CLI, GitHub Copilot in VS Code and Kilo.
+- Reads their user-level MCP servers, skills and instructions from the known global locations, plus custom folders you add below your user folder. No project folder and no drive is searched, and nothing is read before you press **Scan now**.
+- Shows an Overview with the places it will read and the health of each client, a Clients screen with the layer stack of each client, an Inventory of every MCP server, skill and instruction with its bindings per client, a Coverage matrix with six states (present, missing, linked alias, conflict, incompatible, intentional override), a structured detail view and a redacted raw view of each source.
+- Shows the source path, scope, owner and adapter confidence of every item.
+- Hides every credential value: the names of credential bindings are shown, the values never are, in the screens, the accessibility tree, the log, the local database and the diagnostics export.
+- Keeps a malformed, unreadable or oversized file from stopping a scan: the file gets a diagnostic with its line and column, and the other files are still read.
+- Records each scan in a local SQLite database (fingerprints and states, never file content) and keeps the last 30 days and at least the last 20 runs.
+- Follows the Windows dark or light setting, a high-contrast theme and the text size, remembers the window position, and brings the open window to the front when you start AMS a second time. It refuses to run as administrator.
+- Checks for a newer release only when you ask (one request to the GitHub Releases API, through the fixed proxy of your Windows Internet Options when one is set) and opens the release page only after you confirm.
+- Writes nothing to any client configuration. Read-only is the only mode of this release.
 
 ## Build and check
 
@@ -19,7 +32,26 @@ cargo xtask check                           # the full check
 cargo xtask check --fast                    # the same without cargo-deny
 ```
 
+## Run
+
+```powershell
+cargo run -p agentmindstudio                # builds and starts ams.exe: the AgentMindStudio window opens
+cargo build -p agentmindstudio --release    # target\release\ams.exe
+```
+
+Running `ams.exe` opens the AgentMindStudio window. Its data (database and logs) lives in `%LOCALAPPDATA%\AgentMindStudio`. A second start hands its arguments to the running window, brings it to the front and exits. `ams --help` and `ams --version` print and exit without a window.
+
+Environment switches for tests and scripts:
+
+| Variable | Effect |
+|---|---|
+| `AMS_NO_WINDOW=1` | Runs without a window and without an event loop: checks the adapter registry, writes the log and exits 0. Every test that starts `ams.exe` sets it. |
+| `AMS_DATA_DIR` | Uses this folder for the database and the logs instead of `%LOCALAPPDATA%\AgentMindStudio`. |
+| `AMS_INSTANCE_KEY` | Uses a separate instance name, so a second copy runs beside the first. |
+
 `cargo xtask check` runs these steps in order and stops at the first failure: `cargo fmt --check`, clippy with `-D warnings`, nextest, doc tests, the pinned skills runner contract and gate tests in `spikes/skills-runner/`, `cargo deny check`, the fixtures verifier with its secret scan over `fixtures/`, and the layering, purity, UI-dependency and clippy-copy checks. Each of them also runs alone: `cargo xtask layering`, `purity`, `ui-deps`, `clippy-copies`, `skills` and `fixtures [--root <dir>]`.
+
+The tests never open a window: the screens are tested on the Slint testing backend, and the two checks that need a real window or the real user profile are ignored by default (`crates/ams-bin/tests/owner_checks.rs`).
 
 Debug builds reserve a larger stack (`-C link-arg=/STACK:8000000` in `.cargo/config.toml`), as the Slint guide for Windows recommends.
 
@@ -38,17 +70,16 @@ Debug builds reserve a larger stack (`-C link-arg=/STACK:8000000` in `.cargo/con
 |---|---|
 | `ams-domain` | Domain entities and rules. Pure. |
 | `ams-view` | Redacted, pre-formatted data that crosses to the UI. |
-| `ams-service-api` | The commands and events between the UI and the services. |
-| `ams-adapter-api` | The adapter contract: three traits, capability rows, error model, path tokens. |
-| `ams-adapter-codex`, `ams-adapter-kilo` | Adapters for Codex (TOML) and Kilo (JSONC). |
-| `ams-adapter-kiro`, `ams-adapter-copilot-cli`, `ams-adapter-copilot-vscode` | Adapters to come; empty crates with their final names. |
-| `ams-registry` | Adapter registry and capability validator. Names no client. |
-| `ams-core` | Application services, the traits of the ports and their fakes, the central redactor. |
+| `ams-service-api` | The service trait the UI calls, with its commands and events. |
+| `ams-adapter-api` | The adapter contract: three traits, capability rows, error model, path tokens, shared readers. |
+| `ams-adapter-codex`, `ams-adapter-kilo`, `ams-adapter-kiro`, `ams-adapter-copilot-cli`, `ams-adapter-copilot-vscode` | Read adapters of the five client surfaces. |
+| `ams-registry` | Adapter registry, capability validator and metadata-only client detection. Names no client. |
+| `ams-core` | The read service, the normalized inventory, the traits of the ports and their fakes, the central redactor. |
 | `ams-platform` | Windows implementations of the ports and the only crate that calls the OS. |
 | `ams-store` | SQLite metadata store, schema steps, snapshot index, settings. |
-| `ams-ui` | Slint screens. The only crate that depends on Slint. |
+| `ams-ui` | Slint screens and the window. The only crate that depends on Slint. |
 | `ams-contract-tests` | Contract tests for the adapter API, the adapters and the UI boundary (not linked into the app). |
-| `ams-bin` | The wiring binary `ams` (package `agentmindstudio`). |
+| `ams-bin` | The wiring binary `ams` (package `agentmindstudio`): the application service and the process life cycle. |
 
 The allowed dependency edges are enforced by `cargo xtask layering` and `cargo deny`: the `windows` crate only in `ams-platform`, `slint` only in `ams-ui`, adapters only on `ams-adapter-api`, and the UI only through `ams-service-api` and `ams-view`.
 
