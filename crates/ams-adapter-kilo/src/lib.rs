@@ -4,17 +4,18 @@
 //! The CST calls used here compile against jsonc-parser 0.34.2 (SPK-5 proof P5-1).
 #![forbid(unsafe_code)]
 
-use ams_adapter_api::error::{AdapterError, BoundedName, ErrorCode, SafeWarning};
+mod write;
+
+use ams_adapter_api::error::{AdapterError, ErrorCode, SafeWarning};
 use ams_adapter_api::markdown::{
     InstructionFlavor, parse_instruction, read_markdown_dir, read_skill_root,
 };
 use ams_adapter_api::mcpjson::{CommandShape, Dialect, EnabledField, Json, Layout, read_source};
 use ams_adapter_api::model::*;
 use ams_adapter_api::{AdapterEntry, Applier, Planner, Reader};
-use jsonc_parser::cst::CstRootNode;
-use jsonc_parser::{ParseOptions, json};
+use jsonc_parser::ParseOptions;
 
-const SOURCE: &str = "kilo.config";
+pub(crate) const SOURCE: &str = "kilo.config";
 const DESCRIPTOR_TOML: &str = include_str!("descriptor.toml");
 
 pub fn register() -> AdapterEntry {
@@ -39,12 +40,12 @@ pub fn register() -> AdapterEntry {
     }
 }
 
-struct KiloAdapter;
+pub(crate) struct KiloAdapter;
 
 /// Accept exactly what a JSONC editor accepts: comments and trailing commas. The defaults of
 /// `ParseOptions` also accept JSON5 extras (hex numbers, single quotes, ...), which would let a
 /// file the client rejects look valid to AMS. Turn those off.
-fn strict_jsonc() -> ParseOptions {
+pub(crate) fn strict_jsonc() -> ParseOptions {
     ParseOptions {
         allow_comments: true,
         allow_trailing_commas: true,
@@ -59,30 +60,7 @@ fn strict_jsonc() -> ParseOptions {
     }
 }
 
-/// Where an appended `mcp` property may land: from the end of the last property (or just after
-/// `{`) to just before `}`. `None` when `mcp` does not exist yet (then the whole file is allowed).
-fn append_envelope(text: &str) -> Option<std::ops::Range<usize>> {
-    let parsed = jsonc_parser::parse_to_ast(
-        text,
-        &jsonc_parser::CollectOptions::default(),
-        &strict_jsonc(),
-    )
-    .ok()?;
-    let jsonc_parser::ast::Value::Object(root) = parsed.value? else {
-        return None;
-    };
-    let mcp = root.properties.iter().find(|p| p.name.as_str() == "mcp")?;
-    let jsonc_parser::ast::Value::Object(o) = &mcp.value else {
-        return None;
-    };
-    Some(
-        o.properties
-            .last()
-            .map_or(o.range.start + 1, |p| p.range.end)..o.range.end - 1,
-    )
-}
-
-const CONFIG_JSON: &str = "kilo.config.json";
+pub(crate) const CONFIG_JSON: &str = "kilo.config.json";
 const RULES_OLDER: &str = "kilo.rules.older";
 const SKILL_SOURCES: [&str; 4] = [
     "kilo.skills",
@@ -211,128 +189,20 @@ impl Reader for KiloAdapter {
 }
 impl Planner for KiloAdapter {
     fn plan(&self, req: &PlanRequest<'_>) -> Result<PlanOutput, AdapterError> {
-        let src = req
-            .base
-            .get(&SourceId(SOURCE.into()))
-            .ok_or(AdapterError::ExternalChange {
-                source_id: BoundedName::new(SOURCE),
-            })?;
-        let edits = match &req.intent {
-            Intent::AddBinding { artifact } => vec![PlannedEdit::InsertNode {
-                source: SourceId(SOURCE.into()),
-                pointer: NativePointer(format!("mcp.{}", artifact.name)),
-            }],
-            Intent::DisableBinding { pointer } | Intent::UpdateBinding { pointer, .. } => {
-                vec![PlannedEdit::SetField {
-                    source: SourceId(SOURCE.into()),
-                    pointer: pointer.clone(),
-                    field: "enabled".into(),
-                }]
-            }
-            Intent::RemoveBinding { pointer } => vec![PlannedEdit::RemoveNode {
-                source: SourceId(SOURCE.into()),
-                pointer: pointer.clone(),
-            }],
-        };
-        Ok(PlanOutput {
-            edits,
-            preconditions: vec![Precondition {
-                source: SourceId(SOURCE.into()),
-                sha256: src.sha256,
-            }],
-            compat: Compat::Exact,
-            loss: vec![],
-            changes: vec![],
-            preserved: vec![],
-        })
+        self.plan_write(req)
     }
 }
 
 impl Applier for KiloAdapter {
     fn apply(&self, plan: &PlanOutput, base: &ObservationSet) -> Result<Candidate, AdapterError> {
-        let src = base
-            .get(&SourceId(SOURCE.into()))
-            .ok_or(AdapterError::Internal {
-                site: "kilo.apply.source",
-            })?;
-        let has_bom = src.bytes.starts_with(&[0xEF, 0xBB, 0xBF]);
-        let body = if has_bom {
-            &src.bytes[3..]
-        } else {
-            &src.bytes[..]
-        };
-        let text = std::str::from_utf8(body)
-            .map_err(|_| AdapterError::ValidationFailed { rule: "utf8" })?;
-        let root = CstRootNode::parse(text, &strict_jsonc()).map_err(|_| {
-            AdapterError::ValidationFailed {
-                rule: "jsonc reparse",
-            }
-        })?;
-        let obj = root
-            .object_value_or_create()
-            .ok_or(AdapterError::LossyWriteBlocked {
-                field: BoundedName::new("<root>"),
-            })?;
-        let mcp = obj
-            .object_value_or_create("mcp")
-            .ok_or(AdapterError::LossyWriteBlocked {
-                field: BoundedName::new("mcp"),
-            })?;
-
-        for edit in &plan.edits {
-            if let PlannedEdit::InsertNode { pointer, .. } = edit {
-                let name = pointer
-                    .0
-                    .strip_prefix("mcp.")
-                    .ok_or(AdapterError::Internal {
-                        site: "kilo.pointer",
-                    })?;
-                // Appending keeps every existing comment and the file's trailing-comma habit
-                // (documented behaviour of the CST for appended properties).
-                mcp.append(
-                    name,
-                    json!({ "type": "local", "command": ["placeholder"], "enabled": true }),
-                );
-            }
-        }
-        let mut bytes = if has_bom {
-            vec![0xEF, 0xBB, 0xBF]
-        } else {
-            Vec::new()
-        };
-        bytes.extend_from_slice(root.to_string().as_bytes());
-        let only_inserts = plan
-            .edits
-            .iter()
-            .all(|e| matches!(e, PlannedEdit::InsertNode { .. }));
-        let shift = if has_bom { 3 } else { 0 };
-        let envelope = match append_envelope(text) {
-            Some(r) if only_inserts => std::iter::once(r.start + shift..r.end + shift).collect(),
-            _ => std::iter::once(0..src.bytes.len()).collect(),
-        };
-        Ok(Candidate {
-            flags: vec![],
-            files: vec![CandidateFile {
-                source: SourceId(SOURCE.into()),
-                bytes,
-                envelope,
-            }],
-        })
+        self.apply_write(plan, base)
     }
 
     fn verify(
         &self,
-        _plan: &PlanOutput,
+        plan: &PlanOutput,
         reread: &ObservationSet,
     ) -> Result<Verification, AdapterError> {
-        let out = KiloAdapter.read(reread)?;
-        let ok = matches!(
-            out.parse_states.get(&SourceId(SOURCE.into())),
-            Some(ParseState::Valid | ParseState::Empty)
-        );
-        Ok(Verification {
-            reread_matches_plan: ok,
-            findings: out.warnings,
-        })
+        self.verify_write(plan, reread)
     }
 }

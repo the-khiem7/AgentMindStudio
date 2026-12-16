@@ -3,15 +3,14 @@
 //! file feeds the desktop app, the CLI and the IDE extension.
 #![forbid(unsafe_code)]
 
-use ams_adapter_api::error::{
-    AdapterError, BoundedName, ErrorCode, ParseDiag, SafeWarning, line_col,
-};
+mod write;
+
+use ams_adapter_api::error::{AdapterError, ErrorCode, ParseDiag, SafeWarning, line_col};
 use ams_adapter_api::markdown::{InstructionFlavor, read_markdown_file, read_skill_root};
 use ams_adapter_api::model::*;
-use ams_adapter_api::text::restore;
 use ams_adapter_api::tokens::TokenDef;
 use ams_adapter_api::{AdapterEntry, Applier, Planner, Reader};
-use toml_edit::{Array, DocumentMut, Item, Table, value};
+use toml_edit::{DocumentMut, Item};
 
 pub const TOKENS: [TokenDef; 1] = [TokenDef {
     token: "CODEX_HOME",
@@ -20,7 +19,7 @@ pub const TOKENS: [TokenDef; 1] = [TokenDef {
     default_dir: ".codex",
 }];
 
-const SOURCE: &str = "codex.config";
+pub(crate) const SOURCE: &str = "codex.config";
 const SKILLS: &str = "codex.skills";
 const BASE_SOURCE: &str = "codex.agents";
 const OVERRIDE_SOURCE: &str = "codex.agents.override";
@@ -50,7 +49,7 @@ pub fn register() -> AdapterEntry {
     }
 }
 
-struct CodexAdapter;
+pub(crate) struct CodexAdapter;
 
 fn diag_of(e: &toml_edit::TomlError, text: &str) -> ParseDiag {
     // NEVER format `e`: its Display prints a source excerpt. Use the span only.
@@ -81,7 +80,7 @@ const KNOWN: [&str; 15] = [
     "tools",
 ];
 
-fn string_list(item: Option<&Item>) -> Vec<String> {
+pub(crate) fn string_list(item: Option<&Item>) -> Vec<String> {
     item.and_then(Item::as_array)
         .map(|a| {
             a.iter()
@@ -92,7 +91,7 @@ fn string_list(item: Option<&Item>) -> Vec<String> {
 }
 
 /// Credential references of one server: names only, never values (AMS-D6, INV-17).
-fn credentials(t: &dyn toml_edit::TableLike) -> Vec<CredentialRef> {
+pub(crate) fn credentials(t: &dyn toml_edit::TableLike) -> Vec<CredentialRef> {
     let mut creds = Vec::new();
     if let Some(n) = t.get("bearer_token_env_var").and_then(Item::as_str) {
         creds.push(CredentialRef {
@@ -268,133 +267,23 @@ impl Reader for CodexAdapter {
 }
 impl Planner for CodexAdapter {
     fn plan(&self, req: &PlanRequest<'_>) -> Result<PlanOutput, AdapterError> {
-        let src = req
-            .base
-            .get(&SourceId(SOURCE.into()))
-            .ok_or(AdapterError::ExternalChange {
-                source_id: BoundedName::new(SOURCE),
-            })?;
-        let edits = match &req.intent {
-            Intent::AddBinding { artifact } => vec![PlannedEdit::InsertNode {
-                source: SourceId(SOURCE.into()),
-                pointer: NativePointer(format!("mcp_servers.{}", artifact.name)),
-            }],
-            Intent::DisableBinding { pointer } | Intent::UpdateBinding { pointer, .. } => {
-                vec![PlannedEdit::SetField {
-                    source: SourceId(SOURCE.into()),
-                    pointer: pointer.clone(),
-                    field: "enabled".into(),
-                }]
-            }
-            Intent::RemoveBinding { pointer } => vec![PlannedEdit::RemoveNode {
-                source: SourceId(SOURCE.into()),
-                pointer: pointer.clone(),
-            }],
-        };
-        Ok(PlanOutput {
-            edits,
-            preconditions: vec![Precondition {
-                source: SourceId(SOURCE.into()),
-                sha256: src.sha256,
-            }],
-            compat: Compat::Exact,
-            loss: vec![],
-            changes: vec![],
-            preserved: vec![],
-        })
+        self.plan_write(req)
     }
 }
 
 impl Applier for CodexAdapter {
     fn apply(&self, plan: &PlanOutput, base: &ObservationSet) -> Result<Candidate, AdapterError> {
-        let src = base
-            .get(&SourceId(SOURCE.into()))
-            .ok_or(AdapterError::Internal {
-                site: "codex.apply.source",
-            })?;
-        let (_, body) = split_bom(&src.bytes);
-        let text = std::str::from_utf8(body)
-            .map_err(|_| AdapterError::ValidationFailed { rule: "utf8" })?;
-        let mut doc = text
-            .parse::<DocumentMut>()
-            .map_err(|_| AdapterError::ValidationFailed {
-                rule: "toml reparse",
-            })?;
-
-        for edit in &plan.edits {
-            if let PlannedEdit::InsertNode { pointer, .. } = edit {
-                let name =
-                    pointer
-                        .0
-                        .strip_prefix("mcp_servers.")
-                        .ok_or(AdapterError::Internal {
-                            site: "codex.pointer",
-                        })?;
-                let servers = doc
-                    .entry("mcp_servers")
-                    .or_insert_with(|| Item::Table(Table::new()))
-                    .as_table_mut()
-                    .ok_or(AdapterError::LossyWriteBlocked {
-                        field: BoundedName::new("mcp_servers"),
-                    })?;
-                servers.set_implicit(true);
-                let mut t = Table::new();
-                t["command"] = value("placeholder"); // real values come from the spec carried by the plan
-                let mut a = Array::new();
-                a.push("-y");
-                t["args"] = value(a);
-                servers.insert(name, Item::Table(t));
-            }
-            // SetField and RemoveNode follow the same pattern: locate by pointer, edit one key.
-        }
-        // toml_edit renders CRLF input with LF and adds a missing final newline: put the original
-        // BOM, EOL and final-newline state back (SPK-6 proof T1, T6, T7).
-        let bytes = restore(&src.bytes, &doc.to_string());
-        // Insertions land at the end of the document; other edit kinds keep the whole-file stub
-        // envelope until their spans are derived (SPK-6 section 2).
-        let only_inserts = plan
-            .edits
-            .iter()
-            .all(|e| matches!(e, PlannedEdit::InsertNode { .. }));
-        let envelope = if only_inserts {
-            std::iter::once(src.bytes.len()..src.bytes.len()).collect()
-        } else {
-            std::iter::once(0..src.bytes.len()).collect()
-        };
-        Ok(Candidate {
-            flags: vec![],
-            files: vec![CandidateFile {
-                source: SourceId(SOURCE.into()),
-                bytes,
-                envelope,
-            }],
-        })
+        self.apply_write(plan, base)
     }
 
     fn verify(
         &self,
-        _plan: &PlanOutput,
+        plan: &PlanOutput,
         reread: &ObservationSet,
     ) -> Result<Verification, AdapterError> {
-        let out = CodexAdapter.read(reread)?;
-        let ok = matches!(
-            out.parse_states.get(&SourceId(SOURCE.into())),
-            Some(ParseState::Valid | ParseState::Empty)
-        );
-        Ok(Verification {
-            reread_matches_plan: ok,
-            findings: out.warnings,
-        })
+        self.verify_write(plan, reread)
     }
 }
-
 fn strip_bom(b: &[u8]) -> &[u8] {
     b.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(b)
-}
-fn split_bom(b: &[u8]) -> (&[u8], &[u8]) {
-    if b.starts_with(&[0xEF, 0xBB, 0xBF]) {
-        b.split_at(3)
-    } else {
-        b.split_at(0)
-    }
 }
