@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "useguide"
 status: "active"
 updated: "2026-12-17"
-code_ref: "58e2aae"
+code_ref: "c4d71c9"
 ---
 
 # AgentMindStudio (AMS) - User contract: flows, screens, diff behaviour and accessibility
@@ -182,7 +182,7 @@ Detected client version versus the adapter verification range; whether a layer i
 
 ## 8. Open design gate
 
-The design direction is Patchbay (`AMS-D26`): a binding is a plug, a client is a socket panel, coverage is the panel, and the apply review is an interlock in which Apply stays inert until the loss and the targets are acknowledged; state is carried by a drawn lamp and a word before colour. Dark is the primary look, light is a separate cream palette, and high contrast is a token set switched by AMS code because Slint has no high-contrast signal. The per-screen proposals are accepted (`AMS-D64`, verdicts below) and the production screens are built from them; gate GT-07 stays open on the items below. Open items: the fluent `ComboBox` in the high-contrast set, screen reader transcripts, apply-review placement (`AMS-Q58`), the semantic differ and side-by-side scroll sync (`AMS-Q64`), density options, localization (`AMS-Q27`), and how the controls the flows need (navigation, breadcrumb, data table or matrix, tabs, toggle group, badges, alert, dialog, side sheet, tooltip, progress, collapsible, toast, radio group, checkbox, search) are provided (`AMS-Q16`). Flow behaviour in section 3 and the accessibility criteria in section 6 are the contract the design must satisfy.
+The design direction is Patchbay (`AMS-D26`): a binding is a plug, a client is a socket panel, coverage is the panel, and the apply review is an interlock in which Apply stays inert until the loss and the targets are acknowledged; state is carried by a drawn lamp and a word before colour. Dark is the primary look, light is a separate cream palette, and high contrast is a token set switched by AMS code because Slint has no high-contrast signal. The per-screen proposals are accepted (`AMS-D64`, verdicts below) and the production screens are built from them; gate GT-07 is passed for Phase 0 with the items below deferred. Open items: the Windows UI Automation `expanded` state of the combo box, screen reader transcripts, apply-review placement (`AMS-Q58`), the semantic differ and side-by-side scroll sync (`AMS-Q64`), density options, localization (`AMS-Q27`), and how the controls the flows need (navigation, breadcrumb, data table or matrix, tabs, toggle group, badges, alert, dialog, side sheet, tooltip, progress, collapsible, toast, radio group, checkbox, search) are provided (`AMS-Q16`). Flow behaviour in section 3 and the accessibility criteria in section 6 are the contract the design must satisfy.
 
 Design review verdicts per screen (`AMS-D64`; the proposals of `docs/spikes/spk-10-slint-design/results.md`, second pass item 7, accepted as written). Tasks DR-1 to DR-8 are listed in the roadmap under Phases 1, 2 and 4.
 

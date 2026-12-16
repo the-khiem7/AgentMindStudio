@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "sourcecode"
 status: "active"
 updated: "2026-12-17"
-code_ref: "58e2aae"
+code_ref: "c4d71c9"
 ---
 
 # AgentMindStudio (AMS) - Architecture, safety model and verification scenarios
@@ -291,7 +291,7 @@ Each workspace is a standalone Cargo workspace or package with its own `Cargo.lo
 | Errors and tests | `thiserror` 2.0.21 (1.0.69 transitively), `anyhow` 1.0.105, `serde` 1.0.230, `proptest` 1.12.0, `insta` 1.49.0, `assert_fs` 1.1.4, `i-slint-backend-testing` 1.19.1, `trybuild` 1.0.127, `cargo_metadata` 0.23.1, `regex` 1.13.2 |
 | Secrets and logging | `keyring-core` 1.1.0, `windows-native-keyring-store` 1.1.0, `secrecy` 0.10.3, `zeroize` 1.9.2, `tracing` 0.1.45, `tracing-subscriber` 0.3.24, `tracing-appender` 0.2.6, `zip` 9.9.0 (`deflate` only) |
 | Network | `ureq` 3.6.0 (rustls) in the update check; `tokio` 1.54.2 appears in the SPK-3 crate list and in lock files and is not a product choice (`AMS-D36`) |
-| Tools (installed outside the workspaces) | `cargo-deny` 0.22.3, `cargo-nextest` 0.9.154, `cargo-insta` 1.49.0, `cargo-about` 0.9.3, `cargo-wix` 0.3.9 with WiX 3.14.1.8722, Velopack `vpk` 1.2.161 (evaluated, rejected by `AMS-D25`), skills CLI 1.11.0 (`AMS-D42`) |
+| Tools (installed outside the workspaces) | `cargo-deny` 0.22.3 and `cargo-nextest` 0.9.154 (both installed with `cargo install --locked --root <scratch folder>` for the full `cargo xtask check`, which passed with exit 0 in 192.1 s cold: fmt 0.2 s, clippy 51.1 s, nextest 22 tests 60.1 s, doc tests 25.8 s, skills runner 68 tests 41.8 s, cargo-deny 2.0 s with 17 warnings and no failure, fixtures 0 findings, layering OK; SPK-2 `README.md` section 15), `cargo-insta` 1.49.0, `cargo-about` 0.9.3, `cargo-wix` 0.3.9 with WiX 3.14.1.8722, Velopack `vpk` 1.2.161 (evaluated, rejected by `AMS-D25`), skills CLI 1.11.0 (`AMS-D42`) |
 
 ### 6.3 Design exploration method and the design-studio crate (SPK-10)
 
@@ -299,7 +299,7 @@ Each workspace is a standalone Cargo workspace or package with its own `Cargo.lo
 - Test hooks: `i-slint-backend-testing` needs `SLINT_EMIT_DEBUG_INFO=1` at build time (set in `.cargo/config.toml` of the crate); the enumeration tests (TST-54 to TST-56) compile the sources again through `slint::slint!` and list buttons and accessible strings at run time, because Slint has no run-time list of a component's callbacks.
 - Host settings read by `src/host.rs` (read only): high contrast (`SPI_GETHIGHCONTRAST`), client-area animation and text size. Standard widgets follow `Palette.color-scheme`, which the host sets from `Tokens.scheme-override`.
 - Crate versions from its `Cargo.lock`: `slint` and `slint-build` 1.19.1 (features `std`, `backend-winit`, `renderer-femtovg`, `renderer-software`, `accessibility`, `compat-1-2`), `i-slint-backend-winit` 1.19.1, `image` 0.25.10 (PNG only), `similar` 3.3.0 (feature `inline`), `i-slint-backend-testing` 1.19.1 (feature `renderer-software`, a regular dependency because the gallery host uses it), `i-slint-core` 1.19.1, dev-dependencies `pulldown-cmark` 0.13.6 and `uiautomation` 0.26.0, `windows` 0.101.0 (0.62.2 also resolves transitively).
-- Component inventory: 43 building blocks (40 counted after compile plus `AmsCheckBox`, `AmsSwitch` and `AmsProgress` in `ui/controls.slint`, AMS-D46, built and tested), plus 6 globals (`Tokens`, `Nav`, `Sample`, `StateWords`, `MarkWords` and the test-only `Probe`) and 11 screens; the three that carry risk are the coverage grid, the diff list and the sheet focus trap.
+- Component inventory: 44 building blocks (40 counted after compile plus `AmsCheckBox`, `AmsSwitch`, `AmsProgress` and `AmsCombo` in `ui/controls.slint`, AMS-D46, built and tested), plus 6 globals (`Tokens`, `Nav`, `Sample`, `StateWords`, `MarkWords` and the test-only `Probe`) and 11 screens; the three that carry risk are the coverage grid, the diff list and the sheet focus trap.
 
 ### 6.4 Headless UI test harness (SPK-10, SPK-1, SPK-9)
 

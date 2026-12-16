@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "58e2aae"
+code_ref: "c4d71c9"
 ---
 
 # AgentMindStudio (AMS) - Decisions, open questions and rejected options
@@ -60,7 +60,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D43 | Metadata store engine, layout, hashes, identifiers and time | closed | AMS-Q28, AMS-Q31, AMS-Q32 |
 | AMS-D44 | Secret handling, redaction, logging, crashes and diagnostics | closed | AMS-Q30, AMS-Q50, AMS-Q63 |
 | AMS-D45 | Raw diff engine and renderer | closed | AMS-Q24, AMS-Q64 |
-| AMS-D46 | Check box, switch and progress bar are own components | closed | AMS-D26 |
+| AMS-D46 | Check box, switch, progress bar and combo box are own components | closed | AMS-D26, AMS-Q16 |
 | AMS-D47 | Render on the default GPU and never export a high-performance GPU request | closed | AMS-D34 |
 | AMS-D48 | Platform ports as generic traits with fake and real implementations; runtime `ModeGate` | closed | AMS-Q9, AMS-Q41, AMS-D35, AMS-D36 |
 | AMS-D49 | Fixtures verifier, snapshot and temporary-tree test tools, `windows` and `slint` edge exclusivity | closed | AMS-Q59, AMS-Q42, AMS-Q43, AMS-Q8, AMS-D33 |
@@ -466,14 +466,16 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Rejected: `imara-diff` 0.2.0 (no word-level helper) and `diffy` 0.5.2 (stored-patch apply is not needed because rollback restores byte-exact snapshots, AMS-D30). [agent]
 - Evidence: proof 7.5 and the `similar_inline` test in `docs/spikes/spk-10-slint-design/results.md`; `spikes/design-studio/scripts/bench-diff.ps1`.
 
-### AMS-D46: Check box, switch and progress bar are own components
+### AMS-D46: Check box, switch, progress bar and combo box are own components
 
-- Decision: `CheckBox`, `Switch` and `ProgressIndicator` are replaced by own components styled from `Tokens.accent`; the fluent `ComboBox` stays. The design then has 43 building blocks plus 6 globals (`Tokens`, `Nav`, `Sample`, `StateWords`, `MarkWords` and `Probe`, a test probe that mirrors the scroll offset of each raw pane).
+- Decision: `CheckBox`, `Switch`, `ProgressIndicator` and `ComboBox` are replaced by own components (`AmsCheckBox`, `AmsSwitch`, `AmsProgress`, `AmsCombo`) styled from the `Tokens`; every drop-down uses `AmsCombo`. The design then has 44 building blocks plus 6 globals (`Tokens`, `Nav`, `Sample`, `StateWords`, `MarkWords` and `Probe`, a test probe that mirrors the scroll offset of each raw pane).
 - Decided by: product owner, 2026-12-15
 - Why: the stock widgets take the Windows accent colour (`#F5B203` in dark and high contrast, `#8F5100` in light on the reference host, whose accent is `#FFB900`) instead of `Tokens.accent` (`#5BC0F8` dark, `#0A5C9E` light), ignore the high-contrast token set, and the fluent accent cannot be set from `.slint` in 1.19.1, so the stock widgets break the Patchbay palette and its contrast checks. [user]
-- What breaks if ignored: a check box and a switch in a colour the contrast tests never covered, and a state that is not visible in the high-contrast set.
+- What breaks if ignored: a check box and a switch in a colour the contrast tests never covered, a state that is not visible in the high-contrast set, and a drop-down whose border and list edge are 1.35:1 and 1.34:1 against the high-contrast background (needs 3:1) and whose expanded state stays false while open.
+- Rejected: keeping the fluent `ComboBox` (the earlier choice of this entry, because it has no accent). It failed the high-contrast check: border `#242424` at 1.35:1, grey list edge 1.34:1, open list text indistinguishable from the grey `#2C2C2C` list, focus drawn inside the box in the style palette instead of `Tokens.focus`, and `expanded` stayed false after Space. [user]
+- Built and tested for the combo box on 2026-12-16 (`ui/controls.slint` `AmsCombo` on the Plan conflict selector and the Inventory client filter; `tests/combobox_hc.rs`, suite 37 tests green): text 20.8 to 21.0:1, border 21.00:1, focus ring 16.75:1 (`#00FFFF`, 3 px, outside a 2 px gap), open list text 19.56:1 and edge 21.00:1, `expanded` true while open and false after Escape or Return, no pixel of the focus ring matches the Windows accent, colours only from the tokens. Closed, Up, Down, Home and End change the value; in the list Up, Down, Home, End, Space, Return and Escape work. Limits: Alt+Down and F4 are implemented and not tested; the Windows UI Automation mapping of `expanded` cannot be read headless (deferred with the screen-reader row, AMS-D63); the list has no scroll, which holds for the five and six items used.
 - Built and tested on 2026-12-16 (`ui/controls.slint`: `AmsCheckBox`, `AmsSwitch`, `AmsProgress`; `tests/controls.rs`, 3 tests pass): role, label, checked state or value, Space and Enter and the default action, drawn tick and knob so state does not rest on colour, and a fill pixel equal to `Tokens.accent` in dark (91,192,248), light (10,92,158) and high contrast (255,255,0).
-- Evidence: SPK-10 proof 9 in `docs/spikes/spk-10-slint-design/results.md` (`CheckBox` fill sampled; `Switch` and `ProgressIndicator` read the same accent in the fluent sources and were not sampled). The estimate in SPK-1 was about 12 custom components; SPK-10 designed 38 and counted 40 after compile.
+- Evidence: SPK-10 proof 9 in `docs/spikes/spk-10-slint-design/results.md` (`CheckBox` fill sampled; `Switch` and `ProgressIndicator` read the same accent in the fluent sources and were not sampled). The estimate in SPK-1 was about 12 custom components; SPK-10 designed 38 and counted 40 after compile, 43 with the three controls and 44 with `AmsCombo`. The combo box result is in `docs/spikes/spk-10-slint-design/results.md`, section "ComboBox in high contrast" (commits 0924a9b and c4d71c9).
 ### AMS-D48: Platform ports as generic traits with fake and real implementations; runtime ModeGate
 
 - Decision: platform behaviour is expressed as traits in the application layer (`FsPort`, `RunPort`, `NetPort`) taken by generics in services (forwarding impls for `&P` and `Arc<P>`; `Box<dyn LockGuard>` is the only trait object), with a `cfg(windows)` implementation (`RealFs`, `RealRun` over the job-object runner) and fakes (`FakeFs`, `FakeRun`, `FakeNet`). Each security test body (TST-44, TST-45, TST-46, TST-48) is one generic function run unchanged against the fake and the real implementation, and each has a negative control that makes the body fail. A runtime `ModeGate` wraps the ports: it starts read-only, refuses `write_new`, `replace`, `lock_exclusive`, `run` and `get` with `ReadOnly` before the wrapped implementation is reached, lets `read`, `list` and scans through, allows writes only after `allow_writes(&WriteAuthority)`, and `deny_writes()` takes effect for every thread. Capability types with the tree-hash test remain the primary enforcement of AMS-D36; the gate is defence in depth. Closes AMS-Q9.
@@ -671,10 +673,11 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-Q16: Slint component set and enforcing the component API rules
 
 - Options: Standard widgets with one built-in style; fully custom components; mixed; a shared design-system module; separate components with no mutation callbacks for the instruction screen; view-model structs that carry only redacted strings; tests that enumerate a component callbacks
-- Recommendation: Standard widgets for basics (the fluent `ComboBox`, `LineEdit`, `TextEdit`, `ListView`, `ScrollView`), own components for the rest (including check box, switch and progress bar, AMS-D46), a design-system module, redaction by crate graph.
+- Recommendation: Standard widgets for basics (`LineEdit`, `TextEdit`, `ListView`, `ScrollView`), own components for the rest (including check box, switch, progress bar and combo box, AMS-D46), a design-system module, redaction by crate graph.
 - Evidence so far: the sketches compile (SPK-10 proof 1: 13 files, 11 kinds of fix, no construct dropped) with 40 building blocks and 5 globals, 43 after AMS-D46; the crate-graph half is shown (SPK-2 P4 fault e, SPK-5 P5-15); TST-54 (Instructions offers only "Copy redacted summary" and "Open source location"), TST-55 (6 states, glyph paths distinct) and TST-56 (231 trees, 28,557 strings, no value-like string) pass (SPK-10 proof 8).
 - Second pass (2026-12-16, headless, AMS-D50): the three replacement components are built and tested (AMS-D46; 43 building blocks and 6 globals); TST-56 now scans 31,807 strings over 231 trees; the per-screen proposal in `docs/spikes/spk-10-slint-design/results.md` is Keep for 10 rows (Compare with one Discuss), Revise for Clients, Inventory, Skills and Settings, and Revise (shared) for the breadcrumb and text spacing.
-- Missing: a check of the remaining standard widget (the fluent `ComboBox`) in the high-contrast set; run-time enumeration lists buttons, not callbacks, because Slint has no run-time list of a component's callbacks; the Revise items of the accepted proposal table are tasks of the production phases (AMS-D64).
+- High-contrast check of the drop-down (2026-12-16): the fluent `ComboBox` failed and `AmsCombo` passes (AMS-D46); the other standard widgets are not checked in the high-contrast set.
+- Missing: run-time enumeration lists buttons, not callbacks, because Slint has no run-time list of a component's callbacks; the Revise items of the accepted proposal table are tasks of the production phases (AMS-D64).
 
 ### AMS-Q17: Accessibility implementation and test method in Slint
 
