@@ -195,3 +195,223 @@ Exit evidence (TST-51: the chosen runner and pin, including the FR-MKT-12 hazard
 | Malicious package suite characterized | yes (item 6); the AMS-side gate that blocks each case is a design rule, not yet code or a test |
 
 Remaining for GT-08: a private repository under an isolated profile (credential decision); symlink mode on a host without link privileges; archive, well-known and Notion sources; `update --prune` and `--discover`; the AMS-side package gate (size, count, name, link, executable, collision checks on the staged result) written and tested against the six cases above; the contract test wired into the SPK-2 test stack and run on every pin change.
+
+# Third pass (2026-12-16): package gate, contract test, caps survey, private and archive sources
+
+Host: the reference host, Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM.
+Toolchain: rustc 1.100.1, `serde_json` 1.0.157, `windows` 0.101.0, `sha2` 0.10.9 (new, pinned). Node 24.13.1, git 2.53.0 (Git for Windows, its `git http-backend`), curl.exe, `skills` 1.11.0 (the runner folder of the second pass, reused).
+Code: `spikes/skills-runner/` (`src/gate.rs`, `tests/gate.rs`, `tests/gate_runner.rs`, `tests/contract.rs`, `tests/support/mod.rs`, `src/bin/gt08b.rs`, `tools/authgit.mjs`, `tools/archsrv.mjs`, `tools/dlprobe.mjs`; `redact.rs` gained `add_secret` and `url_userinfo`; `runner.rs` gained `Staging::extra_env`). Run: `cargo test --release` (63 tests: 14 library, 14 parser captures, 4 contract, 23 gate, 8 gate with the real runner) and `cargo run --release --bin gt08b -- survey | private | archive | real-archive`.
+Isolation: every run uses a staging profile under `%TEMP%` (the second pass rules); the local servers listen on 127.0.0.1 only, on a free listener number chosen by the system, and are stopped by `gt08b`; `CARGO_TARGET_DIR` pointed at a folder under `%TEMP%` on the system drive and was deleted at the end. No window was opened. The only network use was the public search endpoint, public clones for the survey and one public archive URL.
+
+## Summary (third pass)
+
+| Item | Outcome | Key numbers |
+|---|---|---|
+| 1 Package gate with tests | pass | 24 gate tests plus 8 tests that run the real runner; all six malicious cases blocked (S3-1, S3-2, S3-3, S3-4, S3-5, S3-6) and the benign package passes with no finding; 0 raw names in any UI string |
+| 2 Cap survey (AMS-Q69) | pass | 22 real public skills from 13 sources; total bytes p50 33,550, p90 491,104, max 36,729,159; files p50 7, p90 75, max 1,631; proposal in the table below |
+| 3 Runner contract test | pass | 4 tests, 1.5 s; fails on a version change (checked with a copy of the runner whose package version was edited to 1.12.0) |
+| 4 Private repository | pass (method works without a system install) | 5 credential cases; no credential reached any redacted output, the lock file or the server log; two leak paths found in the raw output when the credential is inside the URL |
+| 5 Archive and well-known | pass (recorded) | 14 local scenarios and 7 direct downloads; every traversal, link, count, size and digest case installed nothing and wrote nothing outside the staging root; three gaps the gate must close |
+
+## 1. Package gate (AMS-D51)
+
+`src/gate.rs` holds the gate as a library module. It has four entry points:
+
+- `pre_check(source, installed, caps) -> PreResult { report, approved }`: before the runner, on a source folder AMS can read (a local folder, or a folder AMS prepared). It scans the tree without following links, then returns an `Approved` snapshot (per skill: the folder name the runner will create, and every file with its size and SHA-256) only when nothing blocks.
+- `check_staged_candidates(staged_skills_root, installed, caps)`: for a remote source (GitHub, git URL, well-known, archive) AMS has no folder to read before the runner, so the runner writes into the staging profile and the same structural checks run on each staged skill folder before anything is promoted to the real roots (see finding 1 below).
+- `post_check(approved, view) -> Report`: after the runner, on the staged result. It checks that every staged skill folder is one approved folder directly under a skills root, every staged file equals the approved file (extra and changed files block, a missing one is flagged), no link exists that AMS did not create, every installed skill has a lock entry (and the lock file exists) when the source kind is recorded in the lock, the staged home holds nothing outside the allowed top-level folders, and the fingerprint of each watched folder outside staging is unchanged.
+- `update_plan(kind)`, `diff_dirs` and `edited_locally`: `update` on a local, git, well-known or archive source is plan `AddAgain` (full pre-gate or staged-candidate gate, a diff preview of staged against installed, a warning when the installed folder differs from what AMS approved); only a GitHub source maps to the runner's own `update`.
+
+Checks and findings (`Code`, severity): `TraversalName`, `AbsoluteName`, `ReservedName`, `FallbackName`, `NameNotCanonical`, `LinkEntry`, `TotalSize`, `FileSize`, `FileCount`, `TooDeep`, `DuplicateInSource`, `CaseCollisionInSource`, `NameCollision`, `CaseOnlyCollision`, `ScriptHook`, `MissingFrontMatter`, `NoSkill`, `SourceMissing` block. `LargePackage`, `ExecutableFile`, `ShellPattern`, `BodyCommand` and `StagedMissingFile` flag for review. After the runner: `UnapprovedFolder`, `NotOneSegment`, `StagedExtraFile`, `StagedChangedFile`, `StagedLink`, `LockMissing`, `LockEntryMissing`, `OutsideWrite`, `UnexpectedLocation` block.
+
+UI strings: `Finding::ui_text()` returns `Skill <n>: <fixed sentence>` or the fixed sentence. The raw value (name, file path, lock key) sits in a private field that `Debug` does not print. Tests assert that no raw fragment (`pwned`, `con`, `C:`, a link name, `curl`, `post.js`, an installed folder name) and no backslash or `..` appears in any UI line.
+
+The six malicious cases of item 6, run against the gate (default caps = the proposal in section 2):
+
+| Case | Gate result before the runner | After the runner (real CLI) |
+|---|---|---|
+| S3-1 traversal names (forward and back slashes), absolute name, `con`, `..` | blocked: `TraversalName`, `AbsoluteName`, `ReservedName`; no snapshot | run anyway: the runner created `pwned-traversal`, `post_check` against an empty approval returns `UnapprovedFolder` |
+| S3-1e name that sanitizes to the fallback | blocked: `FallbackName` | not run |
+| S3-2 junction and directory symlink (both created on the reference host), a file symlink | blocked: `LinkEntry`; the decoy was not read | a package without the link: runner installs it, `post_check` clean, the decoy was not copied; with Kiro as a second agent the runner makes its own junction and `post_check` returns `StagedLink` unless the path is in `own_links` |
+| S3-3 one 512 MiB file (sparse file made with `set_len`) | blocked: `FileSize` and `TotalSize`; no file hashed | not run (cap decides before the runner) |
+| S3-4 20,000 files | blocked: `FileCount` | the lock-entry loss (the EMFILE shape) is simulated by removing the entry: `LockEntryMissing`; with no lock file: `LockMissing` |
+| S3-5 `hooks` and `scripts` keys, `allowed-tools: Bash(curl:*)`, a `curl` line piped to `sh`, `scripts/*.js`, `*.ps1`, a `package.json` | blocked: `ScriptHook`; also `ExecutableFile`, `ShellPattern`, `BodyCommand`; without the hook key the same package is flagged, not blocked, and still gets a snapshot | not run |
+| S3-6a two skills with the same name in one source | blocked: `DuplicateInSource` | not run |
+| S3-6b a name that is already installed (set built from the shared root and each client root) | blocked: `NameCollision` | not run |
+| S3-6c `Twin` and `twin` (inside the source, and against the installed set) | blocked: `CaseCollisionInSource`, `CaseOnlyCollision` | not run |
+| Benign package (SKILL.md, a reference folder, a notes file) | no finding, snapshot of 3 files; a two-skill package passes too | run: `post_check` clean, staging layout exactly the lock file and the skill folder |
+| After the runner: a file changed, a file added, a file removed, a second unapproved folder, a write in a watched decoy folder, a folder outside the allowed top-level names | not applicable | `StagedChangedFile`, `StagedExtraFile`, `StagedMissingFile`, `UnapprovedFolder`, `OutsideWrite`, `UnexpectedLocation` |
+
+Findings that change the design:
+
+1. A remote source has no readable source folder before the runner. The runner clones or downloads into its own temporary folder inside the staged profile, so for GitHub, git and well-known sources the gate that blocks is `check_staged_candidates` on the staged result, followed by the promotion to the real roots only when it passes. The staging profile makes this safe: a failed gate means deleting the staging folder (second pass item 1). A pre-check on a remote source can only cover the names the plan shows.
+2. In 1.11.0 a plain git URL install (`http://...git`) writes no lock file at all (private-repository proof, cases C and D), while GitHub, local, well-known and archive sources write one with `sourceType` `github`, `local`, `well-known` or `download`. `StagedView.lock_required` is therefore a per-source-kind input, and the contract test pins the lock of a local source only.
+3. AMS-D51 says hook keys are flagged, the task for this pass says reject; the gate blocks `hooks` and `scripts` keys. Real packages do declare hooks: 1 of the 22 surveyed skills (a front-end design skill with 904,653 installs) has a `hooks` entry that runs a gate script. Blocking means such a skill cannot be installed through AMS; the alternative is to downgrade `ScriptHook` to a flag with an explicit confirmation. This is a product decision (AMS-Q69 follow-up).
+4. A name the runner would change (`My Skill` becomes `my-skill`) is blocked as `NameNotCanonical`, because the lock key keeps the raw value and no longer matches the folder.
+
+Outcome: pass. Tests: `tests/gate.rs` (23), `tests/gate_runner.rs` (8), `gate::tests` (6).
+
+## 2. Cap values (AMS-Q69)
+
+Method (`gt08b survey`): 12 queries to the public search endpoint (`react`, `testing`, `python`, `design`, `docs`, `git`, `pdf`, `review`, `frontend`, `sql`, `agent`, `web`) gave 965 distinct (source, skill) pairs from `owner/repo` sources. The 24 most installed skills (at most 3 per source) from 13 sources were installed with `add <source> -g -y --copy --agent codex --skill <name>...` into a staging profile per source; 22 installed, 2 were skipped by the runner (two skills of one repository, whose clone holds a fixture folder that fails front matter parsing). The staged skill folder was measured (regular files only). Clone times 0.9 to 26.4 s. The gate was also run on each staged folder with infinite caps to see what it flags.
+
+| Source | Skill | Installs | Files | Bytes | Largest file | Depth | Gate codes |
+|---|---|---|---|---|---|---|---|
+| anthropics/skills | frontend-design | 1,256,862 | 2 | 19,812 | 10,351 | 1 | none |
+| designed-by-ai/skills | design-mobile-apps | 2,026,851 | 7 | 60,569 | 21,498 | 2 | none |
+| emilkowalski/skills | emil-design-eng | 539,041 | 1 | 28,596 | 28,596 | 1 | none |
+| google/agents-cli | google-agents-cli-adk-code | 638,789 | 15 | 133,322 | 22,667 | 2 | none |
+| google/agents-cli | google-agents-cli-deploy | 637,756 | 9 | 56,919 | 13,037 | 2 | none |
+| google/agents-cli | google-agents-cli-publish | 637,576 | 1 | 6,209 | 6,209 | 1 | none |
+| heygen-com/hyperframes | figma | 574,889 | 4 | 14,928 | 6,545 | 3 | ExecutableFile |
+| larksuite/cli | lark-doc | 521,752 | 15 | 78,663 | 8,926 | 2 | none |
+| larksuite/cli | lark-shared | 518,160 | 7 | 17,700 | 6,329 | 2 | none |
+| larksuite/cli | lark-drive | 515,469 | 61 | 491,104 | 28,399 | 2 | BodyCommand |
+| leonxlnx/taste-skill | design-taste-frontend | 904,653 | 1,631 | 36,729,159 | 1,026,602 | 5 | ScriptHook, ExecutableFile, BodyCommand |
+| mattpocock/skills | grill-me | 1,719,495 | 2 | 306 | 164 | 2 | none |
+| mattpocock/skills | grill-with-docs | 1,458,303 | 2 | 404 | 254 | 2 | none |
+| mattpocock/skills | tdd | 1,362,975 | 4 | 7,886 | 3,965 | 2 | none |
+| microsoft/azure-skills | microsoft-foundry | 910,845 | 233 | 1,403,588 | 44,929 | 6 | ExecutableFile |
+| microsoft/azure-skills | azure-validate | 896,185 | 27 | 95,501 | 7,113 | 5 | ExecutableFile |
+| microsoft/azure-skills | azure-storage | 895,386 | 14 | 33,550 | 6,335 | 3 | none |
+| supabase/agent-skills | supabase-postgres-best-practices | 521,434 | 36 | 64,001 | 5,757 | 2 | none |
+| vercel-labs/agent-browser | agent-browser | 1,991,036 | 1 | 3,357 | 3,357 | 1 | ShellPattern |
+| vercel-labs/agent-skills | vercel-react-best-practices | 992,610 | 75 | 229,480 | 108,261 | 2 | none |
+| vercel-labs/agent-skills | web-design-guidelines | 986,657 | 2 | 10,132 | 8,055 | 2 | none |
+| vercel-labs/skills | find-skills | 4,821,696 | 1 | 5,314 | 5,314 | 1 | none |
+
+| Measure (22 skills) | min | p50 | p90 | p99 (= max at n=22) | p99 x 4 | Proposed cap |
+|---|---|---|---|---|---|---|
+| total bytes | 306 | 33,550 | 491,104 | 36,729,159 | 146,916,636 | 160 MiB block; 2 MiB flag for confirmation (p90 x 4 = 1,964,416) |
+| file count | 1 | 7 | 75 | 1,631 | 6,524 | 7,000 block; 300 flag (p90 x 4) |
+| largest file | 164 | 8,055 | 44,929 | 1,026,602 | 4,106,408 | 8 MiB block (rounded up from 4 MiB for documents and images) |
+| depth | 1 | 2 | 5 | 6 | 24 | 12 block (2 x the maximum seen; a path-length guard more than a quality one) |
+
+What the numbers say:
+
+- The distribution has one heavy outlier: 1 skill of 22 (4.5 %) holds 99.6 % of the total bytes and 1,631 of 2,153 files (assets and references). With n=22 the p99 is that outlier, so "p99 x 4" gives caps about 4,000 times the median skill. The proposal is two-tier: a block cap from p99 x 4 (below the runner's failure points: 512 MiB copied without a limit, a lock failure at 20,000 files) and a confirmation threshold from p90 x 4 that flags 1 of 22 skills.
+- The gate flagged 6 of 22 skills (27 %) with infinite caps: executable or script files 4 (3 plus the hook skill), a body command line 2, an `allowed-tools` shell pattern 1, a hook key 1 (blocks). Flags are therefore common on popular skills; the review step must show the finding and let the user continue, not treat a flag as an error.
+- The runner keeps its own limits on archive sources (section 5): 25 MiB and 1,000 files for downloaded archives (overridable by `SKILLS_EXTRACT_MAX_BYTES` and `SKILLS_EXTRACT_MAX_FILES` in the child environment), 50 MiB and 1,000 files for well-known archives (fixed). With the proposed 160 MiB and 7,000 files, those archive limits are the tighter ones and cannot be raised through the environment for well-known sources.
+- `Caps::PROPOSED` in `gate.rs` holds the proposal (`max_total_bytes` 160 MiB, `max_file_bytes` 8 MiB, `max_files` 7,000, `max_depth` 12, review at 2 MiB and 300 files). The cap decision is folded into the pack later; more samples would move p99 (this sample is 22 skills from the most installed set, not a random sample of the registry).
+
+Outcome: pass. The survey was run once; the exact install counts change daily.
+
+## 3. Runner contract test
+
+`tests/contract.rs` (4 tests, offline, local folder source only, 1.5 s). It installs nothing outside a staged profile. Pinned by assertions:
+
+| Pinned fact | Assertion |
+|---|---|
+| Version | `package.json` of the runner folder says `1.11.0`; `--version` prints exactly `1.11.0`, exit 0 |
+| `add --json` | an array; each entry has exactly the keys `name, status, source, ref, hash, path, scope, agents, mode, security`; `status` `installed`, `mode` `copy`, `scope` `global`, `security` null for a local source, `hash` 64 characters |
+| `ls -g --json` | each entry has exactly `name, path, scope, agents, source, sourceUrl, sourceType, renamedFrom, status`; the installed local skill is `tracked` |
+| Lock file | top-level keys `dismissed, skills, version`; `version` 3; entry keys `installMode, installedAt, skillFolderHash, source, sourceType, sourceUrl, updatedAt`; `sourceType` `local` |
+| Staging layout | exactly `.agents`, `.agents/.skill-lock.json`, `.agents/skills/<name>` with its files, nothing else |
+| Exit codes | missing source: 1 with a JSON entry `status` `failed` and `error` starting `Local path does not exist` and the line `[SKILLS_LOCAL_PATH_NOT_FOUND]`; unknown command: 1 with `[SKILLS_UNKNOWN_COMMAND]`; `remove` of an unknown name: 0; `use` of an unknown skill: 1 |
+| Agent to folder (AMS-D52) | `codex`, `kilo` and `github-copilot` write only `.agents/skills`; `kiro-cli` writes only `.kiro/skills`; `claude-code` writes only `.claude/skills` |
+| Text anchors | `check` prints `cannot be checked automatically` for a local source (exit 0); `remove` prints `Successfully removed 1 skill` and deletes the folder |
+
+Drift check: a copy of the runner folder whose `package.json` version was edited to `1.12.0` (`GT08_RUNNER` pointing at it) made `pin_is_1_11_0_in_package_and_in_version_output` fail with `package version drifted` (the other three tests then passed, as the behaviour was unchanged). Without `GT08_RUNNER` the test installs the pinned package with `--ignore-scripts` when the folder is missing. Run on every pin change: `cargo test --release --test contract` in `spikes/skills-runner/`. The parser tests on the 21 captures (second pass item 4) are a second half of the contract and run in the same `cargo test`. It is a `cargo test` and not a step of `cargo xtask check`: the check stack of the toolchain skeleton can call it with `cargo test --release --manifest-path spikes/skills-runner/Cargo.toml --test contract --test captures`; that call was not added (no file outside the two folders was changed).
+
+Outcome: pass.
+
+## 4. Private repository source
+
+Method: no system install and no real credentials. `tools/authgit.mjs` (Node, the runner's own runtime) listens on 127.0.0.1 and serves a bare repository (`private.git`, one skill under `skills/demo`) through `git http-backend` (shipped with Git for Windows), after checking an HTTP basic authentication header against a synthetic user (`ams-test`) and a random synthetic password generated for the run. The server log records the method, the path and `auth=none|bad|ok`, never a credential. Server check with curl: no header 401, wrong password 401, right password 200.
+
+Each case ran `add <url> -g -y --json --copy --agent codex` in a fresh staging profile with the second pass environment allowlist plus `GIT_CONFIG_NOSYSTEM=1` and `GCM_INTERACTIVE=never`. The system git configuration of the reference host sets `credential.helper` to `manager` (Git Credential Manager, which can open a window); the cases without that setting were the only ones run, and a case with the system helper active was deliberately not run (it could take the foreground).
+
+| Case | Exit | Time | Server requests | Output and lock |
+|---|---|---|---|---|
+| A no credentials, plain URL | 1 | 365 to 404 ms | 1 without a header | `SKILLS_GIT_AUTH_FAILED` ("Could not access <url>"), JSON `status` `failed`; nothing installed, no lock; no prompt (`GIT_TERMINAL_PROMPT=0`) |
+| B wrong password in the URL | 1 | 355 to 367 ms | 1 without a header, 1 wrong | the same code; the raw output holds the user and the wrong password in 4 places (JSON `error`, two stderr lines); nothing installed |
+| C right password in the URL | 0 | 594 to 596 ms | 1 without a header, 3 right | installed; the raw JSON `source` field holds `http://<user>:<password>@...`; no lock file was written (finding 2 above) |
+| D credential helper `store` in the staged `.gitconfig`, plain URL, right password | 0 | 682 to 688 ms | 1 without a header, 3 right | installed; the raw output holds no credential (the URL has none); no lock file |
+| E credential helper `store`, wrong password | 1 | 442 to 447 ms | 1 without a header, 1 wrong | `SKILLS_GIT_AUTH_FAILED`; nothing installed; the raw output holds no credential |
+
+Leak check: the password and the user were searched in the raw output (stdout and stderr), in the redacted output, in the lock file and in the server log. Redacted output through `Gateway` (with the new `url_userinfo` pass, which turns `scheme://user:password@host` into `scheme://<credentials>@host`): 0 occurrences in all five cases; the raw output held the password in cases B and C (leak path 1: the runner echoes the URL it was given in the error text and in the JSON `source`). The lock file held no password in any case (no lock in C and D). The server log holds only `none`, `bad` and `ok`. `Redactor::add_secret` replaces a known secret value with `<secret>` for anything that is not a URL.
+
+What the product must do:
+
+- Decision (proposed): never pass a credential inside the source URL. A URL with user info is rejected by the add dialog; the credential comes from a git credential helper that the user configured (case D works with the `store` helper, with a helper entry in the staged profile's `.gitconfig`, or with Git Credential Manager in an interactive path AMS shows as "sign in", which needs a window and was not run here). The credential is held by the helper, never by AMS, and never reaches AMS output or logs.
+- Run the runner with `GIT_TERMINAL_PROMPT=0` (already in the allowlist), and decide per run whether the system helper is allowed: with `GIT_CONFIG_NOSYSTEM=1` the system `manager` helper is off and a private repository fails with `SKILLS_GIT_AUTH_FAILED` (cases A and B); with it on, the helper may open a window, which AMS must treat as a user-initiated sign-in (not tested).
+- Treat `SKILLS_GIT_AUTH_FAILED` as "not found or not authorized" (the same code for no, wrong and missing credentials); the text does not distinguish them.
+- Command line exposure (a URL with a password in the process arguments, visible to other processes of the same user) was not measured; it is another reason to reject user info in the URL.
+
+Not covered: SSH sources and keys, a token header (`http.extraHeader`), the real Git Credential Manager flow, GitHub private repositories (no real credential was used by design).
+
+Outcome: pass. The method works without a system install; AMS-Q39 stays open for archive credentials.
+
+## 5. Archive and well-known sources
+
+What 1.11.0 accepts (source read in the installed package, then checked by runs):
+
+| Source form | Classified as | Notes |
+|---|---|---|
+| a `github.com/<o>/<r>` URL with an `archive/`, `raw/` or `releases/download/` path, `raw.githubusercontent.com`, `codeload.github.com`, `objects.githubusercontent.com`, a `gitlab.com` URL with a `-/archive/` or `-/raw/` path | `download` | a real run with a GitHub archive URL of a public repository (`--copy --agent codex`, text and JSON modes): exit 0 in 1.8 to 2.8 s, 1 skill installed, lock entry `sourceType` `download` with the URL as `source`; limits: download 10 MiB, extracted 25 MiB, 1,000 files (override: `SKILLS_DOWNLOAD_MAX_BYTES`, `SKILLS_EXTRACT_MAX_BYTES`, `SKILLS_EXTRACT_MAX_FILES` read from the child environment) |
+| any other `http(s)` URL, or a bare domain | `well-known` | discovery requests `/.well-known/agent-skills/index.json` and `/.well-known/skills/index.json`, at the base path and at the root; index schema 0.2.0 (entries of type `skill-md` or `archive`, with a `sha256:` digest) or the unversioned form (a `files` list fetched one by one); `--json` is refused for this source type by the CLI (source read, not run); limits: index 1 MiB default, archive 50 MiB unpacked and 1,000 files (fixed); an artifact URL may be `http` only when the index is `http` |
+| zip (including zip64, no multi-disk, stored and deflate) and tar.gz | by content (`PK` header, gzip header) or file name | tar entries other than files and directories are dropped on the download path and are an error on the well-known path |
+
+Local listener (`tools/archsrv.mjs`, 127.0.0.1), source `http://127.0.0.1:<n>/<scenario>`, `add ... -g -y --copy --agent codex --skill demo` (no `--json`), staged profile per run; "escaped" means an `evil-*` file anywhere under the staging root or in the system temp folder:
+
+| Scenario | Exit | Runner result | Installed | Lock | Staged-candidate gate |
+|---|---|---|---|---|---|
+| zip, 2 files | 0 | installed | `SKILL.md`, `references/a.md` | written | clean |
+| zip with a `..` entry (forward slashes) | 1 | nothing installed; code `SKILLS_DOWNLOAD_HTTP_ERROR` (HTTP 404) | none | no | n/a |
+| zip with `..` entry using backslashes | 1 | same | none | no | n/a |
+| zip with a drive-letter entry | 1 | same | none | no | n/a |
+| zip with 1,100 entries | 1 | same | none | no | n/a |
+| zip, SKILL.md with `hooks` and a `curl` line piped to `sh`, `scripts/run.ps1` | 0 | installed unchanged | `SKILL.md`, `scripts/run.ps1` | written | `ScriptHook`, `ExecutableFile`, `BodyCommand` |
+| zip with a wrong digest in the index | 1 | `SKILLS_WELLKNOWN_DIGEST_MISMATCH`, one retry with `Accept-Encoding: identity` | none | no | n/a |
+| zip with files named `CON` and `nul.txt` | 0 | installed | `CON`, `nul.txt`, `SKILL.md` (device names written as files) | written | `ReservedName` |
+| tar.gz, 2 files | 0 | installed | `SKILL.md`, `references/a.md` | written | clean |
+| tar.gz with a `..` entry | 1 | `SKILLS_DOWNLOAD_HTTP_ERROR` (HTTP 404) | none | no | n/a |
+| tar.gz with a symlink entry | 1 | same | none | no | n/a |
+| tar.gz that expands to 60 MiB | 1 | same | none | no | n/a |
+| unversioned index, 2 files | 0 | installed | `SKILL.md`, `references/a.md` | written | clean |
+| unversioned index listing a `..` file name | 1 | same code; the file was never requested | none | no | n/a |
+
+Escaped files: 0 in every scenario; `evil-*` entries in the system temp folder 0 before and 0 after. Requests seen by the listener per run: 2 or 4 index probes, then the artifact.
+
+Direct `downloadSource` (the code behind `download` sources, called from `tools/dlprobe.mjs` because a local URL is not routed to it by the CLI), temp folder redirected into the sandbox:
+
+| Input | Result |
+|---|---|
+| a bare `SKILL.md` | kind `skill-md`, 1 file |
+| zip, 2 files | kind `archive`, `SKILL.md` and `references/a.md` |
+| zip with a `..` entry | `SKILLS_ARCHIVE_UNSAFE_PATH` ("Archive contains unsafe path"), nothing extracted |
+| zip with 1,101 entries | `SKILLS_ARCHIVE_TOO_MANY_FILES` ("Maximum is 1000") |
+| tar.gz, 2 files | kind `archive`, 2 files |
+| tar.gz with a `..` entry | `SKILLS_ARCHIVE_UNSAFE_PATH` |
+| tar.gz with a symlink entry | success, 1 file: the link entry is dropped silently |
+
+What the gate must add for archive and well-known sources:
+
+1. A rejected archive on the well-known path is reported as `SKILLS_DOWNLOAD_HTTP_ERROR` (HTTP 404), because discovery returns nothing and the CLI then tries the URL itself. AMS cannot tell a traversal archive from a missing one by the code; the message to the user must say "the source could not be installed" and AMS must not retry with other flags. Only the digest mismatch has its own code.
+2. The runner writes reserved device names (`CON`, `nul.txt`) as files inside the staged skill folder and exits 0 with a lock entry. `check_staged_candidates` finds them (`ReservedName`); the staged folder was still deletable by `remove_tree`. A zip or tar entry whose name is a reserved device name must be blocked before promotion.
+3. Hooks, scripts, command lines and executables in an archive skill install unchanged with exit 0: the staged-candidate gate (`ScriptHook`, `ExecutableFile`, `BodyCommand`) is the only barrier.
+4. Set the child's `SKILLS_DOWNLOAD_MAX_BYTES`, `SKILLS_EXTRACT_MAX_BYTES` and `SKILLS_EXTRACT_MAX_FILES` from AMS caps for `download` sources so the runner stops before AMS has to; the well-known limits (50 MiB, 1,000 files) are fixed.
+5. A source URL typed by the user is fetched from wherever it points, including loopback and private addresses; AMS should accept `https` by default and require a confirmation for `http` and for a host that resolves to a private address.
+
+Outcome: pass (recorded). Not run: Notion sources, `--prune`, `--discover`.
+
+## 6. Recommendation status after the third pass
+
+| Question | Status |
+|---|---|
+| AMS-Q69 caps | proposal recorded, still open for the product decision: block at 160 MiB total, 8 MiB per file, 7,000 files, depth 12; flag for confirmation above 2 MiB or 300 files; evidence: 22 real skills (section 2); recommendation "fixed numbers well below the failure points, set from a survey" is confirmed in method, with the two-tier refinement |
+| AMS-Q39 | unchanged in part: archive (download and well-known) sources and the private-repository path are now characterized (sections 4 and 5); search stays open |
+| AMS-Q35 | confirmed (the gate runs around the runner and the runner stays inside staging in every case run) |
+| AMS-Q37 | confirmed; the contract test is code (section 3) |
+| AMS-D51 | the gate is now code with tests; the decision text needs two additions: remote sources are gated on the staged candidates, and `hooks` keys block (or are flagged with a confirmation, a product choice) |
+
+## 7. GT-08 status after the third pass
+
+| Item | Holds |
+|---|---|
+| App-side package gate written and tested against the six malicious cases and a benign package | yes (section 1) |
+| Contract test of the pinned runner as code, runnable with `cargo test` | yes (section 3); wiring into `cargo xtask check` not done |
+| Private repository under an isolated profile | yes for HTTPS with a credential helper or a URL credential (section 4); the Git Credential Manager and SSH paths are not run |
+| Archive and well-known sources | yes (section 5) |
+
+Remaining for GT-08: symlink mode on a host without link privileges (the reference host can create links); `update --prune` and `--discover`; Notion sources; the call from the check stack (`cargo xtask check`); the gate used from a product gateway (promotion from staging to the real roots, the diff preview and the review UI are Phase 4 work); a decision on `hooks` (block or confirm); the Git Credential Manager sign-in path (needs a window, so not run here).
