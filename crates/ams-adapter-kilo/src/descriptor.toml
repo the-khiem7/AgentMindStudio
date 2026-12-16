@@ -1,6 +1,7 @@
-# Adapter B descriptor. Structurally different from Codex: JSONC instead of TOML, a single
-# `mcp` object with a `type` discriminator, a command ARRAY instead of command plus args.
-# Surface ids and field names are illustrative until SPK-7 probes the real install.
+# Kilo Code: CLI, VS Code extension and JetBrains plugin share one core config. Surface ids are
+# illustrative of the three consumers; only the VS Code extension 7.8.40 was observed (SPK-7).
+# The instruction row is not verifiable on the reference host (AMS-D27), so it reports "unknown"
+# confidence. Both config extensions present is an ambiguity state, not a choice (AMS-D29).
 id = "kilo"
 harness = "Kilo"
 contract = { major = 1, minor = 0 }
@@ -20,15 +21,51 @@ format = "jsonc"
 consumers = ["kilo-cli", "kilo-vscode", "kilo-jetbrains"]
 scope = "user"
 
+# Skill roots: the documented primary root, the shared agents root (AMS-D57: Kilo discovers it by
+# default and the skills runner treats it as the Kilo root), the Claude compatibility root, and
+# the older extension-specific root observed on the reference host. A missing root is a valid
+# empty state. Tie order across roots is unknown.
+[[sources]]
+id = "kilo.skills"
+template = "$HOME/.kilo/skills"
+format = "markdown_front_matter"
+consumers = ["kilo-cli", "kilo-vscode", "kilo-jetbrains"]
+scope = "user"
+shape = "skill_root"
+
+[[sources]]
+id = "kilo.skills.agents"
+template = "$HOME/.agents/skills"
+format = "markdown_front_matter"
+consumers = ["kilo-cli", "kilo-vscode", "kilo-jetbrains"]
+scope = "user"
+shape = "skill_root"
+
+[[sources]]
+id = "kilo.skills.claude"
+template = "$HOME/.claude/skills"
+format = "markdown_front_matter"
+consumers = ["kilo-cli", "kilo-vscode", "kilo-jetbrains"]
+scope = "user"
+shape = "skill_root"
+
+[[sources]]
+id = "kilo.skills.older"
+template = "$HOME/.kilocode/skills"
+format = "markdown_front_matter"
+consumers = ["kilo-cli", "kilo-vscode", "kilo-jetbrains"]
+scope = "user"
+shape = "skill_root"
 [[rows]]
 surface = "kilo-cli"
 artifact = "mcp_server"
 scope = "user"
 source = "kilo.config"
 read = "supported"
+read_confidence = "verified"
 maturity = "implemented"
 reload = "automatic"
-evidence = []
+evidence = ["fixtures/clients/kilo/mcp"]
 
 [[rows]]
 surface = "kilo-vscode"
@@ -36,9 +73,10 @@ artifact = "mcp_server"
 scope = "user"
 source = "kilo.config"
 read = "supported"
+read_confidence = "verified"
 maturity = "implemented"
 reload = "unknown"
-evidence = []
+evidence = ["fixtures/clients/kilo/mcp"]
 
 [[rows]]
 surface = "kilo-jetbrains"
@@ -46,17 +84,99 @@ artifact = "mcp_server"
 scope = "user"
 source = "kilo.config"
 read = "supported"
+read_confidence = "verified"
 maturity = "implemented"
 reload = "unknown"
-evidence = []
+evidence = ["fixtures/clients/kilo/mcp"]
 
-# Instruction rows exist for reading only and carry no [rows.write] table (INV-8).
+[[rows]]
+surface = "kilo-cli"
+artifact = "skill"
+scope = "user"
+source = "kilo.skills"
+read = "supported"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/kilo/skill"]
+
+[[rows]]
+surface = "kilo-vscode"
+artifact = "skill"
+scope = "user"
+source = "kilo.skills"
+read = "supported"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/kilo/skill"]
+
+[[rows]]
+surface = "kilo-jetbrains"
+artifact = "skill"
+scope = "user"
+source = "kilo.skills"
+read = "supported"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/kilo/skill"]
+
 [[rows]]
 surface = "kilo-cli"
 artifact = "instruction"
 scope = "user"
 source = "kilo.config"
 read = "read_only"
+read_confidence = "unknown"
 maturity = "implemented"
 reload = "unknown"
-evidence = []
+evidence = ["fixtures/clients/kilo/instruction"]
+
+[[rows]]
+surface = "kilo-vscode"
+artifact = "instruction"
+scope = "user"
+source = "kilo.config"
+read = "read_only"
+read_confidence = "unknown"
+maturity = "implemented"
+reload = "unknown"
+evidence = ["fixtures/clients/kilo/instruction"]
+
+[[rows]]
+surface = "kilo-jetbrains"
+artifact = "instruction"
+scope = "user"
+source = "kilo.config"
+read = "read_only"
+read_confidence = "unknown"
+maturity = "implemented"
+reload = "unknown"
+evidence = ["fixtures/clients/kilo/instruction"]
+
+# The older extension-specific rules folder observed on the reference host. Whether a current
+# Kilo build reads it is not verified, so it is listed without an activation claim.
+[[sources]]
+id = "kilo.rules.older"
+template = "$HOME/.kilocode/rules"
+format = "markdown"
+consumers = ["kilo-cli", "kilo-vscode", "kilo-jetbrains"]
+scope = "user"
+shape = "markdown_dir"
+suffix = ".md"
+
+# Metadata-only detection (AMS-Q18): no client process is started.
+[[detect]]
+surface = "kilo-vscode"
+user_data = ["$HOME/.config/kilo"]
+install = [{ kind = "extension_folder", parent = "$HOME/.vscode/extensions", prefix = "kilocode.kilo-code-" }]
+
+[[detect]]
+surface = "kilo-cli"
+user_data = ["$HOME/.config/kilo"]
+install = [{ kind = "executable_on_path", name = "kilo" }]
+
+[[detect]]
+surface = "kilo-jetbrains"
+user_data = ["$HOME/.config/kilo"]

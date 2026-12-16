@@ -1,5 +1,8 @@
-# Embedded with include_str! and parsed into AdapterDescriptor at startup (AMS-Q13).
-# Surface ids and field names are illustrative until SPK-7 probes the real install.
+# Codex: desktop app, CLI and IDE extension share one user root, $CODEX_HOME (default
+# %USERPROFILE%\.codex, resolved from CODEX_HOME first and then the known-folder profile, never
+# from USERPROFILE: AMS-D39). Embedded with include_str! and parsed into AdapterDescriptor at
+# startup (AMS-Q13). Evidence: SPK-7 (Codex CLI 0.125.0 observed; desktop and IDE versions not
+# probed).
 id = "codex"
 harness = "Codex"
 contract = { major = 1, minor = 0 }
@@ -12,16 +15,40 @@ format = "toml"
 consumers = ["codex-desktop", "codex-cli", "codex-ide"]   # one shared source, three consumers (INV-12, INV-36)
 scope = "user"
 
-# One row per (surface, artifact, scope). Three surfaces share the source, so three rows.
+[[sources]]
+id = "codex.skills"
+template = "$HOME/.agents/skills"
+format = "markdown_front_matter"
+consumers = ["codex-desktop", "codex-cli", "codex-ide"]
+scope = "user"
+shape = "skill_root"
+
+[[sources]]
+id = "codex.agents"
+template = "$CODEX_HOME/AGENTS.md"
+format = "markdown"
+consumers = ["codex-desktop", "codex-cli", "codex-ide"]
+scope = "user"
+
+[[sources]]
+id = "codex.agents.override"
+template = "$CODEX_HOME/AGENTS.override.md"
+format = "markdown"
+consumers = ["codex-desktop", "codex-cli", "codex-ide"]
+scope = "user"
+
+# One row per (surface, artifact, scope). Three surfaces share each source, so three rows each.
+# Rows deliberately have no [rows.write] table: MVP write needs write-preservation fixtures first.
 [[rows]]
 surface = "codex-cli"
 artifact = "mcp_server"
 scope = "user"
 source = "codex.config"
 read = "supported"
-maturity = "implemented"        # not verified: no fixtures yet, so no write table below
+read_confidence = "verified"
+maturity = "implemented"
 reload = "new_session"
-evidence = []
+evidence = ["fixtures/clients/codex/mcp"]
 
 [[rows]]
 surface = "codex-desktop"
@@ -29,9 +56,10 @@ artifact = "mcp_server"
 scope = "user"
 source = "codex.config"
 read = "supported"
+read_confidence = "verified"
 maturity = "implemented"
 reload = "new_session"
-evidence = []
+evidence = ["fixtures/clients/codex/mcp"]
 
 [[rows]]
 surface = "codex-ide"
@@ -39,9 +67,91 @@ artifact = "mcp_server"
 scope = "user"
 source = "codex.config"
 read = "supported"
+read_confidence = "verified"
 maturity = "implemented"
 reload = "restart_client"
-evidence = []
+evidence = ["fixtures/clients/codex/mcp"]
 
-# A row with a [rows.write] table is only valid when every INV-7 condition holds
-# (see ams-registry::validate). These rows deliberately have none: MVP write needs fixtures first.
+[[rows]]
+surface = "codex-cli"
+artifact = "skill"
+scope = "user"
+source = "codex.skills"
+read = "supported"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "automatic"
+evidence = ["fixtures/clients/codex/skill"]
+
+[[rows]]
+surface = "codex-desktop"
+artifact = "skill"
+scope = "user"
+source = "codex.skills"
+read = "supported"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "automatic"
+evidence = ["fixtures/clients/codex/skill"]
+
+[[rows]]
+surface = "codex-ide"
+artifact = "skill"
+scope = "user"
+source = "codex.skills"
+read = "supported"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "automatic"
+evidence = ["fixtures/clients/codex/skill"]
+
+[[rows]]
+surface = "codex-cli"
+artifact = "instruction"
+scope = "user"
+source = "codex.agents"
+read = "read_only"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/codex/instruction"]
+
+[[rows]]
+surface = "codex-desktop"
+artifact = "instruction"
+scope = "user"
+source = "codex.agents"
+read = "read_only"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/codex/instruction"]
+
+[[rows]]
+surface = "codex-ide"
+artifact = "instruction"
+scope = "user"
+source = "codex.agents"
+read = "read_only"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/codex/instruction"]
+
+# Metadata-only detection (AMS-Q18): no client process is started.
+[[detect]]
+surface = "codex-cli"
+user_data = ["$CODEX_HOME"]
+install = [
+  { kind = "package_manifest", template = "$APPDATA/npm/node_modules/@openai/codex/package.json" },
+  { kind = "executable_on_path", name = "codex" },
+]
+
+[[detect]]
+surface = "codex-desktop"
+user_data = ["$CODEX_HOME"]
+
+[[detect]]
+surface = "codex-ide"
+user_data = ["$CODEX_HOME"]
+install = [{ kind = "extension_folder", parent = "$HOME/.vscode/extensions", prefix = "openai.chatgpt-" }]

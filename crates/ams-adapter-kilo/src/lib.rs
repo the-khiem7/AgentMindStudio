@@ -1,11 +1,14 @@
-//! Adapter B: Kilo, JSONC source with a top-level `mcp` object, edited through the jsonc-parser CST.
-//! Field names are illustrative until SPK-7.
+//! Kilo Code adapter: the JSONC config with a top-level `mcp` object (read through the shared
+//! JSONC reader, edited through the jsonc-parser CST), the instruction references it holds, and
+//! the skill roots. `kilo.jsonc` and `kilo.json` side by side is an ambiguity state (AMS-D29).
 //! The CST calls used here compile against jsonc-parser 0.34.2 (SPK-5 proof P5-1).
 #![forbid(unsafe_code)]
 
-use ams_adapter_api::error::{
-    AdapterError, BoundedName, ErrorCode, ParseDiag, SafeWarning, line_col,
+use ams_adapter_api::error::{AdapterError, BoundedName, ErrorCode, SafeWarning};
+use ams_adapter_api::markdown::{
+    InstructionFlavor, parse_instruction, read_markdown_dir, read_skill_root,
 };
+use ams_adapter_api::mcpjson::{CommandShape, Dialect, EnabledField, Json, Layout, read_source};
 use ams_adapter_api::model::*;
 use ams_adapter_api::{AdapterEntry, Applier, Planner, Reader};
 use jsonc_parser::cst::CstRootNode;
@@ -24,10 +27,12 @@ pub fn register() -> AdapterEntry {
             surfaces: vec![],
             sources: vec![],
             rows: vec![],
+            detect: vec![],
         },
     };
     AdapterEntry {
         descriptor,
+        tokens: Vec::new(),
         reader: Some(Box::new(KiloAdapter)),
         planner: Some(Box::new(KiloAdapter)),
         applier: Some(Box::new(KiloAdapter)),
@@ -77,198 +82,133 @@ fn append_envelope(text: &str) -> Option<std::ops::Range<usize>> {
     )
 }
 
+const CONFIG_JSON: &str = "kilo.config.json";
+const RULES_OLDER: &str = "kilo.rules.older";
+const SKILL_SOURCES: [&str; 4] = [
+    "kilo.skills",
+    "kilo.skills.agents",
+    "kilo.skills.claude",
+    "kilo.skills.older",
+];
+
+const LAYOUT: Layout = Layout {
+    servers_key: "mcp",
+    command: CommandShape::Array,
+    env_key: "environment",
+    enabled: EnabledField::Enabled,
+    known: &[
+        "type",
+        "url",
+        "headers",
+        "command",
+        "environment",
+        "enabled",
+        "timeout",
+        "oauth",
+    ],
+};
+
+/// Reads one config file (`kilo.jsonc` or `kilo.json`): the MCP servers and the instruction
+/// references, which only core can resolve and which therefore leave as follow-ups.
+fn read_config(id: &SourceId, obs: &ObservationSet) -> ReadOutput {
+    let mut out = read_source(id, obs, Dialect::Jsonc, &LAYOUT);
+    if out.parse_states.get(id) == Some(&ParseState::Malformed) {
+        return out;
+    }
+    let Some(src) = obs.get(id) else { return out };
+    let Ok(Some(root)) = mcpjson_parse(&src.bytes) else {
+        return out;
+    };
+    let mut refs = 0;
+    match root.get("instructions") {
+        None => {}
+        Some(Json::Arr(items)) => {
+            for glob in items.iter().filter_map(Json::as_str) {
+                refs += 1;
+                out.followups.push(FollowUp {
+                    source: id.clone(),
+                    glob: glob.to_owned(),
+                });
+            }
+        }
+        Some(_) => out.notes.push(SourceNote {
+            source: id.clone(),
+            entry: String::new(),
+            note: ArtifactNote::InstructionsNotArray,
+        }),
+    }
+    // A config that declares neither a server nor an instruction reference is empty (TST-1). A
+    // config with a malformed instructions value is not empty: it is valid with a warning.
+    let flagged = out
+        .notes
+        .iter()
+        .any(|n| n.note == ArtifactNote::InstructionsNotArray);
+    if (refs > 0 || flagged) && out.parse_states.get(id) == Some(&ParseState::Empty) {
+        out.parse_states.insert(id.clone(), ParseState::Valid);
+    }
+    out
+}
+
+fn mcpjson_parse(bytes: &[u8]) -> Result<Option<Json>, ams_adapter_api::error::ParseDiag> {
+    ams_adapter_api::mcpjson::parse(bytes, Dialect::Jsonc)
+}
+
 impl Reader for KiloAdapter {
     fn read_followup(
         &self,
-        _first: &ReadOutput,
+        first: &ReadOutput,
         more: &ObservationSet,
     ) -> Result<ReadOutput, AdapterError> {
-        // One parse state per instruction file core resolved; the bodies stay bytes-in, bytes-out.
+        // One instruction per referenced file, in reference order; a missing file stays visible
+        // as a warning (TST-26). The bodies stay bytes-in, bytes-out.
         let mut out = ReadOutput::default();
-        for s in &more.sources {
-            let st = match s.state {
-                ReadState::NotFound => ParseState::NotFound,
-                ReadState::Unreadable | ReadState::TooLarge => ParseState::Unreadable,
-                ReadState::Present if s.bytes.iter().all(u8::is_ascii_whitespace) => {
-                    ParseState::Empty
-                }
-                ReadState::Present => ParseState::Valid,
+        for o in &more.sources {
+            let Some(idx) = o.followup.filter(|i| *i < first.followups.len()) else {
+                continue;
             };
-            out.parse_states.insert(s.source.clone(), st);
+            let title = o.entry.rsplit('/').next().unwrap_or(&o.entry);
+            let mut a = parse_instruction(&o.source, title, o, InstructionFlavor::AlwaysOn);
+            a.activation = Activation::OrderedReference {
+                order: u32::try_from(idx).unwrap_or(u32::MAX),
+            };
+            if o.state == ReadState::NotFound {
+                a.title = o.entry.clone();
+                a.notes.push(ArtifactNote::MissingReference);
+            }
+            out.instructions.push(a);
         }
         Ok(out)
     }
 
     fn read(&self, obs: &ObservationSet) -> Result<ReadOutput, AdapterError> {
-        let mut out = ReadOutput::default();
-        let id = SourceId(SOURCE.into());
-        let Some(src) = obs.get(&id) else {
-            return Ok(out);
-        };
-        if src.state != ReadState::Present {
-            out.parse_states.insert(
-                id,
-                if src.state == ReadState::NotFound {
-                    ParseState::NotFound
-                } else {
-                    ParseState::Unreadable
-                },
-            );
-            return Ok(out);
-        }
-        let body = src
-            .bytes
-            .strip_prefix(&[0xEF, 0xBB, 0xBF])
-            .unwrap_or(&src.bytes);
-        let Ok(text) = std::str::from_utf8(body) else {
-            out.parse_states.insert(id, ParseState::Malformed);
-            return Ok(out);
-        };
-        if text.trim().is_empty() {
-            out.parse_states.insert(id, ParseState::Empty);
-            return Ok(out);
-        }
-
-        // Keep `root` alive for the whole function: dropping it invalidates descendant nodes
-        // (documented warning on CstRootNode::parse).
-        let root = match CstRootNode::parse(text, &strict_jsonc()) {
-            Ok(r) => r,
-            Err(e) => {
-                // Do not format `e`; take its byte offset only.
-                let (line, column) = line_col(text, e.range().start);
-                out.warnings.push(SafeWarning {
-                    code: ErrorCode::SourceMalformed,
-                    subject: None,
-                    diag: Some(ParseDiag {
-                        line,
-                        column,
-                        kind: "jsonc syntax",
-                    }),
-                });
-                out.parse_states.insert(id, ParseState::Malformed);
-                return Ok(out);
+        let primary = SourceId(SOURCE.into());
+        let secondary = SourceId(CONFIG_JSON.into());
+        let mut out = read_config(&primary, obs);
+        out.merge(read_config(&secondary, obs));
+        // Both extensions present is an ambiguity, not a choice (AMS-D29, TST-39): both are read
+        // and listed, both carry the state, and no file is picked.
+        let present = |id: &SourceId| obs.get(id).is_some_and(|o| o.state == ReadState::Present);
+        if present(&primary) && present(&secondary) {
+            for id in [&primary, &secondary] {
+                out.parse_states.insert(id.clone(), ParseState::Ambiguous);
             }
-        };
-        out.parse_states.insert(id.clone(), ParseState::Valid);
-
-        let Some(obj) = root.object_value() else {
-            return Ok(out);
-        };
-        // Instruction references are only nameable after reading: hand them to core as follow-ups.
-        // Core resolves each glob with its own bounded discovery and calls `read_followup`.
-        if let Some(list) = obj.array_value("instructions") {
-            for e in list.elements() {
-                if let Some(glob) = e.as_string_lit().and_then(|s| s.decoded_value().ok()) {
-                    out.followups.push(FollowUp {
-                        source: id.clone(),
-                        glob,
-                    });
-                }
-            }
-        }
-        let Some(mcp) = obj.object_value("mcp") else {
-            return Ok(out);
-        };
-        for prop in mcp.properties() {
-            let Some(name) = prop.name().and_then(|n| n.decoded_value().ok()) else {
-                continue;
-            };
-            let Some(entry) = prop.object_value() else {
-                continue;
-            };
-            let kind = entry
-                .get("type")
-                .and_then(|p| p.value())
-                .and_then(|v| v.as_string_lit())
-                .and_then(|s| s.decoded_value().ok());
-            let transport = match kind.as_deref() {
-                Some("remote") => Transport::Remote {
-                    url: entry
-                        .get("url")
-                        .and_then(|p| p.value())
-                        .and_then(|v| v.as_string_lit())
-                        .and_then(|s| s.decoded_value().ok())
-                        .unwrap_or_default(),
-                },
-                _ => {
-                    // Kilo local: one command ARRAY. First element is the command, the rest are args.
-                    let mut parts: Vec<String> = entry
-                        .array_value("command")
-                        .map(|a| {
-                            a.elements()
-                                .into_iter()
-                                .filter_map(|e| {
-                                    e.as_string_lit().and_then(|s| s.decoded_value().ok())
-                                })
-                                .collect()
-                        })
-                        .unwrap_or_default();
-                    let command = if parts.is_empty() {
-                        String::new()
-                    } else {
-                        parts.remove(0)
-                    };
-                    Transport::Local {
-                        command,
-                        args: parts,
-                    }
-                }
-            };
-            // credentials: names of the `environment` map and of `headers`, never values
-            let mut creds: Vec<CredentialRef> = Vec::new();
-            if let Some(env) = entry.object_value("environment") {
-                for p in env.properties() {
-                    if let Some(n) = p.name().and_then(|n| n.decoded_value().ok()) {
-                        creds.push(CredentialRef {
-                            form: CredentialForm::EnvValueBinding,
-                            name: n,
-                        });
-                    }
-                }
-            }
-            if let Some(h) = entry.object_value("headers") {
-                for p in h.properties() {
-                    if let Some(n) = p.name().and_then(|n| n.decoded_value().ok()) {
-                        creds.push(CredentialRef {
-                            form: CredentialForm::HeaderTokenRef,
-                            name: n,
-                        });
-                    }
-                }
-            }
-            creds.sort();
-            const KNOWN: [&str; 6] = [
-                "type",
-                "url",
-                "command",
-                "environment",
-                "headers",
-                "enabled",
-            ];
-            let unknown = entry
-                .properties()
-                .into_iter()
-                .filter_map(|p| p.name().and_then(|n| n.decoded_value().ok()))
-                .filter(|k| !KNOWN.contains(&k.as_str()))
-                .collect();
-            out.mcp.push(McpArtifact {
-                name: name.clone(),
-                source: id.clone(),
-                pointer: NativePointer(format!("mcp.{name}")),
-                transport,
-                enabled: entry
-                    .get("enabled")
-                    .and_then(|p| p.value())
-                    .and_then(|v| v.as_boolean_lit())
-                    .map(|b| b.value()),
-                credential_refs: creds,
-                unknown_fields: unknown,
+            out.warnings.push(SafeWarning {
+                code: ErrorCode::SourceAmbiguous,
+                subject: None,
+                diag: None,
             });
         }
+        for s in SKILL_SOURCES {
+            out.merge(read_skill_root(&SourceId(s.into()), obs));
+        }
+        out.merge(read_markdown_dir(
+            &SourceId(RULES_OLDER.into()),
+            obs,
+            InstructionFlavor::Listed,
+        ));
         Ok(out)
     }
 }
-
 impl Planner for KiloAdapter {
     fn plan(&self, req: &PlanRequest<'_>) -> Result<PlanOutput, AdapterError> {
         let src = req
@@ -383,7 +323,10 @@ impl Applier for KiloAdapter {
         reread: &ObservationSet,
     ) -> Result<Verification, AdapterError> {
         let out = KiloAdapter.read(reread)?;
-        let ok = out.parse_states.get(&SourceId(SOURCE.into())) == Some(&ParseState::Valid);
+        let ok = matches!(
+            out.parse_states.get(&SourceId(SOURCE.into())),
+            Some(ParseState::Valid | ParseState::Empty)
+        );
         Ok(Verification {
             reread_matches_plan: ok,
             findings: out.warnings,
