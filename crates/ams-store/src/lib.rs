@@ -26,22 +26,22 @@ pub const STEPS: &[Step] = &[
     Step {
         n: 1,
         name: "core",
-        sql: include_str!("../steps/0001_core.sql"),
+        sql: include_str!("steps/0001_core.sql"),
     },
     Step {
         n: 2,
         name: "note_count",
-        sql: include_str!("../steps/0002_note_count.sql"),
+        sql: include_str!("steps/0002_note_count.sql"),
     },
     Step {
         n: 3,
         name: "content_reference",
-        sql: include_str!("../steps/0003_content_reference.sql"),
+        sql: include_str!("steps/0003_content_reference.sql"),
     },
     Step {
         n: 4,
         name: "snapshot_entry_ordinal",
-        sql: include_str!("../steps/0004_snapshot_entry_ordinal.sql"),
+        sql: include_str!("steps/0004_snapshot_entry_ordinal.sql"),
     },
 ];
 

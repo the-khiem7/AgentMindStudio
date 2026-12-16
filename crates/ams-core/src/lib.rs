@@ -1,5 +1,5 @@
 //! Application services and ports: scan, inventory, compare, plan, apply, restore and diagnostics
-//! orchestration over the domain, the adapters and the platform ports. The port traits and their
+//! orchestration over the domain, the adapters and the platform ports. The traits of the ports and their
 //! in-memory fakes live here (`ports`, `process`, `mode`); the Windows implementations live in
 //! `ams-platform`. Pure: no filesystem, process, environment or network access.
 #![forbid(unsafe_code)]

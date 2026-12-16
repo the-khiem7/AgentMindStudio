@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "sourcecode"
 status: "active"
 updated: "2026-12-17"
-code_ref: "c4d71c9"
+code_ref: "ea8b21d"
 ---
 
 # AgentMindStudio (AMS) - Architecture, safety model and verification scenarios
@@ -419,3 +419,40 @@ Keys, constraints and triggers:
 - `CHECK` constraints: id and plan id are 16 bytes; digest and fingerprint are 32 bytes; `algo` is `sha256`; `verified` is 0 or 1; `byte_length >= 0`; `snapshot_entry.kind` is `file` or `link`; `operation.state` is one of the 11 states; `setting.kind` is one of four non-secret kinds.
 - No column holds a credential value or snapshot content. The reviewed exceptions of the deny-list scan (part S7-10 of SPK-12) are `snapshot_entry.target_token` and `binding.target_token` (path tokens) and `setting.value` (restricted by `kind`).
 - `PRAGMA application_id` is `0x414D5301` on a database AMS created. Pragmas on every connection: WAL, `synchronous` FULL, `foreign_keys` ON, `trusted_schema` OFF, `busy_timeout` 5000 ms.
+
+## 7. Product workspace
+
+The product Cargo workspace sits at the repository root (`Cargo.toml`, `resolver = "3"`, `exclude = ["spikes"]`). The Phase 0 workspaces under `spikes/` stay unchanged as evidence; the product crates hold copies of the code those proofs settled, adapted to the layering below. Workspace values: edition 2024, `rust-version = "1.95"`, `license = "Apache-2.0"`, `version = "0.1.0"`, `publish = false`, toolchain 1.100.1 in `rust-toolchain.toml`, `Cargo.lock` committed, every third-party crate pinned with `=` in `[workspace.dependencies]` to the version of the spike lock files (section 6.2) and declared there before the crate that uses it (`unused_workspace_dependencies` is allowed for that reason).
+
+### 7.1 Crates and allowed edges
+
+| Crate | Role | May depend on (normal and build) |
+|---|---|---|
+| `ams-domain` | Domain entities and rules; pure | nothing |
+| `ams-view` | Redacted, pre-formatted UI data | nothing |
+| `ams-service-api` | Commands and events between UI and services | `ams-view` |
+| `ams-adapter-api` | Adapter traits, capability rows, error model, path tokens | nothing (serde and thiserror only) |
+| `ams-adapter-codex`, `ams-adapter-kilo` | Codex (TOML) and Kilo (JSONC) adapters | `ams-adapter-api` and a pure parser |
+| `ams-adapter-kiro`, `ams-adapter-copilot-cli`, `ams-adapter-copilot-vscode` | Empty crates with their final names, filled by later phases | `ams-adapter-api` |
+| `ams-registry` | Registry and capability validator, names no client | `ams-adapter-api` |
+| `ams-core` | Application services, the traits of the ports and their fakes (`ports`, `process`, `mode`), the snapshot entry types, the central redactor (`redact`) | domain, view, service API, adapter API, registry |
+| `ams-platform` | Windows implementations of the ports, bounded filesystem, atomic replace, locks, job-object runner, network, scan, snapshot files, single instance | `ams-core` |
+| `ams-store` | SQLite runner, steps 0001 to 0004 (`src/steps/*.sql`), settings, snapshot index | `ams-core` |
+| `ams-ui` | Slint screens | `ams-view`, `ams-service-api` |
+| `ams-contract-tests` | Test harness for the adapter contract (envelope diff, front-matter splitter, endpoint fingerprint, error catalogue, service simulation); not linked into the app | `ams-adapter-api`, `ams-service-api`, `ams-view`; dev: both adapters and the registry |
+| `ams-bin` (package `agentmindstudio`, binary `ams`) | Wiring: builds the registry from the compiled-in adapters; `ams --version` prints the version | every product crate |
+
+- Dev-dependency edges are checked on their own: `ams-store` may use `ams-platform` in its tests (snapshot files and the temporary-folder helper); no other crate may.
+- Layer rules in code: no `windows`, `windows-sys`, `cap-std`, `cap-fs-ext`, `process-wrap` or `ureq` outside `ams-platform`; `rusqlite` only in `ams-store`; `slint`, `slint-build` and `i-slint-backend-testing` only in `ams-ui`. Adapters may depend directly only on `ams-adapter-api`, `serde`, `serde_json`, `toml_edit`, `jsonc-parser` and `thiserror`.
+- The traits of the ports live in `ams-core` because services take them as generics (AMS-D48); `ams-platform` implements them (`RealFs`, `RealRun`, `RealNet`) and the shared test bodies (`port_bodies`) run against the fakes in `ams-core` and the real implementations. `unsafe` code exists only in `ams-platform` (module-level `allow(unsafe_code)` on the Win32 modules) and, for generated code, in `ams-ui`.
+- Snapshot code is split along the same line: `ams_platform::snapshot` copies and restores files, `ams_store::snapshot` records and reads the index rows; entries carry an `ordinal` and restore reads and verifies them ordered by it (step 0004, AMS-D54). The ER diagram of section 6.5 covers steps 1 to 3; step 4 adds `snapshot_entry.ordinal INTEGER NOT NULL` with a unique index on `(snapshot_id, ordinal)`, backfilled from the key digits.
+- The single-instance module is covered by a console test program (`single-instance-probe`) that never opens a window; the Slint event-loop hand-over is built with the application shell.
+
+### 7.2 Check command
+
+`cargo xtask check [--fast]` runs, in order, with the wall time of each step printed at the end: `fmt`, `clippy` (`--workspace --all-targets --locked -D warnings`), `nextest` (`INSTA_UPDATE=no`), `doctest`, `skills-runner` (`cargo test --release --locked` in `spikes/skills-runner/`, the contract, capture, gate and update tests), `deny` (skipped by `--fast`), `fixtures` (verifier and secret scan over `fixtures/`) and `layering` (the edge rules above, `purity`, `ui-deps` and `clippy-copies`). `cargo xtask layering`, `purity`, `ui-deps`, `clippy-copies`, `skills` and `fixtures` run alone. The rule functions take plain data, so the xtask tests feed them synthetic graphs (a `windows` edge in domain, core, an adapter or the store fails; a `slint` edge outside the UI crate fails; the UI reaching core, store or platform fails).
+
+- Needs `cargo-nextest` 0.9.154 and `cargo-deny` 0.22.3 on `PATH`.
+- `deny.toml` keeps the rules of section 6.1 and adds the licence `CDLA-Permissive-2.0` (the root certificate data of `webpki-roots` behind `RealNet`) and `process-wrap` as a wrapper of the banned `windows@0.101.0` edge (it is the job-object crate `ams-platform` uses). `[bans.workspace-dependencies] unused` is `allow` until the Phase 1 crates use every declared dependency.
+- Clippy: every crate has a `clippy.toml`. The pure crates (`ams-domain`, `ams-view`, `ams-adapter-*`) share one copy with the full list of banned filesystem, environment, process, network, clock, thread and unordered-collection entry points; `ams-core`, `ams-registry` and `ams-service-api` share a second copy (no filesystem, process, environment or network, no `HashMap`); `ams-ui` has its own list; all copies allow `unwrap`, `expect`, `panic` and printing in tests. `xtask clippy-copies` fails when the copies in a group differ.
+- Two tests call the public internet (`public_github_releases`, `public_redirect_observation` in `ams-platform`) and are ignored by default; `cargo nextest run -p ams-platform --test p17_net --run-ignored all` runs them. The 100,000-file snapshot test of `ams-store` is ignored by default.
