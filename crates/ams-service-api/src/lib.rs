@@ -2,6 +2,9 @@
 //! The UI holds a `ServiceHandle` and nothing else. It has no filesystem, process or network API.
 #![forbid(unsafe_code)]
 
+mod write;
+pub use write::WriteService;
+
 use ams_view::{
     AboutView, ArtifactKind, ClientsView, ConfirmToken, CoverageView, InventoryQuery,
     InventoryTree, InventoryView, ItemDetail, ItemKey, Mode, OpId, PlanId, PlanView, RawView,

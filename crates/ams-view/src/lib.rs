@@ -4,7 +4,9 @@
 #![forbid(unsafe_code)]
 
 mod read;
+mod write;
 pub use read::*;
+pub use write::*;
 
 /// Opaque handles. The UI echoes them back; it cannot build or interpret them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
