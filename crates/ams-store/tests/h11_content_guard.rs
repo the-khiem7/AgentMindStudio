@@ -187,7 +187,7 @@ fn h11_upgrade_keeps_data() {
         count(&c, "note_count"),
         count(&c, "installed_content") == 0
     );
-    assert_eq!(steps.len(), 4);
+    assert_eq!(steps.len(), STEPS.len());
     assert_eq!(
         (
             theme.as_str(),

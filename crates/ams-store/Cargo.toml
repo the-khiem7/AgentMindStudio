@@ -13,6 +13,7 @@ workspace = true
 ams-core.workspace = true
 rusqlite.workspace = true
 sha2.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 ams-platform.workspace = true

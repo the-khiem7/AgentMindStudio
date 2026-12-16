@@ -299,6 +299,8 @@ fn h2_runner_suite() {
     let allowed = [
         ("snapshot_entry", "target_token"),
         ("binding", "target_token"),
+        ("source", "path_token"),
+        ("custom_folder", "path_token"),
         ("setting", "value"),
     ];
     let tables: Vec<String> = c
@@ -326,7 +328,7 @@ fn h2_runner_suite() {
         }
     }
     println!(
-        "RESULT H2.11 deny-list scan over {} tables: unexpected hits={hits:?}; explicitly allowed by review: snapshot_entry.target_token and binding.target_token (path tokens), setting.value (kind restricted to bool|int|enum|path_token)",
+        "RESULT H2.11 deny-list scan over {} tables: unexpected hits={hits:?}; explicitly allowed by review: snapshot_entry.target_token, binding.target_token, source.path_token and custom_folder.path_token (path tokens), setting.value (kind restricted to bool|int|enum|path_token)",
         tables.len()
     );
     assert!(hits.is_empty());

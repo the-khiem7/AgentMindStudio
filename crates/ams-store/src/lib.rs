@@ -9,6 +9,9 @@ use std::time::Duration;
 use rusqlite::{Connection, ErrorCode, TransactionBehavior};
 use sha2::{Digest, Sha256};
 
+pub mod custom_folder;
+pub mod observation;
+pub mod scan;
 pub mod settings;
 pub mod snapshot;
 
@@ -42,6 +45,21 @@ pub const STEPS: &[Step] = &[
         n: 4,
         name: "snapshot_entry_ordinal",
         sql: include_str!("steps/0004_snapshot_entry_ordinal.sql"),
+    },
+    Step {
+        n: 5,
+        name: "scan_run",
+        sql: include_str!("steps/0005_scan_run.sql"),
+    },
+    Step {
+        n: 6,
+        name: "source_item_diagnostic",
+        sql: include_str!("steps/0006_source_item_diagnostic.sql"),
+    },
+    Step {
+        n: 7,
+        name: "custom_folder",
+        sql: include_str!("steps/0007_custom_folder.sql"),
     },
 ];
 
