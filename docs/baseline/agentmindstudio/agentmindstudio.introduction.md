@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "introduction"
 status: "active"
 updated: "2026-12-17"
-code_ref: "5143b90"
+code_ref: "26a3458"
 ---
 
 # AgentMindStudio (AMS) - Introduction
@@ -252,7 +252,7 @@ Each row is a user-visible behaviour with acceptance criteria. "MVP" means the f
 | FR-DISC-7 | Profile-aware resolution: for Copilot in VS Code the active-profile MCP and instruction paths are resolved by asking VS Code (or an equivalent profile-aware resolution), never guessed from the default profile path. Mechanism open (`AMS-Q19`). |
 | FR-DISC-8 | Ambiguity is reported, not resolved silently, for example both `kilo.json` and `kilo.jsonc` present in the Kilo global directory. |
 | FR-DISC-9 | Preserve the fact that a path is a reparse point/symlink/junction (a Codex global `AGENTS.md` can be one). Do not follow it blindly; apply the filesystem safety rules. |
-| FR-DISC-10 | Client version detection combines executable, extension, package and config-marker evidence. Whether a version query may launch a client process in read-only mode is open (`AMS-Q18`). |
+| FR-DISC-10 | Client version detection combines executable, extension, package and config-marker evidence. In read-only mode versions come from files only and no client process is started; a user-pressed "Check version" action may come later (`AMS-D78`). |
 
 ### 4.2 Unified inventory (MVP, read-only)
 

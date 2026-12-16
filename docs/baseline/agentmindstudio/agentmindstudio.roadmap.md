@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "5143b90"
+code_ref: "26a3458"
 ---
 
 # AgentMindStudio (AMS) - Roadmap and gates
@@ -32,7 +32,7 @@ Spike status words: done (every procedure ran and passed), partial (some procedu
 | SPK-4 Metadata store, snapshots | done | AMS-Q28, AMS-Q29, AMS-Q31, AMS-Q32 | none |
 | SPK-5 Adapter contract, errors, UI boundary | done | AMS-Q7, AMS-Q10, AMS-Q11, AMS-Q12, AMS-Q13, AMS-Q14 | none |
 | SPK-6 Parsers, fingerprint, path tokens | done | AMS-Q20, AMS-Q21, AMS-Q22 | none |
-| SPK-7 Client probes | partial | AMS-Q56 | AMS-Q18, AMS-Q19 |
+| SPK-7 Client probes | partial | AMS-Q56 | AMS-D78, AMS-Q19 |
 | SPK-8 Skills runner | partial | AMS-Q35, AMS-Q37, AMS-Q39, AMS-Q69 (fourth pass: AMS-D68) | AMS-Q38, AMS-Q72 |
 | SPK-9 Secrets, logging, accessibility in Slint | partial | AMS-Q30, AMS-Q50 | AMS-Q17, AMS-Q63 |
 | SPK-10 Slint design exploration | partial | AMS-Q15 (direction only), AMS-Q24, AMS-Q65 and AMS-Q66 (AMS-D66), AMS-Q67 (AMS-D65, proven by RK1 to RK7) | AMS-Q58, AMS-Q64, AMS-Q68 |
@@ -156,12 +156,12 @@ Exit criteria:
 - The app detects all five surfaces on a Windows test matrix.
 - A malformed config cannot crash the scan (TST-37).
 - Every displayed item shows source path, scope, ownership and adapter confidence.
-- Read-only mode performs no mutation, no package install and no network call, and its process-launch behaviour matches the decision on AMS-Q18 (TST-48).
+- Read-only mode performs no mutation, no package install and no network call, and its process-launch behaviour matches the decision on AMS-D78 (TST-48).
 - The first read-only vertical slice (discover, parse, normalize, display for one locally present source) is demonstrated on fixtures that pass verification.
 
 ### Phase 1 deliverables status
 
-Code state 5143b90, reference host, rustc 1.100.1, Slint 1.19.1. Full `cargo xtask check` exit 0 (`agentmindstudio.sourcecode.md` section 7.2).
+Code state c953d0b, reference host, rustc 1.100.1, Slint 1.19.1. Full `cargo xtask check` exit 0 (`agentmindstudio.sourcecode.md` section 7.2).
 
 | Deliverable | State | Evidence |
 |---|---|---|
@@ -180,33 +180,40 @@ Code state 5143b90, reference host, rustc 1.100.1, Slint 1.19.1. Full `cargo xta
 | Diagnostics export | partial | no screen entry |
 | Credential store, packaging ports | not needed | no use case |
 | DR-1 to DR-6 | done | `ams-ui` tests |
-| Shell tasks (AMS-Q4) | partial | owner window run |
+| Shell tasks (AMS-Q4) | done | real window run |
 | Network port, proxy | done | AMS-D71, AMS-Q73 |
 | Clipboard helper | done | real test ignored |
 | Check stack | done | `skills-runner` step |
 
 - Read screens: Overview, Clients, Inventory with structured detail and the redacted raw view, Coverage, Settings and About; the vertical slice `crates/ams-bin/tests/vertical_slice.rs` drives them with the real service.
 - Diagnostics export: `AppService::diagnostics_preview` and `export_diagnostics` write the metadata-only zip (`service_read.rs` `the_diagnostics_export_is_metadata_only`); the UI service trait has no export call yet, so no screen offers it.
-- Shell tasks: the elevated refusal, single instance, raising the first window on a second start, geometry persistence and one shutdown path are built and tested headless; the real-window test and the debug window run with and without `/STACK` need a visible window and wait for the product owner.
-- Detection facts are metadata only (AMS-Q18 stays open for the product owner).
+- Shell tasks: the elevated refusal, single instance, raising the first window on a second start, geometry persistence and one shutdown path are built and tested headless; the real-window test passed and the debug window ran with and without the larger stack reserve (AMS-D69); tray and two logon sessions of one user are not built.
+- Detection facts are metadata only (AMS-D78).
 
 ### Phase 1 exit status
 
 | Exit criterion | Result |
 |---|---|
 | GT-06 boundary suite | pass |
-| Five surfaces detected | pass (sandbox); needs-owner-yes (real profile, matrix) |
+| Five surfaces detected | pass (sandbox and real profile) |
 | TST-37 malformed config | pass |
 | Four facts on every item | pass |
 | TST-48 read-only mode | pass |
 | Vertical slice on fixtures | pass |
+| Real window (shell tasks) | pass |
 
 - GT-06: TST-S7 parts S7-01 to S7-18 pass in the product workspace (section GT-06 below); the TST-S5 accessibility-tree check on the product's redacted views passes in the vertical slice.
-- Five surfaces: `the_five_surfaces_are_detected_and_every_item_shows_the_four_facts` (sandbox profile under `%TEMP%` from the fixtures, 5 of 5 detected, 10 detected-client rows, 20 sources, 34 items recorded). The run on the reference host's real profile is `owner_checks.rs` `real_profile_detects_the_five_surfaces_in_metadata_only_mode` (ignored; reads and never writes the profile, prints counts and states only). A test matrix of other Windows versions needs a VM (AMS-D63).
+- Five surfaces: `the_five_surfaces_are_detected_and_every_item_shows_the_four_facts` (sandbox profile under `%TEMP%` from the fixtures, 5 of 5 detected, 10 detected-client rows, 20 sources, 34 items recorded). On the reference host's real profile (`owner_checks::real_profile`, metadata only, 239 s including the build, run once with the product owner's approval) 5 of 5 surfaces were detected: Copilot CLI detected and not configured, confidence unknown, 1 of 5 sources found; Copilot in VS Code detected, unverified, confidence unknown, 4 of 6; Codex ready, verified, 3 of 4; Kiro ready, verified, 4 of 4; Kilo ambiguous (both config files present), partial, confidence unknown, 6 of 7; 26 MCP, 387 skill and 3 instruction bindings and 4 diagnostics. No config, skill or instruction file changed during the run; the only files that changed were the clients' own state and log databases and session leases written by clients that were already running. Other Windows versions (the test matrix) need a VM (AMS-D63).
 - TST-37: `tst_37_a_malformed_config_cannot_crash_the_scan`: malformed configs of all five surfaces, a binary file, a folder where a file is expected, a file where a folder is expected, a 17 MiB file over the read limit and a file held open exclusively; the scan completes with all five surfaces, 7 `AMS-ADP-005` findings and an `AMS-CORE-007`, every screen still answers, 0 writes.
 - Four facts: in the vertical slice every one of 62 inventory rows names source path, scope, owner and adapter confidence in its accessible label, and every one of 26 layer rows on the Clients screen names path, scope, owner and confidence; the detail of every row carries the same four.
-- TST-48: `tst_48_read_only_mode_changes_nothing_installs_nothing_and_starts_no_process` with a spy on every port of the full service: 282 reads, 39 probe calls, 0 writes, 0 locks, 0 process calls (so no package install and no client start) and 0 network calls over scan, details, raw views, coverage, settings, a custom folder and a second scan; the profile digest is unchanged; the update check is the one network call and only when asked. The process-launch half matches the recommendation of AMS-Q18 (metadata only); closing AMS-Q18 is the product owner's.
+- TST-48: `tst_48_read_only_mode_changes_nothing_installs_nothing_and_starts_no_process` with a spy on every port of the full service: 282 reads, 39 probe calls, 0 writes, 0 locks, 0 process calls (so no package install and no client start) and 0 network calls over scan, details, raw views, coverage, settings, a custom folder and a second scan; the profile digest is unchanged; the update check is the one network call and only when asked. The process-launch half matches AMS-D78 (versions from files only).
 - Vertical slice: 2,781 strings read through the testing backend (no window, no OS input); none of 9 planted credential values reached a rendered string, an accessible label, a view model, the log or the database (321,176 bytes searched).
+- Real window: `owner_checks::real_window` passed in 4.09 s; the debug window ran with the 8,000,000-byte stack reserve and with the 1 MiB default (AMS-D69).
+
+Phase 1 exit: ready for the product owner's decision.
+
+- Open, not blocking: the diagnostics export has no screen entry yet (the service writes the metadata-only zip); the test matrix of other Windows versions waits for a VM (AMS-D63); GT-06 moves to passed for Phase 1 at the owner's review; open questions AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) and the earlier open questions of the hallucination document, none of which blocks a Phase 1 exit criterion.
+
 ## Phase 2 - Safe mutation engine
 
 Status: planned. Depends on: Phase 1 and the write-related entry suites of GT-06. Goal: transactional writes before broad sync.
@@ -340,7 +347,7 @@ Each gate lists its pass condition, then what holds and what is missing.
   - Limitations: the ER diagram is in the pack (`agentmindstudio.sourcecode.md` section 6.5) and draws the `snapshot_entry.ordinal` column of AMS-D54, which is not yet in a step file (the proof code still orders by the numeric part of `entry_key`; the first production schema step adds it with a test); the retention numbers for large skill folders (50 GiB at 50 operations of a 100,000-file folder) need the product owner; the binding half of the content guard needs `foreign_keys` on every connection (`foreign_key_check` is the detector).
 - GT-06: pass condition is the suites of `agentmindstudio.sourcecode.md` section 4.2 passing for the capability they block. TST-S7 blocks Phase 1; TST-S1, TST-S2 and TST-S6 block Phase 2; TST-S3 blocks Phase 4; TST-S4 blocks MCP connection tests; TST-S5 blocks diagnostics with content and exports. Invalidation: the reopening triggers in section 4.4 of that document.
   - Holds: TST-S7 as one suite in a spike workspace (SPK-12, 2026-12-16, `spikes/security-suite/`, one `cargo test` run of about 10 s, non-elevated, 22 of 22 parts pass): lexical traversal and Unicode and space roots, junction escape (12 probes, a 3,000-iteration swap race, 0 leaks), bounded read, argument preservation, separate streams, environment allowlist, timeout (508 to 514 ms), cancellation (215 to 218 ms), output limit (1 MiB, under 35 ms), schema without secret or snapshot-content columns, step idempotence, checksum, rollback and reopen, deletion guard on snapshots and content, state transitions and interrupted-state classification (18 allowed, 92 rejected), adapter safe errors, the fixture secret scan as an automated step, read-only purity through the runtime `ModeGate`. Parts of other suites in the same run: TST-S5 view-model, log, clipboard-string, diagnostics-file and runner-message redaction (S5-01 to S5-03); TST-S2 integrity, path mapping, wrong target, orphan detection and restore verification (S2-01). Outside the suite: TST-S1 parts reparse swap, lock contention, same-root atomic replace and rename fallback with ACL copy (SPK-3 P1, P6, P8, P15); TST-S2 100,000-file restore (SPK-4 H8); TST-S5 clipboard behaviour (SPK-9 `clipboard.md`, AMS-D67): redacted copy read back with the sentinel absent, auto-clear only while the sequence number still equals the app's own copy (a later user copy kept), retry on contention every 10 ms (success after 281 ms and 2,479 ms against holders of 300 ms and 2,500 ms), and the three privacy formats written (4-byte DWORD 0 each); TST-S3 as code: the app-side package gate (AMS-D51) with 24 gate tests plus 8 tests that run the real runner, the six malicious cases blocked and a benign package passing (SPK-8 third pass, `spikes/skills-runner/`).
-  - Holds, Phase 1 run (2026-12-17, product workspace, code state 5143b90, inside the full `cargo xtask check`): TST-S7 parts S7-01 to S7-18 pass against the product crates (`agentmindstudio.sourcecode.md` section 7.2 lists the files): validator table and 5 escape forms refused, junction escape 12 probes and a swap race with 764 junction swaps and 0 leaks, bounded read, timeout 513 ms, cancellation 213 ms with a 2 ms kill-to-wait, output limit 1 MiB, schema deny-list over 17 tables and 87 columns of steps 0001 to 0007, 18 allowed and 92 rejected transitions, 16 adapter catalogue codes, the fixture secret scan with 6 findings on a planted copy and 0 values printed, and the `ModeGate` runtime half in the same run as the compile-fail half (`p12_readonly`); the TST-S5 accessibility-tree check on the product's redacted views passes in the vertical slice. The state change to passed for Phase 1 is the product owner's review.  - Missing, classified at Phase 0 exit:
+  - Holds, Phase 1 run (2026-12-17, product workspace, code state c953d0b, inside the full `cargo xtask check`): TST-S7 parts S7-01 to S7-18 pass against the product crates (`agentmindstudio.sourcecode.md` section 7.2 lists the files): validator table and 5 escape forms refused, junction escape 12 probes and a swap race with 764 junction swaps and 0 leaks, bounded read, timeout 513 ms, cancellation 213 ms with a 2 ms kill-to-wait, output limit 1 MiB, schema deny-list over 17 tables and 87 columns of steps 0001 to 0007, 18 allowed and 92 rejected transitions, 16 adapter catalogue codes, the fixture secret scan with 6 findings on a planted copy and 0 values printed, and the `ModeGate` runtime half in the same run as the compile-fail half (`p12_readonly`); the TST-S5 accessibility-tree check on the product's redacted views passes in the vertical slice. The state change to passed for Phase 1 is the product owner's review.  - Missing, classified at Phase 0 exit:
     - deferred to Phase 1 (TST-S7 blocks Phase 1; its exit criterion is that GT-06 passes): the same TST-S7 run in the product workspace once its crates exist; one job that runs the `ModeGate` runtime half and the compile-fail half of read-only purity; the TST-S5 accessibility-tree check on the product's redacted views, because the first screens with real data are built there.
     - deferred to Phase 2 (TST-S1, TST-S2 and TST-S6 are its exit criteria): TST-S1 injection of a stale fingerprint and of an external change; TST-S6 failure injection; TST-S2 permissions in a product and the retention numbers for large skill folders (AMS-D30, SPK-4 H8), asked of the developer before the snapshot work starts.
     - deferred to Phase 4 (TST-S3 is its exit criterion): TST-S3 code in the product, including the gate blocking `ScriptHook` unless the confirmed flag of AMS-D59 is set.
@@ -406,11 +413,10 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 ## Next action
 
-Phase 1 review (the product owner decides whether Phase 1 is done):
+Phase 1 decision (the product owner decides whether Phase 1 is done):
 
-1. Review the Phase 1 deliverables status and the Phase 1 exit status above, and the decisions AMS-D70 to AMS-D77 in `agentmindstudio.hallucination.md`.
-2. Run once on the reference host: `cargo test -p agentmindstudio --test owner_checks -- --ignored --nocapture real_profile` (reads the real profile in metadata-only mode, never writes it, prints counts and states only).
-3. Decide whether the real-window test may run (`real_window_restores_its_geometry_and_comes_to_the_front_on_a_second_start`, a visible window that takes the foreground), together with the debug window run with and without `/STACK` (AMS-Q4).
-4. Close or keep open AMS-Q18 (process launch in read-only mode); answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots).
-5. Review GT-06 for the state passed for Phase 1; ask the product owner for the retention numbers of large skill folders before the snapshot work of Phase 2 (AMS-D30, SPK-4 H8).
-6. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).
+1. Review the Phase 1 deliverables status and the Phase 1 exit status above, and the decisions AMS-D70 to AMS-D78 in `agentmindstudio.hallucination.md`.
+2. Decide the Phase 1 exit; on a yes, review GT-06 for the state passed for Phase 1.
+3. Answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) when their phase needs them.
+4. Ask the product owner for the retention numbers of large skill folders before the snapshot work of Phase 2 (AMS-D30, SPK-4 H8).
+5. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).

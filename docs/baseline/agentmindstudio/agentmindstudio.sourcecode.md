@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "sourcecode"
 status: "active"
 updated: "2026-12-17"
-code_ref: "5143b90"
+code_ref: "26a3458"
 ---
 
 # AgentMindStudio (AMS) - Architecture, safety model and verification scenarios
@@ -517,6 +517,6 @@ The product Cargo workspace sits at the repository root (`Cargo.toml`, `resolver
 - Tests: nextest 493 run, 493 passed, 10 skipped (ignored by default): `agentmindstudio` 51, `ams-adapter-api` 27, `ams-adapter-copilot-cli` 1, `ams-adapter-copilot-vscode` 2, `ams-adapter-kiro` 1, `ams-contract-tests` 136, `ams-core` 24, `ams-domain` 3, `ams-platform` 135, `ams-store` 37, `ams-ui` 46, `ams-view` 3, `xtask` 27; the skills runner 68 tests in its own workspace.
 - GT-06 TST-S7 suite in the product workspace (the parts of SPK-12): S7-01 to S7-03 and S7-18 in `crates/ams-platform/tests/gt06_s7_fs.rs`, S7-04 to S7-09 in `crates/ams-platform/tests/gt06_s7_process.rs` (with the helper programs `echo-args` and `spawner` of that crate), S7-10 to S7-15 in `crates/ams-store/tests/gt06_s7_store.rs`, S7-16 in `crates/ams-contract-tests/tests/gt06_s7_adapters.rs`, S7-17 in the `fixtures` tests of `xtask`. Each prints one `PART` line with its evidence (`--nocapture`).
 - Phase 1 product tests in `crates/ams-bin/tests/`: `vertical_slice.rs` (the real service and the real screens on the testing backend), `service_read.rs` (five surfaces, TST-37, TST-48, settings, geometry, update check, export, short-name roots), `binary.rs` (starts `ams.exe` only through one helper that sets `AMS_NO_WINDOW=1`, a sandbox `AMS_DATA_DIR` and an own `AMS_INSTANCE_KEY`; a test fails when another file starts the binary), `owner_checks.rs` (ignored: the real-profile detection run and the real-window test).
-- Tests that need the product owner and are ignored by default: `owner_checks.rs` `real_profile` and `real_window`, the public-internet tests of `ams-platform` (`p17_net`), the real clipboard test, the browser test of `window.rs` and the 100,000-file snapshot test of `ams-store`.
+- Tests that need the product owner and are ignored by default: `owner_checks.rs` `real_profile` and `real_window` (both passed once on the reference host on 2026-12-17), the public-internet tests of `ams-platform` (`p17_net`), the real clipboard test, the browser test of `window.rs` and the 100,000-file snapshot test of `ams-store`.
 - `deny.toml` keeps the rules of section 6.1 and adds the licence `CDLA-Permissive-2.0` (the root certificate data of `webpki-roots` behind `RealNet`) and `process-wrap` as a wrapper of the banned `windows@0.101.0` edge.
 - Clippy: every crate has a `clippy.toml`. The pure crates (`ams-domain`, `ams-view`, `ams-adapter-*`) share one copy with the full list of banned filesystem, environment, process, network, clock, thread and unordered-collection entry points; `ams-core`, `ams-registry` and `ams-service-api` share a second copy; `ams-ui` has its own list; all copies allow `unwrap`, `expect`, `panic` and printing in tests. `xtask clippy-copies` fails when the copies in a group differ.

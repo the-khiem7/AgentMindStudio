@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "5143b90"
+code_ref: "26a3458"
 ---
 
 # AgentMindStudio (AMS) - Decisions, open questions and rejected options
@@ -24,7 +24,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D7 | Metadata store plus filesystem snapshots | closed | AMS-D19, AMS-D30, AMS-D43 |
 | AMS-D8 | MCP identity is endpoint evidence plus aliases | closed | AMS-D39 |
 | AMS-D9 | Source-control-style semantic diff for conflicts and drift | closed | - |
-| AMS-D10 | Schema/capability gate for unknown client versions | closed | AMS-Q18 |
+| AMS-D10 | Schema/capability gate for unknown client versions | closed | AMS-D78 |
 | AMS-D11 | Adapter and capability contract semantics | closed | AMS-D31 |
 | AMS-D12 | Structured UI first, Raw Config through the same pipeline | closed | - |
 | AMS-D13 | Skills workflow behind a gateway with a pinned runner | closed | AMS-D42, AMS-Q37 |
@@ -92,11 +92,11 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D75 | Where the application service lives | closed | AMS-D33, AMS-D48 |
 | AMS-D76 | Starting `ams` without a window for tests and scripts | closed | AMS-Q4, AMS-D69 |
 | AMS-D77 | Redaction of the raw view | closed | AMS-D44, AMS-Q30 |
+| AMS-D78 | Client versions in read-only mode come from files only | closed | AMS-Q18, AMS-D10 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
 | AMS-Q17 | Accessibility implementation and test method in Slint | open | AMS-D50, AMS-D55, AMS-Q65, AMS-Q66, AMS-Q67 |
-| AMS-Q18 | May version detection launch client processes in read-only mode | open | AMS-D10 |
 | AMS-Q19 | How to resolve the active VS Code profile paths | open | - |
 | AMS-Q23 | Table, matrix and large-list implementation | open | - |
 | AMS-Q64 | Semantic differ and side-by-side scroll sync | open | AMS-D45 |
@@ -660,11 +660,12 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 ### AMS-D69: Single instance by named mutex and named pipe; the debug stack reserve stays
 
-- Decision: single instance is an own module (no crate, no lock file): a per-user named mutex `Local\AgentMindStudio.<key>.<first 8 bytes of SHA-256 of the user SID, hex>` picks the primary; a named pipe created with `FILE_FLAG_FIRST_PIPE_INSTANCE`, `PIPE_REJECT_REMOTE_CLIENTS` and a descriptor that allows only the user's SID carries the second start's arguments (4-byte length, UTF-8 arguments joined by NUL, current directory first, at most 64 KiB); the second start waits for `OK` and exits 0, retries a missing or busy pipe up to a 3 s limit and then exits with code 3 (the product shows a message such as "AMS is already running but does not respond"). Debug builds keep `-C link-arg=/STACK:8000000` in the rustflags of `.cargo/config.toml` as insurance (it reserves address space only), because the headless stack check found no overflow but the window path was not run. Settles the single-instance part of AMS-Q4 only.
+- Decision: single instance is an own module (no crate, no lock file): a per-user named mutex `Local\AgentMindStudio.<key>.<first 8 bytes of SHA-256 of the user SID, hex>` picks the primary; a named pipe created with `FILE_FLAG_FIRST_PIPE_INSTANCE`, `PIPE_REJECT_REMOTE_CLIENTS` and a descriptor that allows only the user's SID carries the second start's arguments (4-byte length, UTF-8 arguments joined by NUL, current directory first, at most 64 KiB); the second start waits for `OK` and exits 0, retries a missing or busy pipe up to a 3 s limit and then exits with code 3 (the product shows a message such as "AMS is already running but does not respond"). Debug builds keep `-C link-arg=/STACK:8000000` in the rustflags of `.cargo/config.toml` (it reserves address space only): the Phase 1 window does not need it, and it stays as insurance for larger screens. Settles the single-instance part of AMS-Q4 only.
 - Decided: 2026-12-17, product decision.
 - Why: P18 (no window, Slint testing backend): a second process exited 0 in 75 ms after the primary received its arguments intact (spaces, non-ASCII); five starts at once gave 1 primary and 4 secondaries with 4 forwards in 115 ms; a primary killed with `TerminateProcess` left no stale lock (next start primary after 17 ms); a hung primary bounded the second start at 3,089 ms with exit code 3; 70,000-byte lists are refused before sending. The headless stack check (P1.14) ran 252 renders on the main thread with the stack set from 8 KiB to 7,813 KiB and 0 overflows. [user]
 - What breaks if ignored: a lock file needs a liveness check after a crash; without the pipe flush the first run lost the `OK` for a quick second client (exit code 4); a debug window that overflows 1 MiB fails only when the window path runs.
-- Evidence: SPK-3 `results.md` section P18 and SPK-1 `README.md` P1.9 and P1.14; code `spikes/platform-store/crates/platform-primitives/src/single_instance.rs` and `crates/single-instance-app` (`cargo test --release -p single-instance-app -- --nocapture --test-threads=1`, 6 of 6 three times); SPK-2 `README.md` section 14 (`scripts/stack-check.ps1`; the 26 passing headless tests need a test-thread stack of 128 to 132 KiB or more; Windows gives a main thread at least about 235 KiB). Limits: raising and focusing the first window, refusing an elevated start, two logon sessions of one user (`Local\` is per session; `Global\` with an explicit descriptor only if one instance per user across sessions is wanted) and a second process as another user are not shown; the debug Slint window with the winit event loop was not run.
+- Evidence: SPK-3 `results.md` section P18 and SPK-1 `README.md` P1.9 and P1.14; code `spikes/platform-store/crates/platform-primitives/src/single_instance.rs` and `crates/single-instance-app` (`cargo test --release -p single-instance-app -- --nocapture --test-threads=1`, 6 of 6 three times); SPK-2 `README.md` section 14 (`scripts/stack-check.ps1`; the 26 passing headless tests need a test-thread stack of 128 to 132 KiB or more; Windows gives a main thread at least about 235 KiB). Limits: raising and focusing the first window, refusing an elevated start, two logon sessions of one user (`Local\` is per session; `Global\` with an explicit descriptor only if one instance per user across sessions is wanted) and a second process as another user are not shown; the debug Slint window with the winit event loop was not run in Phase 0.
+- Evidence, Phase 1 window (2026-12-17, reference host): a debug build of `ams.exe` with the 8,000,000-byte reserve (0x7A1200) and a copy set to the 1 MiB default with `editbin` both showed the window in about 0.85 s, ran 5 s at about 150 MB working set and closed with exit 0, with no panic and no stack overflow in the log. The real-window test `owner_checks::real_window` passed in 4.09 s: the window opened with sandbox data, came to the front on a simulated second start, saved its geometry at close and closed, with no process left.
 
 ### AMS-D70: Retention of recorded scan runs
 
@@ -723,12 +724,20 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: the first vertical-slice run showed `--api-key <value>` inside a TOML `args` list in the raw view; key names alone miss credentials whose key looks harmless. [agent]
 - Evidence: `crates/ams-bin/src/app/raw.rs` (7 unit tests); the vertical slice finds none of 9 planted values in any rendered string or accessible label.
 
+### AMS-D78: Client versions in read-only mode come from files only
+
+- Decision: in read-only mode AMS reads client versions only from files on disk (file-version resources, package manifests, extension folder names) and never starts a client process; a version that is not in a file stays unknown; a later "Check version" action that the user presses is allowed, run through the process port with the SPK-3 limits. Closes AMS-Q18.
+- Decided: 2026-12-17, product decision.
+- Why: read-only mode promises no process launch, and the metadata values matched the command output on the reference host for Kiro CLI 3.10.3, Codex 0.125.0, VS Code 1.142.0 and Kilo 7.8.40 (SPK-7 section 6); each client launch would also need its own environment allowlist (the minimal list that isolates the skills runner makes `kiro-cli mcp list` fail with `error: home directory not found`). [user]
+- Rejected: run version commands during the scan with strict limits; registry lookups as a version source - the owner chose files only. [user]
+- Evidence: `MetadataProbe` has no method that starts a process (PATH lookup, file-version resource, small file read, folder listing); TST-48 in `crates/ams-bin/tests/service_read.rs` counts 0 process calls with a spy on the process port over a scan, every detail, raw view and coverage view; the real-profile run on the reference host detected 5 of 5 surfaces this way.
+
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle
 
 - Options: Single-instance via named mutex or crate; native dialogs via a dialog crate or Slint-only dialogs; tray or no tray; clean shutdown signal; refuse or warn when elevated; window state persistence
 - Recommendation: No tray; own single-instance module; refuse an elevated start; persist window geometry; one shutdown path.
-- Evidence, Phase 1 build (2026-12-17): the elevated start refusal, the second-start hand-over that brings the first window to the front, geometry persistence (restored only when it fits the virtual screen) and one shutdown path are built and tested headless (`crates/ams-ui/src/tests/host.rs`, `crates/ams-bin/tests/shell.rs`); the real-window test `real_window_restores_its_geometry_and_comes_to_the_front_on_a_second_start` is ignored until the product owner allows a visible window; tray and two logon sessions of one user are not built.
+- Evidence, Phase 1 build (2026-12-17): the elevated start refusal, the second-start hand-over that brings the first window to the front, geometry persistence (restored only when it fits the virtual screen) and one shutdown path are built and tested headless (`crates/ams-ui/src/tests/host.rs`, `crates/ams-bin/tests/shell.rs`); the real-window test `real_window_restores_its_geometry_and_comes_to_the_front_on_a_second_start` passed on the reference host in 4.09 s (run once with the product owner's approval, AMS-D69); tray and two logon sessions of one user are not built.
 - Evidence so far: one shutdown path exits 0 from the Quit button, window close and minimized close (SPK-1 P1.3, 25 timer-driven exits). The single-instance module is decided and proven without a window (AMS-D69; SPK-3 P18).
 - Missing: elevated start refusal, raising and focusing the first window (needs a visible window), geometry persistence and tray proofs (SPK-1 P1.10, not run); closing the main window with the About window open; two logon sessions of one user (`Local\` is per session). All are Phase 1 work in the application scaffold; the elevated run is re-checked at GT-10.
 
@@ -757,14 +766,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided: landmark types are deferred and the page behind a sheet is disabled, not hidden (AMS-D55).
 - Findings still open: headings have no UIA level and the dialog flag and inherited live setting were not re-read in the second pass (they need a Windows UIA client on a real window); an assertive panel passes its setting to every descendant; a conflict `ComboBox` reports no expanded state (stays false while the popup is open); WCAG text spacing and text size 2.25 now leave 0 collisions on all nine routes tested, with word spacing a documented toolkit limit (AMS-D66, closing AMS-Q65 and AMS-Q66); the raw diff pane is decided to be a focusable, keyboard-scrollable region and its keyboard proof passed (AMS-D65).
 - Missing: Narrator and NVDA transcripts (blocked by the host), Windows contrast themes (blocked), real display scale changes (blocked), a snapshot at display scale other than 1.0 (AMS-Q68).
-
-### AMS-Q18: May version detection launch client processes in read-only mode
-
-- Options: Run version commands through the process layer with strict limits; read file-version resources or extension manifests; registry lookups; skip version detection in read-only mode and show unknown
-- Recommendation: Metadata-only detection first (file-version resources, package manifests, registry uninstall entries, extension folder names), with the evidence kind shown next to the version; a version command is a separate, visible "Check version" action started by the user with SPK-3 limits.
-- Evidence so far: on the reference host the metadata values matched the command output for Kiro CLI 3.10.3, Codex 0.125.0, VS Code 1.142.0 and Kilo 7.8.40 (SPK-7 section 6); each client launch needs its own environment allowlist (the minimal list that isolates the skills runner makes `kiro-cli mcp list` fail with `error: home directory not found`).
-- Evidence, Phase 1 build (2026-12-17): detection runs through `MetadataProbe`, which has no method that starts a process (PATH lookup, file-version resource, small file read, folder listing); the product test TST-48 with a spy on the process port counts 0 process calls over a scan, every detail, raw view and coverage view.
-- Missing: this is a product question (read-only mode promises no process launch); no proof decides it.
 
 ### AMS-Q19: How to resolve the active VS Code profile paths
 
