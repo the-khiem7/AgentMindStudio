@@ -297,3 +297,26 @@ Method for the main thread: the gallery host renders one screen headless on the 
 Reading. In a debug build of the design studio (the largest UI) on the testing backend, nothing comes near the 1 MiB default: the main thread needs at most about 235 KiB for any of the 252 screens, and the deepest test path needs about 130 KiB. The recommendation of the Slint guide is therefore not needed for these headless runs. Not shown: the interactive window (winit event loop, FemtoVG renderer, accessibility tree on a live window, window-system callbacks), which is where the guide reports the overflow; it needs a visible window and was not run. Proposed decision: keep `-C link-arg=/STACK:8000000` in the debug rustflags of `.cargo/config.toml` as cheap insurance (it reserves address space only) and revisit after a window run.
 
 Gate GT-01, stack part: holds for the headless path, open for the window path.
+
+
+## 15. Full `cargo xtask check` with `cargo-deny` (2026-12-16)
+
+Host: the reference host, non-elevated. Toolchain: rustc 1.100.1, cargo 1.100.1 (pinned by `rust-toolchain.toml`). Tools installed with `cargo install --locked --root <scratch folder under %TEMP%>`: `cargo-deny` 0.22.3 (109.8 s to build and install) and `cargo-nextest` 0.9.154 (110.7 s; the check's nextest step needs it and it was not installed on this host). The scratch `bin` folder was put on `PATH` for the shell only. `CARGO_TARGET_DIR` pointed to a scratch folder on the system drive (the working drive has under 5 GB free), so the run is a cold build. The skeleton was not edited (`git status` of `spikes/toolchain-skeleton/` is empty). The scratch tool root and both target folders were deleted afterwards.
+
+Command: `cargo xtask check` (no `--fast`), in `spikes/toolchain-skeleton/`. Outcome: **pass**, exit 0, 192.1 s wall clock, cold.
+
+| Step | Time (cold) | Result |
+|---|---|---|
+| build of `xtask` | 8.1 s | ok |
+| `fmt`: `cargo fmt --all -- --check` | 0.2 s | ok |
+| `clippy`: `--workspace --all-targets --locked -- -D warnings` | 51.1 s | ok, no warnings |
+| `nextest`: `cargo nextest run --workspace --locked` (`INSTA_UPDATE=no`) | 60.1 s (57.2 s build, 1.8 s tests) | 22 of 22 pass |
+| `doctest`: `cargo test --workspace --doc --locked` | 25.8 s | ok, 0 doc tests in 7 targets |
+| `skills-runner`: `cargo test --release --locked` (contract, gate, update tests) | 41.8 s | ok: 14 + 14 + 4 + 23 + 8 + 5 = 68 tests pass |
+| `deny`: `cargo deny --locked check` | 2.0 s | `advisories ok, bans ok, licenses ok, sources ok`; 15 `duplicate` and 2 `license-not-encountered` warnings (17 `warning[` lines), same counts as section 13 |
+| `fixtures` | 2.2 s | `16 manifests, 123 cases, 155 case files, 102 parsed, 171 scanned, 0 findings` |
+| `layering` | 0.6 s | `OK` |
+
+Nothing failed, so there is no fix to record. Reading: the cold full check takes about 3.2 minutes on the reference host, dominated by compiling (clippy 51 s, nextest build 57 s, doc tests 26 s, release build of the skills runner 31 s); the warm run in section 13 took 10.0 s. `cargo-nextest` is a prerequisite of the check besides `cargo-deny`; a contributor guide should list both, with versions.
+
+Gate GT-08 (check command) evidence: the full command, including `cargo-deny` and `cargo-nextest` at pinned versions, passes from a cold build in 192 s with all eight steps green. This holds.
