@@ -1,0 +1,22 @@
+# The UI crate has no filesystem, process, environment or network authority and does not load
+# images from disk. Tests may unwrap and print.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-print-in-tests = true
+allow-dbg-in-tests = true
+
+disallowed-methods = [
+    { path = "std::fs::read",           reason = "the UI has no filesystem authority" },
+    { path = "std::fs::read_to_string", reason = "the UI has no filesystem authority" },
+    { path = "std::fs::write",          reason = "the UI has no filesystem authority" },
+    { path = "std::fs::read_dir",       reason = "the UI has no filesystem authority" },
+    { path = "std::fs::File::open",     reason = "the UI has no filesystem authority" },
+    { path = "std::fs::File::create",   reason = "the UI has no filesystem authority" },
+    { path = "std::process::Command::new", reason = "the UI has no process authority" },
+    { path = "std::env::var",           reason = "the UI has no environment authority" },
+    { path = "std::env::var_os",        reason = "the UI has no environment authority" },
+    { path = "std::env::vars",          reason = "the UI has no environment authority" },
+    { path = "std::net::TcpStream::connect", reason = "the UI has no network authority" },
+    { path = "slint::Image::load_from_path", reason = "reads from disk; embed images with @image-url" },
+]

@@ -1,0 +1,28 @@
+# Method-level purity of the application core (INV-9, INV-14): no filesystem, process, environment
+# or network entry points outside the platform crate, and no unordered collections. Fakes in core
+# are in-memory. Tests may unwrap and print.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-print-in-tests = true
+allow-dbg-in-tests = true
+
+disallowed-methods = [
+    { path = "std::fs::read",              reason = "no filesystem authority outside ams-platform" },
+    { path = "std::fs::read_to_string",    reason = "no filesystem authority outside ams-platform" },
+    { path = "std::fs::read_dir",          reason = "no filesystem authority outside ams-platform" },
+    { path = "std::fs::write",             reason = "no filesystem authority outside ams-platform" },
+    { path = "std::fs::File::open",        reason = "no filesystem authority outside ams-platform" },
+    { path = "std::fs::File::create",      reason = "no filesystem authority outside ams-platform" },
+    { path = "std::process::Command::new", reason = "no process authority outside ams-platform" },
+    { path = "std::env::var",              reason = "no environment access outside ams-platform" },
+    { path = "std::env::var_os",           reason = "no environment access outside ams-platform" },
+    { path = "std::time::SystemTime::now", reason = "inject a clock through a platform interface" },
+    { path = "std::net::TcpStream::connect", reason = "no network authority outside ams-platform" },
+]
+
+disallowed-types = [
+    { path = "std::net::TcpStream",       reason = "no network authority outside ams-platform" },
+    { path = "std::collections::HashMap", reason = "iteration order is not deterministic; use BTreeMap" },
+    { path = "std::collections::HashSet", reason = "iteration order is not deterministic; use BTreeSet" },
+]

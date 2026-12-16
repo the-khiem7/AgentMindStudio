@@ -1,0 +1,30 @@
+[package]
+name = "ams-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+# Slint-generated code contains `#[allow(unsafe_code)]`, which is an error under `forbid`, so this
+# crate denies instead. A crate cannot extend the workspace lint table, so the rest is repeated.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "deny"
+print_stdout = "warn"
+panic = "warn"
+
+[dependencies]
+slint.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+
+[dev-dependencies]
+i-slint-backend-testing.workspace = true

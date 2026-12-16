@@ -1,0 +1,5 @@
+---
+source: crates/ams-domain/src/lib.rs
+expression: "super::NAME"
+---
+ams-domain

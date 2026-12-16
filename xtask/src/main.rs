@@ -1,0 +1,179 @@
+//! Single automation entry: `cargo xtask check [--fast]`, `cargo xtask layering`,
+//! `cargo xtask purity`, `cargo xtask ui-deps`, `cargo xtask clippy-copies`,
+//! `cargo xtask skills` and `cargo xtask fixtures [--root <dir>]`.
+#![allow(clippy::print_stdout, clippy::print_stderr)]
+
+mod fixtures;
+mod layering;
+mod secrets;
+
+use std::path::PathBuf;
+use std::process::{Command, ExitCode};
+use std::time::{Duration, Instant};
+
+/// Fixtures verifier plus secret scan (AMS-D49, GT-04).
+fn fixtures_cmd(root: Option<PathBuf>) -> Result<(), String> {
+    let root = root
+        .or_else(fixtures::default_root)
+        .ok_or("no fixtures folder found (use --root <dir>)")?;
+    let report = fixtures::verify(&root);
+    print!("{}", report.render());
+    if report.findings.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{} fixture findings", report.findings.len()))
+    }
+}
+
+/// The repository root: the parent of this crate's folder.
+fn repo_root() -> Result<PathBuf, String> {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .map(PathBuf::from)
+        .ok_or_else(|| "cannot locate the repository root".to_string())
+}
+
+/// Pinned skills runner contract test and package gate tests (AMS-D60, GT-08). The proof workspace
+/// sits at `spikes/skills-runner`; the call runs inside it so its own manifest, lock file and
+/// config apply. A drift of the runner pin, JSON shape, lock shape or staging layout fails the
+/// contract test and this step.
+fn skills_runner() -> Result<(), String> {
+    let dir = repo_root()?.join("spikes").join("skills-runner");
+    if !dir.join("Cargo.toml").is_file() {
+        return Err(format!("no skills-runner workspace at {}", dir.display()));
+    }
+    println!("== skills-runner: cargo test --release --locked (contract, gate, update tests)");
+    match Command::new("cargo")
+        .args(["test", "--release", "--locked"])
+        .current_dir(&dir)
+        .status()
+    {
+        Ok(s) if s.success() => Ok(()),
+        Ok(s) => Err(format!("step 'skills-runner' failed with {s}")),
+        Err(e) => Err(format!("step 'skills-runner' could not start: {e}")),
+    }
+}
+
+fn run(step: &str, args: &[&str], env: &[(&str, &str)]) -> Result<(), String> {
+    println!("== {step}: cargo {}", args.join(" "));
+    let mut c = Command::new("cargo");
+    c.args(args);
+    for (k, v) in env {
+        c.env(k, v);
+    }
+    match c.status() {
+        Ok(s) if s.success() => Ok(()),
+        Ok(s) => Err(format!("step '{step}' failed with {s}")),
+        Err(e) => Err(format!("step '{step}' could not start: {e}")),
+    }
+}
+
+/// Runs one step, prints its wall time and records it in the summary.
+fn timed(
+    summary: &mut Vec<(String, Duration)>,
+    name: &str,
+    step: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    let start = Instant::now();
+    let r = step();
+    summary.push((name.to_string(), start.elapsed()));
+    r
+}
+
+fn print_summary(summary: &[(String, Duration)]) {
+    println!("== step times");
+    for (name, d) in summary {
+        println!("{name:>12}: {:7.1} s", d.as_secs_f64());
+    }
+    let total: Duration = summary.iter().map(|(_, d)| *d).sum();
+    println!("{:>12}: {:7.1} s", "total", total.as_secs_f64());
+}
+
+fn check(fast: bool) -> Result<(), String> {
+    let mut summary = Vec::new();
+    let result = (|| {
+        timed(&mut summary, "fmt", || {
+            run("fmt", &["fmt", "--all", "--", "--check"], &[])
+        })?;
+        timed(&mut summary, "clippy", || {
+            run(
+                "clippy",
+                &[
+                    "clippy",
+                    "--workspace",
+                    "--all-targets",
+                    "--locked",
+                    "--",
+                    "-D",
+                    "warnings",
+                ],
+                &[],
+            )
+        })?;
+        timed(&mut summary, "nextest", || {
+            run(
+                "nextest",
+                &["nextest", "run", "--workspace", "--locked"],
+                &[("INSTA_UPDATE", "no")],
+            )
+        })?;
+        timed(&mut summary, "doctest", || {
+            run(
+                "doctest",
+                &["test", "--workspace", "--doc", "--locked"],
+                &[],
+            )
+        })?;
+        timed(&mut summary, "skills-runner", skills_runner)?;
+        if !fast {
+            timed(&mut summary, "deny", || {
+                run("deny", &["deny", "--locked", "check"], &[])
+            })?;
+        }
+        timed(&mut summary, "fixtures", || {
+            println!("== fixtures");
+            fixtures_cmd(None).map_err(|e| format!("step 'fixtures' failed: {e}"))
+        })?;
+        timed(&mut summary, "layering", || {
+            println!("== layering, purity, ui-deps, clippy-copies");
+            layering::layering()
+                .and_then(|()| layering::purity())
+                .and_then(|()| layering::ui_deps())
+                .and_then(|()| layering::clippy_copies())
+                .map_err(|e| format!("step 'layering' failed:\n{e}"))
+        })
+    })();
+    print_summary(&summary);
+    result
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let r = match args.first().map(String::as_str) {
+        Some("check") => check(args.iter().any(|a| a == "--fast")),
+        Some("skills") => skills_runner(),
+        Some("layering") => layering::layering().map_err(|e| format!("step 'layering' failed:\n{e}")),
+        Some("purity") => layering::purity(),
+        Some("ui-deps") => layering::ui_deps(),
+        Some("clippy-copies") => layering::clippy_copies(),
+        Some("fixtures") => {
+            let root = args
+                .iter()
+                .position(|a| a == "--root")
+                .and_then(|i| args.get(i + 1))
+                .map(PathBuf::from);
+            fixtures_cmd(root).map_err(|e| format!("step 'fixtures' failed: {e}"))
+        }
+        _ => Err("usage: cargo xtask check [--fast] | layering | purity | ui-deps | clippy-copies | skills | fixtures [--root <dir>]".into()),
+    };
+    match r {
+        Ok(()) => {
+            println!("OK");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("FAILED: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
