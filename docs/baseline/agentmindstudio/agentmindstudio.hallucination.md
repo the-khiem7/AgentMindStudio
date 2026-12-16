@@ -4,12 +4,12 @@ pack: "agentmindstudio"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "c4d71c9"
+code_ref: "5143b90"
 ---
 
 # AgentMindStudio (AMS) - Decisions, open questions and rejected options
 
-The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D69 record the product decisions and the Phase 0 spike results accepted as decisions; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
+The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D69 record the product decisions and the Phase 0 spike results accepted as decisions, AMS-D70 to AMS-D77 what the Phase 1 build settled; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
 
 ## Entry index
 
@@ -84,6 +84,14 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D67 | Clipboard copy: redacted text only, three privacy formats, sequence-checked auto-clear, retry on contention | closed | AMS-Q26, AMS-D44 |
 | AMS-D68 | Skills runner update flags, Notion sources and link fallback: what the gate does | closed | AMS-D42, AMS-D51, AMS-D58, AMS-D59, AMS-D62 |
 | AMS-D69 | Single instance by named mutex and named pipe; the debug stack reserve stays | closed | AMS-Q4, AMS-Q3, AMS-D33, AMS-D48 |
+| AMS-D70 | Retention of recorded scan runs | closed | AMS-D30, AMS-D43 |
+| AMS-D71 | Per-user proxy setting of the network port | closed | AMS-Q71, AMS-D48, AMS-Q73 |
+| AMS-D72 | Phase 1 navigation and mode | closed | AMS-D64, AMS-D5 |
+| AMS-D73 | Adapter confidence of an inventory item | closed | AMS-D27 |
+| AMS-D74 | Which Codex global instruction file is selected | closed | - |
+| AMS-D75 | Where the application service lives | closed | AMS-D33, AMS-D48 |
+| AMS-D76 | Starting `ams` without a window for tests and scripts | closed | AMS-Q4, AMS-D69 |
+| AMS-D77 | Redaction of the raw view | closed | AMS-D44, AMS-Q30 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -111,8 +119,11 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q62 | C runtime linkage of the release build | open | AMS-D41 |
 | AMS-Q63 | Log queue policy | open | AMS-D44 |
 | AMS-Q68 | Snapshots at display scale other than 1.0 | open | AMS-D50 |
-| AMS-Q71 | Windows per-user proxy setting for the network port | open | AMS-D48 |
 | AMS-Q72 | Which skills runner flags and install mode the gateway allowlist includes | open | AMS-D68, AMS-D42 |
+| AMS-Q73 | Automatic proxy detection (WPAD) and a run behind a real proxy | open | AMS-D71 |
+| AMS-Q74 | How unknown top-level keys of a Kiro `mcp.json` are reported | open | - |
+| AMS-Q75 | Following a Windows appearance change while AMS runs | open | AMS-Q17, AMS-D66 |
+| AMS-Q76 | Which folders a custom scan folder may name | open | AMS-Q36, AMS-D3 |
 
 ## Closed decisions
 
@@ -655,11 +666,69 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - What breaks if ignored: a lock file needs a liveness check after a crash; without the pipe flush the first run lost the `OK` for a quick second client (exit code 4); a debug window that overflows 1 MiB fails only when the window path runs.
 - Evidence: SPK-3 `results.md` section P18 and SPK-1 `README.md` P1.9 and P1.14; code `spikes/platform-store/crates/platform-primitives/src/single_instance.rs` and `crates/single-instance-app` (`cargo test --release -p single-instance-app -- --nocapture --test-threads=1`, 6 of 6 three times); SPK-2 `README.md` section 14 (`scripts/stack-check.ps1`; the 26 passing headless tests need a test-thread stack of 128 to 132 KiB or more; Windows gives a main thread at least about 235 KiB). Limits: raising and focusing the first window, refusing an elevated start, two logon sessions of one user (`Local\` is per session; `Global\` with an explicit descriptor only if one instance per user across sessions is wanted) and a second process as another user are not shown; the debug Slint window with the winit event loop was not run.
 
+### AMS-D70: Retention of recorded scan runs
+
+- Decision: a recorded scan run is kept when it started within the last 30 days, or is among the newest 20 runs, or is the newest completed run (the last known-good observation set is never removed); older runs are pruned with their children in one transaction after each new run (`ams_store::scan::Retention::DEFAULT`, `prune_scan_runs`).
+- Decided: 2026-12-17, Phase 1 build; awaits the product owner's review.
+- Why: AMS-D30 sets 30 days and at least 20 per target for snapshots and logs and names no number for scan runs, so the runs follow the snapshot rule. [agent]
+- Evidence: `crates/ams-store/tests/b4_observation.rs` B4.6 (28 runs pruned to 20, then to 1 with the newest completed kept, children gone, a second prune changes nothing); the application service prunes after each recorded run.
+
+### AMS-D71: Per-user proxy setting of the network port
+
+- Decision: `RealNet` takes its proxy from the per-user Internet Options values (`ProxyEnable`, `ProxyServer`, `ProxyOverride`); a fixed `ProxyServer` becomes `ProxyMode::Explicit` with the bypass list; the proxy environment variables (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`) override it; a script address (`AutoConfigURL`) is refused with `AMS-PLT-001` (a SOCKS-only setting with `AMS-PLT-002`), because AMS does not run proxy scripts. Closes AMS-Q71.
+- Decided: 2026-12-17, Phase 1 build; awaits the product owner's review.
+- Why: the recommendation of AMS-Q71; the update check is the only network call and must reach GitHub behind a corporate fixed proxy. [agent]
+- Evidence: `crates/ams-platform/src/netproxy.rs`, `tests/p19_proxy_update.rs` (the per-user setting sends the request through the proxy, the bypass list skips it, a closed proxy is a network error and not a hang, a script address stops the client with the clear message). Missing pieces moved to AMS-Q73.
+
+### AMS-D72: Phase 1 navigation and mode
+
+- Decision: the Phase 1 window has Overview, Clients, Inventory (with structured detail and the redacted raw view), Coverage, Settings and About; Compare, Plan, Skills and Activity have no navigation entry until the phase that builds them. Read-only is the only mode: `set_mode(Standard)` returns `AMS-APP-005` and the Settings page keeps showing read-only.
+- Decided: 2026-12-17, Phase 1 build; awaits the product owner's review.
+- Why: an entry to a screen with no function is a dead end, and no write path exists before Phase 2 (AMS-D5). [agent]
+- Evidence: `crates/ams-ui/src/lib.rs` module text; `tst_54_no_route_offers_a_mutation_of_a_client_file` in `crates/ams-ui/src/tests/enumeration.rs`; `tst_48_read_only_mode_changes_nothing_installs_nothing_and_starts_no_process` in `crates/ams-bin/tests/service_read.rs`.
+
+### AMS-D73: Adapter confidence of an inventory item
+
+- Decision: the confidence of an item is the lowest `read_confidence` among the capability rows of the surfaces that consume its source (a missing row counts as `unknown`); a layer row shows the lowest confidence of the adapter's rows for that artifact kind and a client the lowest of all its rows. The view has three words, so `compatible` is shown as `unverified`.
+- Decided: 2026-12-17, Phase 1 build; awaits the product owner's review.
+- Why: the weakest consumer decides how far a shared source can be trusted, and `compatible` is not a verification against the client itself (AMS-D27). [agent]
+- Evidence: `confidence_of` in `crates/ams-core/src/scan.rs`; `view_confidence` and `adapter_confidence` in `crates/ams-bin/src/app/model.rs` with the test `compatible_is_shown_as_unverified`.
+
+### AMS-D74: Which Codex global instruction file is selected
+
+- Decision: of `$CODEX_HOME/AGENTS.override.md` and `$CODEX_HOME/AGENTS.md`, the first non-empty file in that order is selected; an empty or whitespace-only override leaves the base selected; every other file is listed with `selected: false`.
+- Decided: 2026-12-17, Phase 1 build; awaits the product owner's review.
+- Why: the documented Codex rule reads the override first and skips an empty file; the empty-override behaviour of the client itself is still a blocked probe (GT-03), so the fixture case `empty-override-with-base` records the expected result. [agent]
+- Evidence: `crates/ams-adapter-codex/src/lib.rs`; fixture cases `override-selected`, `empty-override-with-base`, `whitespace-only` under `fixtures/clients/codex/instruction/`.
+
+### AMS-D75: Where the application service lives
+
+- Decision: the application service (`ams_app::app::AppService`) lives in the wiring crate `ams-bin`; it maps the core inventory to the view models and to the store rows there, and takes every outside effect as a field of `Ports`. No new crate.
+- Decided: 2026-12-17, Phase 1 build; awaits the product owner's review.
+- Why: it is the only crate the layering lets depend on the core, the store, the platform and the view at once; a separate application crate would need a new edge set for the same code. [agent]
+- Evidence: `crates/ams-bin/src/app/`; `cargo xtask layering` ok over 17 crates.
+
+### AMS-D76: Starting `ams` without a window for tests and scripts
+
+- Decision: `AMS_NO_WINDOW=1` makes the shell run the headless entry (build the registry, open the log, exit 0) instead of the window, on every path including the second-start forward; every test that starts `ams.exe` goes through one helper that sets `AMS_NO_WINDOW=1`, a sandbox `AMS_DATA_DIR` and an own `AMS_INSTANCE_KEY`, and a test fails when another file starts the binary.
+- Decided: 2026-12-17, product decision.
+- Why: once `ams` opened the window, the binary test that started it with no arguments showed the real window for up to 30 s; tests must never show a window or take the foreground. [user]
+- Rejected: a hidden `--no-window` option; dropping the no-argument start from the binary test - the switch was chosen. [user]
+- Evidence: `crates/ams-bin/src/shell.rs` (`Options::no_window`); `crates/ams-bin/tests/binary.rs` (`the_binary_is_started_only_through_the_no_window_helper`); `crates/ams-bin/tests/shell.rs` (`no_window_runs_the_headless_entry_and_never_the_window`, `no_window_on_a_second_start_only_forwards_and_opens_nothing`).
+
+### AMS-D77: Redaction of the raw view
+
+- Decision: the raw view runs the central redactor over the whole text (private-key blocks, address credentials, token shapes, sensitive query and key-value pairs) and then a structural pass over the lines: the value of a sensitive key is replaced, every value inside an `env`, `headers`, `http_headers`, `env_http_headers`, `environment` or `secrets` map is replaced whatever its key (a credential by position), the value after a sensitive flag in an argument list is replaced, and a value over several lines is replaced as a whole. When the result still changes under the final check, the view shows a fixed sentence instead of the text.
+- Decided: 2026-12-17, Phase 1 build; awaits the product owner's review.
+- Why: the first vertical-slice run showed `--api-key <value>` inside a TOML `args` list in the raw view; key names alone miss credentials whose key looks harmless. [agent]
+- Evidence: `crates/ams-bin/src/app/raw.rs` (7 unit tests); the vertical slice finds none of 9 planted values in any rendered string or accessible label.
+
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle
 
 - Options: Single-instance via named mutex or crate; native dialogs via a dialog crate or Slint-only dialogs; tray or no tray; clean shutdown signal; refuse or warn when elevated; window state persistence
 - Recommendation: No tray; own single-instance module; refuse an elevated start; persist window geometry; one shutdown path.
+- Evidence, Phase 1 build (2026-12-17): the elevated start refusal, the second-start hand-over that brings the first window to the front, geometry persistence (restored only when it fits the virtual screen) and one shutdown path are built and tested headless (`crates/ams-ui/src/tests/host.rs`, `crates/ams-bin/tests/shell.rs`); the real-window test `real_window_restores_its_geometry_and_comes_to_the_front_on_a_second_start` is ignored until the product owner allows a visible window; tray and two logon sessions of one user are not built.
 - Evidence so far: one shutdown path exits 0 from the Quit button, window close and minimized close (SPK-1 P1.3, 25 timer-driven exits). The single-instance module is decided and proven without a window (AMS-D69; SPK-3 P18).
 - Missing: elevated start refusal, raising and focusing the first window (needs a visible window), geometry persistence and tray proofs (SPK-1 P1.10, not run); closing the main window with the About window open; two logon sessions of one user (`Local\` is per session). All are Phase 1 work in the application scaffold; the elevated run is re-checked at GT-10.
 
@@ -694,6 +763,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Options: Run version commands through the process layer with strict limits; read file-version resources or extension manifests; registry lookups; skip version detection in read-only mode and show unknown
 - Recommendation: Metadata-only detection first (file-version resources, package manifests, registry uninstall entries, extension folder names), with the evidence kind shown next to the version; a version command is a separate, visible "Check version" action started by the user with SPK-3 limits.
 - Evidence so far: on the reference host the metadata values matched the command output for Kiro CLI 3.10.3, Codex 0.125.0, VS Code 1.142.0 and Kilo 7.8.40 (SPK-7 section 6); each client launch needs its own environment allowlist (the minimal list that isolates the skills runner makes `kiro-cli mcp list` fail with `error: home directory not found`).
+- Evidence, Phase 1 build (2026-12-17): detection runs through `MetadataProbe`, which has no method that starts a process (PATH lookup, file-version resource, small file read, folder listing); the product test TST-48 with a spy on the process port counts 0 process calls over a scan, every detail, raw view and coverage view.
 - Missing: this is a product question (read-only mode promises no process launch); no proof decides it.
 
 ### AMS-Q19: How to resolve the active VS Code profile paths
@@ -832,13 +902,31 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Evidence so far: at a scale factor other than 1.0 the testing backend of Slint 1.19.1 sizes the snapshot buffer from the unscaled window and the software renderer panics (`buffer of size 1024000 with 1280 pixels per line is too small to handle a window of size 2560x1600`); layout, keys and the tree work at any scale (SPK-10 `results.md` second pass item 1).
 - Missing: a real-display capture at 150 and 200 percent (blocked in the blocked-by-host table) or an upstream fix.
 
-### AMS-Q71: Windows per-user proxy setting for the network port
+### AMS-Q73: Automatic proxy detection (WPAD) and a run behind a real proxy
 
-- Options: keep proxy selection from the process environment only (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`); read the per-user Windows proxy setting (Internet Options: `ProxyEnable`, `ProxyServer`, `AutoConfigURL`) and the WinHTTP setting and pass a fixed server as `ProxyMode::Explicit`; a proxy field in the AMS settings
-- Recommendation: a Phase 1 task: read the per-user setting, map a fixed `ProxyServer` to `ProxyMode::Explicit`, keep the environment variables as an override, and show a clear message when a script address (`AutoConfigURL`) is configured and unsupported.
-- Evidence so far: `RealNet` (AMS-D48, SPK-3 P17.4) honours the environment variables (`HTTP_PROXY` to a closed port gave `Network`, `NO_PROXY` exempted it, `ProxyMode::Direct` ignored it) and does not read the per-user or WinHTTP settings; on the reference host `ProxyEnable` is 0, the WinHTTP setting is direct access and no proxy variable is set, so the public run used no proxy. The only network use so far is the user-triggered update check.
-- Missing: a run behind a real per-user proxy (none on the reference host).
+- Options: keep the fixed per-user setting and the environment variables only (AMS-D71); read the "Automatically detect settings" flag (`DefaultConnectionSettings` under the Internet Settings connections key) and tell the user that automatic detection is not followed; resolve WPAD through WinHTTP (`WinHttpGetProxyForUrl`).
+- Recommendation: read the flag and show a clear message when it is on and no fixed proxy is set; no script execution.
+- Evidence so far: `netproxy.rs` reads `ProxyEnable`, `ProxyServer`, `ProxyOverride` and `AutoConfigURL` and not the automatic detection flag; on the reference host `ProxyEnable` is 0 and the WinHTTP setting is direct access.
+- Missing: a run behind a real per-user proxy and on a network that answers WPAD (none on the reference host).
 
+### AMS-Q74: How unknown top-level keys of a Kiro `mcp.json` are reported
+
+- Options: ignore them (today); list them as unknown fields of the source; a warning note on the source.
+- Recommendation: list them as unknown fields of the source, so a later writer knows they exist and must keep them.
+- Evidence so far: the shared MCP JSON reader lists unknown members of a server and flags a repeated top-level key (`DuplicateKey`), but an unrelated top-level key (fixture `kiro/mcp/cases/unknown-field`) is not reported anywhere in the inventory.
+
+### AMS-Q75: Following a Windows appearance change while AMS runs
+
+- Options: read the appearance once at start (today); poll the registry values; listen for `WM_SETTINGCHANGE` and `WM_SYSCOLORCHANGE` in the window procedure.
+- Recommendation: listen for the setting-change messages once the window integration needs a native hook; until then read at start.
+- Evidence so far: `ams_platform::hostenv::read_appearance` reads `AppsUseLightTheme`, the high-contrast `Flags`, `TextScaleFactor` and `MinAnimate` at start and the mapping is unit-tested; the real Windows switches (contrast theme, text size) were not changed on the reference host, and the high-contrast system colours are not mapped onto the tokens.
+- Missing: a run with a Windows contrast theme and a changed text size (VM or a person at the machine, AMS-D63).
+
+### AMS-Q76: Which folders a custom scan folder may name
+
+- Options: only folders below the profile or the roaming data folder (today, stored as `$HOME/...` or `$APPDATA/...`); any absolute folder on a local drive, stored as a new path token form; any folder including network shares.
+- Recommendation: decide together with AMS-Q36; keep the profile-only rule for Phase 1.
+- Evidence so far: `add_custom_folder` refuses a folder outside the profile with `AMS-APP-006`, a relative path, `..`, a reserved name and a duplicate; the store's path tokens cannot hold a drive letter (`custom_folder.path_token` CHECK).
 ### AMS-Q72: Which skills runner flags and install mode the gateway allowlist includes
 
 - Options: allow `update --discover` and `update --prune` behind the gate; exclude both, find new skills with `add <source> --list` and install the chosen ones with `add --skill <name>` through the normal gated path, and remove a deleted-upstream skill with `remove -g <name>` after a confirmation; pass `--copy` on every add or leave the runner's default link mode

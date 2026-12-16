@@ -4,12 +4,12 @@ pack: "agentmindstudio"
 document: "sourcecode"
 status: "active"
 updated: "2026-12-17"
-code_ref: "ea8b21d"
+code_ref: "5143b90"
 ---
 
 # AgentMindStudio (AMS) - Architecture, safety model and verification scenarios
 
-Target architecture of a Rust + Slint Windows desktop product. Status: planned; no product code exists. Nine spike workspaces under `spikes/` prove the mechanisms (section 6). Stack and mechanism choices are closed decisions AMS-D22 to AMS-D69 in `agentmindstudio.hallucination.md`; this document fixes responsibilities, boundaries, invariants, test scenarios and the Phase 0 code evidence.
+Target architecture of a Rust + Slint Windows desktop product. Status: the read-only foundation of Phase 1 is implemented in the product workspace (section 7); the write path of Phase 2 onwards is planned. Nine spike workspaces under `spikes/` prove the mechanisms (section 6). Stack and mechanism choices are closed decisions AMS-D22 to AMS-D77 in `agentmindstudio.hallucination.md`; this document fixes responsibilities, boundaries, invariants, test scenarios, the Phase 0 code evidence and the product workspace.
 
 ## 1. Architecture intent
 
@@ -308,9 +308,9 @@ Each workspace is a standalone Cargo workspace or package with its own `Cargo.lo
 - Reading the tree: `ElementHandle` needs `SLINT_EMIT_DEBUG_INFO=1` at build time; the backend lists only items inside the viewport, so tests that read a whole page use a tall window (1,700 to 3,200 logical px). Layout numbers depend on the installed fonts and the scale factor 1.0 (a snapshot at another scale panics, AMS-Q68).
 - Not covered headless: the UI Automation properties AccessKit computes (landmark type, heading level, dialog flag, inherited live setting), screen-reader speech, GPU frame pacing and working set, contrast themes and animation settings, real display scales.
 
-### 6.5 Metadata store entity diagram (first three schema steps)
+### 6.5 Metadata store entity diagram (schema steps 0001 to 0007)
 
-The diagram below is drawn from the step files  001_core.sql,  002_note_count.sql and  003_content_reference.sql of `spikes/platform-store/crates/metadata-store/steps/` (SQLite 3.55.0 through `rusqlite` 0.44.0). The same diagram and the constraint notes are in `docs/spikes/spk-04-metadata-store/er-diagram.md`. Notation: `PK` primary key, `FK` foreign key, `UK` unique. Solid lines are foreign keys, all `ON DELETE RESTRICT`; the dotted line is a trigger-enforced rule with no foreign key. Every table is `STRICT`. `snapshot_entry.ordinal` (AMS-D54) is drawn but is not yet in a step file: the proof code still orders by the numeric part of `entry_key`, and the first production schema step adds the column with `UNIQUE (snapshot_id, ordinal)` and a test that restore reads `ORDER BY ordinal`.
+The diagram below is drawn from the product step files `crates/ams-store/src/steps/0001_core.sql` to `0007_custom_folder.sql` (SQLite 3.55.0 through `rusqlite` 0.44.0). Steps 0001 to 0003 are the schema proven in SPK-4 (the proof diagram and constraint notes are in `docs/spikes/spk-04-metadata-store/er-diagram.md`); step 0004 adds `snapshot_entry.ordinal` (AMS-D54) with `UNIQUE (snapshot_id, ordinal)`, backfilled from the key digits, and restore reads `ORDER BY ordinal`; steps 0005 to 0007 hold the Phase 1 scan observations and the custom folders. Notation: `PK` primary key, `FK` foreign key, `UK` unique. Solid lines are foreign keys, all `ON DELETE RESTRICT`; the dotted line is a trigger-enforced rule with no foreign key. Every table is `STRICT`. Checksums (SHA-256 of the step text with LF line endings, pinned in a test): 0005 `ff8d7ea51c80968c3e9d8f0f2782004954783f1b219bd37f329dd16db15007b6`, 0006 `205490f5187c223d42d96b90f487bcba009480763ce72887189e36ae50fb566f`, 0007 `2a04cbfa5e4ea4557b584fed58df65d527c5002cc25f1efcc64994b9947b260d`.
 
 ```mermaid
 erDiagram
@@ -322,23 +322,20 @@ erDiagram
         INTEGER applied_at "UTC milliseconds"
         TEXT product "product version that applied the step"
     }
-
     operation_transition {
         TEXT from_state PK
         TEXT to_state PK
     }
-
     operation {
         INTEGER seq PK "order authority"
         BLOB id UK "CHECK length 16, UUID v7"
-        BLOB plan_id "CHECK length 16, no foreign key in step 1"
+        BLOB plan_id "CHECK length 16"
         TEXT state "CHECK in 11 states"
         TEXT reason_code "nullable, stable code"
         INTEGER recovery_attempts "default 0"
         INTEGER created_at
         INTEGER updated_at
     }
-
     snapshot {
         INTEGER seq PK "order authority"
         BLOB id UK "CHECK length 16"
@@ -346,29 +343,25 @@ erDiagram
         INTEGER created_at
         INTEGER verified "CHECK 0 or 1"
     }
-
     snapshot_entry {
         BLOB snapshot_id PK, FK "snapshot(id) RESTRICT"
         TEXT entry_key PK "opaque name of the stored file"
-        INTEGER ordinal UK "RECOMMENDED, AMS-D54: creation order; UNIQUE with snapshot_id; not in step 0001"
+        INTEGER ordinal UK "step 0004, AMS-D54: creation order; UNIQUE with snapshot_id"
         TEXT target_token "path token, never an absolute path"
         TEXT kind "CHECK file or link"
         INTEGER byte_length "CHECK >= 0"
         TEXT algo "CHECK = sha256"
         BLOB digest "CHECK length 32"
     }
-
     setting {
         TEXT key PK
         TEXT kind "CHECK bool, int, enum, path_token"
         TEXT value "typed by kind, never a secret"
     }
-
     note_count {
         INTEGER id PK
         INTEGER n
     }
-
     installed_content {
         INTEGER seq PK "order authority"
         BLOB id UK "CHECK length 16"
@@ -376,27 +369,85 @@ erDiagram
         TEXT kind "CHECK = skill"
         INTEGER created_at
     }
-
     binding {
         INTEGER seq PK "order authority"
         BLOB id UK "CHECK length 16"
         TEXT target_token "path token"
         INTEGER created_at
     }
-
     content_reference {
         BLOB installed_id PK, FK "installed_content(id) RESTRICT"
         BLOB binding_id PK, FK "binding(id) RESTRICT"
     }
-
+    scan_run {
+        INTEGER seq PK "order authority; step 0005"
+        BLOB id UK "CHECK length 16, UUID v7"
+        TEXT state "CHECK completed, cancelled, failed"
+        TEXT reason_code "nullable, GLOB AMS-*, max 32"
+        INTEGER started_at "UTC milliseconds"
+        INTEGER finished_at "CHECK >= started_at"
+    }
+    detected_client {
+        BLOB scan_run_id PK, FK "scan_run(id) RESTRICT"
+        TEXT surface_id PK "code a-z0-9_, max 40"
+        TEXT version "nullable, charset 0-9A-Za-z.+_-, max 64"
+        TEXT detection_state "CHECK detected, not_found, unreadable, unsupported_version"
+    }
+    source {
+        INTEGER seq PK "step 0006"
+        BLOB scan_run_id FK "scan_run(id) RESTRICT; UNIQUE with source_key"
+        TEXT source_key UK "adapter source id, max 100"
+        TEXT surface_id "code"
+        TEXT path_token "tokenized path, no drive, backslash, scheme or .."
+        TEXT scope "CHECK user, project, workspace, profile, managed, runtime_state, plugin_provided"
+        TEXT ownership "code a-z_, max 32"
+        TEXT format "CHECK json, jsonc, toml, markdown_front_matter, markdown"
+        TEXT confidence "CHECK verified, compatible, unverified, unknown"
+        TEXT read_state "CHECK present, not_found, unreadable, too_large"
+        TEXT parse_state "CHECK valid, empty, malformed, unreadable, not_found, unsupported_schema"
+        INTEGER byte_length "nullable, CHECK >= 0"
+        TEXT algo "nullable, CHECK = sha256; null exactly when fingerprint is null"
+        BLOB fingerprint "nullable, CHECK length 32; required when read_state is present"
+        TEXT adapter_version "nullable, charset, max 64"
+    }
+    observed_item {
+        INTEGER seq PK
+        INTEGER source_seq FK "source(seq) RESTRICT; UNIQUE with kind and identity"
+        TEXT artefact_kind "CHECK mcp_server, skill, instruction"
+        TEXT identity "max 200, no :// and no @"
+        BLOB fingerprint "CHECK length 32"
+    }
+    observed_item_alias {
+        INTEGER item_seq PK, FK "observed_item(seq) RESTRICT"
+        TEXT alias PK "max 200, no :// and no @"
+    }
+    source_diagnostic {
+        INTEGER seq PK
+        INTEGER source_seq FK "source(seq) RESTRICT"
+        TEXT code "AMS- followed by A-Z0-9-, max 32"
+        INTEGER line "nullable, >= 1"
+        INTEGER column_no "nullable, >= 1, needs line"
+    }
+    custom_folder {
+        INTEGER seq PK "step 0007"
+        BLOB id UK "CHECK length 16"
+        TEXT path_token UK "tokenized path"
+        INTEGER enabled "CHECK 0 or 1"
+        INTEGER added_at
+    }
     operation ||--o{ snapshot : "operation_id"
     snapshot ||--o{ snapshot_entry : "snapshot_id"
     installed_content ||--o{ content_reference : "installed_id"
     binding ||--o{ content_reference : "binding_id"
     operation_transition ||..o{ operation : "trigger operation_state_guard on state"
+    scan_run ||--o{ detected_client : "scan_run_id"
+    scan_run ||--o{ source : "scan_run_id"
+    source ||--o{ observed_item : "source_seq"
+    observed_item ||--o{ observed_item_alias : "item_seq"
+    source ||--o{ source_diagnostic : "source_seq"
 ```
 
-`ams_schema_steps` and `setting` have no relationship to another table. `ams_schema_steps` is created by the runner before step 1 and holds one row per applied step.
+`ams_schema_steps`, `setting` and `custom_folder` have no relationship to another table. `ams_schema_steps` is created by the runner before step 1 and holds one row per applied step.
 
 | Table | Step | Purpose |
 |---|---|---|
@@ -410,6 +461,14 @@ erDiagram
 | `installed_content` | 0003 | Installed content (kind `skill`) identified by id and a 32-byte fingerprint. It is what the deletion guard protects. |
 | `binding` | 0003 | A place that uses installed content, identified by a path token. |
 | `content_reference` | 0003 | One row per binding that retains installed content. Both sides are `RESTRICT`, so a reference is released by deleting its row before either side can be deleted. |
+| `snapshot_entry.ordinal` | 0004 | Creation order of the entries of one snapshot (AMS-D54); restore reads and verifies them `ORDER BY ordinal`. |
+| `scan_run` | 0005 | One recorded scan: id, how it ended (`completed`, `cancelled`, `failed`), a stable reason code and the times. Written once in one `BEGIN IMMEDIATE` transaction after the scan; pruned by the retention rule of AMS-D70. |
+| `detected_client` | 0005 | The detection result per surface of one run, with the version text when metadata gave one. |
+| `source` | 0006 | One observed source of one run: tokenized path, scope, ownership code, format, adapter confidence, read and parse state, length and SHA-256 of the bytes read. The bytes themselves are never stored. |
+| `observed_item` | 0006 | One MCP server, skill or instruction found in a source: kind, normalized name and a 32-byte fingerprint. |
+| `observed_item_alias` | 0006 | Client-native names of an observed item. |
+| `source_diagnostic` | 0006 | A stable code with an optional line and column per source. No message text and no excerpt. |
+| `custom_folder` | 0007 | The custom scan folders the user added, as path tokens (`$HOME/...`, `$APPDATA/...`), with an enabled flag. |
 
 Keys, constraints and triggers:
 
@@ -417,7 +476,8 @@ Keys, constraints and triggers:
 - Foreign keys: `snapshot.operation_id` to `operation.id`, `snapshot_entry.snapshot_id` to `snapshot.id`, `content_reference.installed_id` to `installed_content.id`, `content_reference.binding_id` to `binding.id`. They hold only while `PRAGMA foreign_keys` is on, so every connection goes through the `configure` step of the runner; `PRAGMA foreign_key_check` is the detector.
 - Trigger `operation_state_guard` (before update of `operation.state`): a changed state must exist as a pair in `operation_transition`, otherwise the update aborts with `invalid_operation_transition`; a same-state update is allowed. Trigger `installed_content_retained` (before delete on `installed_content`): aborts with `content_retained` while any `content_reference` row names the content, also when `foreign_keys` is off on the connection.
 - `CHECK` constraints: id and plan id are 16 bytes; digest and fingerprint are 32 bytes; `algo` is `sha256`; `verified` is 0 or 1; `byte_length >= 0`; `snapshot_entry.kind` is `file` or `link`; `operation.state` is one of the 11 states; `setting.kind` is one of four non-secret kinds.
-- No column holds a credential value or snapshot content. The reviewed exceptions of the deny-list scan (part S7-10 of SPK-12) are `snapshot_entry.target_token` and `binding.target_token` (path tokens) and `setting.value` (restricted by `kind`).
+- No column holds a credential value or snapshot content. The reviewed exceptions of the deny-list scan (part S7-10 of the GT-06 suite, `crates/ams-store/tests/gt06_s7_store.rs`) are `snapshot_entry.target_token`, `binding.target_token`, `source.path_token` and `custom_folder.path_token` (path tokens, bounded by `CHECK` constraints) and `setting.value` (restricted by `kind`). The run of 2026-12-17 saw 17 tables, 87 columns and 18 `BLOB` columns, each an identifier, a digest, a fingerprint or a checksum.
+- Observation rows refer to their run: `detected_client` and `source` by `scan_run.id`, the rows below a source by `source.seq` (they have no identity outside the run). A run is write-once; pruning deletes the children first in one transaction. The latest observation set is the newest run with state `completed`.
 - `PRAGMA application_id` is `0x414D5301` on a database AMS created. Pragmas on every connection: WAL, `synchronous` FULL, `foreign_keys` ON, `trusted_schema` OFF, `busy_timeout` 5000 ms.
 
 ## 7. Product workspace
@@ -429,30 +489,34 @@ The product Cargo workspace sits at the repository root (`Cargo.toml`, `resolver
 | Crate | Role | May depend on (normal and build) |
 |---|---|---|
 | `ams-domain` | Domain entities and rules; pure | nothing |
-| `ams-view` | Redacted, pre-formatted UI data | nothing |
-| `ams-service-api` | Commands and events between UI and services | `ams-view` |
-| `ams-adapter-api` | Adapter traits, capability rows, error model, path tokens | nothing (serde and thiserror only) |
-| `ams-adapter-codex`, `ams-adapter-kilo` | Codex (TOML) and Kilo (JSONC) adapters | `ams-adapter-api` and a pure parser |
-| `ams-adapter-kiro`, `ams-adapter-copilot-cli`, `ams-adapter-copilot-vscode` | Empty crates with their final names, filled by later phases | `ams-adapter-api` |
-| `ams-registry` | Registry and capability validator, names no client | `ams-adapter-api` |
-| `ams-core` | Application services, the traits of the ports and their fakes (`ports`, `process`, `mode`), the snapshot entry types, the central redactor (`redact`) | domain, view, service API, adapter API, registry |
-| `ams-platform` | Windows implementations of the ports, bounded filesystem, atomic replace, locks, job-object runner, network, scan, snapshot files, single instance | `ams-core` |
-| `ams-store` | SQLite runner, steps 0001 to 0004 (`src/steps/*.sql`), settings, snapshot index | `ams-core` |
-| `ams-ui` | Slint screens | `ams-view`, `ams-service-api` |
-| `ams-contract-tests` | Test harness for the adapter contract (envelope diff, front-matter splitter, endpoint fingerprint, error catalogue, service simulation); not linked into the app | `ams-adapter-api`, `ams-service-api`, `ams-view`; dev: both adapters and the registry |
-| `ams-bin` (package `agentmindstudio`, binary `ams`) | Wiring: builds the registry from the compiled-in adapters; `ams --version` prints the version | every product crate |
+| `ams-view` | Redacted, pre-formatted UI data: the read view models of Phase 1 | nothing |
+| `ams-service-api` | The UI's `Service` trait (implemented for `Arc<S>` too), commands, events and the cancel token | `ams-view` |
+| `ams-adapter-api` | Adapter traits, capability rows, error model, path tokens, shared front-matter, Markdown and MCP JSON readers | nothing (serde, thiserror and the pure parsers only) |
+| `ams-adapter-codex`, `ams-adapter-kilo`, `ams-adapter-kiro`, `ams-adapter-copilot-cli`, `ams-adapter-copilot-vscode` | Read adapters of the five surfaces (MCP servers, skills, instructions) with embedded TOML descriptors | `ams-adapter-api` and a pure parser |
+| `ams-registry` | Registry and capability validator, metadata-only detection over a `MetadataProbe`, custom paths; names no client | `ams-adapter-api` |
+| `ams-core` | Read service (discover, read, parse, normalize, effective-layer and shadowing analysis), inventory, fingerprint, the traits of the ports and their fakes (`ports`, `link`, `process`, `mode`), snapshot entry types, the central redactor | domain, view, service API, adapter API, registry |
+| `ams-platform` | Windows implementations: bounded filesystem with `LinkPort`, metadata probe and long-path resolver, atomic replace, locks, job-object runner, network with the per-user proxy, update check, clipboard, logging, diagnostics export, single instance, host environment and appearance, window helpers | `ams-core`, `ams-registry` |
+| `ams-store` | SQLite runner, steps 0001 to 0007 (`src/steps/*.sql`), settings, snapshot index, scan observations, custom folders | `ams-core` |
+| `ams-ui` | Slint screens, controller, window hosting (geometry, second-start raise) and the `headless` feature (test driver over the Slint testing backend) | `ams-view`, `ams-service-api` |
+| `ams-contract-tests` | Test harness for the adapter contract and the fixture-driven read tests; not linked into the app | `ams-adapter-api`, `ams-service-api`, `ams-view`; dev: the adapters, the registry and the core |
+| `ams-bin` (package `agentmindstudio`, library `ams_app`, binary `ams`) | Wiring: builds the registry from the five adapters, the application service `ams_app::app::AppService` (AMS-D75), the process life cycle and the window entry | every product crate |
 
-- Dev-dependency edges are checked on their own: `ams-store` may use `ams-platform` in its tests (snapshot files and the temporary-folder helper); no other crate may.
-- Layer rules in code: no `windows`, `windows-sys`, `cap-std`, `cap-fs-ext`, `process-wrap` or `ureq` outside `ams-platform`; `rusqlite` only in `ams-store`; `slint`, `slint-build` and `i-slint-backend-testing` only in `ams-ui`. Adapters may depend directly only on `ams-adapter-api`, `serde`, `serde_json`, `toml_edit`, `jsonc-parser` and `thiserror`.
-- The traits of the ports live in `ams-core` because services take them as generics (AMS-D48); `ams-platform` implements them (`RealFs`, `RealRun`, `RealNet`) and the shared test bodies (`port_bodies`) run against the fakes in `ams-core` and the real implementations. `unsafe` code exists only in `ams-platform` (module-level `allow(unsafe_code)` on the Win32 modules) and, for generated code, in `ams-ui`.
-- Snapshot code is split along the same line: `ams_platform::snapshot` copies and restores files, `ams_store::snapshot` records and reads the index rows; entries carry an `ordinal` and restore reads and verifies them ordered by it (step 0004, AMS-D54). The ER diagram of section 6.5 covers steps 1 to 3; step 4 adds `snapshot_entry.ordinal INTEGER NOT NULL` with a unique index on `(snapshot_id, ordinal)`, backfilled from the key digits.
-- The single-instance module is covered by a console test program (`single-instance-probe`) that never opens a window; the Slint event-loop hand-over is built with the application shell.
+- Dev-dependency edges are checked on their own: `ams-store` may use `ams-platform` in its tests; `ams-contract-tests` may use the adapters, the registry and the core; `ams-bin` uses `ams-ui` with the `headless` feature in its tests.
+- Layer rules in code: no `windows`, `windows-sys`, `cap-std`, `cap-fs-ext`, `process-wrap` or `ureq` outside `ams-platform`; `rusqlite` only in `ams-store` (it re-exports `Connection` for the wiring crate); `slint`, `slint-build` and `i-slint-backend-testing` only in `ams-ui` (the testing backend is an optional dependency behind `headless`). Adapters may depend directly only on `ams-adapter-api`, `serde`, `serde_json`, `toml_edit`, `jsonc-parser`, `saphyr` and `thiserror`.
+- The traits of the ports live in `ams-core` because services take them as generics (AMS-D48); `ams-platform` implements them and the shared test bodies (`port_bodies`) run against the fakes and the real implementations. The application service takes every outside effect as a field of `ams_app::app::Ports` (open a root, the metadata probe, the long-path resolver, the process port, the update check, the browser, the clock), so the product passes `real_ports()` and the tests pass spies.
+- `unsafe` code exists only in `ams-platform` (module-level `allow(unsafe_code)` on the Win32 modules) and, for generated code, in `ams-ui`.
+- Snapshot code is split along the same line: `ams_platform::snapshot` copies and restores files, `ams_store::snapshot` records and reads the index rows.
+- The process life cycle (`ams_app::shell::run`): parse the command line, refuse an elevated start, take the per-user instance name or forward to the first instance, open the log, run the entry, one shutdown path. The product entry `ui_entry` opens the service on the real profile and runs the window with the Windows appearance and the saved geometry; with `AMS_NO_WINDOW=1` the shell runs `headless_entry` instead and creates no window and no event loop on any path (AMS-D76).
 
 ### 7.2 Check command
 
-`cargo xtask check [--fast]` runs, in order, with the wall time of each step printed at the end: `fmt`, `clippy` (`--workspace --all-targets --locked -D warnings`), `nextest` (`INSTA_UPDATE=no`), `doctest`, `skills-runner` (`cargo test --release --locked` in `spikes/skills-runner/`, the contract, capture, gate and update tests), `deny` (skipped by `--fast`), `fixtures` (verifier and secret scan over `fixtures/`) and `layering` (the edge rules above, `purity`, `ui-deps` and `clippy-copies`). `cargo xtask layering`, `purity`, `ui-deps`, `clippy-copies`, `skills` and `fixtures` run alone. The rule functions take plain data, so the xtask tests feed them synthetic graphs (a `windows` edge in domain, core, an adapter or the store fails; a `slint` edge outside the UI crate fails; the UI reaching core, store or platform fails).
+`cargo xtask check [--fast]` runs, in order, with the wall time of each step printed at the end: `fmt`, `clippy` (`--workspace --all-targets --locked -D warnings`), `nextest` (`--workspace --locked`, `INSTA_UPDATE=no`), `doctest`, `skills-runner` (`cargo test --release --locked` in `spikes/skills-runner/`, the contract, capture, gate and update tests), `deny` (skipped by `--fast`), `fixtures` (verifier and secret scan over `fixtures/`) and `layering` (the edge rules above, `purity`, `ui-deps` and `clippy-copies`). `cargo xtask layering`, `purity`, `ui-deps`, `clippy-copies`, `skills` and `fixtures` run alone. The rule functions take plain data, so the xtask tests feed them synthetic graphs.
 
 - Needs `cargo-nextest` 0.9.154 and `cargo-deny` 0.22.3 on `PATH`.
-- `deny.toml` keeps the rules of section 6.1 and adds the licence `CDLA-Permissive-2.0` (the root certificate data of `webpki-roots` behind `RealNet`) and `process-wrap` as a wrapper of the banned `windows@0.101.0` edge (it is the job-object crate `ams-platform` uses). `[bans.workspace-dependencies] unused` is `allow` until the Phase 1 crates use every declared dependency.
-- Clippy: every crate has a `clippy.toml`. The pure crates (`ams-domain`, `ams-view`, `ams-adapter-*`) share one copy with the full list of banned filesystem, environment, process, network, clock, thread and unordered-collection entry points; `ams-core`, `ams-registry` and `ams-service-api` share a second copy (no filesystem, process, environment or network, no `HashMap`); `ams-ui` has its own list; all copies allow `unwrap`, `expect`, `panic` and printing in tests. `xtask clippy-copies` fails when the copies in a group differ.
-- Two tests call the public internet (`public_github_releases`, `public_redirect_observation` in `ams-platform`) and are ignored by default; `cargo nextest run -p ams-platform --test p17_net --run-ignored all` runs them. The 100,000-file snapshot test of `ams-store` is ignored by default.
+- Result on the reference host, 2026-12-17, full check without `--fast`, exit 0, warm build: fmt 0.8 s, clippy 2.0 s, nextest 99.3 s, doctest 4.7 s, skills-runner 10.2 s, deny 1.5 s (advisories, bans, licenses and sources ok), fixtures 0.5 s, layering 0.5 s, total 119.5 s; an earlier warm run of the same tests took 75.0 s (nextest 55.9 s). The first run of the day from an empty target folder took 184.1 s for clippy and 203.8 s for nextest.
+- Tests: nextest 493 run, 493 passed, 10 skipped (ignored by default): `agentmindstudio` 51, `ams-adapter-api` 27, `ams-adapter-copilot-cli` 1, `ams-adapter-copilot-vscode` 2, `ams-adapter-kiro` 1, `ams-contract-tests` 136, `ams-core` 24, `ams-domain` 3, `ams-platform` 135, `ams-store` 37, `ams-ui` 46, `ams-view` 3, `xtask` 27; the skills runner 68 tests in its own workspace.
+- GT-06 TST-S7 suite in the product workspace (the parts of SPK-12): S7-01 to S7-03 and S7-18 in `crates/ams-platform/tests/gt06_s7_fs.rs`, S7-04 to S7-09 in `crates/ams-platform/tests/gt06_s7_process.rs` (with the helper programs `echo-args` and `spawner` of that crate), S7-10 to S7-15 in `crates/ams-store/tests/gt06_s7_store.rs`, S7-16 in `crates/ams-contract-tests/tests/gt06_s7_adapters.rs`, S7-17 in the `fixtures` tests of `xtask`. Each prints one `PART` line with its evidence (`--nocapture`).
+- Phase 1 product tests in `crates/ams-bin/tests/`: `vertical_slice.rs` (the real service and the real screens on the testing backend), `service_read.rs` (five surfaces, TST-37, TST-48, settings, geometry, update check, export, short-name roots), `binary.rs` (starts `ams.exe` only through one helper that sets `AMS_NO_WINDOW=1`, a sandbox `AMS_DATA_DIR` and an own `AMS_INSTANCE_KEY`; a test fails when another file starts the binary), `owner_checks.rs` (ignored: the real-profile detection run and the real-window test).
+- Tests that need the product owner and are ignored by default: `owner_checks.rs` `real_profile` and `real_window`, the public-internet tests of `ams-platform` (`p17_net`), the real clipboard test, the browser test of `window.rs` and the 100,000-file snapshot test of `ams-store`.
+- `deny.toml` keeps the rules of section 6.1 and adds the licence `CDLA-Permissive-2.0` (the root certificate data of `webpki-roots` behind `RealNet`) and `process-wrap` as a wrapper of the banned `windows@0.101.0` edge.
+- Clippy: every crate has a `clippy.toml`. The pure crates (`ams-domain`, `ams-view`, `ams-adapter-*`) share one copy with the full list of banned filesystem, environment, process, network, clock, thread and unordered-collection entry points; `ams-core`, `ams-registry` and `ams-service-api` share a second copy; `ams-ui` has its own list; all copies allow `unwrap`, `expect`, `panic` and printing in tests. `xtask clippy-copies` fails when the copies in a group differ.
