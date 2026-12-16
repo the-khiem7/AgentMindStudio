@@ -1,0 +1,100 @@
+// View-model types of the Phase 1 screens. Every string here arrives already redacted from the view
+// layer (INV-18): the Rust side builds these structs only from `SafeText`, and a credential value has
+// no field at all, only a name and the fixed words "Redacted value" (A11Y-4).
+
+export enum CellState { present, missing, linked, conflict, incompatible, intentional }
+export enum PageState { ready, loading, empty, error, busy, stale }
+export enum Health { ready, not-configured, partial, unverified, blocked, not-detected }
+export enum ButtonKind { primary, secondary, danger, quiet }
+export enum Route { overview, clients, inventory, coverage, settings, raw }
+export enum SheetKind { none, about }
+
+export struct DiagRow {
+    source: string,
+    severity: string,
+    code: string,
+    text: string,
+}
+
+// One global layer of a client; the first one is nearest to the client (highest precedence).
+export struct LayerRow {
+    name: string,
+    path: string,
+    format: string,
+    ownership: string,
+    scope: string,
+    writable: bool,
+    reload: string,
+    parse: string,
+    consumers: string,
+    confidence: string,
+    shadowed: bool,
+    diagnostics: [DiagRow],
+}
+
+export struct ClientRow {
+    name: string,
+    harness: string,
+    detection: string,
+    health: Health,
+    confidence: string,
+    version: string,
+    evidence: string,
+    note: string,
+    layers: [LayerRow],
+}
+
+export struct Cell {
+    state: CellState,
+    detail: string,  // accessible description and tooltip: alias, credential note
+}
+
+export struct CoverageRow {
+    label: string,
+    sub: string,
+    credential-differs: bool, // separate indicator (FR-COV-3)
+    cells: [Cell],            // always 5, in the column order of Store.columns
+}
+
+export struct InvNode {
+    depth: int,
+    expandable: bool,
+    expanded: bool,
+    label: string,
+    kind: string,
+    status: string,
+    source: string,
+    meta: string,
+}
+
+export struct KvRow {
+    k: string,
+    v: string,
+    mono: bool,
+}
+
+// A credential binding: the non-secret name and a note. The value has no field.
+export struct CredRow {
+    name: string,
+    note: string,
+}
+
+export struct FolderRow {
+    display: string,
+    status: string,
+}
+
+// Four-part actionable error (INV-15, SCR-8).
+export struct ErrorInfo {
+    code: string,
+    title: string,
+    protection: string,
+    cause: string,
+    next: string,
+}
+
+// One crumb of the breadcrumb and the route it leads to.
+export struct Crumb {
+    text: string,
+    route: Route,
+}

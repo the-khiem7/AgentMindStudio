@@ -1,0 +1,30 @@
+// Shell state shared by every screen: route, open sheet, focus return. Kept in one global so the
+// router, the sheet focus trap and the controller agree. Actions are public functions.
+import { Route, SheetKind } from "data.slint";
+
+export global Nav {
+    in-out property <Route> route: Route.overview;
+    in-out property <SheetKind> sheet: SheetKind.none;
+    // First launch is read-only (FR-SAFE-5). The chip in the banner always shows the mode.
+    in-out property <bool> read-only: true;
+    in-out property <bool> narrow: false;
+    // polite status text announced by the shell live region
+    in-out property <string> announce: "";
+    // bumped when a sheet closes so the shell moves focus back
+    in-out property <int> focus-return-tick: 0;
+    out property <bool> modal: root.sheet != SheetKind.none;
+    // Focus return: the control that opened the sheet writes its key here; when the sheet closes the
+    // control with the same key takes focus back. `restored` tells the shell the fallback is not needed.
+    in-out property <string> invoker: "";
+    in-out property <bool> restored: false;
+
+    public function navigate(r: Route) { root.route = r; }
+    public function open-sheet(k: SheetKind) { root.sheet = k; }
+    public function close-sheet() { root.restored = false; root.sheet = SheetKind.none; root.focus-return-tick += 1; }
+}
+
+// Test aid: the label of the element that last took keyboard focus. The Slint testing API cannot read the focus item,
+// so every focus stop writes its accessible label here and the headless tests read it.
+export global FocusProbe {
+    in-out property <string> label: "";
+}

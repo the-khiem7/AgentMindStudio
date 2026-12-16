@@ -1,0 +1,408 @@
+// Own check box, switch and progress bar (AMS-D46): the stock widgets fill from the
+// Windows accent and ignore the high-contrast token set; these read Tokens.accent and the other tokens.
+// Each has an accessible role, label, checked state or value, a drawn focus ring and an `in-sheet`
+// switch so controls on the page behind a modal sheet report themselves as disabled.
+import { Tokens } from "tokens.slint";
+import { Nav, FocusProbe } from "state.slint";
+import { Glyph } from "parts.slint";
+
+export component AmsCheckBox inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> checked: false;
+    in property <bool> enabled: true;
+    in property <bool> in-sheet: false;
+    in property <string> hint;           // accessible description
+    in property <string> name;           // accessible label when `text` is empty
+    callback toggled();
+    out property <bool> has-focus: fs.has-focus;
+    property <bool> live: root.enabled && (root.in-sheet || !Nav.modal);
+    forward-focus: fs;
+    public function focus-me() { fs.focus(); }
+    function toggle() { root.checked = !root.checked; root.toggled(); }
+
+    min-height: max(Tokens.check-size, Tokens.row-h - Tokens.s2);
+    preferred-height: self.min-height;
+    preferred-width: lay.preferred-width;
+    accessible-role: checkbox;
+    accessible-label: root.text != "" ? root.text : root.name;
+    accessible-description: root.hint;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.live;
+    accessible-action-default => { if (root.live) { root.toggle(); } }
+
+    ta := TouchArea { enabled: root.live; clicked => { fs.focus(); root.toggle(); } }
+    fs := FocusScope {
+        enabled: root.live;
+        changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.toggle(); return accept; }
+            return reject;
+        }
+    }
+    lay := HorizontalLayout {
+        spacing: Tokens.s3;
+        alignment: start;
+        Rectangle {
+            width: Tokens.check-size;
+            height: Tokens.check-size;
+            y: (parent.height - self.height) / 2;
+            border-radius: Tokens.r-control;
+            border-width: 2px;
+            border-color: !root.live ? Tokens.text-muted : root.checked ? Tokens.accent : Tokens.line-strong;
+            background: !root.live ? Tokens.inset : root.checked ? Tokens.accent : ta.has-hover ? Tokens.hover : Tokens.panel;
+            animate background { duration: Tokens.d-fast; easing: ease-out; }
+            if root.checked: Glyph {
+                d: "M 3 8.5 L 6.5 12 L 13 4";
+                tone: !root.live ? Tokens.text-muted : Tokens.on-accent;
+                size: Tokens.check-size - 4px * Tokens.k;
+                x: (parent.width - self.width) / 2 - 1px;
+                y: (parent.height - self.height) / 2 - 1px;
+            }
+        }
+        if root.text != "": Text {
+            letter-spacing: Tokens.letter;
+            line-height-factor: Tokens.line-factor;
+            text: root.text;
+            color: root.live ? Tokens.text : Tokens.text-muted;
+            font-size: Tokens.t-body;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    Rectangle {
+        x: -(Tokens.focus-gap + Tokens.focus-width);
+        y: -(Tokens.focus-gap + Tokens.focus-width);
+        width: root.width + 2 * (Tokens.focus-gap + Tokens.focus-width);
+        height: root.height + 2 * (Tokens.focus-gap + Tokens.focus-width);
+        border-width: Tokens.focus-width;
+        border-color: Tokens.focus;
+        border-radius: Tokens.r-control + Tokens.focus-gap;
+        visible: fs.has-focus && root.live;
+    }
+}
+
+export component AmsSwitch inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> checked: false;
+    in property <bool> enabled: true;
+    in property <bool> in-sheet: false;
+    in property <string> hint;
+    callback toggled();
+    out property <bool> has-focus: fs.has-focus;
+    property <bool> live: root.enabled && (root.in-sheet || !Nav.modal);
+    property <length> track-w: Tokens.check-size * 2;
+    forward-focus: fs;
+    public function focus-me() { fs.focus(); }
+    function toggle() { root.checked = !root.checked; root.toggled(); }
+
+    min-height: max(Tokens.check-size + Tokens.s2, Tokens.row-h - Tokens.s2);
+    preferred-height: self.min-height;
+    preferred-width: lay.preferred-width;
+    accessible-role: switch;
+    accessible-label: root.text;
+    accessible-description: root.hint;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.live;
+    accessible-action-default => { if (root.live) { root.toggle(); } }
+
+    ta := TouchArea { enabled: root.live; clicked => { fs.focus(); root.toggle(); } }
+    fs := FocusScope {
+        enabled: root.live;
+        changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.toggle(); return accept; }
+            return reject;
+        }
+    }
+    lay := HorizontalLayout {
+        spacing: Tokens.s3;
+        alignment: start;
+        track := Rectangle {
+            width: root.track-w;
+            height: Tokens.check-size;
+            y: (parent.height - self.height) / 2;
+            border-radius: Tokens.r-lamp;
+            border-width: 2px;
+            border-color: !root.live ? Tokens.text-muted : root.checked ? Tokens.accent : Tokens.line-strong;
+            background: !root.live ? Tokens.inset : root.checked ? Tokens.accent : Tokens.panel;
+            animate background { duration: Tokens.d-fast; easing: ease-out; }
+            // knob: position and, for the state to survive greyscale, a drawn tick when on
+            knob := Rectangle {
+                width: Tokens.check-size - 8px * Tokens.k;
+                height: self.width;
+                y: (parent.height - self.height) / 2 - 2px;
+                x: root.checked ? parent.width - self.width - 4px * Tokens.k - 2px : 4px * Tokens.k - 2px;
+                border-radius: Tokens.r-lamp;
+                background: !root.live ? Tokens.text-muted : root.checked ? Tokens.on-accent : Tokens.line-strong;
+                animate x { duration: Tokens.d-fast; easing: ease-out; }
+            }
+        }
+        if root.text != "": Text {
+            letter-spacing: Tokens.letter;
+            line-height-factor: Tokens.line-factor;
+            text: root.text;
+            color: root.live ? Tokens.text : Tokens.text-muted;
+            font-size: Tokens.t-body;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    Rectangle {
+        x: -(Tokens.focus-gap + Tokens.focus-width);
+        y: -(Tokens.focus-gap + Tokens.focus-width);
+        width: root.width + 2 * (Tokens.focus-gap + Tokens.focus-width);
+        height: root.height + 2 * (Tokens.focus-gap + Tokens.focus-width);
+        border-width: Tokens.focus-width;
+        border-color: Tokens.focus;
+        border-radius: Tokens.r-control + Tokens.focus-gap;
+        visible: fs.has-focus && root.live;
+    }
+}
+
+// Progress bar. progress 0..1, or negative for indeterminate (no value is exposed then). Under
+// reduce-motion the indeterminate bar is a static partial fill instead of a sweep.
+export component AmsProgress inherits Rectangle {
+    in property <float> progress: -1;
+    in property <string> label: "Progress";
+    property <bool> indeterminate: root.progress < 0;
+    property <float> p: min(1, max(0, root.progress));
+    min-height: 8px * Tokens.k;
+    preferred-height: 8px * Tokens.k;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    border-radius: Tokens.r-lamp;
+    background: Tokens.inset;
+    border-width: 1px;
+    border-color: Tokens.line-strong;
+    clip: true;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+    accessible-value: root.indeterminate ? "" : root.p;
+    accessible-value-minimum: 0.0;
+    accessible-value-maximum: 1.0;
+    Rectangle {
+        width: root.indeterminate ? parent.width * 0.35 : parent.width * root.p;
+        x: !root.indeterminate ? 0px
+            : Tokens.reduce-motion ? parent.width * 0.1
+            : -parent.width * 0.35 + (parent.width * 1.35) * Math.mod(animation-tick() / 1400ms, 1.0);
+        border-radius: Tokens.r-lamp;
+        background: Tokens.accent;
+    }
+}
+
+// Own drop-down (GT-07 follow-up): the fluent ComboBox draws a 1.35:1 border, a grey list and no expanded state in the
+// high-contrast set. This one reads only Tokens: line-strong edge, text on panel, a raised list with a strong edge, the
+// hot row in accent with on-accent text, a drawn tick on the current row, and a focus ring that stays while the list is
+// open. `expanded` follows the list's focus (the list takes focus when it opens, loses it when it closes).
+export component AmsCombo inherits Rectangle {
+    in property <[string]> model;
+    in-out property <int> current-index: 0;
+    in property <bool> enabled: true;
+    in property <bool> in-sheet: false;
+    in property <string> name;           // accessible label
+    out property <string> current-value: root.model[root.current-index];
+    out property <bool> expanded: false;
+    out property <bool> has-focus: fs.has-focus;
+    callback selected(int);
+    property <bool> live: root.enabled && (root.in-sheet || !Nav.modal);
+    property <int> hot: 0;
+    forward-focus: fs;
+    public function focus-me() { fs.focus(); }
+
+    function step(d: int) {
+        root.current-index = max(0, min(root.model.length - 1, root.current-index + d));
+        root.selected(root.current-index);
+    }
+    function choose(i: int) {
+        root.current-index = i;
+        root.selected(i);
+        popup.close();
+        root.expanded = false;
+    }
+    function open() {
+        if (root.live && !root.expanded) { root.hot = root.current-index; popup.show(); }
+    }
+
+    min-width: 160px * Tokens.k;
+    min-height: Tokens.button-h;
+    preferred-height: self.min-height;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    border-radius: Tokens.r-control;
+    border-width: 2px;
+    border-color: !root.live ? Tokens.text-muted : Tokens.line-strong;
+    background: !root.live ? Tokens.inset : ta.has-hover ? Tokens.hover : Tokens.panel;
+    accessible-role: combobox;
+    accessible-label: root.name;
+    accessible-value: root.current-value;
+    accessible-enabled: root.live;
+    accessible-expandable: true;
+    accessible-expanded: root.expanded;
+    accessible-action-expand => { root.open(); }
+    accessible-action-default => { root.open(); }
+
+    ta := TouchArea { enabled: root.live; clicked => { fs.focus(); root.open(); } }
+    fs := FocusScope {
+        enabled: root.live;
+        changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return || e.text == Key.F4 || (e.modifiers.alt && e.text == Key.DownArrow)) { root.open(); return accept; }
+            if (e.text == Key.DownArrow) { root.step(1); return accept; }
+            if (e.text == Key.UpArrow) { root.step(-1); return accept; }
+            if (e.text == Key.Home) { root.step(-root.model.length); return accept; }
+            if (e.text == Key.End) { root.step(root.model.length); return accept; }
+            return reject;
+        }
+    }
+    HorizontalLayout {
+        padding-left: Tokens.s3;
+        padding-right: Tokens.s3;
+        spacing: Tokens.s2;
+        Text {
+            letter-spacing: Tokens.letter;
+            line-height-factor: Tokens.line-factor;
+            horizontal-stretch: 1;
+            text: root.current-value;
+            color: root.live ? Tokens.text : Tokens.text-muted;
+            font-size: Tokens.t-body;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Glyph {
+            d: "M 3 6 L 8 11 L 13 6";
+            tone: root.live ? Tokens.text : Tokens.text-muted;
+            size: 16px * Tokens.k;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+    Rectangle {
+        x: -(Tokens.focus-gap + Tokens.focus-width);
+        y: -(Tokens.focus-gap + Tokens.focus-width);
+        width: root.width + 2 * (Tokens.focus-gap + Tokens.focus-width);
+        height: root.height + 2 * (Tokens.focus-gap + Tokens.focus-width);
+        border-width: Tokens.focus-width;
+        border-color: Tokens.focus;
+        border-radius: Tokens.r-control + Tokens.focus-gap;
+        visible: (fs.has-focus || root.expanded) && root.live;
+    }
+
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: root.width;
+        height: root.model.length * Tokens.row-h + 2 * Tokens.s1 + 4px;
+        close-policy: close-on-click-outside;
+        forward-focus: pfs;
+        Rectangle {
+            background: Tokens.raised;
+            border-width: 2px;
+            border-color: Tokens.line-strong;
+            border-radius: Tokens.r-control;
+            pfs := FocusScope {
+                focus-changed-event => { root.expanded = self.has-focus; }
+                key-pressed(e) => {
+                    if (e.text == Key.Escape) { popup.close(); root.expanded = false; return accept; }
+                    if (e.text == Key.DownArrow) { root.hot = min(root.model.length - 1, root.hot + 1); return accept; }
+                    if (e.text == Key.UpArrow) { root.hot = max(0, root.hot - 1); return accept; }
+                    if (e.text == Key.Home) { root.hot = 0; return accept; }
+                    if (e.text == Key.End) { root.hot = root.model.length - 1; return accept; }
+                    if (e.text == " " || e.text == Key.Return) { root.choose(root.hot); return accept; }
+                    return reject;
+                }
+                VerticalLayout {
+                    padding: Tokens.s1 + 2px;
+                    for v[i] in root.model: Rectangle {
+                        height: Tokens.row-h;
+                        border-radius: Tokens.r-control;
+                        background: i == root.hot ? Tokens.accent : transparent;
+                        row-ta := TouchArea {
+                            changed has-hover => { if (self.has-hover) { root.hot = i; } }
+                            clicked => { root.choose(i); }
+                        }
+                        HorizontalLayout {
+                            padding-left: Tokens.s3;
+                            padding-right: Tokens.s3;
+                            spacing: Tokens.s2;
+                            Text {
+                                letter-spacing: Tokens.letter;
+                                line-height-factor: Tokens.line-factor;
+                                horizontal-stretch: 1;
+                                text: v;
+                                color: i == root.hot ? Tokens.on-accent : Tokens.text;
+                                font-size: Tokens.t-body;
+                                font-weight: i == root.current-index ? Tokens.w-heavy : 400;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            if i == root.current-index: Glyph {
+                                d: "M 3 8.5 L 6.5 12 L 13 4";
+                                tone: i == root.hot ? Tokens.on-accent : Tokens.text;
+                                size: 16px * Tokens.k;
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Segmented control = radio group. Left/Right move the choice, the choice is announced as checked.
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> current: 0;
+    in property <string> label;
+    property <bool> key-moved: false;
+    callback changed-to(int);
+    preferred-height: Tokens.button-h;
+    preferred-width: row.preferred-width;
+    border-width: 1px;
+    border-color: Tokens.line-strong;
+    border-radius: Tokens.r-control;
+    background: Tokens.inset;
+    accessible-role: radio-group;
+    accessible-label: root.label;
+    row := HorizontalLayout {
+        padding: 2px;
+        spacing: 2px;
+        for opt[i] in root.options: Rectangle {
+            property <bool> on: i == root.current;
+
+            min-width: 48px;
+            preferred-width: max(48px, t.preferred-width + Tokens.s4);
+            background: self.on ? Tokens.accent : ta.has-hover ? Tokens.hover : transparent;
+            border-radius: Tokens.r-control - 1px;
+            animate background { duration: Tokens.d-fast; easing: ease-out; }
+            accessible-role: radio-button;
+            accessible-label: opt;
+            accessible-checkable: true;
+            accessible-checked: self.on;
+            accessible-enabled: !Nav.modal;
+            accessible-action-default => { if (!Nav.modal) { root.current = i; root.changed-to(i); } }
+            ta := TouchArea { enabled: !Nav.modal; clicked => { fs.focus(); root.current = i; root.changed-to(i); } }
+            // focus follows the choice when the arrow keys moved it (not when the host changed it)
+            changed on => { if (self.on && root.key-moved) { root.key-moved = false; fs.focus(); } }
+            fs := FocusScope {
+                enabled: !Nav.modal;
+                focus-on-tab-navigation: i == root.current;
+                changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } }
+                key-pressed(e) => {
+                    if (e.text == Key.RightArrow && i < root.options.length - 1) { root.key-moved = true; root.current = i + 1; root.changed-to(i + 1); return accept; }
+                    if (e.text == Key.LeftArrow && i > 0) { root.key-moved = true; root.current = i - 1; root.changed-to(i - 1); return accept; }
+                    return reject;
+                }
+            }
+            t := Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: opt; color: i == root.current ? Tokens.on-accent : Tokens.text; font-size: Tokens.t-body;
+                        font-weight: Tokens.w-strong; horizontal-alignment: center; vertical-alignment: center; }
+            Rectangle {
+                x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px;
+                border-width: Tokens.focus-width; border-color: Tokens.focus; border-radius: Tokens.r-control + 2px;
+                visible: fs.has-focus;
+            }
+        }
+    }
+}
+

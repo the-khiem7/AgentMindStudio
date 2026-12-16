@@ -22,9 +22,11 @@ panic = "warn"
 
 [dependencies]
 slint.workspace = true
+ams-view.workspace = true
+ams-service-api.workspace = true
 
 [build-dependencies]
 slint-build.workspace = true
 
 [dev-dependencies]
-i-slint-backend-testing.workspace = true
+i-slint-backend-testing = { workspace = true, features = ["renderer-software"] }

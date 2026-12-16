@@ -1,0 +1,235 @@
+// CoverageGrid: the patch panel. Custom component because Slint 1.19.1 has no grid, row or cell
+// roles and StandardTableView has no cell focus (accessibility issues 14965, 15291).
+//
+// How it meets A11Y-1 within those limits:
+//  - roving tab stop: exactly one cell is in the Tab order; Tab enters the grid, Tab again leaves it
+//  - arrows move, Home/End within a row, Ctrl+Home/End to the grid bounds, Enter/Space opens
+//  - every cell is accessible-role list-item inside a list, with item-index and item-count, and a
+//    full sentence label "<row>, <column>, <state>, <detail>" so no meaning depends on position
+//  - the plain table alternative (PlainTable) is the same data as a list of sentences; it is also
+//    the layout used at large text and narrow widths with explicit surface headings
+import { Tokens } from "tokens.slint";
+import { CoverageRow, CellState } from "data.slint";
+import { StateGlyph, StateBadge, StateWords, Label } from "parts.slint";
+import { ListView } from "std-widgets.slint";
+import { Nav, FocusProbe } from "state.slint";
+
+component GridCell inherits Rectangle {
+    in property <int> r;
+    in property <int> c;               // 0 is the row header, 1..5 are the surfaces
+    in property <int> cols: 6;
+    in property <int> total;
+    in property <bool> active;         // roving tab stop
+    in property <int> focus-tick;
+    in property <CoverageRow> data;
+    in property <string> col-name;
+    in property <bool> selected;
+    callback nav(int, int);            // delta row, delta col
+    callback jump(int);                // 0 row start, 1 row end, 2 grid start, 3 grid end
+    callback open(int, int);
+    callback focused(int, int);
+
+    property <bool> head: root.c == 0;
+    property <CellState> st: root.head ? CellState.present : root.data.cells[root.c - 1].state;
+    property <string> word: root.head ? "" : StateWords.cell-word(root.st);
+    property <string> detail: root.head ? root.data.sub : root.data.cells[root.c - 1].detail;
+
+    min-height: Tokens.cell-h;
+    preferred-height: Tokens.cell-h;
+    background: root.selected ? Tokens.hover
+        : root.head ? Tokens.panel
+        : root.st == CellState.conflict ? Tokens.warn-tint
+        : root.st == CellState.incompatible ? Tokens.danger-tint
+        : root.st == CellState.linked ? Tokens.link-tint
+        : root.st == CellState.intentional ? Tokens.pin-tint
+        : Tokens.panel;
+    border-width: 1px;
+    border-color: Tokens.line;
+    animate background { duration: Tokens.d-fast; easing: ease-out; }
+
+    forward-focus: fs;
+    accessible-role: list-item;
+    accessible-item-index: root.r * root.cols + root.c;
+    accessible-item-count: root.total * root.cols;
+    accessible-label: root.data.label + ", "
+        + (root.head ? "row" : root.col-name + ", " + root.word
+           + (root.data.credential-differs && !root.head ? ", credential binding differs, values redacted" : ""))
+        + (root.detail != "" ? ". " + root.detail : "");
+    accessible-enabled: !Nav.modal;
+    accessible-action-default => { if (!Nav.modal) { root.open(root.r, root.c); } }
+
+    changed focus-tick => { if (root.active) { fs.focus(); } }
+
+    ta := TouchArea { enabled: !Nav.modal; clicked => { fs.focus(); root.open(root.r, root.c); } }
+    fs := FocusScope {
+        enabled: !Nav.modal;
+        focus-on-tab-navigation: root.active;
+        focus-gained => { root.focused(root.r, root.c); }
+        changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } }
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow) { root.nav(0, 1); return accept; }
+            if (e.text == Key.LeftArrow) { root.nav(0, -1); return accept; }
+            if (e.text == Key.DownArrow) { root.nav(1, 0); return accept; }
+            if (e.text == Key.UpArrow) { root.nav(-1, 0); return accept; }
+            if (e.text == Key.Home) { root.jump(e.modifiers.control ? 2 : 0); return accept; }
+            if (e.text == Key.End) { root.jump(e.modifiers.control ? 3 : 1); return accept; }
+            if (e.text == Key.Return || e.text == " ") { root.open(root.r, root.c); return accept; }
+            return reject;
+        }
+    }
+
+    if root.head: VerticalLayout {
+        padding-left: Tokens.s3; padding-right: Tokens.s3; padding-top: Tokens.s1; padding-bottom: Tokens.s1;
+        alignment: center;
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.data.label; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-strong; wrap: word-wrap; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.data.sub; color: Tokens.text-muted; font-size: Tokens.t-caption; wrap: word-wrap; }
+    }
+    if !root.head: HorizontalLayout {
+        padding-left: Tokens.s3; padding-right: Tokens.s2;
+        spacing: Tokens.s2;
+        alignment: start;
+        StateGlyph { state: root.st; size: 16px; y: (parent.height - self.height) / 2; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.word; color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; vertical-alignment: center; wrap: word-wrap; }
+        // credential difference is its own indicator, not folded into the structural state (FR-COV-3)
+        if root.data.credential-differs && root.st != CellState.missing: Rectangle {
+            width: 8px; height: 8px; y: (parent.height - self.height) / 2;
+            border-radius: 4px; background: Tokens.pin;
+            accessible-role: none;
+        }
+    }
+
+    // focus ring: inside the cell edge so it is never clipped by neighbours, 3 px wide
+    Rectangle {
+        x: 1px; y: 1px; width: root.width - 2px; height: root.height - 2px;
+        border-width: Tokens.focus-width + 1px;
+        border-color: Tokens.focus;
+        visible: fs.has-focus;
+    }
+}
+
+// The six states with glyph and word, directly above the grid it explains (DR-4). Two columns at large
+// text, so "Intentional override" is never elided.
+export component Legend inherits Rectangle {
+    preferred-height: lg.preferred-height;
+    accessible-role: text;
+    accessible-label: "Legend: Present, Missing, Linked aliases, Name collision, Incompatible, Intentional override.";
+    lg := GridLayout {
+        spacing: Tokens.s2;
+        padding-top: Tokens.s1; padding-bottom: Tokens.s1;
+        StateBadge { row: 0; col: 0; state: CellState.present; }
+        StateBadge { row: 0; col: 1; state: CellState.missing; }
+        StateBadge { row: Tokens.stack-columns ? 1 : 0; col: Tokens.stack-columns ? 0 : 2; state: CellState.linked; }
+        StateBadge { row: Tokens.stack-columns ? 1 : 0; col: Tokens.stack-columns ? 1 : 3; state: CellState.conflict; }
+        StateBadge { row: Tokens.stack-columns ? 2 : 0; col: Tokens.stack-columns ? 0 : 4; state: CellState.incompatible; }
+        StateBadge { row: Tokens.stack-columns ? 2 : 0; col: Tokens.stack-columns ? 1 : 5; state: CellState.intentional; }    }
+}
+
+export component CoverageGrid inherits Rectangle {
+    in property <[CoverageRow]> rows;
+    in property <[string]> columns;
+    in-out property <int> cur-row: 0;
+    in-out property <int> cur-col: 1;
+    callback open-cell(int, int);      // r, c (c == 0 means the whole row)
+    property <int> focus-tick: 0;
+    property <int> cols: 6;
+    property <length> head-w: 240px;
+    property <length> col-w: (self.width - head-w) / 5;
+
+    accessible-role: list;
+    accessible-label: "Coverage matrix. Rows are artifacts, columns are Copilot CLI, Copilot VS Code, Codex, Kiro and Kilo. Arrow keys move, Enter opens the detail.";
+    accessible-item-count: root.rows.length * root.cols;
+
+    function clamp-go(r: int, c: int) {
+        root.cur-row = Math.max(0, Math.min(root.rows.length - 1, r));
+        root.cur-col = Math.max(0, Math.min(root.cols - 1, c));
+        // keep the focused row inside the viewport
+        let y0 = root.cur-row * Tokens.cell-h;
+        if (y0 < -lv.content-y) { lv.content-y = -y0; }
+        else if (y0 + Tokens.cell-h > -lv.content-y + lv.visible-height) { lv.content-y = -(y0 + Tokens.cell-h - lv.visible-height); }
+        root.focus-tick += 1;
+    }
+
+    VerticalLayout {
+        // header row: surface names (text, not only icons)
+        Rectangle {
+            height: Tokens.row-h;
+            background: Tokens.inset;
+            border-width: 1px; border-color: Tokens.line;
+            HorizontalLayout {
+                Rectangle { width: root.head-w; Label { text: "ARTIFACT"; x: Tokens.s3; } }
+                for name[i] in root.columns: Rectangle {
+                    width: root.col-w;
+                    accessible-role: text;
+                    accessible-label: "Column " + (i + 1) + ", " + name;
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: name; x: Tokens.s3; width: parent.width - Tokens.s3 * 2; color: Tokens.text; font-size: Tokens.t-small;
+                           font-weight: Tokens.w-strong; vertical-alignment: center; wrap: word-wrap; }
+                }
+            }
+        }
+        lv := ListView {
+            for rw[ri] in root.rows: HorizontalLayout {
+                height: Tokens.cell-h;
+                for k in root.cols: GridCell {
+                    width: k == 0 ? root.head-w : root.col-w;
+                    r: ri; c: k;
+                    total: root.rows.length;
+                    data: rw;
+                    col-name: k == 0 ? "" : root.columns[k - 1];
+                    active: ri == root.cur-row && k == root.cur-col;
+                    selected: ri == root.cur-row && k == root.cur-col;
+                    focus-tick: root.focus-tick;
+                    nav(dr, dc) => { root.clamp-go(root.cur-row + dr, root.cur-col + dc); }
+                    jump(kind) => {
+                        if (kind == 0) { root.clamp-go(root.cur-row, 0); }
+                        else if (kind == 1) { root.clamp-go(root.cur-row, root.cols - 1); }
+                        else if (kind == 2) { root.clamp-go(0, 0); }
+                        else { root.clamp-go(root.rows.length - 1, root.cols - 1); }
+                    }
+                    focused(r2, c2) => { root.cur-row = r2; root.cur-col = c2; }
+                    open(r2, c2) => { root.open-cell(r2, c2); }
+                }
+            }
+        }
+    }
+}
+
+// Plain table alternative and narrow layout. One card per row, explicit surface headings, no
+// position meaning. A screen reader gets the same sentences as in the grid.
+export component PlainTable inherits Rectangle {
+    in property <[CoverageRow]> rows;
+    in property <[string]> columns;
+    callback open-row(int);
+    accessible-role: list;
+    accessible-label: "Coverage as a list. Each item names every client and its state.";
+    ListView {
+        for row[ri] in root.rows: Rectangle {
+            height: 40px * Tokens.kh + Tokens.s3 + 5 * Tokens.row-h;
+            accessible-role: list-item;
+            accessible-item-index: ri;
+            accessible-item-count: root.rows.length;
+            accessible-label: row.label + ". "
+                + StateWords.cell-word(row.cells[0].state) + " in " + root.columns[0] + ", "
+                + StateWords.cell-word(row.cells[1].state) + " in " + root.columns[1] + ", "
+                + StateWords.cell-word(row.cells[2].state) + " in " + root.columns[2] + ", "
+                + StateWords.cell-word(row.cells[3].state) + " in " + root.columns[3] + ", "
+                + StateWords.cell-word(row.cells[4].state) + " in " + root.columns[4] + "."
+                + (row.credential-differs ? " Credential binding differs, values redacted." : "");
+            accessible-enabled: !Nav.modal;
+            accessible-action-default => { if (!Nav.modal) { root.open-row(ri); } }
+            TouchArea { enabled: !Nav.modal; clicked => { fs.focus(); root.open-row(ri); } }
+            fs := FocusScope { enabled: !Nav.modal;
+                changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } }
+                key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.open-row(ri); return accept; } return reject; } }
+            Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-width: Tokens.focus-width + 1px; border-color: Tokens.focus; visible: fs.has-focus; }
+            VerticalLayout {
+                padding: Tokens.s3; spacing: 0px;
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: row.label; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; height: 40px * Tokens.kh - Tokens.s3; }
+                for cell[ci] in row.cells: HorizontalLayout {
+                    height: Tokens.row-h; spacing: Tokens.s3;
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.columns[ci]; width: 160px; color: Tokens.text-2; font-size: Tokens.t-small; vertical-alignment: center; }
+                    StateBadge { state: cell.state; }
+                }
+            }
+        }
+    }
+}

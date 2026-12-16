@@ -1,0 +1,409 @@
+// Small shared parts of the Patchbay design system.
+// Rule for every interactive part: FocusScope for keys, own focus ring drawn from Tokens,
+// accessible role/label/description set, disabled state explained next to the control.
+import { Tokens } from "tokens.slint";
+import { CellState, ButtonKind, Health } from "data.slint";
+import { Nav, FocusProbe } from "state.slint";
+
+// ---- drawn glyphs (Path, no image files, so they follow theme colours) --------------------
+export component Glyph inherits Path {
+    in property <string> d;
+    in property <color> tone: Tokens.text;
+    in property <length> size: 16px;
+    commands: root.d;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    width: root.size;
+    height: root.size;
+    stroke: root.tone;
+    stroke-width: 1.6px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    fill: transparent;
+}
+
+// One glyph per coverage state (A11Y-3). Shapes differ so state survives greyscale.
+export component StateGlyph inherits Glyph {
+    in property <CellState> state: CellState.present;
+    d: StateWords.glyph(root.state);
+    tone: root.state == CellState.present ? Tokens.ok
+        : root.state == CellState.missing ? Tokens.text-muted
+        : root.state == CellState.linked ? Tokens.link
+        : root.state == CellState.conflict ? Tokens.warn
+        : root.state == CellState.incompatible ? Tokens.danger
+        : Tokens.pin;
+}
+
+export component LockGlyph inherits Glyph {
+    d: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7";
+}
+
+// Pure helper text for the states, so label and accessible name are the same word (TST-55).
+export global StateWords {
+    public pure function cell-word(s: CellState) -> string {
+        if (s == CellState.present) { return "Present"; }
+        if (s == CellState.missing) { return "Missing"; }
+        if (s == CellState.linked) { return "Linked aliases"; }
+        if (s == CellState.conflict) { return "Name collision"; }
+        if (s == CellState.incompatible) { return "Incompatible"; }
+        return "Intentional override";
+    }
+    // One drawn shape per state, so a state survives greyscale (A11Y-3).
+    public pure function glyph(s: CellState) -> string {
+        if (s == CellState.present) { return "M 3 8.5 L 6.5 12 L 13 4"; }
+        if (s == CellState.missing) { return "M 4 8 L 12 8"; }
+        if (s == CellState.linked) { return "M 5 7 L 3 7 L 3 11 L 8 11 L 8 9 M 11 9 L 13 9 L 13 5 L 8 5 L 8 7 M 6 8 L 10 8"; }
+        if (s == CellState.conflict) { return "M 8 2 L 14.5 13.5 L 1.5 13.5 Z M 8 6.5 L 8 9.5 M 8 11.5 L 8 11.6"; }
+        if (s == CellState.incompatible) { return "M 8 1.5 A 6.5 6.5 0 1 1 7.99 1.5 Z M 3.5 12.5 L 12.5 3.5"; }
+        return "M 8 14 L 8 8 M 4.5 8 L 11.5 8 L 10.5 2.5 L 5.5 2.5 Z";
+    }
+    public pure function health-word(h: Health) -> string {
+        if (h == Health.ready) { return "Ready"; }
+        if (h == Health.not-configured) { return "Detected, not configured"; }
+        if (h == Health.partial) { return "Partially readable"; }
+        if (h == Health.unverified) { return "Unsupported or unverified version"; }
+        if (h == Health.blocked) { return "Permission blocked"; }
+        return "Not detected";
+    }
+}
+
+// ---- lamp badge: glyph in a lamp, word beside it --------------------------------------------
+export component StateBadge inherits Rectangle {
+    in property <CellState> state: CellState.present;
+    in property <string> text: StateWords.cell-word(root.state);
+    in property <string> detail;
+    in property <bool> filled: false;   // tinted capsule for emphasis (not required for meaning)
+    background: !root.filled ? transparent
+        : root.state == CellState.present ? Tokens.ok-tint
+        : root.state == CellState.conflict ? Tokens.warn-tint
+        : root.state == CellState.incompatible ? Tokens.danger-tint
+        : root.state == CellState.linked ? Tokens.link-tint
+        : root.state == CellState.intentional ? Tokens.pin-tint : transparent;
+    border-radius: Tokens.r-lamp;
+    preferred-width: lay.preferred-width;
+    preferred-height: max(lay.preferred-height, Tokens.badge-h);
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text + (root.detail != "" ? ". " + root.detail : "");
+    animate background { duration: Tokens.d-base; easing: ease-out; }
+    lay := HorizontalLayout {
+        padding-left: root.filled ? Tokens.s2 : 0px;
+        padding-right: root.filled ? Tokens.s2 : 0px;
+        spacing: Tokens.s2;
+        alignment: start;
+        StateGlyph { state: root.state; size: 16px; y: (parent.height - self.height) / 2; }
+        Text {
+            letter-spacing: Tokens.letter;
+            line-height-factor: Tokens.line-factor;
+            text: root.text;
+            color: Tokens.text;
+            font-size: Tokens.t-small;
+            font-weight: Tokens.w-strong;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Generic text chip with a glyph path: Read-only, Redacted, mode labels.
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <string> glyph;
+    in property <color> tone: Tokens.text;
+    in property <color> tint: Tokens.inset;
+    background: root.tint;
+    border-radius: Tokens.r-lamp;
+    border-width: 1px;
+    border-color: Tokens.line-strong;
+    preferred-width: row.preferred-width + Tokens.s3 * 2;
+    preferred-height: Tokens.chip-h;
+    min-height: Tokens.chip-h;
+    max-height: Tokens.chip-h;
+    vertical-stretch: 0;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    row := HorizontalLayout {
+        padding-left: Tokens.s3;
+        padding-right: Tokens.s3;
+        spacing: Tokens.s2;
+        if root.glyph != "": Glyph { d: root.glyph; tone: root.tone; size: 14px; y: (parent.height - self.height) / 2; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.text; color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; vertical-alignment: center; }
+    }
+}
+
+// ---- button -----------------------------------------------------------------------------------
+export component AmsButton inherits Rectangle {
+    in property <string> text;
+    in property <ButtonKind> kind: ButtonKind.secondary;
+    in property <bool> enabled: true;
+    in property <string> hint;           // accessible description
+    in property <string> glyph;          // optional Path commands, 16 viewbox
+    // true for buttons inside a sheet; every other button reports itself disabled while a sheet is open
+    in property <bool> in-sheet: false;
+    // names this button as a sheet invoker: focus comes back to it when the sheet closes
+    in property <string> return-key: "";
+    out property <bool> has-focus: fs.has-focus;
+    property <bool> live: root.enabled && (root.in-sheet || !Nav.modal);
+    callback clicked();
+    forward-focus: fs;
+    public function focus-me() { fs.focus(); }
+    function activate() {
+        if (root.return-key != "") { Nav.invoker = root.return-key; }
+        root.clicked();
+    }
+    property <int> return-tick: Nav.focus-return-tick;
+    changed return-tick => {
+        if (root.return-key != "" && Nav.invoker == root.return-key && root.live) { fs.focus(); Nav.restored = true; }
+    }
+
+    min-height: Tokens.button-h;
+    max-height: Tokens.button-h;
+    preferred-height: Tokens.button-h;
+    preferred-width: max(Tokens.button-h * 2, lay.preferred-width + Tokens.s4 * 2);
+    border-radius: Tokens.r-control;
+    border-width: root.kind == ButtonKind.quiet ? 0px : 1px;
+    border-color: root.kind == ButtonKind.primary ? Tokens.accent
+                : root.kind == ButtonKind.danger ? Tokens.danger : Tokens.line-strong;
+    background: !root.live ? Tokens.inset
+        : root.kind == ButtonKind.primary ? (ta.pressed ? Tokens.accent.darker(0.15) : ta.has-hover ? Tokens.accent.brighter(0.1) : Tokens.accent)
+        : root.kind == ButtonKind.danger ? (ta.has-hover ? Tokens.danger-tint.brighter(0.1) : Tokens.danger-tint)
+        : (ta.pressed ? Tokens.inset : ta.has-hover ? Tokens.hover : Tokens.panel);
+    animate background { duration: Tokens.d-fast; easing: ease-out; }
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-description: root.hint;
+    accessible-enabled: root.live;
+    accessible-action-default => { if (root.live) { root.activate(); } }
+
+    ta := TouchArea {
+        enabled: root.live;
+        clicked => { fs.focus(); root.activate(); }
+    }
+    fs := FocusScope {
+        enabled: root.live;
+        changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } }
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.activate(); return accept; }
+            return reject;
+        }
+    }
+    lay := HorizontalLayout {
+        padding-left: Tokens.s4;
+        padding-right: Tokens.s4;
+        spacing: Tokens.s2;
+        alignment: center;
+        if root.glyph != "": Glyph {
+            d: root.glyph;
+            tone: label.color;
+            y: (parent.height - self.height) / 2;
+        }
+        label := Text {
+            letter-spacing: Tokens.letter;
+            line-height-factor: Tokens.line-factor;
+            text: root.text;
+            font-size: Tokens.t-body;
+            font-weight: Tokens.w-strong;
+            vertical-alignment: center;
+            color: !root.live ? Tokens.text-muted
+                 : root.kind == ButtonKind.primary ? Tokens.on-accent
+                 : root.kind == ButtonKind.danger ? Tokens.danger : Tokens.text;
+        }
+    }
+    // Focus ring: outside the control, never on the accent fill.
+    Rectangle {
+        x: -(Tokens.focus-gap + Tokens.focus-width);
+        y: -(Tokens.focus-gap + Tokens.focus-width);
+        width: root.width + 2 * (Tokens.focus-gap + Tokens.focus-width);
+        height: root.height + 2 * (Tokens.focus-gap + Tokens.focus-width);
+        border-width: Tokens.focus-width;
+        border-color: Tokens.focus;
+        border-radius: Tokens.r-control + Tokens.focus-gap;
+        visible: fs.has-focus && root.live;
+    }
+}
+
+// A disabled action never stands alone: the reason is text next to it and also its
+// accessible description (FLOW cross rule).
+export component GuardedButton inherits VerticalLayout {
+    in property <string> text;
+    in property <ButtonKind> kind: ButtonKind.primary;
+    in property <bool> enabled: true;
+    in property <string> reason;
+    in property <bool> in-sheet: false;
+    in property <string> return-key: "";
+    callback clicked();
+    out property <bool> has-focus: btn.has-focus;
+    public function focus-me() { btn.focus-me(); }
+    spacing: Tokens.s1;
+    btn := AmsButton {
+        text: root.text;
+        kind: root.kind;
+        enabled: root.enabled;
+        in-sheet: root.in-sheet;
+        return-key: root.return-key;
+        hint: root.enabled ? "" : root.reason;
+        clicked => { root.clicked(); }
+    }
+    if !root.enabled && root.reason != "": Text {
+        letter-spacing: Tokens.letter;
+        line-height-factor: Tokens.line-factor;
+        text: root.reason;
+        color: Tokens.text-2;
+        font-size: Tokens.t-small;
+        wrap: word-wrap;
+    }
+}
+
+// ---- text roles -------------------------------------------------------------------------------
+// Slint 1.19.1 has no heading role. The page heading is a focusable text whose label ends
+// in ", heading"; route changes call focus() on it (A11Y-2).
+export component PageHeading inherits Rectangle {
+    in property <string> text;
+    in property <string> sub;
+    forward-focus: fs;
+
+    preferred-height: col.preferred-height;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text + ", heading";
+    accessible-description: root.sub;
+    public function focus-heading() { fs.focus(); }
+    fs := FocusScope { changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } } }
+    col := VerticalLayout {
+        spacing: Tokens.s1;
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; color: Tokens.text; wrap: word-wrap; }
+        if root.sub != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.sub; font-size: Tokens.t-body; color: Tokens.text-2; wrap: word-wrap; }
+    }
+    Rectangle {
+        x: -(Tokens.focus-gap + Tokens.focus-width);
+        y: -(Tokens.focus-gap + Tokens.focus-width);
+        width: root.width + 2 * (Tokens.focus-gap + Tokens.focus-width);
+        height: root.height + 2 * (Tokens.focus-gap + Tokens.focus-width);
+        border-width: Tokens.focus-width;
+        border-color: Tokens.focus;
+        border-radius: Tokens.r-control;
+        visible: fs.has-focus;
+    }
+}
+
+export component Label inherits Text {
+    color: Tokens.text-muted;
+    font-size: Tokens.t-caption;
+    font-weight: Tokens.w-strong;
+    letter-spacing: 0.6px + Tokens.letter;
+    line-height-factor: Tokens.line-factor;
+}
+
+export component Mono inherits Text {
+    letter-spacing: Tokens.letter;
+    line-height-factor: Tokens.line-factor;
+    font-family: Tokens.font-mono;
+    font-size: Tokens.t-mono;
+    color: Tokens.text;
+}
+
+// ---- panel: the hardware tile every card is made from ---------------------------------------
+export component Panel inherits Rectangle {
+    in property <bool> inset: false;
+    background: root.inset ? Tokens.inset : Tokens.panel;
+    border-radius: Tokens.r-panel;
+    border-width: 1px;
+    border-color: Tokens.line;
+}
+
+// ---- callout (alert banner) ---------------------------------------------------------------------
+// kind: "info" | "warn" | "danger" | "ok". Live region: polite for scan completion, assertive
+// once for a blocking error (A11Y-2). The assertive text must change once, not repeatedly.
+export component Callout inherits Rectangle {
+    in property <string> kind: "info";
+    in property <string> title;
+    in property <string> body;
+    in property <bool> assertive: false;
+    in property <string> glyph-d: root.kind == "ok" ? "M 3 8.5 L 6.5 12 L 13 4"
+        : root.kind == "info" ? "M 8 7 L 8 12 M 8 4 L 8 4.1 M 8 1.5 A 6.5 6.5 0 1 1 7.99 1.5 Z"
+        : "M 8 2 L 14.5 13.5 L 1.5 13.5 Z M 8 6.5 L 8 9.5 M 8 11.5 L 8 11.6";
+    property <color> tone: root.kind == "ok" ? Tokens.ok : root.kind == "warn" ? Tokens.warn
+        : root.kind == "danger" ? Tokens.danger : Tokens.link;
+    background: root.kind == "ok" ? Tokens.ok-tint : root.kind == "warn" ? Tokens.warn-tint
+        : root.kind == "danger" ? Tokens.danger-tint : Tokens.link-tint;
+    border-radius: Tokens.r-panel;
+    border-width: 1px;
+    border-color: root.tone;
+    preferred-height: row.preferred-height + Tokens.s3 * 2;
+    accessible-role: text;
+    accessible-label: root.title + ". " + root.body;
+    accessible-live-region: root.assertive ? AccessibleLiveness.assertive : AccessibleLiveness.polite;
+    row := HorizontalLayout {
+        padding: Tokens.s3;
+        spacing: Tokens.s3;
+        Glyph { d: root.glyph-d; tone: root.tone; size: 20px; y: 2px; }
+        VerticalLayout {
+            spacing: Tokens.s1;
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.title; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.body; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+            @children
+        }
+    }
+}
+
+// ---- skeleton row for loading states (shimmer stops under reduce-motion) ----------------------
+export component Skeleton inherits Rectangle {
+    in property <length> bar-w: 160px;
+    background: Tokens.inset;
+    border-radius: Tokens.r-control;
+    min-height: 12px * Tokens.k;
+    accessible-role: none;
+    clip: true;
+    // 0..1 sweep driven by the frame clock; constant 0.5 when motion is reduced.
+    property <float> phase: Tokens.reduce-motion ? 0.5 : Math.mod(animation-tick() / Tokens.d-loop, 1.0);
+    Rectangle {
+        x: root.phase * (root.width + 120px) - 120px;
+        width: 120px;
+        background: @linear-gradient(90deg, transparent 0%, Tokens.hover 50%, transparent 100%);
+    }
+}
+
+// ---- toast: supplemental only; the durable result lives in the page and Activity (FLOW cross rule)
+export component Toast inherits Rectangle {
+    in property <string> text;
+    in property <bool> shown: false;
+    callback dismiss();
+    opacity: root.shown ? 1.0 : 0.0;
+    visible: self.opacity > 0.01;
+    animate opacity { duration: Tokens.d-slow; easing: ease-out; }
+    background: Tokens.raised;
+    border-radius: Tokens.r-panel;
+    border-width: 1px;
+    border-color: Tokens.line-strong;
+    preferred-height: 48px * Tokens.k;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    accessible-live-region: AccessibleLiveness.polite;
+    HorizontalLayout {
+        padding: Tokens.s3;
+        spacing: Tokens.s3;
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.text; color: Tokens.text; font-size: Tokens.t-body; vertical-alignment: center; wrap: word-wrap; }
+        AmsButton { text: "Dismiss"; kind: ButtonKind.quiet; clicked => { root.dismiss(); } }
+    }
+}
+
+// ---- key/value line used in details -------------------------------------------------------------
+export component KV inherits HorizontalLayout {
+    in property <string> k;
+    in property <string> v;
+    in property <bool> mono: false;
+    spacing: Tokens.s3;
+    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.k; color: Tokens.text-muted; font-size: Tokens.t-small; width: 148px; wrap: word-wrap; }
+    Text {
+        letter-spacing: Tokens.letter;
+        line-height-factor: Tokens.line-factor;
+        text: root.v;
+        color: Tokens.text;
+        font-size: root.mono ? Tokens.t-mono : Tokens.t-body;
+        font-family: root.mono ? Tokens.font-mono : Tokens.font-ui;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+    }
+}
+
+
+
+

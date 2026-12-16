@@ -1,0 +1,126 @@
+// Page state frames: loading, empty, error, busy and stale. Every screen wraps its body in StateFrame
+// so the states are designed once and behave the same everywhere.
+//   ready     children shown
+//   loading   skeleton rows, polite "Scanning" status, Cancel offered where a scan runs (FR-INV-7)
+//   empty     explains why it is empty and what to do; a missing client is a fact, not an error
+//   error     SCR-8 four-part panel; announced assertively once (A11Y-2)
+//   busy      children stay visible but inert, with a progress banner and Cancel
+//   stale     "Changed externally" banner (FLOW-15); the data stays visible, a rescan is offered
+import { Tokens } from "tokens.slint";
+import { PageState, ButtonKind, ErrorInfo } from "data.slint";
+import { AmsButton, Callout, Skeleton, Glyph, Label, Panel } from "parts.slint";
+import { AmsProgress } from "controls.slint";
+
+export component EmptyState inherits VerticalLayout {
+    in property <string> title;
+    in property <string> body;
+    in property <string> action;
+    callback act();
+    alignment: center;
+    spacing: Tokens.s3;
+    padding: Tokens.s6;
+    accessible-role: text;
+    accessible-label: root.title + ". " + root.body;
+    // an empty socket: the Patchbay's empty state
+    // a fixed-width child of a VerticalLayout caps the layout (and so the window) at that width; centre it in a row instead
+    HorizontalLayout { alignment: center;
+        Rectangle {
+            height: 64px; width: 64px; accessible-role: none;
+            Rectangle { width: 40px; height: 40px; border-radius: Tokens.r-lamp; border-width: 4px; border-color: Tokens.line-strong; }
+        }
+    }
+    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.title; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; horizontal-alignment: center; wrap: word-wrap; }
+    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.body; color: Tokens.text-2; font-size: Tokens.t-body; horizontal-alignment: center; wrap: word-wrap; }
+    if root.action != "": HorizontalLayout { alignment: center; AmsButton { text: root.action; kind: ButtonKind.secondary; clicked => { root.act(); } } }
+}
+
+// SCR-8. What failed, what was protected, the cause, the safe next action. No stack, no environment,
+// no config content (INV-15).
+export component ErrorPanel inherits Panel {
+    in property <ErrorInfo> info;
+    in property <bool> retry-available: true;
+    callback retry();
+    border-color: Tokens.danger;
+    border-width: 2px;
+    accessible-role: text;
+    accessible-label: root.info.title + ". " + root.info.protection + " " + root.info.cause + " " + root.info.next + " " + root.info.code;
+    accessible-live-region: AccessibleLiveness.assertive;
+    max-height: ecol.preferred-height;   // the panel is as tall as its content, never stretched
+    ecol := VerticalLayout {
+        padding: Tokens.s5; spacing: Tokens.s4; alignment: start;
+        HorizontalLayout { spacing: Tokens.s3;
+            Glyph { d: "M 8 2 L 14.5 13.5 L 1.5 13.5 Z M 8 6.5 L 8 9.5 M 8 11.5 L 8 11.6"; tone: Tokens.danger; size: 24px; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.info.title; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        VerticalLayout { spacing: Tokens.s1;
+            Label { text: "WHAT WAS PROTECTED"; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.info.protection; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+        }
+        if root.info.cause != "": VerticalLayout { spacing: Tokens.s1;
+            Label { text: "CAUSE"; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.info.cause; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+        }
+        VerticalLayout { spacing: Tokens.s1;
+            Label { text: "WHAT YOU CAN DO"; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.info.next; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+        }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Error code " + root.info.code; color: Tokens.text-muted; font-size: Tokens.t-small; wrap: word-wrap; }
+        HorizontalLayout { spacing: Tokens.s3; alignment: start;
+            if root.retry-available: AmsButton { text: "Retry"; kind: ButtonKind.primary; clicked => { root.retry(); } }
+        }
+    }
+}
+
+export component StateFrame inherits Rectangle {
+    in property <PageState> st: PageState.ready;
+    in property <string> empty-title: "Nothing to show yet";
+    in property <string> empty-body: "";
+    in property <string> empty-action: "";
+    in property <string> loading-text: "Loading";
+    in property <string> stale-body: "A source changed after the last scan. Nothing was written. Rescan to see the current files.";
+    in property <string> busy-text: "Working";
+    in property <float> progress: -1;      // -1 = indeterminate
+    in property <ErrorInfo> error;
+    in property <bool> can-cancel: true;
+    callback empty-act();
+    callback cancel();
+    callback rescan();
+    callback retry();
+
+    VerticalLayout {
+        spacing: Tokens.s3;
+        if root.st == PageState.busy: Rectangle {
+            preferred-height: busy-col.preferred-height + Tokens.s3 * 2;
+            background: Tokens.link-tint; border-width: 1px; border-color: Tokens.link; border-radius: Tokens.r-panel;
+            accessible-role: text; accessible-label: root.busy-text; accessible-live-region: AccessibleLiveness.polite;
+            busy-col := VerticalLayout { padding: Tokens.s3; spacing: Tokens.s2;
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.busy-text; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-strong; wrap: word-wrap; }
+                AmsProgress { progress: root.progress; label: root.busy-text; }
+                if root.can-cancel: HorizontalLayout { alignment: start; AmsButton { text: "Cancel"; clicked => { root.cancel(); } } }
+            }
+        }
+        if root.st == PageState.stale: Callout {
+            kind: "warn"; title: "Changed externally"; assertive: false;
+            body: root.stale-body;
+            AmsButton { text: "Rescan"; kind: ButtonKind.primary; clicked => { root.rescan(); } }
+        }
+        if root.st == PageState.loading: VerticalLayout {
+            spacing: Tokens.s3;
+            accessible-role: text; accessible-label: root.loading-text; accessible-live-region: AccessibleLiveness.polite;
+            for i in 4: Skeleton { height: 56px * Tokens.k; }
+            if root.can-cancel: HorizontalLayout { alignment: start; AmsButton { text: "Cancel"; clicked => { root.cancel(); } } }
+        }
+        if root.st == PageState.empty: EmptyState { title: root.empty-title; body: root.empty-body; action: root.empty-action; act => { root.empty-act(); } }
+        if root.st == PageState.error: ErrorPanel { info: root.error; retry => { root.retry(); } }
+        Rectangle {
+            // @children cannot sit inside an `if`, so the wrapper is always present and collapses in the other states
+            property <bool> shown: root.st == PageState.ready || root.st == PageState.busy || root.st == PageState.stale;
+            vertical-stretch: self.shown ? 1 : 0;
+            max-height: self.shown ? 100000px : 0px;
+            visible: self.shown;
+            opacity: root.st == PageState.busy ? 0.6 : 1.0;
+            animate opacity { duration: Tokens.d-base; }
+            @children
+        }
+    }
+}

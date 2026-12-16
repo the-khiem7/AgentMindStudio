@@ -1,0 +1,98 @@
+// Data the screens show (filled by the Rust controller from the service) and the intents they raise.
+// Every property holds redacted text only. Tests and the controller write the page states directly.
+import { PageState, ClientRow, DiagRow, InvNode, KvRow, CredRow, CoverageRow, FolderRow, ErrorInfo, CellState, Route } from "data.slint";
+
+export global Store {
+    // ---- Overview and Clients -------------------------------------------------------------
+    in-out property <PageState> overview-state: PageState.loading;
+    in-out property <bool> scanned: false;
+    in-out property <[string]> locations: [];
+    in-out property <[ClientRow]> clients: [];
+    in-out property <[DiagRow]> diagnostics: [];
+    in-out property <string> scan-summary: "";
+    in-out property <string> health-text: "Scan not run yet";
+    in-out property <float> scan-progress: -1;
+    in-out property <string> busy-text: "Scanning the known global locations";
+    in-out property <ErrorInfo> overview-error;
+    in-out property <int> client-idx: 0;
+    in-out property <bool> effective: false;
+    in-out property <int> layer-idx: 0;
+
+    // ---- Inventory and detail -------------------------------------------------------------------
+    in-out property <PageState> inventory-state: PageState.loading;
+    in-out property <int> inv-kind: 0;          // 0 MCP servers, 1 Skills, 2 Instructions
+    in-out property <[InvNode]> inv-nodes: [];
+    in-out property <int> inv-cur: 0;
+    in-out property <string> inv-filter: "";
+    in-out property <int> inv-client: 0;        // 0 all clients, 1..5 one client
+    in-out property <ErrorInfo> inventory-error;
+    in-out property <bool> detail-shown: false;
+    in-out property <string> detail-title: "";
+    in-out property <bool> detail-has-state: false;
+    in-out property <CellState> detail-state: CellState.present;
+    in-out property <[KvRow]> detail-fields: [];
+    in-out property <[CredRow]> detail-creds: [];
+    in-out property <[DiagRow]> detail-diagnostics: [];
+    in-out property <bool> detail-has-raw: false;
+
+    // ---- Coverage -----------------------------------------------------------------------------------
+    in-out property <PageState> coverage-state: PageState.loading;
+    in-out property <int> coverage-kind: 0;
+    in-out property <[string]> columns: ["Copilot CLI", "Copilot VS Code", "Codex", "Kiro", "Kilo"];
+    in-out property <[CoverageRow]> coverage-rows: [];
+    in-out property <int> coverage-view: 0;     // 0 matrix, 1 list
+    in-out property <ErrorInfo> coverage-error;
+
+    // ---- Raw view (read only) -----------------------------------------------------------------------
+    in-out property <PageState> raw-state: PageState.empty;
+    in-out property <string> raw-title: "";
+    in-out property <string> raw-source: "";
+    in-out property <string> raw-text: "";
+    in-out property <string> raw-count: "";
+    in-out property <string> raw-note: "";
+    in-out property <ErrorInfo> raw-error;
+
+    // ---- Settings -----------------------------------------------------------------------------------
+    in-out property <PageState> settings-state: PageState.loading;
+    in-out property <int> mode-idx: 0;
+    in-out property <int> theme-idx: 0;
+    in-out property <[FolderRow]> folders: [];
+    in-out property <string> folder-message: "";
+    in-out property <ErrorInfo> settings-error;
+
+    // ---- About and update check -----------------------------------------------------------------
+    in-out property <string> about-version: "";
+    in-out property <string> about-licence: "";
+    in-out property <[string]> about-notices: [];
+    // 0 not checked, 1 checking, 2 up to date, 3 newer version found, 4 this build is newer, 5 no release, 6 error
+    in-out property <int> update-state: 0;
+    in-out property <string> update-text: "Not checked yet.";
+    in-out property <string> update-url: "";
+    in-out property <bool> update-confirm: false;
+    in-out property <ErrorInfo> update-error;
+}
+
+// Intents the screens raise. The controller handles them; nothing here has an effect by itself.
+export global Actions {
+    callback scan();
+    callback cancel-scan();
+    callback reload-overview();
+    callback reload-inventory();
+    callback reload-coverage();
+    callback reload-settings();
+    callback inventory-kind-changed(int);
+    callback inventory-filter-changed(string, int);
+    callback toggle-node(int);
+    callback open-node(int);
+    callback open-raw();
+    callback coverage-kind-changed(int);
+    callback open-cell(int, int);
+    callback set-mode(int);
+    callback set-theme(int);
+    callback add-folder(string);
+    callback remove-folder(int);
+    callback check-updates();
+    callback cancel-update();
+    callback open-release-page();
+    callback navigated(Route);
+}

@@ -1,0 +1,144 @@
+// Modal side sheet and the About dialog. The sheet is an in-window overlay, not a PopupWindow and
+// not a separate window (AMS-D55, upstream issue 15057):
+//  - the evidence on the page stays on screen to the left while the user reads the sheet
+//  - the focus trap is explicit: Tab and Shift+Tab cycle inside the sheet
+//  - below 720 px (scaled with the text size) the sheet takes the whole window
+//  - while it is open the page behind it is disabled, not hidden (AMS-D55)
+import { Tokens } from "tokens.slint";
+import { Nav } from "state.slint";
+import { Store, Actions } from "store.slint";
+import { ButtonKind, SheetKind } from "data.slint";
+import { AmsButton, Callout, Label, KV, Panel } from "parts.slint";
+import { ScrollView, AboutSlint } from "std-widgets.slint";
+
+export component SheetFrame inherits Rectangle {
+    in property <string> title;
+    in property <string> sub;
+    in property <bool> open: false;
+    in property <bool> dismiss-on-scrim: false;
+    callback escape();
+    // true = Shift+Tab, false = Tab. Return true when the sheet moved focus itself (wrap), so default traversal is skipped.
+    callback tab-wrap(bool) -> bool;
+    // keeps keyboard focus inside the sheet when no control in it can take focus
+    public function hold-focus() { trap.focus(); }
+    property <length> w: Nav.narrow ? root.width : min(Tokens.sheet-w, root.width);
+    visible: root.open || panel.x < root.width;
+    // scrim blocks the pointer for everything behind the sheet
+    Rectangle {
+        background: Tokens.scrim;
+        opacity: root.open ? 1.0 : 0.0;
+        animate opacity { duration: Tokens.d-sheet; easing: ease-out; }
+        TouchArea { clicked => { if (root.dismiss-on-scrim) { root.escape(); } } }
+    }
+    panel := Rectangle {
+        width: root.w;
+        height: parent.height;
+        x: root.open ? parent.width - self.width : parent.width;
+        animate x { duration: Tokens.d-sheet; easing: ease-out; }
+        background: Tokens.raised;
+        border-width: 1px;
+        border-color: Tokens.line-strong;
+        // The sheet is a named region so a screen reader announces entry and exit.
+        accessible-role: region;
+        accessible-label: root.title;
+        // The trap must be an ANCESTOR of every focusable control: capture-key-pressed only visits
+        // elements between the window and the focused element.
+        trap := FocusScope {
+            capture-key-pressed(e) => {
+                if (e.text == Key.Escape) { root.escape(); return accept; }
+                if (e.text == Key.Tab && root.tab-wrap(e.modifiers.shift)) { return accept; }
+                return reject;
+            }
+            VerticalLayout {
+                padding: Tokens.s5; spacing: Tokens.s4;
+                VerticalLayout {
+                    spacing: Tokens.s1;
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.title; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; color: Tokens.text; wrap: word-wrap; }
+                    if root.sub != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.sub; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                }
+                @children
+            }
+        }
+    }
+}
+
+// A block that takes no space and cannot take focus while it is not shown.
+component Show inherits VerticalLayout {
+    in property <bool> shown: true;
+    visible: root.shown;
+    max-height: root.shown ? 100000px : 0px;
+    spacing: Tokens.s2;
+    @children
+}
+
+// ---- About and update check (SCR-13, FLOW-18) -------------------------------------------------------
+// AboutSlint is the attribution widget in std-widgets; the Slint Royalty-free License 2.0 asks a
+// desktop application to show it (or an equivalent notice) in an About dialog (AMS-D22).
+// The update check is user-triggered only (AMS-D25). Opening the release page needs a confirmation
+// that names the address.
+export component AboutSheet inherits SheetFrame {
+    open: Nav.sheet == SheetKind.about;
+    title: "About AgentMindStudio";
+    sub: "Version " + Store.about-version;
+    escape => { if (Store.update-confirm) { Store.update-confirm = false; a-check.focus-me(); } else { Nav.close-sheet(); } }
+    changed open => { if (root.open) { Store.update-confirm = false; a-close.focus-me(); } }
+    property <bool> checking: Store.update-state == 1;
+    property <bool> available: Store.update-state == 3;
+    // first stop is Check for updates (or the confirmation's Open), last stop is Close
+    tab-wrap(back) => {
+        if (!back && a-close.has-focus) { if (Store.update-confirm) { c-open.focus-me(); } else { a-check.focus-me(); } return true; }
+        if (back && (a-check.has-focus || c-open.has-focus)) { a-close.focus-me(); return true; }
+        return false;
+    }
+    ScrollView {
+        VerticalLayout {
+            spacing: Tokens.s4;
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Discovers and compares the global configuration of AI clients on this PC. This version reads only; it changes no file."; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+            KV { k: "Licence"; v: Store.about-licence; }
+            Panel {
+                preferred-height: up.preferred-height;
+                up := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                    Label { text: "UPDATES"; wrap: word-wrap; }
+                    Text {
+                        letter-spacing: Tokens.letter;
+                        line-height-factor: Tokens.line-factor;
+                        text: Store.update-state == 6 ? Store.update-error.title + ". " + Store.update-error.protection : Store.update-text;
+                        color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap;
+                        accessible-role: AccessibleRole.text;
+                        accessible-live-region: Store.update-state == 6 ? AccessibleLiveness.assertive : AccessibleLiveness.polite;
+                    }
+                    if Store.update-state == 6: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Store.update-error.next + " (" + Store.update-error.code + ")"; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                    Show { shown: !Store.update-confirm;
+                        HorizontalLayout { alignment: start; spacing: Tokens.s3;
+                            a-check := AmsButton { in-sheet: true; enabled: !Store.update-confirm; text: root.checking ? "Cancel check" : "Check for updates";
+                                hint: root.checking ? "Stops the request" : "Asks GitHub once for the latest release";
+                                clicked => { if (root.checking) { Actions.cancel-update(); } else { Actions.check-updates(); } } }
+                        }
+                        HorizontalLayout { alignment: start; spacing: Tokens.s3;
+                            visible: root.available; max-height: root.available ? 100000px : 0px;
+                            a-open := AmsButton { in-sheet: true; text: "Open release page"; kind: ButtonKind.secondary; enabled: root.available;
+                                clicked => { Store.update-confirm = true; c-open.focus-me(); } }
+                        }
+                    }
+                    Show { shown: Store.update-confirm;
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Open " + Store.update-url + " in your browser? AgentMindStudio downloads and installs nothing."; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap;
+                               accessible-role: AccessibleRole.text; }
+                        HorizontalLayout { alignment: start; spacing: Tokens.s3;
+                            c-open := AmsButton { in-sheet: true; text: "Open in browser"; kind: ButtonKind.primary; enabled: Store.update-confirm;
+                                clicked => { Actions.open-release-page(); Store.update-confirm = false; a-check.focus-me(); } }
+                            c-back := AmsButton { in-sheet: true; text: "Back"; enabled: Store.update-confirm; clicked => { Store.update-confirm = false; a-check.focus-me(); } }
+                        }
+                    }
+                }
+            }
+            Label { text: "THIRD-PARTY NOTICES"; wrap: word-wrap; }
+            for n in Store.about-notices: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: n; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+            Label { text: "BUILT WITH"; wrap: word-wrap; }
+            HorizontalLayout { alignment: start; AboutSlint { } }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "The Slint user interface toolkit is used under the Slint Royalty-free License 2.0."; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+        }
+    }
+    HorizontalLayout { alignment: end;
+        a-close := AmsButton { in-sheet: true; text: "Close"; clicked => { Nav.close-sheet(); } }
+    }
+}

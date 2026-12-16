@@ -1,0 +1,231 @@
+// Structure components: SurfaceCard (collapsible), LayerStack (strata), TreeInventory.
+// All custom. Slint 1.19.1 has no tree widget (AccessibleRole::Tree "not provided yet") and no
+// collapsible, so each one models its state in plain properties and exposes it as
+// accessible-expandable / accessible-expanded on a list-item or button.
+import { Tokens } from "tokens.slint";
+import { ClientRow, LayerRow, InvNode, Health, DiagRow } from "data.slint";
+import { Glyph, StateWords, Chip, Label, Mono, KV } from "parts.slint";
+import { ListView } from "std-widgets.slint";
+import { Nav, FocusProbe } from "state.slint";
+
+// One finding about one source: severity word, tokenized path, message. Metadata only (FLOW-1).
+export component DiagLine inherits Text {
+    in property <DiagRow> d;
+    letter-spacing: Tokens.letter;
+    line-height-factor: Tokens.line-factor;
+    text: root.d.severity + ", " + root.d.source + ": " + root.d.text + " (" + root.d.code + ")";
+    color: Tokens.text-2;
+    font-size: Tokens.t-small;
+    wrap: word-wrap;
+}
+
+// ---- surface card: collapsible, header is the only interactive element (A11Y-1) -----------------
+export component SurfaceCard inherits Rectangle {
+    in property <ClientRow> client;
+    in-out property <bool> expanded: false;
+    background: Tokens.panel;
+    border-width: 1px;
+    border-color: head-fs.has-focus ? Tokens.focus : Tokens.line;
+    border-radius: Tokens.r-panel;
+    preferred-height: col.preferred-height;
+    animate border-color { duration: Tokens.d-fast; }
+
+    accessible-role: list-item;
+    accessible-label: root.client.name + ", " + StateWords.health-word(root.client.health) + ", adapter confidence " + root.client.confidence + ". " + root.client.note;
+    accessible-expandable: true;
+    accessible-expanded: root.expanded;
+    accessible-enabled: !Nav.modal;
+    accessible-action-expand => { root.expanded = !root.expanded; }
+    accessible-action-default => { root.expanded = !root.expanded; }
+
+    head-fs := FocusScope { enabled: !Nav.modal;
+        changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } }
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.expanded = !root.expanded; return accept; }
+            if (e.text == Key.RightArrow) { root.expanded = true; return accept; }
+            if (e.text == Key.LeftArrow) { root.expanded = false; return accept; }
+            return reject;
+        }
+    }
+    TouchArea { enabled: !Nav.modal; height: head.preferred-height; clicked => { head-fs.focus(); root.expanded = !root.expanded; } }
+
+    col := VerticalLayout {
+        head := HorizontalLayout {
+            padding: Tokens.s4; spacing: Tokens.s4; min-height: Tokens.row-h + Tokens.s4;
+            // jack: ring when nothing is plugged (not detected), filled when readable
+            Rectangle {
+                width: 20px; height: 20px; y: (parent.height - self.height) / 2;
+                border-radius: Tokens.r-lamp; border-width: 3px;
+                border-color: root.client.health == Health.ready ? Tokens.ok
+                    : root.client.health == Health.not-detected ? Tokens.text-muted
+                    : root.client.health == Health.blocked ? Tokens.danger : Tokens.warn;
+                background: root.client.health == Health.not-detected ? transparent : Tokens.inset;
+                accessible-role: none;
+            }
+            VerticalLayout {
+                alignment: center; spacing: 2px; horizontal-stretch: 1;
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.client.name; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.client.note; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+            }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: StateWords.health-word(root.client.health); color: Tokens.text; font-size: Tokens.t-small;
+                   font-weight: Tokens.w-strong; vertical-alignment: center; horizontal-alignment: right; wrap: word-wrap; horizontal-stretch: 0; max-width: 180px * Tokens.k; }
+            Glyph { d: root.expanded ? "M 3 10 L 8 5 L 13 10" : "M 3 6 L 8 11 L 13 6"; y: (parent.height - self.height) / 2; }
+        }
+        if root.expanded: VerticalLayout {
+            padding: Tokens.s4; padding-top: 0px; spacing: Tokens.s2;
+            KV { k: "Detection"; v: root.client.detection + ", adapter confidence " + root.client.confidence; }
+            KV { k: "Version evidence"; v: root.client.version + " (" + root.client.evidence + ")"; }
+            KV { k: "Global layers"; v: root.client.layers.length + " found. No project or drive was searched."; }
+            for l in root.client.layers: Text {
+                letter-spacing: Tokens.letter;
+                line-height-factor: Tokens.line-factor;
+                text: l.name + " | " + l.format + " | " + l.ownership + " | " + (l.writable ? "writable" : "read-only") + " | " + l.parse + " | " + l.path;
+                color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap;
+            }
+            for l in root.client.layers: VerticalLayout { spacing: Tokens.s1; for d in l.diagnostics: DiagLine { d: d; } }
+        }
+    }
+}
+
+// ---- layer stack: strata of one client; nearest layer on top -----------------------------------------
+export component LayerStack inherits Rectangle {
+    in property <[LayerRow]> layers;
+    in-out property <int> selected: 0;
+    in property <bool> effective: false;   // Effective view toggled on
+    callback pick(int);
+    property <bool> key-moved: false;
+    accessible-role: list;
+    accessible-label: "Layer stack, nearest layer first. Higher layers win on conflict.";
+    HorizontalLayout {
+        spacing: Tokens.s3;
+        // precedence rail: an arrow drawn with a Path, plus the word "wins", so the order is not only visual
+        VerticalLayout {
+            width: 40px; spacing: Tokens.s1;
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "wins"; horizontal-alignment: center; color: Tokens.text-muted; font-size: Tokens.t-caption; }
+            Path {
+                commands: "M 20 6 L 20 150 M 12 140 L 20 150 L 28 140";
+                viewbox-width: 40; viewbox-height: 160;
+                stroke: Tokens.text-muted; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round;
+                vertical-stretch: 1;
+            }
+        }
+        VerticalLayout {
+            spacing: Tokens.s2;
+            alignment: start;
+            for l[i] in root.layers: Rectangle {
+                property <bool> sel: i == root.selected;
+                min-height: Tokens.row-h;
+                preferred-height: row.preferred-height;
+                background: self.sel ? Tokens.raised : Tokens.panel;
+                border-width: self.sel ? 2px : 1px;
+                border-color: self.sel ? Tokens.accent : Tokens.line-strong;
+                border-radius: Tokens.r-panel;
+                animate background { duration: Tokens.d-fast; }
+                accessible-role: list-item;
+                accessible-item-selectable: true;
+                accessible-item-selected: self.sel;
+                accessible-item-index: i;
+                accessible-item-count: root.layers.length;
+                accessible-label: "Layer " + (i + 1) + " of " + root.layers.length + ", " + l.name + ", " + l.format + ", owned by " + l.ownership
+                    + ", " + (l.writable ? "writable" : "read-only") + ", " + l.parse + ", adapter confidence " + l.confidence
+                    + ". Reload: " + l.reload + ". Read by " + l.consumers + "." + (root.effective && l.shadowed ? " Shadowed by a layer above." : "");
+                accessible-enabled: !Nav.modal;
+                accessible-action-default => { root.selected = i; root.pick(i); }
+                // focus follows the choice when the arrow keys moved it (roving tab stop)
+                changed sel => { if (self.sel && root.key-moved) { root.key-moved = false; fs.focus(); } }
+                TouchArea { enabled: !Nav.modal; clicked => { fs.focus(); root.selected = i; root.pick(i); } }
+                fs := FocusScope { enabled: !Nav.modal;
+                    focus-on-tab-navigation: i == root.selected || (root.selected < 0 && i == 0);
+                    key-pressed(e) => {
+                        if (e.text == Key.DownArrow && i < root.layers.length - 1) { root.key-moved = true; root.selected = i + 1; root.pick(i + 1); return accept; }
+                        if (e.text == Key.UpArrow && i > 0) { root.key-moved = true; root.selected = i - 1; root.pick(i - 1); return accept; }
+                        return reject;
+                    }
+                    changed has-focus => { if (self.has-focus) { root.selected = i; FocusProbe.label = parent.accessible-label; } }
+                }
+                row := VerticalLayout {
+                    padding: Tokens.s3; spacing: Tokens.s2;
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: l.name; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+                    // DR-1: the owner is a chip of chip height, never stretched into a circle
+                    if !Tokens.stack-columns: HorizontalLayout { spacing: Tokens.s2; alignment: start;
+                        Chip { text: "Owned by " + l.ownership; }
+                        if !l.writable: Chip { text: "Read-only"; glyph: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7"; }
+                        if root.effective && l.shadowed: Chip { text: "Shadowed"; tone: Tokens.warn; tint: Tokens.warn-tint; glyph: "M 3 4 L 13 4 M 3 8 L 11 8 M 3 12 L 9 12"; }
+                    }
+                    if Tokens.stack-columns: VerticalLayout { spacing: Tokens.s2; alignment: start;
+                        HorizontalLayout { alignment: start; Chip { text: "Owned by " + l.ownership; } }
+                        if !l.writable: HorizontalLayout { alignment: start; Chip { text: "Read-only"; glyph: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7"; } }
+                        if root.effective && l.shadowed: HorizontalLayout { alignment: start; Chip { text: "Shadowed"; tone: Tokens.warn; tint: Tokens.warn-tint; glyph: "M 3 4 L 13 4 M 3 8 L 11 8 M 3 12 L 9 12"; } }
+                    }
+                    Mono { text: l.path; wrap: word-wrap; }
+                }
+                Rectangle {
+                    x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; border-radius: Tokens.r-panel + 2px;
+                    border-width: Tokens.focus-width; border-color: Tokens.focus; visible: fs.has-focus;
+                }
+            }
+        }
+    }
+}
+
+// ---- tree inventory: flattened model, depth indent, expand and collapse --------------------------
+// Two-line rows (name, then status) so a long name keeps its words (DR-2).
+export component TreeInventory inherits Rectangle {
+    in property <[InvNode]> nodes;
+    in-out property <int> cur: 0;
+    callback toggle(int);
+    callback open(int);
+    property <bool> key-moved: false;
+    accessible-role: list;
+    accessible-label: "Inventory. Up and Down move, Right expands, Left collapses, Enter opens the detail.";
+    ListView {
+        for n[i] in root.nodes: Rectangle {
+            property <bool> on: i == root.cur;
+            height: Tokens.row-h + 22px * Tokens.kh;
+            background: self.on ? Tokens.hover : transparent;
+            border-width: self.on ? 1px : 0px;
+            border-color: Tokens.accent;
+            accessible-role: list-item;
+            accessible-item-selectable: true;
+            accessible-item-selected: self.on;
+            accessible-item-index: i;
+            accessible-item-count: root.nodes.length;
+            accessible-expandable: n.expandable;
+            accessible-expanded: n.expanded;
+            accessible-label: "Level " + (n.depth + 1) + ", " + n.label + ", " + n.kind + ". " + n.status + (n.source != "" ? ". Source " + n.source + ", " + n.meta : "") + ".";
+            accessible-enabled: !Nav.modal;
+            accessible-action-expand => { root.key-moved = true; root.toggle(i); }
+            accessible-action-default => { if (n.kind == "group") { root.key-moved = true; } root.open(i); }
+            // a rebuilt model creates new rows: the row that is current takes focus back when a key moved or toggled it
+            changed on => { if (self.on && root.key-moved) { root.key-moved = false; fs.focus(); } }
+            init => { if (self.on && root.key-moved) { root.key-moved = false; fs.focus(); } }
+            TouchArea { enabled: !Nav.modal; clicked => { fs.focus(); root.cur = i; if (n.kind == "group") { root.key-moved = true; } root.open(i); } }
+            fs := FocusScope { enabled: !Nav.modal;
+                focus-on-tab-navigation: i == root.cur;
+                changed has-focus => { if (self.has-focus) { root.cur = i; FocusProbe.label = parent.accessible-label; } }
+                key-pressed(e) => {
+                    if (e.text == Key.RightArrow && n.expandable && !n.expanded) { root.key-moved = true; root.toggle(i); return accept; }
+                    if (e.text == Key.LeftArrow && n.expandable && n.expanded) { root.key-moved = true; root.toggle(i); return accept; }
+                    if (e.text == Key.DownArrow && i < root.nodes.length - 1) { root.key-moved = true; root.cur = i + 1; return accept; }
+                    if (e.text == Key.UpArrow && i > 0) { root.key-moved = true; root.cur = i - 1; return accept; }
+                    if (e.text == Key.Return) { if (n.kind == "group") { root.key-moved = true; } root.open(i); return accept; }
+                    return reject;
+                }
+            }
+            HorizontalLayout {
+                padding-left: Tokens.s3 + n.depth * Tokens.s5; padding-right: Tokens.s3; spacing: Tokens.s2;
+                Glyph { d: !n.expandable ? "M 6 8 L 10 8" : n.expanded ? "M 3 6 L 8 11 L 13 6" : "M 6 3 L 11 8 L 6 13";
+                        tone: Tokens.text-2; y: (parent.height - self.height) / 2; }
+                VerticalLayout { alignment: center; horizontal-stretch: 1;
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: n.label; color: Tokens.text; font-size: Tokens.t-body; font-weight: n.kind == "group" ? Tokens.w-heavy : Tokens.w-regular;
+                           overflow: elide; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: n.status; color: Tokens.text-2; font-size: Tokens.t-small; overflow: elide; }
+                }
+            }
+            Rectangle {
+                x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px;
+                border-width: Tokens.focus-width; border-color: Tokens.focus; visible: fs.has-focus;
+            }
+        }
+    }
+}

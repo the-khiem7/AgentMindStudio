@@ -1,0 +1,292 @@
+// Phase 1 screens: Overview (SCR-1), Clients (SCR-2), Inventory with detail (SCR-3), Coverage (SCR-4),
+// Settings (SCR-11) and the redacted Raw view (SCR-12, read only). Each screen takes its page state and
+// its data from `Store`; none of them writes anything. Design review tasks DR-1 to DR-6 (AMS-D64,
+// AMS-D66) are applied here and in layers.slint, grid.slint and app.slint.
+import { Tokens } from "tokens.slint";
+import { Nav, FocusProbe } from "state.slint";
+import { Store, Actions } from "store.slint";
+import { PageState, Route, SheetKind, ButtonKind, CellState, Health } from "data.slint";
+import { AmsButton, GuardedButton, Callout, Chip, Label, Mono, KV, Panel, PageHeading, StateBadge, StateWords } from "parts.slint";
+import { SurfaceCard, LayerStack, TreeInventory, DiagLine } from "layers.slint";
+import { CoverageGrid, PlainTable, Legend } from "grid.slint";
+import { Segmented, AmsCheckBox, AmsCombo, AmsSwitch } from "controls.slint";
+import { StateFrame } from "frames.slint";
+import { LineEdit, TextEdit } from "std-widgets.slint";
+
+component LockedChip inherits Chip {
+    text: "Read-only";
+    glyph: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7";
+}
+
+// ---- SCR-1 Overview / scan health (FLOW-1) -----------------------------------------------------
+export component OverviewScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    spacing: Tokens.s4;
+    heading := PageHeading {
+        text: "Overview";
+        sub: Nav.read-only ? "Read-only scan. Nothing on this PC is created, changed or tested." : "Standard mode";
+    }
+    // Before scanning: the exact list of places that will be looked at (FLOW-1).
+    Panel {
+        preferred-height: scan-col.preferred-height;
+        scan-col := VerticalLayout {
+            padding: Tokens.s4; spacing: Tokens.s2;
+            Label { text: "KNOWN GLOBAL LOCATIONS THAT WILL BE READ"; wrap: word-wrap; }
+            for loc in Store.locations: Mono { text: loc; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "No project folder and no drive is searched."; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+            HorizontalLayout { spacing: Tokens.s3; alignment: start;
+                AmsButton { text: Store.overview-state == PageState.busy ? "Scanning" : "Scan now"; kind: ButtonKind.primary; enabled: Store.overview-state != PageState.busy;
+                            glyph: "M 8 2 A 6 6 0 1 1 2 8 M 8 2 L 5 2 M 8 2 L 8 5"; clicked => { Actions.scan(); } }
+                AmsButton { text: "Add a custom global path"; clicked => { Nav.navigate(Route.settings); } }
+            }
+        }
+    }
+    StateFrame {
+        st: Store.overview-state;
+        vertical-stretch: 1;
+        loading-text: "Reading the known global locations";
+        empty-title: "No AI client was detected";
+        empty-body: "AMS looked in the known global locations and found nothing. A client that is not installed is a normal result, not an error. Add a custom global path if your client keeps its files elsewhere.";
+        empty-action: "Add a custom global path";
+        busy-text: Store.busy-text;
+        progress: Store.scan-progress;
+        error: Store.overview-error;
+        empty-act => { Nav.navigate(Route.settings); }
+        cancel => { Actions.cancel-scan(); }
+        rescan => { Actions.scan(); }
+        retry => { Actions.reload-overview(); }
+        VerticalLayout {
+            spacing: Tokens.s3;
+            alignment: start;
+            // scan completion summary, announced politely once (A11Y-2)
+            if Store.scanned: Callout { kind: "info"; title: "Scan finished"; body: Store.scan-summary; assertive: false; }
+            if !Store.scanned: Callout { kind: "info"; title: "Not scanned yet"; body: "Press Scan now to read the locations above. Nothing is read before you do."; assertive: false; }
+            for c[i] in Store.clients: SurfaceCard { client: c; expanded: false; }
+            if Store.diagnostics.length > 0: Panel {
+                preferred-height: dg.preferred-height;
+                dg := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s2;
+                    Label { text: "DIAGNOSTICS PER SOURCE (METADATA ONLY, NO FILE CONTENT)"; wrap: word-wrap; }
+                    for d in Store.diagnostics: DiagLine { d: d; }
+                }
+            }
+        }
+    }
+}
+
+// ---- SCR-2 Clients and client detail (FLOW-9) --------------------------------------------------
+export component ClientsScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    property <bool> present: Store.clients.length > Store.client-idx && Store.clients[Store.client-idx].health != Health.not-detected;
+    property <PageState> st: (Store.overview-state == PageState.ready || Store.overview-state == PageState.stale) && !root.present ? PageState.empty : Store.overview-state;
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Clients"; sub: Store.clients[Store.client-idx].name + ". Global layers, nearest first."; }
+    HorizontalLayout { spacing: Tokens.s3;
+        // large text: the five names do not fit one row, so the same choice is a drop-down
+        if !Tokens.stack-columns: Segmented { label: "Client"; options: Store.columns; current <=> Store.client-idx; changed-to(i) => { Store.layer-idx = 0; } }
+        if Tokens.stack-columns: AmsCombo { name: "Client"; model: Store.columns; current-index <=> Store.client-idx; selected(i) => { Store.layer-idx = 0; } }
+        Rectangle { horizontal-stretch: 1; }
+        if !Tokens.stack-columns: AmsCheckBox { text: "Effective view"; checked <=> Store.effective; }
+    }
+    if Tokens.stack-columns: AmsCheckBox { text: "Effective view"; checked <=> Store.effective; }
+    StateFrame {
+        st: root.st; vertical-stretch: 1;
+        loading-text: "Reading the known global locations";
+        empty-title: Store.clients[Store.client-idx].name + " was not detected";
+        empty-body: "No config file or executable was found. Nothing is wrong. If this client keeps its files in a custom folder, add it in Settings.";
+        empty-action: "Open Settings";
+        error: Store.overview-error;
+        can-cancel: false;
+        empty-act => { Nav.navigate(Route.settings); }
+        rescan => { Actions.scan(); }
+        retry => { Actions.reload-overview(); }
+        GridLayout {
+            spacing: Tokens.s5;
+            LayerStack { row: 0; col: 0; layers: Store.clients[Store.client-idx].layers; selected <=> Store.layer-idx; effective: Store.effective; }
+            Panel {
+                row: Tokens.stack-columns ? 1 : 0; col: Tokens.stack-columns ? 0 : 1;
+                preferred-height: lay.preferred-height;
+                lay := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3; alignment: start;
+                    Label { text: "SELECTED LAYER"; wrap: word-wrap; }
+                    KV { k: "Name"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].name; }
+                    KV { k: "Path"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].path; mono: true; }
+                    KV { k: "Format"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].format; }
+                    KV { k: "Scope"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].scope; }
+                    KV { k: "Owner"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].ownership; }
+                    KV { k: "Adapter confidence"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].confidence; }
+                    KV { k: "Parse result"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].parse; }
+                    KV { k: "After a change"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].reload; }
+                    KV { k: "Read by"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].consumers; }
+                    for d in Store.clients[Store.client-idx].layers[Store.layer-idx].diagnostics: DiagLine { d: d; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Runtime, cache and sign-in data are not listed. They are not portable configuration."; color: Tokens.text-muted; font-size: Tokens.t-small; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+}
+
+// ---- SCR-3 Inventory and structured detail (FLOW-2, FLOW-10) ------------------------------------
+export component InventoryScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Inventory"; sub: "One row per reusable item, with its bindings beneath. Every item shows its source, scope, owner and adapter confidence."; }
+    HorizontalLayout { spacing: Tokens.s3;
+        Segmented { label: "Artifact type"; options: ["MCP servers", "Skills", "Instructions"]; current <=> Store.inv-kind; changed-to(i) => { Actions.inventory-kind-changed(i); } }
+        if !Tokens.stack-columns: flt := LineEdit { enabled: !Nav.modal; changed has-focus => { if (self.has-focus) { FocusProbe.label = "Filter inventory"; } } placeholder-text: "Filter by name, client, layer"; accessible-label: "Filter inventory"; horizontal-stretch: 1; height: Tokens.button-h;
+            edited(t) => { Store.inv-filter = t; Actions.inventory-filter-changed(t, Store.inv-client); } }
+        if !Tokens.stack-columns: AmsCombo { model: ["All clients", "Copilot CLI", "Copilot VS Code", "Codex", "Kiro", "Kilo"]; name: "Client filter"; current-index <=> Store.inv-client;
+            selected(i) => { Actions.inventory-filter-changed(Store.inv-filter, i); } }
+    }
+    // large text: the filters take their own rows
+    if Tokens.stack-columns: LineEdit { enabled: !Nav.modal; changed has-focus => { if (self.has-focus) { FocusProbe.label = "Filter inventory"; } } placeholder-text: "Filter by name, client, layer"; accessible-label: "Filter inventory"; height: Tokens.button-h;
+        edited(t) => { Store.inv-filter = t; Actions.inventory-filter-changed(t, Store.inv-client); } }
+    if Tokens.stack-columns: AmsCombo { model: ["All clients", "Copilot CLI", "Copilot VS Code", "Codex", "Kiro", "Kilo"]; name: "Client filter"; current-index <=> Store.inv-client;
+        selected(i) => { Actions.inventory-filter-changed(Store.inv-filter, i); } }
+    StateFrame {
+        st: Store.inventory-state; vertical-stretch: 1;
+        loading-text: "Reading the inventory";
+        empty-title: Store.inv-kind == 0 ? "No MCP servers found" : Store.inv-kind == 1 ? "No skills found" : "No instruction files found";
+        empty-body: "The known global locations are readable and contain none, or the filter hides every item. Nothing is missing from AMS's side.";
+        error: Store.inventory-error;
+        can-cancel: false;
+        rescan => { Actions.scan(); }
+        retry => { Actions.reload-inventory(); }
+        GridLayout { spacing: Tokens.s5;
+            // DR-2: the tree pane keeps a minimum width, so first-column labels keep their words
+            TreeInventory { row: 0; col: 0; min-width: Tokens.stack-columns ? 0px : 360px; horizontal-stretch: 3; min-height: 8 * Tokens.row-h; nodes: Store.inv-nodes; cur <=> Store.inv-cur;
+                toggle(i) => { Actions.toggle-node(i); } open(i) => { Actions.open-node(i); } }
+            Panel { row: Tokens.stack-columns ? 1 : 0; col: Tokens.stack-columns ? 0 : 1; horizontal-stretch: 2;
+                preferred-height: dp.preferred-height;
+                dp := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3; alignment: start;
+                    if !Store.detail-shown: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Select an item to see its structured detail."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                    if Store.detail-shown: VerticalLayout { spacing: Tokens.s3; alignment: start;
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Store.detail-title; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+                        if Store.detail-has-state: HorizontalLayout { alignment: start; StateBadge { state: Store.detail-state; filled: true; } }
+                        for f in Store.detail-fields: KV { k: f.k; v: f.v; mono: f.mono; }
+                        if Store.detail-creds.length > 0: Label { text: "CREDENTIAL BINDINGS (NAMES ONLY)"; wrap: word-wrap; }
+                        for c in Store.detail-creds: KV { k: c.name; v: c.note; mono: true; }
+                        for d in Store.detail-diagnostics: DiagLine { d: d; }
+                        HorizontalLayout { spacing: Tokens.s3; alignment: start;
+                            AmsButton { text: "Raw view (redacted)"; return-key: "inv-raw"; enabled: Store.detail-has-raw; hint: "Opens the redacted source text, read only"; clicked => { Actions.open-raw(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---- SCR-4 Coverage matrix (FLOW-2) --------------------------------------------------------------
+export component CoverageScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Coverage"; sub: "Where each item is present, missing, related or different. Nothing here changes a file."; }
+    HorizontalLayout { spacing: Tokens.s3;
+        Segmented { label: "Artifact type"; options: ["MCP servers", "Skills", "Instructions"]; current <=> Store.coverage-kind; changed-to(i) => { Actions.coverage-kind-changed(i); } }
+        Rectangle { horizontal-stretch: 1; }
+        // the plain table alternative required by A11Y-1; chosen automatically at large text and when narrow
+        if !Tokens.stack-columns && !Nav.narrow: Segmented { label: "Coverage view"; options: ["Matrix", "List"]; current <=> Store.coverage-view; }
+    }
+    if Store.coverage-kind == 2: Callout { kind: "info"; title: "Instructions are compared, never synced";
+        body: "Different clients treat instruction files differently. AMS does not claim they mean the same thing. Opening a cell shows how each one is read."; }
+    // DR-4: the legend sits directly above the grid it explains
+    Legend { }
+    StateFrame {
+        st: Store.coverage-state; vertical-stretch: 1;
+        loading-text: "Reading the coverage";
+        empty-title: "Nothing to compare yet"; empty-body: "Run a scan first. Coverage needs at least one readable surface.";
+        empty-action: "Go to Overview"; empty-act => { Nav.navigate(Route.overview); }
+        error: Store.coverage-error;
+        can-cancel: false;
+        rescan => { Actions.scan(); }
+        retry => { Actions.reload-coverage(); }
+        // The matrix needs five readable columns; at large text or wide letter spacing the same data is shown as the list.
+        if Store.coverage-view == 0 && !Nav.narrow && !Tokens.stack-columns: CoverageGrid { min-height: 2 * Tokens.row-h + 6 * Tokens.cell-h; rows: Store.coverage-rows; columns: Store.columns; open-cell(r, c) => { Actions.open-cell(r, c); } }
+        if Store.coverage-view == 1 || Nav.narrow || Tokens.stack-columns: PlainTable { min-height: 2 * (40px * Tokens.kh + Tokens.s3 + 5 * Tokens.row-h); rows: Store.coverage-rows; columns: Store.columns; open-row(r) => { Actions.open-cell(r, 0); } }
+    }
+}
+
+// ---- SCR-11 Settings ---------------------------------------------------------------------------
+export component SettingsScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    property <string> typed: "";
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Settings"; sub: "Mode, appearance, custom folders, about and updates."; }
+    StateFrame {
+        st: Store.settings-state; vertical-stretch: 1;
+        loading-text: "Loading the settings";
+        error: Store.settings-error;
+        can-cancel: false;
+        retry => { Actions.reload-settings(); }
+        VerticalLayout { spacing: Tokens.s4; alignment: start;
+            Panel { preferred-height: m.preferred-height;
+                m := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                    Label { text: "MODE"; wrap: word-wrap; }
+                    // DR-3: controls keep their natural width
+                    HorizontalLayout { alignment: start;
+                        Segmented { label: "Mode"; options: ["Read-only", "Standard"]; current <=> Store.mode-idx; changed-to(i) => { Actions.set-mode(i); } } }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Read-only: discover and compare only. This version never writes a client file in either mode."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                } }
+            Panel { preferred-height: a.preferred-height;
+                a := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                    Label { text: "APPEARANCE"; wrap: word-wrap; }
+                    HorizontalLayout { alignment: start;
+                        Segmented { label: "Theme"; options: ["Follow system", "Light", "Dark"]; current <=> Store.theme-idx; changed-to(i) => { Actions.set-theme(i); } } }
+                    AmsSwitch { text: "Reduce motion"; checked <=> Tokens.reduce-motion; hint: "Also follows the Windows animation setting"; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "High contrast follows the Windows contrast theme automatically."; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                } }
+            Panel { preferred-height: p.preferred-height;
+                p := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                    Label { text: "CUSTOM GLOBAL FOLDERS"; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Added folders extend the built-in discovery. Nothing is searched recursively."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                    for f[i] in Store.folders: VerticalLayout { spacing: Tokens.s1;
+                        Mono { text: f.display; wrap: word-wrap; }
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: f.status; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                        HorizontalLayout { alignment: start; AmsButton { text: "Remove " + f.display; kind: ButtonKind.quiet; clicked => { Actions.remove-folder(i); } } }
+                    }
+                    folder-input := LineEdit { enabled: !Nav.modal; changed has-focus => { if (self.has-focus) { FocusProbe.label = "Custom folder path"; } } placeholder-text: "Folder path"; accessible-label: "Custom folder path"; height: Tokens.button-h; edited(t) => { root.typed = t; } }
+                    if Store.folder-message != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Store.folder-message; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap;
+                        accessible-role: AccessibleRole.text; accessible-live-region: AccessibleLiveness.polite; }
+                    HorizontalLayout { alignment: start;
+                        AmsButton { text: "Add a folder"; enabled: root.typed != ""; hint: root.typed == "" ? "Type a folder path first" : ""; clicked => { Actions.add-folder(root.typed); folder-input.text = ""; root.typed = ""; } } }
+                    if root.typed == "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Type a folder path to enable Add a folder."; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                } }
+            Panel { preferred-height: ab.preferred-height;
+                ab := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+                    Label { text: "ABOUT AND UPDATES"; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Nothing checks for updates in the background or at start-up."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                    HorizontalLayout { spacing: Tokens.s3; alignment: start;
+                        AmsButton { text: "Check for updates"; return-key: "settings-update"; hint: "Opens About and asks for the latest release once"; clicked => { Actions.check-updates(); Nav.open-sheet(SheetKind.about); } }
+                        AmsButton { text: "About AgentMindStudio"; return-key: "settings-about"; clicked => { Nav.open-sheet(SheetKind.about); } }
+                    }
+                } }
+        }
+    }
+}
+
+// ---- Raw view (FLOW-14 read side; read only in this version) ---------------------------------------------
+export component RawScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Raw view: " + Store.raw-title; sub: "Redacted source text. Read only: this version has no edit and no save."; }
+    StateFrame {
+        st: Store.raw-state; vertical-stretch: 1;
+        loading-text: "Reading the source";
+        empty-title: "No source selected"; empty-body: "Open an item in Inventory and choose Raw view.";
+        empty-action: "Go to Inventory"; empty-act => { Nav.navigate(Route.inventory); }
+        error: Store.raw-error;
+        can-cancel: false;
+        rescan => { Actions.scan(); }
+        retry => { Actions.open-raw(); }
+        VerticalLayout { spacing: Tokens.s3;
+            HorizontalLayout { spacing: Tokens.s3; alignment: start;
+                LockedChip { }
+                Chip { text: "Values redacted"; tone: Tokens.pin; tint: Tokens.pin-tint; }
+            }
+            Mono { text: Store.raw-source; wrap: word-wrap; }
+            if Store.raw-note != "": Callout { kind: "warn"; title: "Shown cut"; body: Store.raw-note; }
+            // Tab leaves the viewer (no keyboard trap, A11Y-1)
+            TextEdit { enabled: !Nav.modal; changed has-focus => { if (self.has-focus) { FocusProbe.label = self.accessible-label; } } read-only: true; wrap: no-wrap; text: Store.raw-text; font-size: Tokens.t-mono; vertical-stretch: 1; min-height: 8 * Tokens.row-h; accessible-label: "Redacted raw text, " + Store.raw-count; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Store.raw-count; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+        }
+    }
+}
