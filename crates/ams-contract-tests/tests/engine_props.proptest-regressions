@@ -1,0 +1,10 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc c96078b04c2caadcc78bd7e54f2f52c87724e6381b4e5bcb295e25bc59b03650 # shrinks to d = Doc { servers: [], crlf: false, final_newline: false, bom: false, head_comment: false, tail: false, trailing_comma: false }, script = [Add { remote: false, enabled: None }, Remove(0)]
+cc e5b160f93f7705368136fcc1aeb406e21f246df49e731db4d3d0d64cd2c44a81 # shrinks to d = Doc { servers: [Srv { name: "a", remote: false, enabled: None, comment: None, env: false, unknown: false }, Srv { name: "b", remote: false, enabled: None, comment: Some("a"), env: false, unknown: false }], crlf: false, final_newline: false, bom: false, head_comment: false, tail: false, trailing_comma: false }, script = [Remove(1), Remove(0)]
+cc 0e4fee35d9f61680e2328d921579e4675f9f3ba5ddf5a9e52ba09645d48e2210 # shrinks to d = Doc { servers: [Srv { name: "a", remote: false, enabled: None, comment: None, env: false, unknown: false }], crlf: true, final_newline: false, bom: false, head_comment: false, tail: false, trailing_comma: false }, script = [Remove(0)]
+cc 7acd3e0f9e3d44cd92303092942c9304abfb8646a78f970b2b1836adff0979ca # shrinks to d = Doc { servers: [Srv { name: "a", remote: false, enabled: None, comment: None, env: false, unknown: false }, Srv { name: "b", remote: false, enabled: None, comment: Some("a"), env: false, unknown: false }], crlf: false, final_newline: false, bom: false, head_comment: false, tail: false, trailing_comma: false }, script = [Remove(5), Add { remote: false, enabled: None }, Remove(0)]
