@@ -3,8 +3,8 @@ baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "useguide"
 status: "active"
-updated: "2026-12-16"
-code_ref: "e8582ba"
+updated: "2026-12-17"
+code_ref: "6264c1c"
 ---
 
 # AgentMindStudio (AMS) - User contract: flows, screens, diff behaviour and accessibility
@@ -116,7 +116,7 @@ Inventory, MCP; filter by client or scope; the detail shows transport, command/U
 - Installed list; Use once; Update with a source/version preview; Remove with an affected-client preview; Initialize from a guided form.
 - Prerequisites are checked before confirmation.
 - Targets: Kilo, Copilot and the other clients that read the shared `%USERPROFILE%\.agents\skills` folder appear as readers of that one shared target, and the confirmation names every reader, so removing from it is visibly a change for all of them; clients with their own folder (Kiro, Claude, Antigravity) have their own line (`AMS-D52`).
-- Package checks run before and after the runner: a package with a traversal or link entry, too many files or too much size, or a name that collides with an installed skill (including a name that differs only by case) is refused with a reason, and a raw package name is never shown; executable files, `hooks`, `scripts` and command lines in the body are flagged for review. Update of a local or git source is "add again" with a diff against the installed folder, and a folder edited locally is called out before it is replaced (`AMS-D51`).
+- Package checks run before and after the runner: a package with a traversal or link entry, too many files or too much size, or a name that collides with an installed skill (including a name that differs only by case) is refused with a reason, and a raw package name is never shown; the caps are 160 MiB, 8 MiB per file, 7,000 files and depth 12, and a package above 2 MiB or 300 files needs an explicit confirmation in the apply review (`AMS-D58`); executable files, `allowed-tools` shell patterns and command lines in the body are flagged for review; a package with a script hook (`hooks` or `scripts` key) is not blocked, the review shows the hook file and its content and asks for a separate confirmation, and the app never runs the hook (`AMS-D59`). A source URL that holds a user name or password is rejected, a private repository is served by the user's git credential helper, and the app never stores or passes a credential (`AMS-D61`); `http` sources and sources on a private address need a confirmation, and a failed archive or well-known install says only that the source could not be installed (`AMS-D62`). Update of a local or git source is "add again" with a diff against the installed folder, and a folder edited locally is called out before it is replaced (`AMS-D51`).
 
 ### FLOW-13 Reuse a skill across clients
 

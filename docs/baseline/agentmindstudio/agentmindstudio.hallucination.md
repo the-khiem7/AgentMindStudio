@@ -3,13 +3,13 @@ baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "hallucination"
 status: "active"
-updated: "2026-12-16"
-code_ref: "e8582ba"
+updated: "2026-12-17"
+code_ref: "6264c1c"
 ---
 
 # AgentMindStudio (AMS) - Decisions, open questions and rejected options
 
-The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D57 record the product decisions and the Phase 0 spike results accepted as decisions; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
+The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D62 record the product decisions and the Phase 0 spike results accepted as decisions; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
 
 ## Entry index
 
@@ -65,13 +65,18 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D48 | Platform ports as generic traits with fake and real implementations; runtime `ModeGate` | closed | AMS-Q9, AMS-Q41, AMS-D35, AMS-D36 |
 | AMS-D49 | Fixtures verifier, snapshot and temporary-tree test tools, `windows` and `slint` edge exclusivity | closed | AMS-Q59, AMS-Q42, AMS-Q43, AMS-Q8, AMS-D33 |
 | AMS-D50 | UI proofs run headless on the Slint testing backend | closed | AMS-Q17, AMS-Q42, AMS-D49 |
-| AMS-D51 | The app gates skills packages before and after the runner | closed | AMS-D42, AMS-D53, AMS-Q69 |
+| AMS-D51 | The app gates skills packages before and after the runner | closed | AMS-D42, AMS-D53, AMS-D58, AMS-D59, AMS-D61, AMS-D62 |
 | AMS-D52 | Kilo and Copilot read skills from the shared agents folder and are shown as its readers | closed | AMS-D42, AMS-D51 |
 | AMS-D53 | Gateway output parsing, redaction and cancel | closed | AMS-Q37, AMS-Q39, AMS-D13, AMS-D42 |
 | AMS-D54 | Snapshot index rows carry an ordinal column | closed | AMS-D30, AMS-D43 |
 | AMS-D55 | Landmark types deferred; the page behind a sheet is disabled | closed | AMS-Q17, AMS-Q58, AMS-D46 |
 | AMS-D56 | Markdown preview is a transform to the Slint styled-text subset | closed | AMS-Q25, AMS-D45 |
 | AMS-D57 | Lesson: first-pass facts the second pass disproved | lesson | AMS-D35, AMS-D36, AMS-D54, AMS-D42, AMS-Q65 |
+| AMS-D58 | Skills package caps | closed | AMS-D51, AMS-Q69 |
+| AMS-D59 | A skill script hook is shown and confirmed, never blocked and never run | closed | AMS-D51, AMS-D58 |
+| AMS-D60 | The pinned runner contract test is a `cargo test` and a step of the product check | closed | AMS-D53, AMS-D33 |
+| AMS-D61 | Private repository sources: no credential in a URL or on the command line | closed | AMS-D51, AMS-D53, AMS-Q39 |
+| AMS-D62 | Archive and well-known sources: what the runner accepts and what the gate adds | closed | AMS-D51, AMS-D58, AMS-Q39 |
 | AMS-Q4 | Application shell and lifecycle | open | - |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -84,7 +89,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q27 | Localization | open | - |
 | AMS-Q36 | Which roots Raw Config and custom paths may open | open | - |
 | AMS-Q38 | Is MCP connection testing in MVP | open | AMS-Q39 |
-| AMS-Q39 | Network, download and staging if AMS fetches skills itself | open | AMS-D42, AMS-D53, AMS-Q38 |
 | AMS-Q40 | File watching versus recheck-only drift detection | open | - |
 | AMS-Q44 | Are there seven drift types | open | - |
 | AMS-Q45 | Client and surface status vocabulary | open | - |
@@ -103,7 +107,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q66 | Text size 2.25 collisions on six routes | open | AMS-Q17, AMS-Q65 |
 | AMS-Q67 | Keyboard scrolling of the raw diff pane | open | AMS-Q17, AMS-D45 |
 | AMS-Q68 | Snapshots at display scale other than 1.0 | open | AMS-D50 |
-| AMS-Q69 | Skills package size and file count caps | open | AMS-D51 |
+| AMS-Q70 | Are the deferred virtual-machine proofs accepted as open for Phase 0 exit | open | AMS-Q60, AMS-Q62, AMS-Q68 |
 
 ## Closed decisions
 
@@ -493,11 +497,11 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 ### AMS-D51: The app gates skills packages before and after the runner
 
-- Decision: AMS gates every skills package itself, on the source folder before the runner call and on the staged result after it, because the runner is not a security boundary. The gate: blocks path traversal in names, absolute and drive-letter names and Windows reserved device names (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`), and a name that sanitizes to a fallback; blocks link entries (junctions, directory symlinks and any reparse point that is not AMS's own, scanned in source and staged result); caps total size, per-file size and file count; refuses a name collision inside the source and against the installed set (shared root and every client root), including a pair that differs only by case; keys everything by the folder name the runner created (one path segment under the skills root) and keeps raw names (the JSON `name`, the lock key) out of the UI; flags executable files, `hooks` and `scripts` keys, `allowed-tools` shell patterns and command lines in the body for review; treats "installed but untracked" (exit 1 while the JSON says `installed`) as a failed mutation and rolls the staging back. `update` is a GitHub-source operation only; for local and git sources AMS treats update as add-again of the stored source, an explicit user action with a diff preview of the staged result against the installed folder and a warning when the installed folder was edited locally. The cap values are AMS-Q69.
+- Decision: AMS gates every skills package itself, on the source folder before the runner call and on the staged result after it, because the runner is not a security boundary. The gate: blocks path traversal in names, absolute and drive-letter names and Windows reserved device names (`con`, `prn`, `aux`, `nul`, `com1` to `com9`, `lpt1` to `lpt9`), and a name that sanitizes to a fallback; blocks link entries (junctions, directory symlinks and any reparse point that is not AMS's own, scanned in source and staged result); caps total size, per-file size and file count; refuses a name collision inside the source and against the installed set (shared root and every client root), including a pair that differs only by case; keys everything by the folder name the runner created (one path segment under the skills root) and keeps raw names (the JSON `name`, the lock key) out of the UI; flags executable files, `hooks` and `scripts` keys, `allowed-tools` shell patterns and command lines in the body for review; treats "installed but untracked" (exit 1 while the JSON says `installed`) as a failed mutation and rolls the staging back. `update` is a GitHub-source operation only; for local and git sources AMS treats update as add-again of the stored source, an explicit user action with a diff preview of the staged result against the installed folder and a warning when the installed folder was edited locally. A remote source (GitHub, git URL, well-known, archive) has no readable source folder before the runner, so the same structural checks run on each staged skill folder before anything is promoted to the real roots, and a lock entry is required per source kind (a plain git URL writes none in 1.11.0). Cap values: AMS-D58; script hooks: AMS-D59; private sources: AMS-D61; archive and well-known sources: AMS-D62.
 - Decided by: product owner, 2026-12-16
 - Why: the runner blocks only link entries and overwrites silently (SPK-8 item 6): a name with five parent-directory segments installed at `.agents/skills/pwned-traversal` with the raw name as lock key; a second source with an installed name replaced the body with exit 0 and no code; `Twin` after `twin` made one folder and two lock keys; a 512 MiB file was copied in full (536,871,527 staged bytes); 20,000 files were copied and the lock write failed with `EMFILE` (exit 1, JSON still `installed`); the `SKILLS_SYMLINK_OUTSIDE_SKILL` code is a warning on a successful install; package scripts, `hooks` and `curl | sh` lines were copied verbatim and never executed. `update` of a local git source changed nothing and a GitHub-sourced update replaced a locally edited `SKILL.md` without a prompt or backup (item 5). [user]
 - What breaks if ignored: a hostile or merely careless package overwrites an installed skill, fills the disk, or leaves an installed-but-untracked folder; a raw name reaches the UI or a path.
-- Evidence: SPK-8 `results.md` items 5 and 6 and section 8 in `docs/spikes/spk-08-skills-runner/`; the decoy folder outside staging was unchanged and no `pwned` entry appeared in `%TEMP%`. The gate is a design rule that is not yet code or a test (remaining for GT-08); `--prune` and `--discover` were not run.
+- Evidence: SPK-8 `results.md` items 5 and 6 and section 8 in `docs/spikes/spk-08-skills-runner/`; the decoy folder outside staging was unchanged and no `pwned` entry appeared in `%TEMP%`. Third pass (2026-12-16, `results.md` section 1, code `spikes/skills-runner/src/gate.rs`): the gate is code with 24 gate tests plus 8 tests that run the real runner; the six malicious cases are blocked and a benign package passes with no finding; no raw name appears in any UI string. `--prune` and `--discover` were not run.
 
 ### AMS-D52: Kilo and Copilot read skills from the shared agents folder and are shown as its readers
 
@@ -546,6 +550,47 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Believed: (1) Slint `Text` has no line-height property, so text spacing (proof 7.4) could not be tested until tokens existed. Disproved: Slint 1.19.1 `Text` has `letter-spacing` and `line-height-factor` and has no word-spacing property; tokens `letter`, `line-factor` and `space-scale` were added and proof 7.4 ran and failed (AMS-Q65). (2) A case-sensitive directory flag needs elevation (the documentation says so), so the proof was written to stop if the host refused. Disproved: `fsutil file setCaseSensitiveInfo <empty dir> enable` and `SetFileInformationByHandle(FileCaseSensitiveInfo)` both succeeded with a standard token on an empty directory the user owns (SPK-3 P16.2); the rule stays "ask the directory". (3) The 100,000-file snapshot is an extrapolation of about 598 s and 1.0 GiB. Disproved: measured 236 to 340 s, 1.00 GiB, verified restore 281 s, the per-file cost was 0.39 to 0.57 times that of the 10,000-file run, and the size held; only the 100,000-file run found the ordering defect of AMS-D54. (4) The runtime `ModeGate` is not built (AMS-D36). Disproved as a scope limit: it was built and proved as defence in depth (AMS-D48). (5) The Kilo and Copilot runner targets produced no files for an unknown reason. Disproved: the runner treats the shared agents folder as their root (AMS-D52).
 - Why it looked reasonable: each rested on documentation or a first-pass reading (the runner's documentation table lists `~/.kilo/skills/` and `~/.copilot/skills/`; the first pass had no spacing tokens to raise and had run only 10,000 files). [agent]
 - Evidence: SPK-10 `results.md` item 4, SPK-3 `results.md` P16.2, SPK-4 `results.md` H8, SPK-8 `results.md` item 3.
+### AMS-D58: Skills package caps
+
+- Decision: a skills package is blocked above 160 MiB total, 8 MiB per file, 7,000 files or directory depth 12; a package above 2 MiB or 300 files needs an explicit confirmation in the apply review. The refusal and confirmation texts show the cap. Closes AMS-Q69.
+- Decided: 2026-12-16, product decision.
+- Why: a survey of 22 real public skills from 13 sources (the most installed of 965 distinct skills found with 12 search queries) measured total bytes p50 33,550, p90 491,104, p99 36,729,159 (the maximum at n=22); files p50 7, p90 75, p99 1,631; largest file p50 8,055, p90 44,929, p99 1,026,602; depth p50 2, maximum 6. The block caps are p99 x 4 (146,916,636 bytes, 6,524 files, 4,106,408 bytes rounded up to 8 MiB for documents and images) and twice the maximum depth; they stay far below the runner's failure points (a 512 MiB file copied in full, a lock write failure at 20,000 files). The confirmation thresholds are p90 x 4 (1,964,416 bytes rounded to 2 MiB; 300 files) and flag 1 skill of 22. One skill (4.5 percent) holds 99.6 percent of the bytes and 1,631 of 2,153 files, so the sample is two-tier on purpose. [user]
+- What breaks if ignored: a package of hundreds of MiB or tens of thousands of files is copied without a limit and leaves an untracked install.
+- Evidence: SPK-8 `results.md` section 2 (third pass) in `docs/spikes/spk-08-skills-runner/`; values in `Caps::PROPOSED` in `spikes/skills-runner/src/gate.rs`. Limits: the sample is the most installed set, not a random sample of the registry, and more samples would move p99; the runner's own archive limits are tighter and apply first (AMS-D62). The survey ran once and install counts change daily.
+
+### AMS-D59: A skill script hook is shown and confirmed, never blocked and never run
+
+- Decision: a package with a script hook (a `hooks` or `scripts` key in the `SKILL.md` front matter) is not blocked. The apply review shows the hook file and its content and needs a separate explicit confirmation for the hook, besides the confirmation of the operation. The hook is never run by the app. Executable files, `allowed-tools` shell patterns and command lines in the body stay flags for review (AMS-D51).
+- Decided: 2026-12-16, product decision.
+- Why: 1 of the 22 surveyed skills has a `hooks` entry that runs a gate script (a front-end design skill with 904,653 installs), so blocking would cut real use; installing it without showing the hook would break the rule that no mutation is silent (FR-MKT-6) and that no skill script runs because a package was previewed or installed (FR-MKT-13). The gate flagged 6 of 22 skills (27 percent) with caps off, so the review must let the user continue past a flag. [user]
+- What breaks if ignored: blocking makes popular skills uninstallable through AMS; a silent install lets a hook arrive unreviewed.
+- Rejected: block every package that declares a hook (the gate's first behaviour in the third pass: code `ScriptHook` blocked); it cuts real use. [user]
+- Evidence: SPK-8 `results.md` sections 1 (finding 3) and 2 in `docs/spikes/spk-08-skills-runner/`. The code in `spikes/skills-runner/src/gate.rs` still blocks `ScriptHook`; moving it to a confirmed flag is Phase 4 work. The runner never executes package content (S3-5 in the second pass).
+
+### AMS-D60: The pinned runner contract test is a `cargo test` and a step of the product check
+
+- Decision: the contract test of the pinned runner (`skills` 1.11.0) runs with `cargo test --release` in the skills workspace now (`spikes/skills-runner/`) and joins `cargo xtask check` in the product workspace; it also runs on every pin change.
+- Decided: 2026-12-16, product decision.
+- Why: `tests/contract.rs` (4 tests, offline, 1.5 s) pins the version (package and `--version` print exactly `1.11.0`), the key sets of `add --json` and `ls -g --json`, the lock file keys and version 3, the staging layout, the exit codes and error codes, the agent-to-folder table of AMS-D52 and two text anchors; a copy of the runner whose package version was edited to `1.12.0` failed it with `package version drifted`. The 21-capture parser tests of AMS-D53 are the second half and run in the same `cargo test`. [user]
+- What breaks if ignored: a runner update changes an output shape or a target folder and the UI breaks without a failing test.
+- Evidence: SPK-8 `results.md` section 3 (third pass). The check stack of `spikes/toolchain-skeleton/` can call it as `cargo test --release --manifest-path spikes/skills-runner/Cargo.toml --test contract --test captures`; that call is not added to the skeleton (GT-08 missing list).
+
+### AMS-D61: Private repository sources: no credential in a URL or on the command line
+
+- Decision: AMS never passes a credential on the command line, in a source URL or in the runner environment, and never stores one. A source URL with user info (`scheme://user:password@host`) is rejected by the add dialog, and user info is stripped from any URL before it is displayed, logged or stored (replaced by `<credentials>`). A known secret value in runner output is replaced by `<secret>`. A private repository over HTTPS is served by a git credential helper the user configured, which holds the credential; AMS runs git with `GIT_TERMINAL_PROMPT=0` and treats `SKILLS_GIT_AUTH_FAILED` as "not found or not authorized", because the same code covers missing, wrong and absent credentials. Closes AMS-Q39 together with AMS-D62.
+- Decided: 2026-12-16, product decision.
+- Why: on a local HTTPS repository behind basic authentication with a synthetic user and password (5 cases, 1.11.0, `--copy --agent codex`): without credentials the add fails with `SKILLS_GIT_AUTH_FAILED` in 365 to 404 ms and installs nothing; with a credential in the URL it installs (594 to 596 ms) but the raw JSON `source` field holds `http://<user>:<password>@...`, and a wrong password in the URL appears in 4 places of the raw output (JSON `error`, two stderr lines); with a `store` credential helper in the staged `.gitconfig` and a plain URL it installs (682 to 688 ms) and the raw output holds no credential; a wrong password through the helper fails and leaks nothing. After redaction (the `url_userinfo` pass) 0 occurrences of the user or password remained in any case, and none in the lock file or the server log (which records only `none`, `bad` and `ok`). A password in the process arguments is visible to other processes of the same user (not measured). [user]
+- What breaks if ignored: the runner echoes a URL credential into its error text and JSON `source`, so a credential reaches the UI, a log or a diagnostics export.
+- Evidence: SPK-8 `results.md` section 4 (third pass) in `docs/spikes/spk-08-skills-runner/`; code `spikes/skills-runner/` (`tools/authgit.mjs`, `src/redact.rs` `url_userinfo` and `add_secret`, `src/bin/gt08b.rs private`). Limits: in 1.11.0 a plain git URL install writes no lock file (a lock is required per source kind, AMS-D51). The system `credential.helper` of the reference host is `manager` (Git Credential Manager) and can open a window; the staged runs set `GIT_CONFIG_NOSYSTEM=1` and `GCM_INTERACTIVE=never`, so until the Git Credential Manager sign-in path is run, a private repository that only the user's own helper can serve fails with `SKILLS_GIT_AUTH_FAILED`. Not covered: SSH sources and keys, a token header (`http.extraHeader`), GitHub private repositories (no real credential was used), archive credentials.
+
+### AMS-D62: Archive and well-known sources: what the runner accepts and what the gate adds
+
+- Decision: AMS passes archive and well-known sources to the runner only inside staging and gates the staged candidate before promotion (AMS-D51). The gate adds what `skills` 1.11.0 does not do: it blocks reserved device names written as files inside a staged skill folder, flags hooks, scripts, command lines and executables in an archive skill, and applies the caps of AMS-D58. AMS sets `SKILLS_DOWNLOAD_MAX_BYTES`, `SKILLS_EXTRACT_MAX_BYTES` and `SKILLS_EXTRACT_MAX_FILES` in the child environment from its own caps for `download` sources. A failed archive or well-known install is reported as "the source could not be installed" with no retry using other flags. A source URL is accepted over `https` by default; `http` and a host that resolves to a private address need an explicit confirmation. Closes AMS-Q39 together with AMS-D61.
+- Decided: 2026-12-16, product decision.
+- Why: what 1.11.0 accepts (source read, then local runs): a `github.com` URL with an `archive/`, `raw/` or `releases/download/` path, `raw.githubusercontent.com`, `codeload.github.com`, `objects.githubusercontent.com` and `gitlab.com` `-/archive/` or `-/raw/` URLs are `download` sources (limits: download 10 MiB, extracted 25 MiB, 1,000 files, overridable by the three environment variables; a real GitHub archive URL installed 1 skill in 1.8 to 2.8 s with lock `sourceType` `download`); any other `http(s)` URL or a bare domain is `well-known` (index `/.well-known/agent-skills/index.json` or `/.well-known/skills/index.json`, schema 0.2.0 or the unversioned `files` list, `sha256:` digest, index 1 MiB, archive 50 MiB unpacked and 1,000 files, fixed; `--json` refused by the CLI); zip (including zip64) and tar.gz are detected by content. 14 local scenarios: a zip or tar.gz with a `..` entry, a backslash `..` entry, a drive-letter entry, 1,100 entries, a symlink entry or a 60 MiB expansion installed nothing and wrote nothing outside the staging root (0 `evil-*` files, 0 in the system temp folder); a wrong digest gave `SKILLS_WELLKNOWN_DIGEST_MISMATCH` after one retry; files named `CON` and `nul.txt` were written inside the skill folder with exit 0 and a lock entry; a skill with a `hooks` key, a `curl | sh` line and `scripts/run.ps1` installed unchanged with exit 0. A rejected archive on the well-known path reports `SKILLS_DOWNLOAD_HTTP_ERROR` (HTTP 404), so a traversal archive cannot be told from a missing one. A direct `downloadSource` call returns `SKILLS_ARCHIVE_UNSAFE_PATH` and `SKILLS_ARCHIVE_TOO_MANY_FILES` and drops a tar symlink entry silently. A user-typed URL is fetched from wherever it points, including loopback and private addresses. [user]
+- What breaks if ignored: a device-named file is promoted to a real skills root; a hook or script arrives unreviewed; a hostile URL reaches a private network address.
+- Evidence: SPK-8 `results.md` section 5 (third pass) in `docs/spikes/spk-08-skills-runner/`; code `spikes/skills-runner/tools/archsrv.mjs`, `tools/dlprobe.mjs`, `src/bin/gt08b.rs archive` and `real-archive`. Limits: Notion sources, `update --prune` and `--discover` were not run; the `https` default and the `http` and private-address confirmation are rules from the findings and are not yet tested in code.
+
 ## Open questions
 
 ### AMS-Q4: Application shell and lifecycle
@@ -625,13 +670,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 - Options: Out of MVP; process layer plus a dedicated MCP client with explicit preview; allowed only after TST-S4
 - Recommendation: Product question. Recommendation: defer until after the other MVP capabilities unless the owner asks for it; it stays gated either way (INV-27).
-
-### AMS-Q39: Network, download and staging if AMS fetches skills itself
-
-- Options: HTTP client choice (reqwest, ureq, hyper); git via gix or git2; archive crates with path-traversal checks; TLS and redirect policy; size limits
-- Recommendation: No direct fetching while the CLI wrapper is kept (AMS-D42); the search endpoint is a candidate.
-- Evidence so far: `ureq` 3.6.0 with rustls works for the update check (SPK-11 11.1); the search endpoint shape was captured (100 hits) and parsed with a contract error on a missing key (SPK-8 item 4, AMS-D53); AMS does not fetch skill content itself while the CLI is kept.
-- Missing: archive, well-known and private-repository sources, and `update --prune` and `--discover`.
 
 ### AMS-Q40: File watching versus recheck-only drift detection
 
@@ -751,9 +789,9 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Evidence so far: at a scale factor other than 1.0 the testing backend of Slint 1.19.1 sizes the snapshot buffer from the unscaled window and the software renderer panics (`buffer of size 1024000 with 1280 pixels per line is too small to handle a window of size 2560x1600`); layout, keys and the tree work at any scale (SPK-10 `results.md` second pass item 1).
 - Missing: a real-display capture at 150 and 200 percent (blocked in the blocked-by-host table) or an upstream fix.
 
-### AMS-Q69: Skills package size and file count caps
+### AMS-Q70: Are the deferred virtual-machine proofs accepted as open for Phase 0 exit
 
-- Options: fixed numbers set from the failure points seen (a 512 MiB file copied in full; 20,000 files installed with a failed lock write); numbers taken from the sizes of real published skills; a user setting with a default
-- Recommendation: fixed numbers well below the failure points, set from a survey of real skill packages in Phase 4, with the cap shown in the refusal text; the product owner confirms the numbers.
-- Evidence so far: the runner installs a 512 MiB file in 1.8 to 1.9 s with no limit and fails the lock write at 20,000 files (`EMFILE`, 10.5 to 39.8 s); the gate itself is AMS-D51 (SPK-8 item 6).
-- Missing: the numbers; a survey of real packages.
+- Options: accept the deferred rows as open for Phase 0 exit and carry them to the Phase 5 gates (GT-09, GT-10); require every deferred row before Phase 0 exits (needs a hypervisor, administrator rights, a reboot and about 46 GB of free disk); close each row by another route where one exists (a second account, a throwaway profile, a second machine)
+- Recommendation: accept the deferral for Phase 0 exit and carry the rows to GT-09 and GT-10, because no deferred row can change the storage or transaction model; re-open the choice if the renderer fallback (AMS-Q60) or text size and display scale results (AMS-Q66, AMS-Q68) could change the design.
+- Evidence so far: the reference host has no hypervisor enabled (no Hyper-V management service, no Windows Sandbox, no third-party hypervisor); enabling one needs administrator rights and a reboot; free disk is 22.7 GB on the system drive and 4.7 GB on the data drive, below what a Windows 11 VM needs (about 40 GB plus a 6 GB image). The rows are marked `deferred` in the blocked-by-host table of the roadmap with their unblock steps.
+- Missing: the product decision.

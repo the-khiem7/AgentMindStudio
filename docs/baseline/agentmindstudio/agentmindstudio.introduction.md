@@ -3,8 +3,8 @@ baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "introduction"
 status: "active"
-updated: "2026-12-16"
-code_ref: "e8582ba"
+updated: "2026-12-17"
+code_ref: "6264c1c"
 ---
 
 # AgentMindStudio (AMS) - Introduction
@@ -87,7 +87,7 @@ The targets are proposals. Whether to adopt them as release criteria is `AMS-Q47
 
 Each row is stated plainly and is unverified until the gate named in `agentmindstudio.roadmap.md` passes. The probing gate for client facts is GT-03.
 
-The reference host is the development and test host of this repository: Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM. The host has two GPUs: the integrated AMD Radeon Graphics (drives the 1920x1080 display, driver 31.0.12024.2005) and an NVIDIA GeForce RTX 3050 Laptop GPU with 4 GB (render offload only, no display attached, driver 32.0.15.6607). Results recorded before the hybrid-GPU proof (SPK-1 section 17) used the integrated GPU only. Measured and observed facts in the repository are stated as facts on the reference host.
+The reference host is the development and test host of this repository: Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM. The host has two GPUs: the integrated AMD Radeon Graphics (drives the 1920x1080 display, driver 31.0.12024.2005) and an NVIDIA GeForce RTX 3050 Laptop GPU with 4 GB (render offload only, no display attached, driver 32.0.15.6607). Results recorded before the hybrid-GPU proof (SPK-1 section 17) used the integrated GPU only. The host has no hypervisor enabled (no Hyper-V management service, no Windows Sandbox, no third-party hypervisor) and enabling one needs administrator rights and a reboot; free disk is 22.7 GB on the system drive and 4.7 GB on the data drive, below what a Windows 11 VM needs (about 40 GB plus a 6 GB image), so the proofs that need a virtual machine are deferred (AMS-Q70). Measured and observed facts in the repository are stated as facts on the reference host.
 
 | Id | Assumption | What breaks if false |
 |---|---|---|
@@ -98,7 +98,7 @@ The reference host is the development and test host of this repository: Windows 
 | ASM-5 | The chosen skills runner stays usable behind guarded semantic checks despite incomplete structured output; the isolated compatibility spike repeats for every candidate version and wrapper change. | The skills workflow cannot be trusted. |
 | ASM-6 | Client versions can be detected reliably by comparing executable, extension, package and config markers. | Version-based capability decisions are wrong. |
 | ASM-7 | Secret fields can be identified without resolving their values. | Export and diagnostics may leak. |
-| ASM-8 | An unsigned portable zip from GitHub Releases runs on a clean Windows machine, including one without the Visual C++ redistributable if the build links the C runtime statically (`AMS-Q62`). On the reference host the zip runs from a path with a space with exit code 0; a clean-VM run is blocked. | Users cannot start the release, or the unsigned prompt blocks them. |
+| ASM-8 | An unsigned portable zip from GitHub Releases runs on a clean Windows machine, including one without the Visual C++ redistributable if the build links the C runtime statically (`AMS-Q62`). On the reference host the zip runs from a path with a space with exit code 0; a clean-VM run is deferred (it needs a virtual machine, AMS-Q70). | Users cannot start the release, or the unsigned prompt blocks them. |
 | ASM-9 | Every client fact in section 5 (paths, formats, precedence, reload behaviour, shared sources) holds on a real install on the reference host. | Adapters read or write the wrong place. |
 | ASM-10 | A skill manifest with a byte-order mark before the front matter can be missed by some client or runner discovery; AMS must tolerate or flag it. | Skills appear missing or malformed with no explanation. |
 
