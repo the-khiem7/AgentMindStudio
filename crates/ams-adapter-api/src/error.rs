@@ -23,6 +23,7 @@ pub enum ErrorCode {
     ExternalChange,         // AMS-ADP-013
     SecretRedactionFailed,  // AMS-ADP-014
     InternalAdapterFailure, // AMS-ADP-015
+    SourceAmbiguous,        // AMS-ADP-016 (AMS-D29)
 }
 
 impl ErrorCode {
@@ -43,6 +44,7 @@ impl ErrorCode {
             Self::ExternalChange => "AMS-ADP-013",
             Self::SecretRedactionFailed => "AMS-ADP-014",
             Self::InternalAdapterFailure => "AMS-ADP-015",
+            Self::SourceAmbiguous => "AMS-ADP-016",
         }
     }
 }
@@ -150,4 +152,40 @@ pub struct SafeWarning {
     pub code: ErrorCode,
     pub subject: Option<BoundedName>,
     pub diag: Option<ParseDiag>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ambiguous_source_has_the_sixteenth_code() {
+        assert_eq!(ErrorCode::SourceAmbiguous.as_str(), "AMS-ADP-016");
+    }
+
+    #[test]
+    fn every_code_string_is_unique_and_numbered_in_order() {
+        use ErrorCode::*;
+        let all = [
+            ContractMismatch,
+            VersionUnverified,
+            SourceNotFound,
+            SourceUnreadable,
+            SourceMalformed,
+            SchemaUnsupported,
+            ArtifactUnsupported,
+            WriteUnsupported,
+            WriteBlocked,
+            LossyWriteBlocked,
+            PreservationUnproven,
+            ValidationFailed,
+            ExternalChange,
+            SecretRedactionFailed,
+            InternalAdapterFailure,
+            SourceAmbiguous,
+        ];
+        for (i, c) in all.iter().enumerate() {
+            assert_eq!(c.as_str(), format!("AMS-ADP-{:03}", i + 1));
+        }
+    }
 }

@@ -9,6 +9,9 @@
 
 pub mod capability;
 pub mod error;
+pub mod frontmatter;
+pub mod markdown;
+pub mod mcpjson;
 pub mod model;
 pub mod text;
 pub mod tokens;
@@ -79,6 +82,8 @@ pub trait Applier: Send + Sync {
 /// (checked by `ams_registry::validate`).
 pub struct AdapterEntry {
     pub descriptor: AdapterDescriptor,
+    /// Override-variable tokens this adapter declares (`$CODEX_HOME`, `$KIRO_HOME`, ...).
+    pub tokens: Vec<tokens::TokenDef>,
     pub reader: Option<Box<dyn Reader>>,
     pub planner: Option<Box<dyn Planner>>,
     pub applier: Option<Box<dyn Applier>>,
@@ -88,6 +93,7 @@ impl std::fmt::Debug for AdapterEntry {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AdapterEntry")
             .field("descriptor", &self.descriptor)
+            .field("tokens", &self.tokens.len())
             .field("reader", &self.reader.is_some())
             .field("planner", &self.planner.is_some())
             .field("applier", &self.applier.is_some())

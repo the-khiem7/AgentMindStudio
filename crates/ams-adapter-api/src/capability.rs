@@ -23,12 +23,14 @@ pub enum Maturity {
     Supported,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Confidence {
     Verified,
     Compatible,
     Unverified,
+    /// Nothing is known; the default, so a row never claims more than its data says.
+    #[default]
     Unknown,
 }
 
@@ -88,6 +90,10 @@ pub struct CapabilityRow {
     pub scope: ScopeKind,
     pub source: SourceId,
     pub read: Support,
+    /// How well the read path is evidenced (AMS-D27): rows of a surface with no install or no
+    /// official source stay `unknown`.
+    #[serde(default)]
+    pub read_confidence: Confidence,
     pub maturity: Maturity,
     pub reload: Reload,
     pub write: Option<WriteDecl>,
