@@ -27,6 +27,7 @@ cap-std.workspace = true
 dunce.workspace = true
 fd-lock.workspace = true
 process-wrap.workspace = true
+serde_json.workspace = true
 crossbeam-channel.workspace = true
 sha2.workspace = true
 ureq.workspace = true
@@ -35,7 +36,6 @@ windows.workspace = true
 [dev-dependencies]
 blake3.workspace = true
 cap-fs-ext.workspace = true
-serde_json.workspace = true
 tempfile.workspace = true
 trybuild.workspace = true
 

@@ -12,6 +12,8 @@ pub mod casefs;
 #[allow(unsafe_code)] // Win32 calls and process environment access
 pub mod fsx;
 #[allow(unsafe_code)] // Win32 calls and process environment access
+pub mod metrics;
+#[allow(unsafe_code)] // Win32 calls and process environment access
 #[allow(
     clippy::expect_used,
     clippy::unwrap_used,
@@ -30,3 +32,4 @@ pub mod sandbox;
 pub mod scan;
 #[allow(unsafe_code)] // Win32 calls and process environment access
 pub mod single_instance;
+pub mod snapshot;
