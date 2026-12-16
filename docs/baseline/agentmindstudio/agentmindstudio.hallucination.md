@@ -599,7 +599,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: no deferred row can change the storage or transaction model; the reference host has no hypervisor enabled (no Hyper-V management service, no Windows Sandbox, no third-party hypervisor), enabling one needs administrator rights and a reboot, and free disk is 22.7 GB on the system drive and 4.7 GB on the data drive, below what a Windows 11 VM needs (about 40 GB plus a 6 GB image). [user]
 - What breaks if ignored: Phase 0 waits on hardware and setup that do not change the core design.
 - Rejected: requiring every deferred row before Phase 0 exits (needs a hypervisor, administrator rights, a reboot and about 46 GB of free disk). [user]
-- Evidence: the blocked-by-host table and its `deferred` state in `agentmindstudio.roadmap.md`. Limits: this decision does not cover GT-07, which still needs AMS-Q65 and AMS-Q66 and the raw diff pane proof (AMS-D65) before Phase 0 can exit.
+- Evidence: the blocked-by-host table and its `deferred` state in `agentmindstudio.roadmap.md`. Limits: this decision does not cover GT-07, which still needs AMS-Q65 and AMS-Q66 before Phase 0 can exit.
 
 ### AMS-D64: Per-screen design review of the Patchbay proposals
 
@@ -615,7 +615,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided: 2026-12-17, product decision.
 - Why: A11Y-1 needs the raw view operable by keyboard; the first pass keyboard walk (step 10) found no tab stop on the raw diff, so a keyboard user could not scroll it (no trap, but no keyboard scrolling). Rows are virtualised and the pane's UIA subtree stays at 44 elements, so a focusable pane adds one element. [user]
 - What breaks if ignored: a keyboard-only user cannot read a raw diff longer than the pane, and A11Y-1 fails for the Compare screen.
-- Evidence: the implementation runs in the design studio (`spikes/design-studio/`) and its results go to `docs/spikes/spk-10-slint-design/results.md`, section "Raw diff keyboard scroll". The proof is `in progress` until that section reports; it must scroll 5,000 lines by keyboard and show side-by-side sync and no trap. Until then GT-07 lists the proof as missing (roadmap, gate details).
+- Evidence: confirmed by RK1 to RK7 and keyboard-walk step S23 in the design studio (`spikes/design-studio/`, `cargo test` 34 of 34), reported in `docs/spikes/spk-10-slint-design/results.md`, section "Raw diff keyboard scroll" (commits b9958bc and 87cf442). Up, Down, Page Up, Page Down, Home and End scroll one shared offset, so both side-by-side panes stay in sync; Tab and Shift+Tab leave the pane (no trap); the focus ring uses the focus token; the accessible label is "Raw diff, N lines". 5,000 lines over 550 key presses: layout median 2.76 ms, p95 4.59 ms; with a software render 14.51 ms and 18.74 ms. Limits: a screen reader read is blocked by the host (the deferred VM rows, AMS-D63); raw diffs inside sheets stay non-focusable on purpose.
 ## Open questions
 
 ### AMS-Q4: Application shell and lifecycle
