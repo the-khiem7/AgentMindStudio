@@ -149,9 +149,8 @@ fn walk_part_b_compare_settings_plan_and_apply_sheet() {
     r.eq("S10", enabled(&ui, "Use left endpoint in right"), Some(false), "the disabled action is exposed as disabled");
     r.eq("S10", enabled(&ui, "Review plan"), Some(false), "Review plan is disabled in read-only mode");
     drop(nav);
-    // raw diff has no tab stop of its own (finding, see results)
     r.note(format!("Compare Tab cycle: {}", stops.join(" ; ")));
-    r.check("S10", !stops.iter().any(|s| s.contains("Unified") || s.contains("Current file")), "finding: the raw diff pane is not a tab stop, so it cannot be scrolled by keyboard (recorded, not a failure of the walk)");
+    r.check("S10", !stops.iter().any(|s| s.contains("Unified") || s.contains("Current file")), "Semantic view: no raw diff stop (the raw diff pane is a tab stop only in Raw view, step S23)");
     r.finish();
 }
 
@@ -342,5 +341,36 @@ fn walk_part_d_restore_activity_raw_skills_instructions() {
     let shell = ["Skip to content", "Last change op-0007. Review restore", "Check for updates", "About AgentMindStudio", "Apply sheet", "Restore sheet"];
     let page_only: Vec<&String> = page.iter().filter(|s| !shell.iter().any(|x| s.ends_with(x)) && !["Coverage", "Instructions", "Codex and Kiro"].iter().any(|x| s.ends_with(x))).collect();
     r.eq("S22", page_only.iter().map(|s| s.to_string()).collect::<Vec<_>>(), vec!["Button | Copy redacted summary".to_string(), "Button | Open source location".to_string()], "page actions");
+    r.finish();
+}
+
+#[test]
+fn walk_part_e_compare_raw_diff_keyboard_scroll() {
+    // S23 (AMS-Q67): the raw diff pane on Compare is one tab stop, scrolls by keyboard, and Tab leaves it.
+    let mut r = Rec::new("walk-e-compare-raw-diff");
+    let ui = h::open(&Config { route: Route::Compare, diff_lines: Some(400), size: (1280.0, 1000.0), ..Config::default() });
+    let p = ui.global::<ams_design_studio::Probe>();
+    r.check("S23", tab_to_exact(&ui, "RadioButton | Semantic", 10), "Semantic radio reachable");
+    h::key(&ui, Key::RightArrow);
+    r.eq("S23", focus_str(&ui), "RadioButton | Raw".to_string(), "Right selects Raw");
+    h::tab(&ui);
+    r.eq("S23", focus_str(&ui), "RadioButton | Side by side".to_string(), "Tab: layout choice");
+    h::tab(&ui);
+    r.at("S23", "Tab to the raw diff", &ui);
+    r.eq("S23", focus_str(&ui), "Groupbox | Raw diff, 400 lines".to_string(), "the raw diff pane is the next stop");
+    h::key(&ui, Key::DownArrow);
+    r.eq("S23", p.get_left_y(), -32.0, "Down scrolls one line (32 px)");
+    h::key(&ui, Key::PageDown);
+    r.check("S23", p.get_left_y() < -300.0 && p.get_left_y() == p.get_right_y(), "Page Down scrolls one viewport, both panes together");
+    h::key(&ui, Key::End);
+    h::key(&ui, Key::Home);
+    r.eq("S23", (p.get_left_y(), p.get_right_y()), (0.0, 0.0), "End then Home returns both panes to the top");
+    h::tab(&ui);
+    r.at("S23", "Tab leaves", &ui);
+    r.check("S23", !focus_str(&ui).contains("Raw diff"), "Tab leaves the pane (no trap)");
+    h::shift_tab(&ui);
+    r.eq("S23", focus_str(&ui), "Groupbox | Raw diff, 400 lines".to_string(), "Shift+Tab comes back");
+    h::shift_tab(&ui);
+    r.eq("S23", focus_str(&ui), "RadioButton | Side by side".to_string(), "Shift+Tab leaves backwards");
     r.finish();
 }

@@ -167,12 +167,16 @@ component RawPane inherits Rectangle {
     in property <int> pane: 0;
     in property <string> title;
     in-out property <length> vy;
+    in-out property <length> vh;   // height of the list viewport (the rows shown), reported to RawDiff for page keys
     background: Tokens.inset;
     border-width: 1px; border-color: Tokens.line;
     border-radius: Tokens.r-panel;
     accessible-role: list;
     accessible-label: root.title;
     property <length> shown-y: lv.content-y;
+    property <length> shown-h: lv.visible-height;
+    init => { root.vh = lv.visible-height; }
+    changed shown-h => { root.vh = lv.visible-height; }
     changed shown-y => {
         if (root.pane == 1) { Probe.left-y = lv.content-y; } else if (root.pane == 2) { Probe.right-y = lv.content-y; } else { Probe.unified-y = lv.content-y; }
     }
@@ -186,17 +190,48 @@ component RawPane inherits Rectangle {
     }
 }
 
+// The raw diff as one tab stop (AMS-Q67). `focusable` is on for the Compare and Plan screens; sheets keep their own
+// exact tab cycle and leave it off. Keys: Up and Down one line, Page Up and Page Down one viewport, Home and End first
+// and last line. Both side-by-side panes follow one shared offset, so they stay in sync. Every other key (Tab,
+// Shift+Tab, Escape) is rejected and goes on up to the window, so the pane never traps focus.
 export component RawDiff inherits Rectangle {
     in property <[DiffLine]> lines;
     in property <DiffLayout> layout: DiffLayout.side-by-side;
     in property <string> left-title: "Current file";
     in property <string> right-title: "After write";
+    in property <bool> focusable: false;
     property <length> shared-y: 0px;
-    if root.layout == DiffLayout.unified: RawPane { lines: root.lines; pane: 0; title: "Unified: current file to after write"; }
-    if root.layout == DiffLayout.side-by-side: HorizontalLayout {
-        spacing: Tokens.s2;
-        RawPane { lines: root.lines; pane: 1; title: root.left-title; vy <=> root.shared-y; }
-        RawPane { lines: root.lines; pane: 2; title: root.right-title; vy <=> root.shared-y; }
+    property <length> view-h: 0px;
+    property <length> content-h: root.lines.length * Tokens.diff-row-h;
+    property <length> max-scroll: max(0px, root.content-h - root.view-h);
+    function scroll-by(dy: length) {
+        root.shared-y = max(-root.max-scroll, min(0px, root.shared-y + dy));
+    }
+    fs := FocusScope {
+        enabled: root.focusable;
+        accessible-role: groupbox;
+        accessible-label: "Raw diff, " + root.lines.length + " lines";
+        accessible-description: "Up and Down scroll one line. Page Up and Page Down scroll one page. Home and End go to the first and last line.";
+        key-pressed(e) => {
+            if (e.text == Key.DownArrow) { root.scroll-by(-Tokens.diff-row-h); return accept; }
+            if (e.text == Key.UpArrow) { root.scroll-by(Tokens.diff-row-h); return accept; }
+            if (e.text == Key.PageDown) { root.scroll-by(-root.view-h); return accept; }
+            if (e.text == Key.PageUp) { root.scroll-by(root.view-h); return accept; }
+            if (e.text == Key.Home) { root.shared-y = 0px; return accept; }
+            if (e.text == Key.End) { root.shared-y = -root.max-scroll; return accept; }
+            return reject;
+        }
+        if root.layout == DiffLayout.unified: RawPane { lines: root.lines; pane: 0; title: "Unified: current file to after write"; vy <=> root.shared-y; vh <=> root.view-h; }
+        if root.layout == DiffLayout.side-by-side: HorizontalLayout {
+            spacing: Tokens.s2;
+            RawPane { lines: root.lines; pane: 1; title: root.left-title; vy <=> root.shared-y; vh <=> root.view-h; }
+            RawPane { lines: root.lines; pane: 2; title: root.right-title; vy <=> root.shared-y; }
+        }
+    }
+    // focus ring from the tokens, drawn inside the bounds so the panel clip does not cut it
+    ring := Rectangle {
+        border-width: Tokens.focus-width; border-color: Tokens.focus; border-radius: Tokens.r-panel;
+        visible: root.focusable && fs.has-focus;
     }
 }
 
@@ -260,7 +295,7 @@ export component DiffView inherits VerticalLayout {
         Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.summary; color: Tokens.text-2; font-size: Tokens.t-small; vertical-alignment: center; wrap: word-wrap; }
     }
     if root.tab == 0: SemanticTable { rows: root.semantic; vertical-stretch: 1; min-height: 5 * Tokens.sem-row-h; }
-    if root.tab == 1: RawDiff { lines: root.raw; layout: root.layout-idx == 0 ? DiffLayout.side-by-side : DiffLayout.unified; vertical-stretch: 1; min-height: 28px * Tokens.k + 10 * Tokens.diff-row-h; }
+    if root.tab == 1: RawDiff { focusable: true; lines: root.raw; layout: root.layout-idx == 0 ? DiffLayout.side-by-side : DiffLayout.unified; vertical-stretch: 1; min-height: 28px * Tokens.k + 10 * Tokens.diff-row-h; }
 }
 
 
