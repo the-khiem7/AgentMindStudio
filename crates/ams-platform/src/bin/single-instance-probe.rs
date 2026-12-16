@@ -123,6 +123,9 @@ fn main() {
                 }
             }
             say(&format!("PRIMARY done count={count}"));
+            // End the process here: dropping the pipe server would wait for its thread, which can be
+            // blocked in a pipe wait, and an unattended test program must never hang.
+            std::process::exit(0);
         }
     }
 }

@@ -46,6 +46,14 @@ fn spawn(key: &str, extra: &[&str], fwd: &[&str]) -> Proc {
     }
 }
 
+/// Kills the child on every exit path of a test, so a failed assertion cannot leave an orphan.
+impl Drop for Proc {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
 impl Proc {
     fn wait_line(&mut self, prefix: &str, within: Duration) -> Option<String> {
         let end = Instant::now() + within;
@@ -78,7 +86,13 @@ impl Proc {
 }
 
 fn key(tag: &str) -> String {
-    format!("{tag}-{}", std::process::id())
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    format!(
+        "{tag}-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::SeqCst)
+    )
 }
 
 #[test]

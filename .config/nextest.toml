@@ -21,3 +21,12 @@ test-group = 'serial'
 [[profile.ci.overrides]]
 filter = 'binary(p18_single_instance) | binary(p9_process) | binary(p8_locks) | binary(p14_modegate) | binary(p6_p7_replace) | binary(h4_wal) | binary(p17_net)'
 test-group = 'serial'
+
+# The single-instance tests start child programs; a hung one is terminated after 30 s.
+[[profile.default.overrides]]
+filter = 'binary(p18_single_instance)'
+slow-timeout = { period = "10s", terminate-after = 3 }
+
+[[profile.ci.overrides]]
+filter = 'binary(p18_single_instance)'
+slow-timeout = { period = "10s", terminate-after = 3 }
