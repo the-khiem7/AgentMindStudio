@@ -69,6 +69,13 @@ impl Redactor {
             }
         }
     }
+    /// Register a secret value (a password or token AMS handed to the runner); every occurrence becomes <secret>.
+    pub fn add_secret(&mut self, value: &str) {
+        if value.len() >= 3 {
+            self.rules.push((value.to_string(), "<secret>".to_string()));
+            self.rules.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+        }
+    }
     pub fn apply(&self, text: &str) -> (String, usize) {
         let mut s = text.to_string();
         let mut n = 0;
@@ -77,6 +84,8 @@ impl Redactor {
             s = r;
             n += c;
         }
+        let (s, u) = url_userinfo(&s);
+        n += u;
         let (s, c) = generic_paths(&s);
         (s, n + c)
     }
@@ -200,5 +209,45 @@ mod tests {
     fn leaves_plain_text() {
         let r = Redactor::new();
         assert_eq!(r.text("Installed ~\\.agents\\skills\\demo (a:b) 1.11.0"), "Installed ~\\.agents\\skills\\demo (a:b) 1.11.0");
+    }
+}
+
+/// Replace the user info of any `scheme://user:password@host` URL with `<credentials>` (the runner echoes the
+/// source it was given, and git prints it in clone errors).
+pub fn url_userinfo(s: &str) -> (String, usize) {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    let mut n = 0;
+    while let Some(p) = rest.find("://") {
+        let (head, tail) = rest.split_at(p + 3);
+        out.push_str(head);
+        let end = tail.find(|c: char| c.is_whitespace() || matches!(c, '/' | '"' | '\'' | '<' | '>' | '\\')).unwrap_or(tail.len());
+        match tail[..end].rfind('@') {
+            Some(at) if at > 0 => {
+                out.push_str("<credentials>");
+                n += 1;
+                rest = &tail[at..];
+            }
+            _ => rest = tail,
+        }
+    }
+    out.push_str(rest);
+    (out, n)
+}
+
+#[cfg(test)]
+mod secret_tests {
+    use super::*;
+
+    #[test]
+    fn userinfo_and_secret_values_are_removed() {
+        let (s, n) = url_userinfo("fatal: Authentication failed for 'http://ams-test:s3cret@127.0.0.1:8080/private.git/' and https://x.invalid/a@b");
+        assert_eq!(n, 1);
+        assert!(!s.contains("s3cret") && !s.contains("ams-test"), "{s}");
+        assert!(s.contains("http://<credentials>@127.0.0.1:8080/private.git/"));
+        assert!(s.contains("https://x.invalid/a@b"), "an @ after the first path segment is not user info: {s}");
+        let mut r = Redactor::new();
+        r.add_secret("tok-123456");
+        assert_eq!(r.text("Authorization: tok-123456 failed"), "Authorization: <secret> failed");
     }
 }

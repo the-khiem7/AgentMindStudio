@@ -61,6 +61,8 @@ impl Run {
 pub struct Staging {
     pub root: PathBuf,
     pub runner: PathBuf,
+    /// Extra environment variables for the child (for example GIT_CONFIG_NOSYSTEM); empty by default.
+    pub extra_env: BTreeMap<String, String>,
 }
 
 impl Staging {
@@ -68,7 +70,7 @@ impl Staging {
     pub fn new(label: &str, runner: &Path) -> std::io::Result<Self> {
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
         let root = std::env::temp_dir().join(format!("ams-gt08-{label}-{stamp}"));
-        let s = Self { root, runner: runner.to_path_buf() };
+        let s = Self { root, runner: runner.to_path_buf(), extra_env: BTreeMap::new() };
         for d in [s.home(), s.p("appdata"), s.p("localappdata"), s.p("tmp"), s.p("work"), s.p("src")] {
             std::fs::create_dir_all(d)?;
         }
@@ -102,6 +104,9 @@ impl Staging {
         e.insert("DISABLE_TELEMETRY".into(), "1".into());
         e.insert("NO_COLOR".into(), "1".into());
         e.insert("GIT_TERMINAL_PROMPT".into(), "0".into());
+        for (k, v) in &self.extra_env {
+            e.insert(k.clone(), v.clone());
+        }
         e
     }
     pub fn redactor(&self) -> Redactor {

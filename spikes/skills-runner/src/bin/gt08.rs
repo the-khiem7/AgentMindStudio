@@ -227,7 +227,7 @@ fn redact(rd: &Path) {
     samples.push(("check (local source hint)".into(), g.skills(&["check"], 60)));
     samples.push(("add human mode (summary box)".into(), g.skills(&["add", &s, "-g", "-y", "--copy", "--agent", "codex", "--skill", "demo-skill"], 60)));
     // runner failure inside node: cli.mjs missing; node prints the full path of the module it could not load
-    let broken = Staging { root: st.root.clone(), runner: st.p("no-runner") };
+    let broken = Staging { root: st.root.clone(), runner: st.p("no-runner"), extra_env: Default::default() };
     let gb = Gateway { st: &broken, red: st.redactor() };
     samples.push(("node cannot load cli.mjs".into(), gb.skills(&["--version"], 20)));
     // spawn failure text and an AMS-side io error string

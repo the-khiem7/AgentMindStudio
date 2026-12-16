@@ -11,6 +11,7 @@ default-run = "skills-runner"
 
 [dependencies]
 serde_json = "=1.0.157"
+sha2 = "=0.10.9"
 windows = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Storage_FileSystem"] }
 
 [lib]
@@ -24,3 +25,7 @@ path = "src/main.rs"
 [[bin]]
 name = "gt08"
 path = "src/bin/gt08.rs"
+
+[[bin]]
+name = "gt08b"
+path = "src/bin/gt08b.rs"
