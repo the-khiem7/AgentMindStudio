@@ -79,7 +79,7 @@ Phase 0 is not done. Review date 2026-12-17. The table is a summary; the classif
 | GT-03 | passed for Phase 0 | blocked: Kiro IDE, Copilot CLI and Chat, client launches with a scratch home |
 | GT-04 | passed for Phase 0 | Phase 1 (adapter output comparison), VM (TST-40 link fixtures) |
 | GT-05 | passed | none |
-| GT-06 | passed for Phase 0 | GT-09 (clipboard history effect), Phase 1 (TST-S7 in the product, read-only purity job, TST-S5 tree), Phase 2 (TST-S1, TST-S2, TST-S6), Phase 4 (TST-S3), Phase 5 (TST-S4, conditional) |
+| GT-06 | passed for Phase 1 | GT-09 (clipboard history effect), Phase 2 (TST-S1, TST-S2, TST-S6), Phase 4 (TST-S3), Phase 5 (TST-S4, conditional) |
 | GT-07 | passed for Phase 0 | VM (screen reader, UI Automation `expanded` of the combo box, apply-review placement, real-display captures); Revise tasks DR-1 to DR-8 in Phases 1, 2 and 4 |
 | GT-08 | passed for Phase 0 | Phase 4 (product gateway, private sources, GitHub prune of a deleted skill), Phase 1 (check stack of the product workspace), VM (standard user without Developer Mode, AMS-D63), blocked (real Notion account) |
 
@@ -130,7 +130,7 @@ These need no unblock step; they were outside the passes that ran (2026-12-15 an
 Proofs that ran in the second pass and left this list: SPK-1 the Markdown transform on four fixture skill files and a 200 KB file, the custom grid with arrow keys, `@tr()` in a build; SPK-2 the fixtures verifier, `insta`, `assert_fs`, the Slint testing backend (in SPK-10), exclusivity of the `windows` and `slint` edges, `cargo-deny` wrappers; SPK-3 the same bodies against a fake and the real ports, `ModeGate`, the rename fallback with an ACL copy, case-sensitive directory detection; SPK-4 H8 at 100,000 files, the content-reference guard, settings in the database; SPK-8 cancel with staging rollback, path redaction, `update` with an upstream change, the text parsers, the search endpoint, the malicious package suite; SPK-8 third pass (2026-12-16) the package gate with tests, the cap survey, the runner contract test, the private repository and the archive and well-known sources; SPK-12 the TST-S7 parts as one suite; SPK-9 A3, A5, A9; SPK-10 text spacing and text size (pass after the fixes, AMS-D66) and the side-by-side scroll sync; SPK-8 fourth pass (2026-12-16) `update --prune` and `--discover`, Notion flow against a mock, symlink denial, the runner tests in `cargo xtask check --fast`; SPK-3 third pass (2026-12-16) the real `NetPort` and single instance; SPK-2 section 14 the headless debug stack; SPK-9 the clipboard behaviour.
 ## Phase 1 - Read-only foundation
 
-Status: in progress (started 2026-12-17; built and checked 2026-12-17, the phase is closed by the product owner). Depends on: Phase 0 (done). Goal: useful visibility without changing any user configuration.
+Status: done (started and closed 2026-12-17 by the product owner's exit decision; every exit criterion passed). Depends on: Phase 0 (done). Goal: useful visibility without changing any user configuration.
 
 Deliverables: application scaffold; platform ports (paths, bounded filesystem, argument-array process); adapter registry and client detection; read-only adapters for the five surfaces; bounded path discovery with custom paths; parsers for JSON, JSONC, TOML, YAML front matter and Markdown; normalized inventory; metadata schema and repositories populated from observations (no secrets, no snapshot bytes) with the ER diagram added to the pack; redaction and sensitive-field classification; effective-layer and shadowing analysis; Overview, Clients, Inventory, Coverage, structured detail and redacted raw views; the fixtures verifier inside `cargo xtask check`; metadata-only diagnostics export with no content and no secrets; credential-store and release-packaging ports only when a use case needs them.
 
@@ -210,7 +210,7 @@ Code state c953d0b, reference host, rustc 1.100.1, Slint 1.19.1. Full `cargo xta
 - Vertical slice: 2,781 strings read through the testing backend (no window, no OS input); none of 9 planted credential values reached a rendered string, an accessible label, a view model, the log or the database (321,176 bytes searched).
 - Real window: `owner_checks::real_window` passed in 4.09 s; the debug window ran with the 8,000,000-byte stack reserve and with the 1 MiB default (AMS-D69).
 
-Phase 1 exit: ready for the product owner's decision.
+Phase 1 exit: done on 2026-12-17 by the product owner's decision. GT-06 is passed for Phase 1.
 
 - Open, not blocking: the diagnostics export has no screen entry yet (the service writes the metadata-only zip); the test matrix of other Windows versions waits for a VM (AMS-D63); GT-06 moves to passed for Phase 1 at the owner's review; open questions AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) and the earlier open questions of the hallucination document, none of which blocks a Phase 1 exit criterion.
 
@@ -306,7 +306,7 @@ Each gate has an owner, what it blocks, dependencies, evidence, a pass condition
 | GT-03 Client surface probes on the reference host | passed for Phase 0 | adapters, fixtures | SPK-7 |
 | GT-04 Fixture pack and secret scan | passed for Phase 0 | Phase 1 adapters | GT-03 |
 | GT-05 Metadata schema and operation journal | passed | Phase 1 persistence | SPK-4 |
-| GT-06 Security entry suites | passed for Phase 0 | read foundation, first write, snapshots, skills, exports | GT-01 |
+| GT-06 Security entry suites | passed for Phase 1 | read foundation, first write, snapshots, skills, exports | GT-01 |
 | GT-07 UI design and flow acceptance (open design gate) | passed for Phase 0 | production screens | SPK-1, SPK-10 |
 | GT-08 Skills runner compatibility evidence | passed for Phase 0 | Phase 4 | SPK-8 |
 | GT-09 Accessibility verification | planned | Phase 5 exit | GT-07 |
@@ -413,10 +413,9 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 ## Next action
 
-Phase 1 decision (the product owner decides whether Phase 1 is done):
+Phase 1 is done (2026-12-17, product owner exit decision; GT-06 passed for Phase 1). Phase 2 starts on a separate go from the product owner.
 
-1. Review the Phase 1 deliverables status and the Phase 1 exit status above, and the decisions AMS-D70 to AMS-D78 in `agentmindstudio.hallucination.md`.
-2. Decide the Phase 1 exit; on a yes, review GT-06 for the state passed for Phase 1.
+1. Before Phase 2 starts, the product owner gives the go and the retention numbers of large skill folders for the snapshot work (AMS-D30, SPK-4 H8).
+2. Phase 2 builds the mutation pipeline of sourcecode section 2 on the write-related entry suites of GT-06 (TST-S1, TST-S2, TST-S6).
 3. Answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) when their phase needs them.
-4. Ask the product owner for the retention numbers of large skill folders before the snapshot work of Phase 2 (AMS-D30, SPK-4 H8).
-5. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).
+4. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).
