@@ -1,0 +1,85 @@
+# GitHub Copilot CLI: one personal root, $COPILOT_HOME (default %USERPROFILE%\.copilot).
+# The client is not installed on the reference host, so every row here is verified against vendor
+# documentation only: read_confidence stays "unknown" (AMS-D27). Reading is the target; nothing is
+# written. `config.json` in that folder is internal state and is not an MCP source.
+id = "copilot-cli"
+harness = "GitHub Copilot CLI"
+contract = { major = 1, minor = 0 }
+surfaces = ["copilot-cli"]
+
+[[sources]]
+id = "copilot-cli.mcp"
+template = "$COPILOT_HOME/mcp-config.json"
+format = "json"
+consumers = ["copilot-cli"]
+scope = "user"
+
+[[sources]]
+id = "copilot-cli.skills"
+template = "$COPILOT_HOME/skills"
+format = "markdown_front_matter"
+consumers = ["copilot-cli"]
+scope = "user"
+shape = "skill_root"
+
+[[sources]]
+id = "copilot-cli.skills.agents"
+template = "$HOME/.agents/skills"
+format = "markdown_front_matter"
+consumers = ["copilot-cli"]
+scope = "user"
+shape = "skill_root"
+
+[[sources]]
+id = "copilot-cli.instructions"
+template = "$COPILOT_HOME/copilot-instructions.md"
+format = "markdown"
+consumers = ["copilot-cli"]
+scope = "user"
+
+[[sources]]
+id = "copilot-cli.instructions.dir"
+template = "$COPILOT_HOME/instructions"
+format = "markdown_front_matter"
+consumers = ["copilot-cli"]
+scope = "user"
+shape = "markdown_dir"
+suffix = ".instructions.md"
+
+[[rows]]
+surface = "copilot-cli"
+artifact = "mcp_server"
+scope = "user"
+source = "copilot-cli.mcp"
+read = "supported"
+read_confidence = "unknown"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/copilot-cli/mcp"]
+
+[[rows]]
+surface = "copilot-cli"
+artifact = "skill"
+scope = "user"
+source = "copilot-cli.skills"
+read = "supported"
+read_confidence = "unknown"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/copilot-cli/skill"]
+
+[[rows]]
+surface = "copilot-cli"
+artifact = "instruction"
+scope = "user"
+source = "copilot-cli.instructions"
+read = "read_only"
+read_confidence = "unknown"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/copilot-cli/instruction"]
+
+[[detect]]
+surface = "copilot-cli"
+user_data = ["$COPILOT_HOME"]
+install = [{ kind = "executable_on_path", name = "copilot" }]

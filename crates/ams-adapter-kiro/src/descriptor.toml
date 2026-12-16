@@ -1,0 +1,117 @@
+# Kiro (IDE and CLI share one user root: $KIRO_HOME, default %USERPROFILE%\.kiro).
+# Read rows only. Evidence: SPK-7 sections 4 and 11 (Kiro CLI 3.10.3 observed; the IDE binary was
+# not located, so its install is detected from user data only).
+id = "kiro"
+harness = "Kiro"
+contract = { major = 1, minor = 0 }
+surfaces = ["kiro-ide", "kiro-cli"]
+
+[[sources]]
+id = "kiro.mcp"
+template = "$KIRO_HOME/settings/mcp.json"
+format = "json"
+consumers = ["kiro-ide", "kiro-cli"]
+scope = "user"
+
+[[sources]]
+id = "kiro.skills"
+template = "$KIRO_HOME/skills"
+format = "markdown_front_matter"
+consumers = ["kiro-ide", "kiro-cli"]
+scope = "user"
+shape = "skill_root"
+
+# Newer CLI builds also read the shared agents root; inside one scope the Kiro folder wins.
+[[sources]]
+id = "kiro.skills.agents"
+template = "$HOME/.agents/skills"
+format = "markdown_front_matter"
+consumers = ["kiro-cli"]
+scope = "user"
+shape = "skill_root"
+
+[[sources]]
+id = "kiro.steering"
+template = "$KIRO_HOME/steering"
+format = "markdown_front_matter"
+consumers = ["kiro-ide", "kiro-cli"]
+scope = "user"
+shape = "markdown_dir"
+suffix = ".md"
+
+[[rows]]
+surface = "kiro-ide"
+artifact = "mcp_server"
+scope = "user"
+source = "kiro.mcp"
+read = "supported"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "automatic"
+evidence = ["fixtures/clients/kiro/mcp"]
+
+[[rows]]
+surface = "kiro-cli"
+artifact = "mcp_server"
+scope = "user"
+source = "kiro.mcp"
+read = "supported"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "automatic"
+evidence = ["fixtures/clients/kiro/mcp"]
+
+[[rows]]
+surface = "kiro-ide"
+artifact = "skill"
+scope = "user"
+source = "kiro.skills"
+read = "supported"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "automatic"
+evidence = ["fixtures/clients/kiro/skill"]
+
+[[rows]]
+surface = "kiro-cli"
+artifact = "skill"
+scope = "user"
+source = "kiro.skills"
+read = "supported"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/kiro/skill"]
+
+[[rows]]
+surface = "kiro-ide"
+artifact = "instruction"
+scope = "user"
+source = "kiro.steering"
+read = "read_only"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "automatic"
+evidence = ["fixtures/clients/kiro/instruction"]
+
+[[rows]]
+surface = "kiro-cli"
+artifact = "instruction"
+scope = "user"
+source = "kiro.steering"
+read = "read_only"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "automatic"
+evidence = ["fixtures/clients/kiro/instruction"]
+
+# Metadata-only detection (AMS-Q18): no client process is started.
+[[detect]]
+surface = "kiro-cli"
+user_data = ["$KIRO_HOME"]
+install = [{ kind = "executable_on_path", name = "kiro-cli" }]
+
+[[detect]]
+surface = "kiro-ide"
+user_data = ["$APPDATA/Kiro/User"]
+install = [{ kind = "folder", template = "$HOME/AppData/Local/Programs/Kiro" }]

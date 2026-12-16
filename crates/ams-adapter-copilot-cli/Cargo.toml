@@ -9,6 +9,7 @@ license.workspace = true
 [lints]
 workspace = true
 
-# Allowed direct dependencies of an adapter: the API crate and a pure parser (see `cargo xtask purity`).
+# Allowed direct dependencies of an adapter: the API crate and a pure parser (`cargo xtask purity`).
 [dependencies]
 ams-adapter-api.workspace = true
+toml_edit.workspace = true

@@ -1,0 +1,96 @@
+# GitHub Copilot in VS Code (surface `copilot-vscode`). MCP: the default-profile `mcp.json`, plus
+# one candidate per profile that has its own file (found through profile metadata, followed after
+# the first read). The active profile cannot be derived from files (AMS-Q19), so candidates are
+# listed and "active" stays unknown. The Copilot Chat extension is not installed on the reference
+# host: the skill and instruction rows are documentation-only and report "unknown" confidence
+# (AMS-D27). The MCP row is observed for the default profile.
+id = "copilot-vscode"
+harness = "GitHub Copilot in VS Code"
+contract = { major = 1, minor = 0 }
+surfaces = ["copilot-vscode"]
+
+[[sources]]
+id = "copilot-vscode.mcp"
+template = "$APPDATA/Code/User/mcp.json"
+format = "jsonc"
+consumers = ["copilot-vscode"]
+scope = "user"
+
+# Profile metadata: candidates only, never a source of artifacts.
+[[sources]]
+id = "copilot-vscode.profiles"
+template = "$APPDATA/Code/User/globalStorage/storage.json"
+format = "json"
+consumers = ["copilot-vscode"]
+scope = "runtime_state"
+
+[[sources]]
+id = "copilot-vscode.skills"
+template = "$HOME/.copilot/skills"
+format = "markdown_front_matter"
+consumers = ["copilot-vscode"]
+scope = "user"
+shape = "skill_root"
+
+[[sources]]
+id = "copilot-vscode.skills.claude"
+template = "$HOME/.claude/skills"
+format = "markdown_front_matter"
+consumers = ["copilot-vscode"]
+scope = "user"
+shape = "skill_root"
+
+[[sources]]
+id = "copilot-vscode.skills.agents"
+template = "$HOME/.agents/skills"
+format = "markdown_front_matter"
+consumers = ["copilot-vscode"]
+scope = "user"
+shape = "skill_root"
+
+[[sources]]
+id = "copilot-vscode.instructions"
+template = "$APPDATA/Code/User/prompts"
+format = "markdown_front_matter"
+consumers = ["copilot-vscode"]
+scope = "user"
+shape = "markdown_dir"
+suffix = ".instructions.md"
+
+[[rows]]
+surface = "copilot-vscode"
+artifact = "mcp_server"
+scope = "user"
+source = "copilot-vscode.mcp"
+read = "supported"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "automatic"
+evidence = ["fixtures/clients/copilot-vscode/mcp", "fixtures/clients/copilot-vscode/profile-resolution"]
+
+[[rows]]
+surface = "copilot-vscode"
+artifact = "skill"
+scope = "user"
+source = "copilot-vscode.skills"
+read = "supported"
+read_confidence = "unknown"
+maturity = "implemented"
+reload = "reload_window"
+evidence = ["fixtures/clients/copilot-vscode/skill"]
+
+[[rows]]
+surface = "copilot-vscode"
+artifact = "instruction"
+scope = "user"
+source = "copilot-vscode.instructions"
+read = "read_only"
+read_confidence = "unknown"
+maturity = "implemented"
+reload = "automatic"
+evidence = ["fixtures/clients/copilot-vscode/instruction"]
+
+[[detect]]
+surface = "copilot-vscode"
+user_data = ["$APPDATA/Code/User"]
+install = [{ kind = "extension_folder", parent = "$HOME/.vscode/extensions", prefix = "github.copilot-chat-" }]
