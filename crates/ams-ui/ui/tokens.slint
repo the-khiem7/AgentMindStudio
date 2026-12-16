@@ -19,7 +19,9 @@ export global Tokens {
     // 0 follow system, 1 force light, 2 force dark. Standard widgets read Palette, so whoever sets this
     // must also set Palette.color-scheme (the Settings handler does).
     in-out property <int> scheme-override: 0;
-    out property <bool> dark: root.scheme-override == 2 ? true : root.scheme-override == 1 ? false : Palette.color-scheme == ColorScheme.dark;
+    // What Windows says when the user follows the system: 0 not known (Slint decides), 1 light, 2 dark.
+    in-out property <int> system-scheme: 0;
+    out property <bool> dark: root.scheme-override == 2 ? true : root.scheme-override == 1 ? false : root.system-scheme == 2 ? true : root.system-scheme == 1 ? false : Palette.color-scheme == ColorScheme.dark;
 
     // ---- surfaces: the "panel stack" ----------------------------------------------------
     out property <color> base:   high-contrast ? #000000 : dark ? #10151A : #F3F0E8; // window floor

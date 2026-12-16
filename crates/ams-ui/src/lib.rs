@@ -11,6 +11,9 @@
 
 mod controller;
 mod convert;
+#[cfg(feature = "headless")]
+pub mod headless;
+mod placement;
 
 /// The generated Slint module. Generated code uses `unwrap` and `panic`, so the lints are relaxed
 /// for this module only.
@@ -28,6 +31,7 @@ mod generated {
 }
 
 pub use generated::AppWindow;
+pub use placement::{Geometry, Screen};
 
 use ams_service_api::Service;
 use generated::Tokens;
@@ -38,6 +42,8 @@ use std::sync::Arc;
 /// operating-system authority.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Appearance {
+    /// Whether Windows apps use the dark theme; None when it could not be read (the toolkit decides).
+    pub dark: Option<bool>,
     /// A Windows contrast theme is active (A11Y-7).
     pub high_contrast: bool,
     /// The Windows animation setting is off.
@@ -49,6 +55,7 @@ pub struct Appearance {
 impl Default for Appearance {
     fn default() -> Self {
         Appearance {
+            dark: None,
             high_contrast: false,
             reduce_motion: false,
             text_scale: 1.0,
@@ -64,18 +71,148 @@ pub fn run(service: impl Service) -> Result<(), slint::PlatformError> {
 
 /// [`run`] with the appearance facts of the host.
 pub fn run_with(service: impl Service, appearance: Appearance) -> Result<(), slint::PlatformError> {
+    run_hosted(service, appearance, Host::none())
+}
+
+/// What the shell lends the window: where it was last, where to remember it, and the second-start
+/// hand-over. The UI crate has no operating-system authority, so each is a function the shell passes.
+pub struct Host {
+    /// The geometry saved by the last run, already read from the settings.
+    pub geometry: Option<Geometry>,
+    /// The virtual screen the saved geometry is fitted to.
+    pub screen: Option<Screen>,
+    /// Called with the geometry when the window closes.
+    pub save_geometry: Box<dyn Fn(Geometry)>,
+    /// Polled about five times a second on the UI thread: true when a second start asked for the window.
+    pub raise_requested: Box<dyn FnMut() -> bool>,
+    /// Brings the window to the front (the shell calls the operating system).
+    pub raise: Box<dyn Fn()>,
+}
+
+impl Host {
+    /// No saved geometry and no second-start hand-over.
+    pub fn none() -> Self {
+        Host {
+            geometry: None,
+            screen: None,
+            save_geometry: Box::new(|_| {}),
+            raise_requested: Box::new(|| false),
+            raise: Box::new(|| {}),
+        }
+    }
+}
+
+impl std::fmt::Debug for Host {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Host")
+            .field("geometry", &self.geometry)
+            .finish_non_exhaustive()
+    }
+}
+
+/// How often the window asks whether a second start wants it.
+const RAISE_POLL: std::time::Duration = std::time::Duration::from_millis(200);
+
+/// The window with the shell's help: restores the geometry, saves it when the window closes and
+/// brings the window to the front when a second start hands over.
+pub fn run_hosted(
+    service: impl Service,
+    appearance: Appearance,
+    host: Host,
+) -> Result<(), slint::PlatformError> {
     let ui = AppWindow::new()?;
     apply_appearance(&ui, appearance);
     let _controller =
         controller::Controller::install(&ui, Arc::new(service), Arc::new(controller::ThreadRunner));
-    ui.run()
+    let hosted = install_host(&ui, host);
+    let result = ui.run();
+    hosted.save_now(&ui);
+    result
 }
 
+/// What `install_host` keeps alive for the window: the poll timer and the geometry saver.
+pub(crate) struct Hosted {
+    _timer: slint::Timer,
+    save: std::rc::Rc<dyn Fn(Geometry)>,
+}
+
+impl Hosted {
+    /// Saves the geometry of the window as it is now.
+    pub(crate) fn save_now(&self, ui: &AppWindow) {
+        (self.save)(current_geometry(ui));
+    }
+}
+
+fn current_geometry(ui: &AppWindow) -> Geometry {
+    let w = ui.window();
+    let (p, s) = (w.position(), w.size());
+    Geometry {
+        x: p.x,
+        y: p.y,
+        width: s.width,
+        height: s.height,
+        maximized: w.is_maximized(),
+    }
+}
+
+/// Connects the shell's hooks to a window: restores the saved geometry, saves it when the window
+/// is closed, and polls for a second start that wants the window in front.
+pub(crate) fn install_host(ui: &AppWindow, host: Host) -> Hosted {
+    let Host {
+        geometry,
+        screen,
+        save_geometry,
+        mut raise_requested,
+        raise,
+    } = host;
+    if let Some(g) = geometry.zip(screen).and_then(|(g, s)| g.fit(s)) {
+        let w = ui.window();
+        w.set_size(slint::PhysicalSize::new(g.width, g.height));
+        w.set_position(slint::PhysicalPosition::new(g.x, g.y));
+        if g.maximized {
+            w.set_maximized(true);
+        }
+    }
+    let save: std::rc::Rc<dyn Fn(Geometry)> = std::rc::Rc::from(save_geometry);
+    let weak = ui.as_weak();
+    let on_close = std::rc::Rc::clone(&save);
+    ui.window().on_close_requested(move || {
+        if let Some(ui) = weak.upgrade() {
+            on_close(current_geometry(&ui));
+        }
+        slint::CloseRequestResponse::HideWindow
+    });
+    let weak = ui.as_weak();
+    let timer = slint::Timer::default();
+    timer.start(slint::TimerMode::Repeated, RAISE_POLL, move || {
+        if raise_requested()
+            && let Some(ui) = weak.upgrade()
+        {
+            ui.window().set_minimized(false);
+            raise();
+        }
+    });
+    Hosted {
+        _timer: timer,
+        save,
+    }
+}
+
+/// Ends the event loop of [`run_hosted`] from another thread (tests and the shell's shutdown).
+pub fn quit_event_loop() {
+    let _ = slint::quit_event_loop();
+}
 fn apply_appearance(ui: &AppWindow, a: Appearance) {
     let tokens = ui.global::<Tokens>();
     tokens.set_high_contrast(a.high_contrast);
     tokens.set_reduce_motion(a.reduce_motion);
     tokens.set_text_scale(a.text_scale.clamp(1.0, 2.25));
+    tokens.set_system_scheme(match a.dark {
+        Some(true) => 2,
+        Some(false) => 1,
+        None => 0,
+    });
+    ui.invoke_apply_scheme();
 }
 
 #[cfg(test)]

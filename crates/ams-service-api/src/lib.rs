@@ -83,6 +83,10 @@ impl CancelToken {
     pub fn is_cancelled(&self) -> bool {
         self.0.load(Ordering::Relaxed)
     }
+    /// The shared flag, for a worker that has its own cancellation type over the same flag.
+    pub fn flag(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.0)
+    }
 }
 
 /// Failure of a service call. It is always the four-part actionable error (INV-15).
@@ -122,4 +126,55 @@ pub trait Service: Send + Sync + 'static {
     fn check_for_updates(&self, cancel: &CancelToken) -> Result<UpdateCheck, ServiceError>;
     /// Opens the release page of the last check in the browser. The UI asks the user first.
     fn open_release_page(&self) -> Result<(), ServiceError>;
+}
+
+/// A shared service is a service: the application keeps one `Arc` for the window and for the
+/// shell's own use (window geometry) without a wrapper type.
+impl<S: Service + ?Sized> Service for Arc<S> {
+    fn clients(&self) -> Result<ClientsView, ServiceError> {
+        (**self).clients()
+    }
+    fn scan(&self, cancel: &CancelToken) -> Result<ClientsView, ServiceError> {
+        (**self).scan(cancel)
+    }
+    fn inventory(
+        &self,
+        kind: ArtifactKind,
+        query: &InventoryQuery,
+    ) -> Result<InventoryTree, ServiceError> {
+        (**self).inventory(kind, query)
+    }
+    fn detail(&self, item: ItemKey) -> Result<ItemDetail, ServiceError> {
+        (**self).detail(item)
+    }
+    fn raw(&self, item: ItemKey) -> Result<RawView, ServiceError> {
+        (**self).raw(item)
+    }
+    fn coverage(&self, kind: ArtifactKind) -> Result<CoverageView, ServiceError> {
+        (**self).coverage(kind)
+    }
+    fn settings(&self) -> Result<SettingsView, ServiceError> {
+        (**self).settings()
+    }
+    fn set_mode(&self, mode: Mode) -> Result<SettingsView, ServiceError> {
+        (**self).set_mode(mode)
+    }
+    fn set_theme(&self, theme: Theme) -> Result<SettingsView, ServiceError> {
+        (**self).set_theme(theme)
+    }
+    fn add_custom_folder(&self, input: &str) -> Result<SettingsView, ServiceError> {
+        (**self).add_custom_folder(input)
+    }
+    fn remove_custom_folder(&self, id: ItemKey) -> Result<SettingsView, ServiceError> {
+        (**self).remove_custom_folder(id)
+    }
+    fn about(&self) -> AboutView {
+        (**self).about()
+    }
+    fn check_for_updates(&self, cancel: &CancelToken) -> Result<UpdateCheck, ServiceError> {
+        (**self).check_for_updates(cancel)
+    }
+    fn open_release_page(&self) -> Result<(), ServiceError> {
+        (**self).open_release_page()
+    }
 }

@@ -6,6 +6,7 @@ mod controls;
 mod enumeration;
 mod fake;
 mod harness;
+mod host;
 mod keyboard;
 mod screenshots;
 mod states;

@@ -1,0 +1,221 @@
+//! Headless driver of the whole window for integration tests (feature `headless`). It builds the
+//! real `AppWindow` and the real controller on the Slint testing backend with the software
+//! renderer, runs every service call inline and reads the screens back through the accessibility
+//! tree. No window is created, no operating-system input is sent and nothing takes the foreground.
+//!
+//! It exists so a test in another crate can run the real service against the real screens and
+//! look at every string a screen reader or a pixel could show.
+#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)] // test support
+
+use std::cell::Cell;
+use std::ops::ControlFlow;
+use std::sync::Arc;
+use std::time::Duration;
+
+use crate::controller::{Controller, Reply, Runner};
+use crate::generated::{Actions, Nav, Route, SheetKind, Store};
+use crate::{AppWindow, Appearance, apply_appearance};
+use ams_service_api::Service;
+use ams_view::ArtifactKind;
+use i_slint_backend_testing::{ElementHandle, ElementRoot, TestingBackend, TestingBackendOptions};
+use slint::ComponentHandle;
+use slint::platform::WindowEvent;
+
+thread_local! { static INIT: Cell<bool> = const { Cell::new(false) }; }
+
+fn init() {
+    INIT.with(|done| {
+        if !done.get() {
+            done.set(true);
+            let platform = TestingBackend::new(TestingBackendOptions {
+                mock_time: true,
+                threading: false,
+                renderer_name: Some("software".into()),
+            });
+            slint::platform::set_platform(Box::new(platform))
+                .expect("the testing platform is installed once per thread");
+        }
+    });
+}
+
+fn settle() {
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(600));
+    slint::platform::update_timers_and_animations();
+}
+
+/// Runs a service call on the calling thread, so one `settle` completes a load.
+struct InlineRunner;
+
+impl Runner for InlineRunner {
+    fn submit(&self, work: Box<dyn FnOnce() -> Reply + Send>, done: Box<dyn FnOnce(Reply) + Send>) {
+        done(work());
+    }
+}
+
+/// The screens a test can open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    Overview,
+    Clients,
+    Inventory,
+    Coverage,
+    Settings,
+}
+
+/// The real window on the testing backend.
+pub struct Headless {
+    ui: AppWindow,
+    _controller: Arc<Controller>,
+}
+
+impl std::fmt::Debug for Headless {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Headless")
+    }
+}
+
+impl Headless {
+    /// Opens the window with the service and the appearance of the host and runs the first loads.
+    pub fn open(service: Arc<dyn Service>, appearance: Appearance) -> Self {
+        init();
+        let ui = AppWindow::new().expect("create the window");
+        apply_appearance(&ui, appearance);
+        let controller = Controller::install(&ui, service, Arc::new(InlineRunner));
+        ui.show().expect("show on the testing backend");
+        let w = ui.window();
+        w.dispatch_event(WindowEvent::WindowActiveChanged(true));
+        w.set_size(slint::LogicalSize::new(1280.0, 800.0));
+        settle();
+        Headless {
+            ui,
+            _controller: controller,
+        }
+    }
+
+    /// Navigates to a screen and lets its load finish.
+    pub fn go(&self, page: Page) {
+        let route = match page {
+            Page::Overview => Route::Overview,
+            Page::Clients => Route::Clients,
+            Page::Inventory => Route::Inventory,
+            Page::Coverage => Route::Coverage,
+            Page::Settings => Route::Settings,
+        };
+        self.ui.global::<Nav>().set_route(route);
+        settle();
+    }
+
+    /// Resizes the window. The accessibility tree holds only what lies inside the scrolled view, so a
+    /// test that reads a whole page makes the window as tall as the page.
+    pub fn resize(&self, width: f32, height: f32) {
+        self.ui
+            .window()
+            .set_size(slint::LogicalSize::new(width, height));
+        settle();
+    }
+
+    /// Picks the client shown on the Clients screen (0 to 4, in matrix order).
+    pub fn select_client(&self, index: i32) {
+        self.ui.global::<Store>().set_client_idx(index);
+        settle();
+    }
+
+    /// Presses "Scan now" (or "Rescan") through the action the button invokes.
+    pub fn scan(&self) {
+        self.ui.global::<Actions>().invoke_scan();
+        settle();
+    }
+
+    /// Selects the artifact family on the Inventory and on the Coverage screen.
+    pub fn select_kind(&self, kind: ArtifactKind) {
+        let n = match kind {
+            ArtifactKind::Mcp => 0,
+            ArtifactKind::Skill => 1,
+            ArtifactKind::Instruction => 2,
+        };
+        let s = self.ui.global::<Store>();
+        s.set_inv_kind(n);
+        s.set_coverage_kind(n);
+        let a = self.ui.global::<Actions>();
+        a.invoke_inventory_kind_changed(n);
+        a.invoke_coverage_kind_changed(n);
+        settle();
+    }
+
+    /// Opens the structured detail of the visible Inventory row `index`.
+    pub fn open_inventory_row(&self, index: i32) {
+        self.ui.global::<Actions>().invoke_open_node(index);
+        settle();
+    }
+
+    /// Opens the redacted raw view of the item whose detail is open.
+    pub fn open_raw(&self) {
+        self.ui.global::<Actions>().invoke_open_raw();
+        settle();
+    }
+
+    /// Opens the About dialog.
+    pub fn about(&self) {
+        self.ui.global::<Nav>().set_sheet(SheetKind::About);
+        settle();
+    }
+
+    /// Invokes the default action of the first element with this accessible label.
+    pub fn press(&self, label: &str) -> bool {
+        match ElementHandle::find_by_accessible_label(&self.ui, label).next() {
+            Some(e) => {
+                e.invoke_accessible_default_action();
+                settle();
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Every string a screen reader or a pixel could show: the accessible label, description,
+    /// value, id and placeholder of every element, and every testable property.
+    pub fn strings(&self) -> Vec<String> {
+        let mut elements = Vec::new();
+        self.ui
+            .root_element()
+            .visit_descendants(|e: ElementHandle| {
+                elements.push(e);
+                ControlFlow::<()>::Continue(())
+            });
+        let mut out = Vec::new();
+        for e in elements {
+            for s in [
+                e.accessible_label(),
+                e.accessible_description(),
+                e.accessible_value(),
+                e.accessible_id(),
+                e.accessible_placeholder_text(),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if !s.is_empty() {
+                    out.push(s.to_string());
+                }
+            }
+            if let Some(props) = e.testable_properties() {
+                for (_, v) in props {
+                    if !v.is_empty() {
+                        out.push(v.to_string());
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The state of the Overview page, for failure messages.
+    pub fn overview_state(&self) -> String {
+        format!("{:?}", self.ui.global::<Store>().get_overview_state())
+    }
+
+    /// Renders the window to an RGBA buffer (software renderer): evidence for screenshots.
+    pub fn snapshot(&self) -> slint::SharedPixelBuffer<slint::Rgba8Pixel> {
+        self.ui.window().take_snapshot().expect("snapshot")
+    }
+}

@@ -63,6 +63,36 @@ pub const DECLARED: &[Declared] = &[
         members: &[],
     },
     Declared {
+        key: "ui.window_x",
+        kind: "int",
+        default: "0",
+        members: &[],
+    },
+    Declared {
+        key: "ui.window_y",
+        kind: "int",
+        default: "0",
+        members: &[],
+    },
+    Declared {
+        key: "ui.window_width",
+        kind: "int",
+        default: "0",
+        members: &[],
+    },
+    Declared {
+        key: "ui.window_height",
+        kind: "int",
+        default: "0",
+        members: &[],
+    },
+    Declared {
+        key: "ui.window_maximized",
+        kind: "bool",
+        default: "false",
+        members: &[],
+    },
+    Declared {
         key: "paths.custom_root",
         kind: "path_token",
         default: "",

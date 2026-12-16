@@ -322,7 +322,13 @@ pub fn purity() -> Result<(), String> {
 // ---------------------------------------------------------------- UI dependencies
 
 const UI_CRATE: &str = "ams-ui";
-const UI_ALLOWED_NORMAL: &[&str] = &["slint", "ams-view", "ams-service-api"];
+// `i-slint-backend-testing` is an optional dependency behind the `headless` feature (test support).
+const UI_ALLOWED_NORMAL: &[&str] = &[
+    "slint",
+    "ams-view",
+    "ams-service-api",
+    "i-slint-backend-testing",
+];
 const UI_ALLOWED_BUILD: &[&str] = &["slint-build"];
 
 /// Direct-dependency allowlist of the UI crate. Returns one line per violation.

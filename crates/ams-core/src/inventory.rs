@@ -6,8 +6,8 @@
 use ams_adapter_api::capability::Confidence;
 use ams_adapter_api::error::ErrorCode;
 use ams_adapter_api::model::{
-    Activation, AdapterId, ArtifactNote, CredentialRef, Format, ParseState, ScopeKind, SourceId,
-    SourceShape, SurfaceId,
+    Activation, AdapterId, ArtifactNote, CredentialRef, Format, ParseState, ReadState, ScopeKind,
+    SourceId, SourceShape, SurfaceId,
 };
 use ams_adapter_api::tokens::Origin;
 
@@ -69,7 +69,12 @@ pub struct Source {
     pub state: ParseState,
     /// The file or folder is a link or reparse point: shown read-only (AMS-D38).
     pub linked: bool,
-    /// SHA-256 of the file as read (file shapes), lower-case hex.
+    /// How reading the source ended (a folder source is Present when the folder was listed).
+    pub read_state: ReadState,
+    /// Bytes read: the file length, or the sum of the entry lengths of a folder source.
+    pub byte_length: Option<u64>,
+    /// SHA-256 of the file as read, lower-case hex. A folder source holds the digest of its entry
+    /// names and entry digests, in name order.
     pub sha256: Option<String>,
     pub notes: Vec<ArtifactNote>,
     /// Paths of the other config files of the same target when the state is `Ambiguous`.

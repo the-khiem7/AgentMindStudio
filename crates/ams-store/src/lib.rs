@@ -6,7 +6,10 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use rusqlite::{Connection, ErrorCode, TransactionBehavior};
+/// The open database handle, re-exported so the application layer can hold it without a direct
+/// dependency on the SQLite crate.
+pub use rusqlite::Connection;
+use rusqlite::{ErrorCode, TransactionBehavior};
 use sha2::{Digest, Sha256};
 
 pub mod custom_folder;

@@ -126,7 +126,7 @@ export component LayerStack inherits Rectangle {
                 accessible-item-selected: self.sel;
                 accessible-item-index: i;
                 accessible-item-count: root.layers.length;
-                accessible-label: "Layer " + (i + 1) + " of " + root.layers.length + ", " + l.name + ", " + l.format + ", owned by " + l.ownership
+                accessible-label: "Layer " + (i + 1) + " of " + root.layers.length + ", " + l.name + ", source " + l.path + ", " + l.scope + ", " + l.format + ", owned by " + l.ownership
                     + ", " + (l.writable ? "writable" : "read-only") + ", " + l.parse + ", adapter confidence " + l.confidence
                     + ". Reload: " + l.reload + ". Read by " + l.consumers + "." + (root.effective && l.shadowed ? " Shadowed by a layer above." : "");
                 accessible-enabled: !Nav.modal;

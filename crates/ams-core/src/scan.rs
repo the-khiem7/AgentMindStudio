@@ -521,8 +521,24 @@ impl<'r, F: FsPort + LinkPort> ReadService<'r, F> {
             }
             if let Some(first) = rec.obs.first() {
                 rec.src.linked = first.linked;
-                if rec.src.shape == SourceShape::File && first.state == ReadState::Present {
-                    rec.src.sha256 = Some(hex(&first.sha256));
+                rec.src.read_state = first.state;
+                if first.state == ReadState::Present {
+                    if rec.src.shape == SourceShape::File {
+                        rec.src.sha256 = Some(hex(&first.sha256));
+                        rec.src.byte_length = Some(first.bytes.len() as u64);
+                    } else {
+                        // a folder source: one digest over the entry names and entry digests
+                        let mut h = Sha256::new();
+                        let mut total = 0u64;
+                        for o in rec.obs.iter().skip(1) {
+                            h.update(o.entry.as_bytes());
+                            h.update([0]);
+                            h.update(o.sha256);
+                            total += o.bytes.len() as u64;
+                        }
+                        rec.src.sha256 = Some(hex(&h.finalize()));
+                        rec.src.byte_length = Some(total);
+                    }
                 }
                 let code = match first.state {
                     ReadState::Unreadable => Some(DiagCode::Adapter(ErrorCode::SourceUnreadable)),
@@ -640,6 +656,8 @@ impl<'r, F: FsPort + LinkPort> ReadService<'r, F> {
             consumers: consumers.collect(),
             state: ParseState::NotFound,
             linked: false,
+            read_state: ReadState::NotFound,
+            byte_length: None,
             sha256: None,
             notes: Vec::new(),
             ambiguous_with: Vec::new(),

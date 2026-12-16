@@ -20,8 +20,14 @@ dbg_macro = "deny"
 print_stdout = "warn"
 panic = "warn"
 
+[features]
+# A headless driver over the Slint testing backend for integration tests of the whole product (no
+# window, no operating-system input). Off in the product build.
+headless = ["dep:i-slint-backend-testing"]
+
 [dependencies]
 slint.workspace = true
+i-slint-backend-testing = { workspace = true, optional = true, features = ["renderer-software"] }
 ams-view.workspace = true
 ams-service-api.workspace = true
 

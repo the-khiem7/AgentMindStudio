@@ -114,6 +114,8 @@ export component AppWindow inherits Window {
     public function apply-scheme() {
         if (Tokens.scheme-override == 1) { Palette.color-scheme = ColorScheme.light; }
         else if (Tokens.scheme-override == 2) { Palette.color-scheme = ColorScheme.dark; }
+        else if (Tokens.system-scheme == 1) { Palette.color-scheme = ColorScheme.light; }
+        else if (Tokens.system-scheme == 2) { Palette.color-scheme = ColorScheme.dark; }
     }
 
     // The narrow layout (navigation on top) starts at 720 px of window width at 100 percent text and

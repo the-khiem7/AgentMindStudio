@@ -85,7 +85,7 @@ fn version_key(v: &str) -> Vec<u64> {
 }
 
 /// Detects every surface of every registered adapter. Order follows the registry.
-pub fn detect<P: MetadataProbe>(
+pub fn detect<P: MetadataProbe + ?Sized>(
     registry: &Registry,
     env: &EnvSnapshot,
     probe: &P,
@@ -131,7 +131,7 @@ pub fn detect<P: MetadataProbe>(
 
 type InstallResult = (Presence, Option<String>, Option<Version>);
 
-fn install_of<P: MetadataProbe>(
+fn install_of<P: MetadataProbe + ?Sized>(
     probes: &[InstallProbe],
     path: &dyn Fn(&str) -> Option<String>,
     probe: &P,
