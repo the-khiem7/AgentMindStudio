@@ -4,12 +4,12 @@ pack: "agentmindstudio"
 document: "introduction"
 status: "active"
 updated: "2026-12-17"
-code_ref: "6264c1c"
+code_ref: "58e2aae"
 ---
 
 # AgentMindStudio (AMS) - Introduction
 
-Product charter, domain model, capabilities, client surfaces and constraints of AgentMindStudio, a Rust + Slint desktop product for Windows. Status words used everywhere in this pack: planned (not built), implemented (code exists), verified (evidence exists), supported (discover, parse, validate, plan, write, re-read and restore all verified). No product code exists yet. The Phase 0 spikes (workspaces under `spikes/`, results under `docs/spikes/`) produced evidence for the technical choices; the decisions drawn from it are AMS-D22 to AMS-D57 in the hallucination document. Statements below are requirements or assumptions unless a decision or a proof is cited.
+Product charter, domain model, capabilities, client surfaces and constraints of AgentMindStudio, a Rust + Slint desktop product for Windows. Status words used everywhere in this pack: planned (not built), implemented (code exists), verified (evidence exists), supported (discover, parse, validate, plan, write, re-read and restore all verified). No product code exists yet. The Phase 0 spikes (workspaces under `spikes/`, results under `docs/spikes/`) produced evidence for the technical choices; the decisions drawn from it are AMS-D22 to AMS-D69 in the hallucination document. Statements below are requirements or assumptions unless a decision or a proof is cited.
 
 Where each topic lives: decisions, open questions and rejected options in `agentmindstudio.hallucination.md`; architecture, safety invariants, threat model and test scenarios in `agentmindstudio.sourcecode.md`; user flows, screens, diff behaviour and accessibility in `agentmindstudio.useguide.md`; phases, gates and next action in `agentmindstudio.roadmap.md`.
 

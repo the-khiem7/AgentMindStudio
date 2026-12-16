@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "useguide"
 status: "active"
 updated: "2026-12-17"
-code_ref: "6264c1c"
+code_ref: "58e2aae"
 ---
 
 # AgentMindStudio (AMS) - User contract: flows, screens, diff behaviour and accessibility
@@ -96,7 +96,7 @@ Each flow has an entry, an outcome and acceptance checks.
 
 - A persistent Read-only badge in context and beside the heading, plus an explanation read before the comparison content.
 - Shows source surface and layer, precedence, activation semantics, compatibility, and redacted raw/semantic differences. Explains plainly when semantic equivalence may be impossible.
-- No create, edit, sync, remove, convert, apply or Raw write. Allowed actions: navigate, filter, copy a redacted diagnostic summary, open the source location when permitted.
+- No create, edit, sync, remove, convert, apply or Raw write. Allowed actions: navigate, filter, copy a redacted diagnostic summary, open the source location when permitted. Every copy puts only redacted text on the clipboard, marks it as not for clipboard history, the cloud clipboard or monitor processing, may clear it after a delay only while it is still the app's own copy, and shows "clipboard busy, try again" if another program holds the clipboard for more than 3 s (`AMS-D67`).
 
 ### FLOW-9 Inspect one client's layers
 
@@ -116,7 +116,7 @@ Inventory, MCP; filter by client or scope; the detail shows transport, command/U
 - Installed list; Use once; Update with a source/version preview; Remove with an affected-client preview; Initialize from a guided form.
 - Prerequisites are checked before confirmation.
 - Targets: Kilo, Copilot and the other clients that read the shared `%USERPROFILE%\.agents\skills` folder appear as readers of that one shared target, and the confirmation names every reader, so removing from it is visibly a change for all of them; clients with their own folder (Kiro, Claude, Antigravity) have their own line (`AMS-D52`).
-- Package checks run before and after the runner: a package with a traversal or link entry, too many files or too much size, or a name that collides with an installed skill (including a name that differs only by case) is refused with a reason, and a raw package name is never shown; the caps are 160 MiB, 8 MiB per file, 7,000 files and depth 12, and a package above 2 MiB or 300 files needs an explicit confirmation in the apply review (`AMS-D58`); executable files, `allowed-tools` shell patterns and command lines in the body are flagged for review; a package with a script hook (`hooks` or `scripts` key) is not blocked, the review shows the hook file and its content and asks for a separate confirmation, and the app never runs the hook (`AMS-D59`). A source URL that holds a user name or password is rejected, a private repository is served by the user's git credential helper, and the app never stores or passes a credential (`AMS-D61`); `http` sources and sources on a private address need a confirmation, and a failed archive or well-known install says only that the source could not be installed (`AMS-D62`). Update of a local or git source is "add again" with a diff against the installed folder, and a folder edited locally is called out before it is replaced (`AMS-D51`).
+- Package checks run before and after the runner: a package with a traversal or link entry, too many files or too much size, or a name that collides with an installed skill (including a name that differs only by case) is refused with a reason, and a raw package name is never shown; the caps are 160 MiB, 8 MiB per file, 7,000 files and depth 12, and a package above 2 MiB or 300 files needs an explicit confirmation in the apply review (`AMS-D58`); executable files, `allowed-tools` shell patterns and command lines in the body are flagged for review; a package with a script hook (`hooks` or `scripts` key) is not blocked, the review shows the hook file and its content and asks for a separate confirmation, and the app never runs the hook (`AMS-D59`). A source URL that holds a user name or password is rejected, a private repository is served by the user's git credential helper, and the app never stores or passes a credential (`AMS-D61`); `http` sources and sources on a private address need a confirmation, and a failed archive or well-known install says only that the source could not be installed (`AMS-D62`). A skill the runner adds on its own during an update is reviewed like any other add, a link that could not be made and became a copy is reported by what is on disk, and a Notion source needs the Notion CLI `ntn` signed in (`AMS-D68`). Update of a local or git source is "add again" with a diff against the installed folder, and a folder edited locally is called out before it is replaced (`AMS-D51`).
 
 ### FLOW-13 Reuse a skill across clients
 
@@ -174,7 +174,7 @@ On a laptop with an integrated and a discrete GPU, AMS renders on the default GP
 | A11Y-6 | Plain-language labels beside client-native terms; the UI never implies that instruction formats of different clients are equivalent. |
 | A11Y-7 | Honour high-contrast and forced-colour system settings; layouts survive 200% and 400% scaling and increased text spacing. |
 
-How these are met in Slint and tested is `AMS-Q17`. Known limits in Slint 1.19.1: landmark types are not exposed to assistive technology and the page behind a sheet is disabled, not hidden (`AMS-D55`); WCAG text spacing and the largest text size are not met on every route (`AMS-Q65`, `AMS-Q66`); the raw diff pane is a focusable, keyboard-scrollable region (`AMS-D65`) and the keyboard proof passed (RK1 to RK7). The verification pass is TST-53 to TST-59 in `agentmindstudio.sourcecode.md`.
+How these are met in Slint and tested is `AMS-Q17`. Known limits in Slint 1.19.1: landmark types are not exposed to assistive technology and the page behind a sheet is disabled, not hidden (`AMS-D55`); text spacing is met by wrapping and growing at the WCAG 1.4.12 values for letter spacing, line height and paragraph spacing, word spacing cannot be set or tested in Slint, and 2.25 is the largest supported text size (`AMS-D66`); the raw diff pane is a focusable, keyboard-scrollable region (`AMS-D65`) and the keyboard proof passed (RK1 to RK7). The verification pass is TST-53 to TST-59 in `agentmindstudio.sourcecode.md`.
 
 ## 7. Unknowns the UI and diagnostics keep visible
 
@@ -182,7 +182,7 @@ Detected client version versus the adapter verification range; whether a layer i
 
 ## 8. Open design gate
 
-The design direction is Patchbay (`AMS-D26`): a binding is a plug, a client is a socket panel, coverage is the panel, and the apply review is an interlock in which Apply stays inert until the loss and the targets are acknowledged; state is carried by a drawn lamp and a word before colour. Dark is the primary look, light is a separate cream palette, and high contrast is a token set switched by AMS code because Slint has no high-contrast signal. The per-screen proposals are accepted (`AMS-D64`, verdicts below) and the production screens are built from them; gate GT-07 stays open on the items below. Open items: text spacing (`AMS-Q65`), text size 2.25 (`AMS-Q66`), screen reader transcripts, apply-review placement (`AMS-Q58`), the semantic differ and side-by-side scroll sync (`AMS-Q64`), density options, localization (`AMS-Q27`), and how the controls the flows need (navigation, breadcrumb, data table or matrix, tabs, toggle group, badges, alert, dialog, side sheet, tooltip, progress, collapsible, toast, radio group, checkbox, search) are provided (`AMS-Q16`). Flow behaviour in section 3 and the accessibility criteria in section 6 are the contract the design must satisfy.
+The design direction is Patchbay (`AMS-D26`): a binding is a plug, a client is a socket panel, coverage is the panel, and the apply review is an interlock in which Apply stays inert until the loss and the targets are acknowledged; state is carried by a drawn lamp and a word before colour. Dark is the primary look, light is a separate cream palette, and high contrast is a token set switched by AMS code because Slint has no high-contrast signal. The per-screen proposals are accepted (`AMS-D64`, verdicts below) and the production screens are built from them; gate GT-07 stays open on the items below. Open items: the fluent `ComboBox` in the high-contrast set, screen reader transcripts, apply-review placement (`AMS-Q58`), the semantic differ and side-by-side scroll sync (`AMS-Q64`), density options, localization (`AMS-Q27`), and how the controls the flows need (navigation, breadcrumb, data table or matrix, tabs, toggle group, badges, alert, dialog, side sheet, tooltip, progress, collapsible, toast, radio group, checkbox, search) are provided (`AMS-Q16`). Flow behaviour in section 3 and the accessibility criteria in section 6 are the contract the design must satisfy.
 
 Design review verdicts per screen (`AMS-D64`; the proposals of `docs/spikes/spk-10-slint-design/results.md`, second pass item 7, accepted as written). Tasks DR-1 to DR-8 are listed in the roadmap under Phases 1, 2 and 4.
 
@@ -201,7 +201,7 @@ Design review verdicts per screen (`AMS-D64`; the proposals of `docs/spikes/spk-
 | SCR-11 Settings | Revise: Mode, Theme and Add a folder stretch to the full panel width | DR-3 |
 | SCR-12 Raw Config | Keep | none |
 | SCR-13 About, restore sheet and confirm sheet | Keep | none |
-| All screens (shared) | Revise: the breadcrumb covers only six routes; text spacing at the WCAG values fails | DR-4, DR-5 (waits on `AMS-Q65`), DR-6 (waits on `AMS-Q66`) |
+| All screens (shared) | Revise: the breadcrumb covers only six routes; text spacing and text size (met in the design studio, to build in the product screens, `AMS-D66`) | DR-4, DR-5, DR-6 |
 
 ## 9. Terminology shown to users
 

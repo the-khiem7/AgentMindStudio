@@ -4,12 +4,12 @@ pack: "agentmindstudio"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "6264c1c"
+code_ref: "58e2aae"
 ---
 
 # AgentMindStudio (AMS) - Decisions, open questions and rejected options
 
-The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D65 record the product decisions and the Phase 0 spike results accepted as decisions; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
+The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D69 record the product decisions and the Phase 0 spike results accepted as decisions; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
 
 ## Entry index
 
@@ -80,7 +80,11 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D63 | Phase 0 exits with the virtual-machine proofs deferred | closed | AMS-Q70, AMS-Q60, AMS-Q66, AMS-Q68 |
 | AMS-D64 | Per-screen design review of the Patchbay proposals | closed | AMS-D26, AMS-D55, AMS-D65, AMS-Q16, AMS-Q65, AMS-Q66 |
 | AMS-D65 | The raw diff pane is a focusable, keyboard-scrollable region | closed | AMS-Q67, AMS-Q17, AMS-D45, AMS-D64 |
-| AMS-Q4 | Application shell and lifecycle | open | - |
+| AMS-D66 | Text spacing and the largest text size: wrap and grow, word spacing a toolkit limit, 2.25 maximum | closed | AMS-Q65, AMS-Q66, AMS-Q17, AMS-D64 |
+| AMS-D67 | Clipboard copy: redacted text only, three privacy formats, sequence-checked auto-clear, retry on contention | closed | AMS-Q26, AMS-D44 |
+| AMS-D68 | Skills runner update flags, Notion sources and link fallback: what the gate does | closed | AMS-D42, AMS-D51, AMS-D58, AMS-D59, AMS-D62 |
+| AMS-D69 | Single instance by named mutex and named pipe; the debug stack reserve stays | closed | AMS-Q4, AMS-Q3, AMS-D33, AMS-D48 |
+| AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
 | AMS-Q17 | Accessibility implementation and test method in Slint | open | AMS-D50, AMS-D55, AMS-Q65, AMS-Q66, AMS-Q67 |
@@ -88,7 +92,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q19 | How to resolve the active VS Code profile paths | open | - |
 | AMS-Q23 | Table, matrix and large-list implementation | open | - |
 | AMS-Q64 | Semantic differ and side-by-side scroll sync | open | AMS-D45 |
-| AMS-Q26 | UI platform helpers (clipboard, open in explorer, file dialogs, notifications) | open | - |
+| AMS-Q26 | UI platform helpers (clipboard, open in explorer, file dialogs, notifications) | open | AMS-D67 |
 | AMS-Q27 | Localization | open | - |
 | AMS-Q36 | Which roots Raw Config and custom paths may open | open | - |
 | AMS-Q38 | Is MCP connection testing in MVP | open | AMS-Q39 |
@@ -106,9 +110,9 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q61 | Parse-time or size cap for editable formats | open | AMS-D37, AMS-D40 |
 | AMS-Q62 | C runtime linkage of the release build | open | AMS-D41 |
 | AMS-Q63 | Log queue policy | open | AMS-D44 |
-| AMS-Q65 | WCAG text spacing: redesign or accepted limitation | open | AMS-Q17, AMS-Q66, AMS-D57 |
-| AMS-Q66 | Text size 2.25 collisions on six routes | open | AMS-Q17, AMS-Q65 |
 | AMS-Q68 | Snapshots at display scale other than 1.0 | open | AMS-D50 |
+| AMS-Q71 | Windows per-user proxy setting for the network port | open | AMS-D48 |
+| AMS-Q72 | Which skills runner flags and install mode the gateway allowlist includes | open | AMS-D68, AMS-D42 |
 
 ## Closed decisions
 
@@ -351,7 +355,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided by: product owner, 2026-12-15
 - Why: P4 injected formatting, clippy, test, licence, forbidden-edge and disallowed-call faults and the check command failed at the right step each time; P7 passed from a clean copy at a short path and at a path with spaces. [user]
 - What breaks if ignored: `unsafe_code = "forbid"` on the UI crate does not compile (`E0453`); the desk `deny.toml` fails on the real graph.
-- Evidence: P1 to P8 in `docs/spikes/spk-02-toolchain-workspace/README.md` sections 10 to 12. Second pass (section 13, P9 to P13b, 2026-12-16): fixtures verifier, `insta`, `assert_fs`, exclusivity of the `windows` and `slint` edges and `cargo-deny` wrappers confirmed (AMS-D49); the step list of `cargo xtask check` now includes `fixtures`. Not shown: the `/STACK` link argument in a debug Slint build (the Slint testing backend is used by the UI tests, AMS-D50).
+- Evidence: P1 to P8 in `docs/spikes/spk-02-toolchain-workspace/README.md` sections 10 to 12. Second pass (section 13, P9 to P13b, 2026-12-16): fixtures verifier, `insta`, `assert_fs`, exclusivity of the `windows` and `slint` edges and `cargo-deny` wrappers confirmed (AMS-D49); the step list of `cargo xtask check` now includes `fixtures`. The `/STACK` link argument in a debug Slint build is covered for the headless path only (section 14 of that document, AMS-D69); the window path was not run.
 
 ### AMS-D34: Renderer is winit with FemtoVG
 
@@ -434,7 +438,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: the contract checks of SPK-8 section 11 passed from Rust and the real profile entry counts (53 shared agents root, 59 Kiro root) were unchanged. [user]
 - What breaks if ignored: an unpinned runner changes output shape; an unisolated one writes the real profile.
 - Rejected: bundling Node (the user chose a prerequisite). [user]
-- Evidence: `docs/spikes/spk-08-skills-runner/README.md` sections 11 to 13 and `spikes/skills-runner/`. Observed: the `add --agent codex kiro-cli kilo github-copilot` network run wrote only the shared agents and Kiro roots, with no Kilo or Copilot folder; the cause is found (AMS-D52). Second pass (`docs/spikes/spk-08-skills-runner/results.md`): cancel and rollback, redaction, text parsers, `update` and the hostile package suite ran (AMS-D51, AMS-D52, AMS-D53). Private repositories and archive and well-known sources are unproven (AMS-Q39 stays open).
+- Evidence: `docs/spikes/spk-08-skills-runner/README.md` sections 11 to 13 and `spikes/skills-runner/`. Observed: the `add --agent codex kiro-cli kilo github-copilot` network run wrote only the shared agents and Kiro roots, with no Kilo or Copilot folder; the cause is found (AMS-D52). Second pass (`docs/spikes/spk-08-skills-runner/results.md`): cancel and rollback, redaction, text parsers, `update` and the hostile package suite ran (AMS-D51, AMS-D52, AMS-D53). Private repositories and archive and well-known sources were proven in the third pass (AMS-D61, AMS-D62); the fourth pass is AMS-D68. The real Notion service is unproven (AMS-Q39 stays open).
 
 ### AMS-D43: Metadata store engine, layout, hashes, identifiers and time
 
@@ -476,7 +480,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided by: product owner, 2026-12-16
 - Why: P13.1 to P13.4 pass with the fake and with the real ports (8 runs); P13.5 shows a fake or real implementation without the lexical check fails the TST-44 body (a read that climbs out of the root returns `NotFound` or `Io(-1)` instead of the stable `Escape`); P14.1 shows 0 calls reaching the wrapped implementation and an unchanged tree digest in read-only mode over both stacks; P14.2 wrote 35 files from 4 writer threads in 300 ms, called `deny_writes()`, and 0 writes landed in the next 300 ms. [user]
 - What breaks if ignored: a body that cannot fail proves nothing, and a fake that accepts what the real filesystem refuses hides escapes; the gate is only as strong as the rule that no raw implementation escapes the composition root, and a write already inside the inner call at the flip is allowed to finish.
-- Evidence: P13 and P14 in `docs/spikes/spk-03-platform-primitives/results.md` section "Second pass"; code `spikes/platform-store/crates/platform-primitives/src/ports.rs` and `port_bodies.rs`, tests `p13_ports.rs` and `p14_modegate.rs`. Limits: `NetPort` has only a fake (the only network use, the update check, is SPK-11); the fake filesystem is case-sensitive while NTFS is not (no body depends on case); `FakeRun` understands only the `echo-args` helper; `RealFs::list` hides only lock files, so a crashed replace can leave a `.ams-tmp-*` file that the caller must clean up.
+- Evidence: P13 and P14 in `docs/spikes/spk-03-platform-primitives/results.md` section "Second pass"; code `spikes/platform-store/crates/platform-primitives/src/ports.rs` and `port_bodies.rs`, tests `p13_ports.rs` and `p14_modegate.rs`. Third pass (2026-12-16, P17, same document, section "Third pass"; code `RealNet` in `ports.rs`, test `tests/p17_net.rs`, `ureq` 3.6.0 with rustls 0.23.49): the same `NetPort` bodies pass unchanged against the fake `ScriptedNet` (19 assertions in `net_contract`) and the real `RealNet` over a 127.0.0.1 listener and the GitHub Releases API (41,783 bytes in 491 ms, then 148 ms). `RealNet` defaults: connect timeout 5 s, total timeout 15 s including redirects, body cap 1 MiB checked against `Content-Length` and then while reading, `https` only, user info refused, at most 3 redirects followed by hand with a scheme and origin check at every hop, a cross-origin redirect refused unless `follow_cross_origin` is set, proxy by `ProxyMode` (`FromEnv` default, `Direct`, `Explicit`). Windows reports a refused loopback connection only after about 2 s, so a connect timeout below 2 s reports `Timeout`. The unauthenticated GitHub API allows 60 requests per hour per address and one run got `Http(403)`, so the update check treats 403 and 429 as "try later". Limits: TLS certificate failures were not exercised (mapped to `Network`), only GET exists, the `https` to `http` downgrade is proven only against a plain-`http` listener on a non-loopback name, and the per-user Windows proxy setting is not read (AMS-Q71); the fake filesystem is case-sensitive while NTFS is not (no body depends on case); `FakeRun` understands only the `echo-args` helper; `RealFs::list` hides only lock files, so a crashed replace can leave a `.ams-tmp-*` file that the caller must clean up.
 
 ### AMS-D49: Fixtures verifier, snapshot and temporary-tree test tools, `windows` and `slint` edge exclusivity
 
@@ -574,7 +578,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided: 2026-12-16, product decision.
 - Why: `tests/contract.rs` (4 tests, offline, 1.5 s) pins the version (package and `--version` print exactly `1.11.0`), the key sets of `add --json` and `ls -g --json`, the lock file keys and version 3, the staging layout, the exit codes and error codes, the agent-to-folder table of AMS-D52 and two text anchors; a copy of the runner whose package version was edited to `1.12.0` failed it with `package version drifted`. The 21-capture parser tests of AMS-D53 are the second half and run in the same `cargo test`. [user]
 - What breaks if ignored: a runner update changes an output shape or a target folder and the UI breaks without a failing test.
-- Evidence: SPK-8 `results.md` section 3 (third pass). The check stack of `spikes/toolchain-skeleton/` can call it as `cargo test --release --manifest-path spikes/skills-runner/Cargo.toml --test contract --test captures`; that call is not added to the skeleton (GT-08 missing list).
+- Evidence: SPK-8 `results.md` section 3 (third pass). The check stack of `spikes/toolchain-skeleton/` can call it as `cargo test --release --manifest-path spikes/skills-runner/Cargo.toml --test contract --test captures`; the call is a step `skills-runner` of `cargo xtask check` in the skeleton and a subcommand `cargo xtask skills` since the fourth pass (SPK-8 `results.md`, fourth pass item 4): `check --fast` passes in 20 s warm, and with the runner folder edited to 1.12.0 the step fails with `package version drifted` and `check` exits 1; the same step runs 14 + 14 + 4 + 23 + 8 + 5 tests.
 
 ### AMS-D61: Private repository sources: no credential in a URL or on the command line
 
@@ -599,7 +603,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: no deferred row can change the storage or transaction model; the reference host has no hypervisor enabled (no Hyper-V management service, no Windows Sandbox, no third-party hypervisor), enabling one needs administrator rights and a reboot, and free disk is 22.7 GB on the system drive and 4.7 GB on the data drive, below what a Windows 11 VM needs (about 40 GB plus a 6 GB image). [user]
 - What breaks if ignored: Phase 0 waits on hardware and setup that do not change the core design.
 - Rejected: requiring every deferred row before Phase 0 exits (needs a hypervisor, administrator rights, a reboot and about 46 GB of free disk). [user]
-- Evidence: the blocked-by-host table and its `deferred` state in `agentmindstudio.roadmap.md`. Limits: this decision does not cover GT-07, which still needs AMS-Q65 and AMS-Q66 before Phase 0 can exit.
+- Evidence: the blocked-by-host table and its `deferred` state in `agentmindstudio.roadmap.md`. Limits: this decision does not cover GT-07, which still needed AMS-Q65 and AMS-Q66 when it was written (both closed by AMS-D66). The standard-user symlink row of SPK-8 (a session without Developer Mode, which the reference host has on) is a deferred row under the same rule.
 
 ### AMS-D64: Per-screen design review of the Patchbay proposals
 
@@ -607,7 +611,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided: 2026-12-17, product decision.
 - Why: the proposals follow the proof results: the observed defects of proof 2, the keyboard walk of proof 3, the text spacing failure of proof 7.4 and the second pass fixes of items 2 and 3 in `results.md`. [user]
 - What breaks if ignored: GT-07 keeps waiting on a review, and production screens are built from sketches with known layout defects.
-- Evidence: `docs/spikes/spk-10-slint-design/results.md`, second pass item 7 (table) and items 2 to 4 (defects and fixes). Limits: the review accepts the proposals, not the open accessibility questions; AMS-Q65, AMS-Q66 and the screen-reader proofs stay open at GT-07.
+- Evidence: `docs/spikes/spk-10-slint-design/results.md`, second pass item 7 (table) and items 2 to 4 (defects and fixes). Limits: the review accepts the proposals, not the open accessibility questions; AMS-Q65, AMS-Q66 and the screen-reader proofs stay open at GT-07. Update: AMS-Q65 and AMS-Q66 are closed by AMS-D66, and DR-5 and DR-6 no longer wait.
 
 ### AMS-D65: The raw diff pane is a focusable, keyboard-scrollable region
 
@@ -616,14 +620,46 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: A11Y-1 needs the raw view operable by keyboard; the first pass keyboard walk (step 10) found no tab stop on the raw diff, so a keyboard user could not scroll it (no trap, but no keyboard scrolling). Rows are virtualised and the pane's UIA subtree stays at 44 elements, so a focusable pane adds one element. [user]
 - What breaks if ignored: a keyboard-only user cannot read a raw diff longer than the pane, and A11Y-1 fails for the Compare screen.
 - Evidence: confirmed by RK1 to RK7 and keyboard-walk step S23 in the design studio (`spikes/design-studio/`, `cargo test` 34 of 34), reported in `docs/spikes/spk-10-slint-design/results.md`, section "Raw diff keyboard scroll" (commits b9958bc and 87cf442). Up, Down, Page Up, Page Down, Home and End scroll one shared offset, so both side-by-side panes stay in sync; Tab and Shift+Tab leave the pane (no trap); the focus ring uses the focus token; the accessible label is "Raw diff, N lines". 5,000 lines over 550 key presses: layout median 2.76 ms, p95 4.59 ms; with a software render 14.51 ms and 18.74 ms. Limits: a screen reader read is blocked by the host (the deferred VM rows, AMS-D63); raw diffs inside sheets stay non-focusable on purpose.
-## Open questions
+### AMS-D66: Text spacing and the largest text size
 
+- Decision: text spacing is met by wrapping and growing. Table cells, chips and the banner wrap and grow with the line height, so the WCAG 1.4.12 values for letter spacing (0.12 em), line height (1.5) and paragraph spacing (2 em) cause no clipping, elision or overlap. Word spacing is a toolkit limit of Slint 1.19.1 (`Text` has no word-spacing property); it is documented and not tested. Text scale 2.25 is the largest supported text size: the banner becomes two rows, list rows wrap and grow, two-column pages become one column, the Coverage matrix reflows to its list at large text or letter spacing, and Compare scrolls sideways. DR-5 and DR-6 no longer wait on questions: they are done in the design studio and still to build in the product screens of their phase. Closes AMS-Q65, AMS-Q66.
+- Decided: 2026-12-17, product decision.
+- Why: the collisions came from fixed widths and heights, which are design choices. Headless box-collision counts over nine routes went from 137 to 0 (WCAG spacing), 106 to 0 (text size 1.5) and 108 to 0 (text size 2.25), and 36 headless tests pass. [user]
+- What breaks if ignored: at large text or increased spacing, cells elide to "Pres...", chips and the banner clip, list rows overlap and Compare is wider than the window, so A11Y-7 fails.
+- Rejected: accepting the failure as a documented limitation for all four spacing properties, because the redesign removed the collisions for the three testable ones. [user]
+- Evidence: `docs/spikes/spk-10-slint-design/results.md`, section "Text spacing and size fixes" (commits 332ba77, dfea3f6, 691299b), `tokens.md` and `components.md`; code `spikes/design-studio/ui/` (`tokens.slint`: `kl` = max(1, `line-factor`), `kh` = `k` x `kl`, `text-load`, `banner-two-rows` and `stack-columns` at `text-load` >= 1.25) and `tests/text_spacing.rs` (`text_spacing_wcag_1_4_12` and `text_size_225_percent` gate on 0; `line_height_alone_keeps_the_matrix`: 72 px cell = 48 x 1.5; `compare_scrolls_sideways_at_large_text`). Limits: boxes are accessible elements, so a clipped glyph inside an element is seen only through the shots, which were read for each affected route; the real Windows text-size setting and real-display scales stay deferred (AMS-D63, AMS-Q68); word spacing cannot be tested in 1.19.1.
+
+### AMS-D67: Clipboard copy: redacted text only, privacy formats, sequence-checked auto-clear, retry on contention
+
+- Decision: every AMS copy builds its string only from `RedactedText` and writes it with `arboard` 3.7.0 `set()` and the three Windows privacy options: exclude from monitor processing (`ExcludeClipboardContentFromMonitorProcessing`), not in clipboard history (`CanIncludeInClipboardHistory`), not uploaded to the cloud clipboard (`CanUploadToCloudClipboard`). Auto-clear is optional (timeout configurable, 30 s proposed, off for non-sensitive copies): the sequence number from `GetClipboardSequenceNumber` is recorded right after the copy and the clipboard is cleared at the timeout only while the number still equals it (equality, never "+1", because one copy raises it by several steps). When another process holds the clipboard, the copy retries every 10 ms for up to 3 s off the UI thread, then shows a non-blocking "clipboard busy, try again" message. The product saves and restores nothing of the user's clipboard. Whether Windows clipboard history skips an item that carries the history format is unconfirmed (it needs a UI check) and is deferred to GT-09.
+- Decided: 2026-12-17, product decision.
+- Why: P2 read back a sentinel copy with the sentinel absent and `[REDACTED]` present; P3 wrote all three formats (4-byte DWORD 0 each) and history is enabled on the reference host (`EnableClipboardHistory` = 1); P4a cleared an untouched clipboard and P4b left a later user copy intact (sequence 24 after AMS's copy, 29 after the user's); P5 with a second-process holder showed `arboard` gives up after about 27 ms, and a 10 ms retry loop succeeded after 281 ms (300 ms holder) and 2,479 ms (2,500 ms holder). [user]
+- What breaks if ignored: a secret value reaches Windows clipboard history or the cloud clipboard; the auto-clear erases something the user copied later; a brief contention shows a copy failure.
+- Evidence: `docs/spikes/spk-09-secrets-logging/clipboard.md` (commits 166d534, 2b20f9a); code `spikes/clipboard-probe/` (`arboard` 3.7.0 and `windows-sys` 0.101.0 pinned, no window; the holder is a second process with an invisible message-only window). Lesson: two `OpenClipboard(NULL)` callers in one process do not exclude each other, so a one-process holder tests nothing; contention is tested with a second process that owns an owner window. Limits: the redactor in the probe is a stand-in for the AMS policy; the effect on clipboard history is unconfirmed. Does not close AMS-Q26 (file dialogs, open in explorer, notifications are not run).
+
+### AMS-D68: Skills runner update flags, Notion sources and link fallback: what the gate does
+
+- Decision: the app gate treats the runner's behaviour found in the fourth pass as follows. (1) `update --discover` installs every new skill found in a tracked git source with no selection step (8 skills and 590 files from one run, also into client folders the original add did not use), so the gate lists the new folders and lock keys against the snapshot taken before the run and reviews each one (hooks, scripts, command lines, names, caps on the sum of the run) before anything is promoted. (2) `update --prune` works in project scope only (the global lock has no portable content hash) and a skipped prune exits 0 with `[SKILLS_SKILL_SKIPPED]`, so the gate compares tree and lock before and after, allows a change only to the pruned skill, and shows a skipped skill as kept because it could not be verified. (3) When the runner cannot create a link it silently copies, while its JSON still says `mode` `symlink` and the exit code is 0, so the app verifies the result type with `lstat` after every install and records the real form (copy or junction) from disk. (4) A Notion source needs the Notion CLI `ntn` on the path and signed in (the runner has no Notion code of its own and no unauthenticated path), is gated as a `download` source, and an update is shown with a diff preview because `update` reinstalls a changed Notion skill without review. (5) The check command runs the runner contract and gate tests: step `skills-runner` of `cargo xtask check` and subcommand `cargo xtask skills` (AMS-D60).
+- Decided: 2026-12-17, product decision.
+- Why: D3 installed 8 new skills (593 files) in one `--discover` run; B1 and B2 showed a prune refuses an edited copy and exits 0; D4 and D8 showed forged lock entries are refused; case C of the link probe produced a full copy with JSON `mode` `symlink` and no warning; N7b and N7c showed `check` exits 1 for a changed Notion page and `update -g -y` reinstalls it. [user]
+- What breaks if ignored: unreviewed skills land in client folders; a failed prune looks like success; a copy is mistaken for a link and drifts on update; a Notion update replaces a skill unseen.
+- Evidence: `docs/spikes/spk-08-skills-runner/results.md`, fourth pass (commits b52feb5, d5ded75, 0c314ba); code `spikes/skills-runner/` (`tests/gate_update.rs` 5 tests, `tools/pass4-*.ps1`, `notionmock.mjs`, `symlink-shim.cjs`) and `spikes/toolchain-skeleton/xtask`. `cargo xtask check --fast` passes in 20 s warm (283 s cold). Limits: the Notion flow after `ntn` ran against a loopback mock, not the real service (blocked: needs an account); symlink behaviour was emulated with a preload that fails `fs.symlink` with EPERM, because the reference host has Developer Mode on and creates both file links and junctions (a standard user without Developer Mode is deferred, AMS-D63); the non-fast check needs `cargo-deny`; a GitHub `--prune` of a really deleted skill was not run (only a forged entry, which is refused; deferred to Phase 4). The runner links agent folders with junctions only, so symlink mode needs no link privilege. Proposals not yet decided are in AMS-Q72.
+
+### AMS-D69: Single instance by named mutex and named pipe; the debug stack reserve stays
+
+- Decision: single instance is an own module (no crate, no lock file): a per-user named mutex `Local\AgentMindStudio.<key>.<first 8 bytes of SHA-256 of the user SID, hex>` picks the primary; a named pipe created with `FILE_FLAG_FIRST_PIPE_INSTANCE`, `PIPE_REJECT_REMOTE_CLIENTS` and a descriptor that allows only the user's SID carries the second start's arguments (4-byte length, UTF-8 arguments joined by NUL, current directory first, at most 64 KiB); the second start waits for `OK` and exits 0, retries a missing or busy pipe up to a 3 s limit and then exits with code 3 (the product shows a message such as "AMS is already running but does not respond"). Debug builds keep `-C link-arg=/STACK:8000000` in the rustflags of `.cargo/config.toml` as insurance (it reserves address space only), because the headless stack check found no overflow but the window path was not run. Settles the single-instance part of AMS-Q4 only.
+- Decided: 2026-12-17, product decision.
+- Why: P18 (no window, Slint testing backend): a second process exited 0 in 75 ms after the primary received its arguments intact (spaces, non-ASCII); five starts at once gave 1 primary and 4 secondaries with 4 forwards in 115 ms; a primary killed with `TerminateProcess` left no stale lock (next start primary after 17 ms); a hung primary bounded the second start at 3,089 ms with exit code 3; 70,000-byte lists are refused before sending. The headless stack check (P1.14) ran 252 renders on the main thread with the stack set from 8 KiB to 7,813 KiB and 0 overflows. [user]
+- What breaks if ignored: a lock file needs a liveness check after a crash; without the pipe flush the first run lost the `OK` for a quick second client (exit code 4); a debug window that overflows 1 MiB fails only when the window path runs.
+- Evidence: SPK-3 `results.md` section P18 and SPK-1 `README.md` P1.9 and P1.14; code `spikes/platform-store/crates/platform-primitives/src/single_instance.rs` and `crates/single-instance-app` (`cargo test --release -p single-instance-app -- --nocapture --test-threads=1`, 6 of 6 three times); SPK-2 `README.md` section 14 (`scripts/stack-check.ps1`; the 26 passing headless tests need a test-thread stack of 128 to 132 KiB or more; Windows gives a main thread at least about 235 KiB). Limits: raising and focusing the first window, refusing an elevated start, two logon sessions of one user (`Local\` is per session; `Global\` with an explicit descriptor only if one instance per user across sessions is wanted) and a second process as another user are not shown; the debug Slint window with the winit event loop was not run.
+
+## Open questions
 ### AMS-Q4: Application shell and lifecycle
 
 - Options: Single-instance via named mutex or crate; native dialogs via a dialog crate or Slint-only dialogs; tray or no tray; clean shutdown signal; refuse or warn when elevated; window state persistence
 - Recommendation: No tray; own single-instance module; refuse an elevated start; persist window geometry; one shutdown path.
-- Evidence so far: one shutdown path exits 0 from the Quit button, window close and minimized close (SPK-1 P1.3, 25 timer-driven exits).
-- Missing: single instance, elevated start, geometry persistence and tray proofs (SPK-1 P1.9 and P1.10, not run); closing the main window with the About window open.
+- Evidence so far: one shutdown path exits 0 from the Quit button, window close and minimized close (SPK-1 P1.3, 25 timer-driven exits). The single-instance module is decided and proven without a window (AMS-D69; SPK-3 P18).
+- Missing: elevated start refusal, raising and focusing the first window (needs a visible window), geometry persistence and tray proofs (SPK-1 P1.10, not run); closing the main window with the About window open; two logon sessions of one user (`Local\` is per session). All are Phase 1 work in the application scaffold; the elevated run is re-checked at GT-10.
 
 ### AMS-Q6: Process model
 
@@ -647,7 +683,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Evidence so far (Slint 1.19.1): SPK-1 UIA tree, live region event, no keyboard trap in the raw editor. SPK-10: keyboard walk 22 of 22 passes after fixes; the grid cell is a `ListItem` with a full sentence name and `PositionInSet` 1 to 24 of 24; live settings polite (1) and assertive (2) exist; high-contrast flag read by `SystemParametersInfoW(SPI_GETHIGHCONTRAST)` is implemented and reads false on the reference host.
 - Second pass (headless, AMS-D50; SPK-10 `results.md` second pass, SPK-9 `slint-a11y.md`): fixed: focus returns to the invoker in 12 of 12 cases; the page behind a sheet reports disabled (0 enabled controls outside four sheets); `row-h`, `cell-h`, `button-h` and eight more tokens scale with `text-scale` (grid cell 108.0 px and button 99.0 px at 2.25); a disabled action reports `accessible-enabled` false with its reason in the description and as visible text; cards toggle on Enter, Space and the accessible actions. Spacing tokens `letter`, `line-factor` and `space-scale` exist (the first pass wrongly said Slint has no line-height property, AMS-D57).
 - Decided: landmark types are deferred and the page behind a sheet is disabled, not hidden (AMS-D55).
-- Findings still open: headings have no UIA level and the dialog flag and inherited live setting were not re-read in the second pass (they need a Windows UIA client on a real window); an assertive panel passes its setting to every descendant; a conflict `ComboBox` reports no expanded state (stays false while the popup is open); WCAG text spacing fails on all routes (AMS-Q65); text size 2.25 leaves 108 collisions on six routes (AMS-Q66); the raw diff pane is decided to be a focusable, keyboard-scrollable region and its keyboard proof passed (AMS-D65).
+- Findings still open: headings have no UIA level and the dialog flag and inherited live setting were not re-read in the second pass (they need a Windows UIA client on a real window); an assertive panel passes its setting to every descendant; a conflict `ComboBox` reports no expanded state (stays false while the popup is open); WCAG text spacing and text size 2.25 now leave 0 collisions on all nine routes tested, with word spacing a documented toolkit limit (AMS-D66, closing AMS-Q65 and AMS-Q66); the raw diff pane is decided to be a focusable, keyboard-scrollable region and its keyboard proof passed (AMS-D65).
 - Missing: Narrator and NVDA transcripts (blocked by the host), Windows contrast themes (blocked), real display scale changes (blocked), a snapshot at display scale other than 1.0 (AMS-Q68).
 
 ### AMS-Q18: May version detection launch client processes in read-only mode
@@ -676,8 +712,8 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 - Options: arboard or the Slint clipboard; opener or ShellExecute via the windows crate; a dialog crate; in-app notifications only
 - Recommendation: `arboard`, `rfd`, `windows` calls and in-app notices; the clipboard payload is redacted by default (INV-18).
-- Evidence so far: none (SPK-1 P1.8 not run); `arboard` 3.7.0 is already pulled in by the Slint backend.
-- Missing: a run of each helper.
+- Evidence so far: the clipboard is decided and proven without a window (AMS-D67; SPK-9 `clipboard.md`, `arboard` 3.7.0 pinned); `arboard` is also pulled in by the Slint backend.
+- Missing: a run of `rfd` (file dialogs), the open-in-explorer call and notifications (SPK-1 P1.8, not run; they open windows); whether Windows clipboard history skips an item that carries the history exclusion format (deferred to GT-09).
 
 ### AMS-Q27: Localization
 
@@ -786,23 +822,23 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Evidence so far: the raw diff scrolls smoothly at 5,000 lines in the unified pane (AMS-D45). The Compare page layout is fixed (semantic list 372 px high at 1280 x 800), and the side-by-side scroll sync passes headless: on Compare, Raw, side by side, 400 synthetic lines, the right pane's `content-y` equals the left's at all 12 notches (-120 to -1,440 px), scrolling the right pane moves both, both stop at the same end position, and 25 rows are laid out per pane (SPK-10 second pass item 4). Row height is 32 px at 100 percent text.
 - Missing: no proof covers the semantic differ itself; GPU frame pacing of the side-by-side panes. Split from AMS-Q24 when AMS-D45 closed it.
 
-### AMS-Q65: WCAG text spacing: redesign or accepted limitation
-
-- Options: redesign fixed-width cells, chips and the banner row so text wraps and `cell-h` follows `line-factor`, for letter spacing, line height and paragraph spacing, and document word spacing as unsupported; accept the failure as a documented limitation of the UI toolkit for all four spacing properties
-- Recommendation: redesign for letter spacing, line height and paragraph spacing (the collisions come from fixed widths and heights, which are design choices), and document word spacing as an accepted limitation because Slint 1.19.1 `Text` has no word-spacing property; the product owner confirms.
-- Evidence so far: proof 7.4 with the WCAG 1.4.12 values (letter spacing 2.4 px, line height 1.5, spacing scale 2 as the paragraph stand-in) fails on all nine routes tested; new collisions net of the design values: Overview 10, Clients 7, Inventory 7, Coverage 14, Compare 9, Plan 8, Skills 15, Activity 12, Settings 4, and Compare has 37 boxes wider than the window; causes seen in the renders: cell words elided to "Pres...", the coverage sub-line clipped, the breadcrumb collapsed to "Ov", state tabs overlapping in the gallery bar (`docs/spikes/spk-10-slint-design/results.md` second pass item 4, `shots/proof74-wcag-spacing-*.png`).
-- Missing: a word-spacing test (not possible in 1.19.1); the decision, and a re-run of the same box-collision check after any redesign. Related to A11Y-7.
-
-### AMS-Q66: Text size 2.25 collisions on six routes
-
-- Options: reflow the banner crumb row, the Compare page content, and the skills and activity list rows so they wrap or scroll; accept horizontal scroll for those pages at large text sizes; state a maximum supported text scale
-- Recommendation: reflow the banner (two rows) and the list rows, and let Compare scroll horizontally at large text sizes; the owner confirms the supported maximum.
-- Evidence so far: the scaling tokens fixed Overview, Coverage and Settings (no new overlaps and nothing wider than the window at 2.25); the other six routes still show 108 new collisions or over-wide boxes at 2.25 and 100 at 1.5, mostly the Compare page content wider than the window, the banner crumb row and the skills and activity list rows (SPK-10 `results.md` item 3).
-- Missing: the reflow, a re-run of the collision check, and a real Windows text-size setting run (blocked by the host).
-
 ### AMS-Q68: Snapshots at display scale other than 1.0
 
 - Options: keep the headless snapshots at scale 1.0 and take one real-window capture per scale in a throwaway session; work around the testing backend by sizing the window to the scaled size; wait for an upstream fix and re-test at each Slint patch release
 - Recommendation: keep headless snapshots at 1.0, take one real-window capture per scale in a throwaway session (the first-pass 200 percent crop stands), and re-test the testing backend at each Slint release.
 - Evidence so far: at a scale factor other than 1.0 the testing backend of Slint 1.19.1 sizes the snapshot buffer from the unscaled window and the software renderer panics (`buffer of size 1024000 with 1280 pixels per line is too small to handle a window of size 2560x1600`); layout, keys and the tree work at any scale (SPK-10 `results.md` second pass item 1).
 - Missing: a real-display capture at 150 and 200 percent (blocked in the blocked-by-host table) or an upstream fix.
+
+### AMS-Q71: Windows per-user proxy setting for the network port
+
+- Options: keep proxy selection from the process environment only (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`); read the per-user Windows proxy setting (Internet Options: `ProxyEnable`, `ProxyServer`, `AutoConfigURL`) and the WinHTTP setting and pass a fixed server as `ProxyMode::Explicit`; a proxy field in the AMS settings
+- Recommendation: a Phase 1 task: read the per-user setting, map a fixed `ProxyServer` to `ProxyMode::Explicit`, keep the environment variables as an override, and show a clear message when a script address (`AutoConfigURL`) is configured and unsupported.
+- Evidence so far: `RealNet` (AMS-D48, SPK-3 P17.4) honours the environment variables (`HTTP_PROXY` to a closed port gave `Network`, `NO_PROXY` exempted it, `ProxyMode::Direct` ignored it) and does not read the per-user or WinHTTP settings; on the reference host `ProxyEnable` is 0, the WinHTTP setting is direct access and no proxy variable is set, so the public run used no proxy. The only network use so far is the user-triggered update check.
+- Missing: a run behind a real per-user proxy (none on the reference host).
+
+### AMS-Q72: Which skills runner flags and install mode the gateway allowlist includes
+
+- Options: allow `update --discover` and `update --prune` behind the gate; exclude both, find new skills with `add <source> --list` and install the chosen ones with `add --skill <name>` through the normal gated path, and remove a deleted-upstream skill with `remove -g <name>` after a confirmation; pass `--copy` on every add or leave the runner's default link mode
+- Recommendation: exclude both flags, show "deleted upstream" (parsed from the `appear to have been deleted upstream` block of `update` and `check`) as a review item with the local-change warning first, and pass `--copy` on every add with the post-install `lstat` of AMS-D68.
+- Evidence so far: SPK-8 `results.md` fourth pass items 1, 3 and 5; the runner offers no selection step for `--discover`, `--prune` cannot remove anything in global scope, and the junction link mode needs no privilege but silently becomes a copy when links fail.
+- Missing: the Phase 4 gateway design decides it.
