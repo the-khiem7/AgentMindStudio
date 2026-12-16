@@ -1,0 +1,39 @@
+# SPK-12 proof workspace: the TST-S7 parts (and the existing TST-S2 and TST-S5 parts) of the other
+# spikes, re-run as one `cargo test` suite for gate GT-06. Proof code, not product code.
+# It depends by path on the proof crates of SPK-3, SPK-4, SPK-5 and SPK-9 and edits none of them.
+[workspace]
+members = ["."]
+resolver = "2"
+
+[package]
+name = "security-suite"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "SPK-12: TST-S7 read foundation boundary suite as one cargo test run"
+
+[dependencies]
+platform-primitives = { path = "../platform-store/crates/platform-primitives" }
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_JobObjects"] }
+
+[dev-dependencies]
+metadata-store = { path = "../platform-store/crates/metadata-store" }
+secrets-logging = { path = "../platform-store/crates/secrets-logging" }
+ams-adapter-api = { path = "../adapter-contract/crates/ams-adapter-api" }
+ams-adapter-codex = { path = "../adapter-contract/crates/ams-adapter-codex" }
+ams-adapter-kilo = { path = "../adapter-contract/crates/ams-adapter-kilo" }
+ams-proofs = { path = "../adapter-contract/crates/ams-proofs" }
+ams-service-api = { path = "../adapter-contract/crates/ams-service-api" }
+ams-viewmodel = { path = "../adapter-contract/crates/ams-viewmodel" }
+skills-runner = { path = "../skills-runner" }
+cap-std = "4.0.3"
+cap-fs-ext = "4.0.3"
+rusqlite = { version = "0.44.0", features = ["bundled", "backup", "uuid"] }
+sha2 = "0.11.3"
+serde_json = "1"
+toml_edit = { version = "0.25.21", features = ["parse", "display", "serde"] }
+tempfile = "3.27.0"
+
+[profile.release]
+debug = false
+incremental = false
