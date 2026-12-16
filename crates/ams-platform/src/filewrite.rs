@@ -245,6 +245,9 @@ impl WritePort for FileWrite {
         let held = self.lock(&path)?;
         if held.is_some() {
             stage(WriteStage::Locked);
+            // under the lock no other AMS write to this file is running: a temporary file of
+            // AMS's own pattern left by a process that died is removed first
+            sweep_stray_temps(&path);
         }
         self.at(WritePoint::AfterLock, &path)?;
 
@@ -318,6 +321,43 @@ impl WritePort for FileWrite {
         }
         Ok(FileFp::of(req.bytes))
     }
+}
+
+/// The process id of a temporary file name of AMS's own pattern (`.ams-tmp-<pid>-<number>`).
+fn temp_owner(name: &str) -> Option<u32> {
+    let rest = name.strip_prefix(TEMP_PREFIX)?;
+    let (pid, seq) = rest.split_once('-')?;
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    (digits(pid) && digits(seq)).then(|| pid.parse().ok())?
+}
+
+/// Removes the temporary files next to `target` that an earlier AMS process left behind (a crash
+/// between the temporary write and the replace). Only plain files named like AMS's own temporary
+/// files, whose process is no longer running, are touched; anything else stays. Returns how many went.
+fn sweep_stray_temps(target: &Path) -> usize {
+    use ams_core::ports::RunPort;
+    let Some(dir) = target.parent() else {
+        return 0;
+    };
+    let Ok(rd) = std::fs::read_dir(verbatim(dir)) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let Some(pid) = temp_owner(&name) else {
+            continue;
+        };
+        if pid == std::process::id() || crate::ports::RealRun.is_alive(pid) {
+            continue;
+        }
+        let p = e.path();
+        let plain = std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_file());
+        if plain && std::fs::remove_file(&p).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
 }
 
 fn replace_err(e: &std::io::Error, path: &Path) -> WriteError {

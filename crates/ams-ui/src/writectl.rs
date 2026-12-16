@@ -454,6 +454,15 @@ impl WriteController {
             store.set_review_compat(cw::compat_word(review.compat).into());
             store.set_review_reload(review.reload.as_str().into());
             store.set_review_summary(summary.clone().into());
+            store.set_review_drift(
+                review
+                    .drift
+                    .iter()
+                    .map(|d| d.label())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+                    .into(),
+            );
             store.set_review_targets(cw::target_rows(&review.targets));
             store.set_review_target_names(cw::target_names(&review.targets));
             store.set_review_changes(cw::change_rows(&review.changes));

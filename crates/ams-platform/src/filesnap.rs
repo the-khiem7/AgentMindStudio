@@ -662,7 +662,7 @@ impl SnapshotPort for FileSnapshots {
 
 /// Wraps a `SnapshotPort` and refuses every call that creates, changes, removes or reads a copy
 /// while the gate is read-only (AMS-D36). Listing, verifying, the location and the policy pass.
-/// `SnapshotError` has no mode code, so the refusal is `Io(5)` (access denied).
+/// The refusal is `SnapshotError::ReadOnly`.
 #[derive(Debug, Clone)]
 pub struct GatedSnapshots<P> {
     inner: P,
@@ -677,7 +677,7 @@ impl<P> GatedSnapshots<P> {
     fn check(&self) -> Result<(), SnapshotError> {
         self.gate
             .check_mutation()
-            .map_err(|_| SnapshotError::Io(ERROR_ACCESS_DENIED))
+            .map_err(|_| SnapshotError::ReadOnly)
     }
 }
 

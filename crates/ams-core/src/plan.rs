@@ -136,6 +136,8 @@ pub struct Plan {
     pub kind: PlanKind,
     pub targets: Vec<PlanTarget>,
     pub warnings: Vec<PlanWarning>,
+    /// The drift types the plan fixes (AMS-D79), in type order.
+    pub drift: Vec<crate::drift::DriftType>,
     pub compat: Compat,
     /// What the snapshot store would prune before the new snapshot, computed when the plan was made.
     pub prune: PrunePlan,

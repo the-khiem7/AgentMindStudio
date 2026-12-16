@@ -101,6 +101,7 @@ export component PlanScreen inherits VerticalLayout {
                     KV { k: "Operation"; v: Store.review-operation; }
                     KV { k: "Compatibility"; v: Store.review-compat; }
                     KV { k: "Summary"; v: Store.review-summary; }
+                    if Store.review-drift != "": KV { k: "Drift it fixes"; v: Store.review-drift; }
                     Label { text: "WHAT IT FIXES (ENTRY, FIELD, BEFORE AND AFTER)"; wrap: word-wrap; }
                     for c in Store.review-changes: KV { k: c.entry + ", " + c.field; v: c.before + " to " + c.after; mono: true; }
                     Label { text: "TARGETS"; wrap: word-wrap; }

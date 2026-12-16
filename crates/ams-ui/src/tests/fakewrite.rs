@@ -294,6 +294,7 @@ impl FakeWrite {
                     after: t("Redacted value"),
                 },
             ],
+            drift: vec![DriftKind::MissingBinding],
             preserved: vec![PreservedBinding {
                 entry: t("primary-alias"),
                 binding: CredentialBinding {

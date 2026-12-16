@@ -63,6 +63,10 @@ pub enum EngineError {
     Conflict,
     #[error("AMS-ENG-026 the request is not valid")]
     BadRequest,
+    #[error("AMS-ENG-027 AMS is in read-only mode")]
+    ReadOnly,
+    #[error("AMS-ENG-028 the text still holds a redaction marker")]
+    RedactionMarker,
     #[error("{0}")]
     Adapter(AdapterError),
 }
@@ -97,6 +101,8 @@ impl EngineError {
             Self::NotRecoverable => "AMS-ENG-024",
             Self::Conflict => "AMS-ENG-025",
             Self::BadRequest => "AMS-ENG-026",
+            Self::ReadOnly => "AMS-ENG-027",
+            Self::RedactionMarker => "AMS-ENG-028",
             Self::Adapter(e) => e.code().as_str(),
         }
     }
@@ -190,6 +196,8 @@ mod tests {
             EngineError::NotRecoverable,
             EngineError::Conflict,
             EngineError::BadRequest,
+            EngineError::ReadOnly,
+            EngineError::RedactionMarker,
         ];
         let mut seen = std::collections::BTreeSet::new();
         for (i, e) in all.iter().enumerate() {

@@ -146,6 +146,14 @@ fn instruction_refs(r: &ReadOutput) -> Vec<(String, String)> {
     v
 }
 
+/// A snapshot store failure as the engine reports it: a read-only mode keeps its own error.
+fn snapshot_failure(e: crate::txports::SnapshotError) -> EngineError {
+    match e {
+        crate::txports::SnapshotError::ReadOnly => EngineError::ReadOnly,
+        _ => EngineError::SnapshotFailed,
+    }
+}
+
 fn writable_parse(s: Option<&ParseState>) -> bool {
     matches!(s, Some(ParseState::Valid | ParseState::Empty))
 }
@@ -372,11 +380,7 @@ impl Engine {
 
         // snapshot size and the prune plan, computed before apply (retention with the total cap)
         let snapshot_bytes: u64 = targets.iter().map(|t| t.original.len() as u64).sum();
-        let infos = self
-            .ports
-            .snapshots
-            .list()
-            .map_err(|_| EngineError::SnapshotFailed)?;
+        let infos = self.ports.snapshots.list().map_err(snapshot_failure)?;
         let prune = plan_prune(
             &infos,
             self.ports.clock.now(),
@@ -392,11 +396,13 @@ impl Engine {
             });
         }
         let id = PlanId(self.ports.clock.next_id());
+        let drift = crate::drift::fixed_by_plan(kind, &targets);
         let plan = Arc::new(Plan {
             id,
             kind,
             targets,
             warnings,
+            drift,
             compat,
             prune,
             snapshot_bytes,
@@ -760,6 +766,9 @@ impl Engine {
             .ok_or(EngineError::SourceBlocked {
                 reason: "source-missing",
             })?;
+        // the text started from the redacted view: put back the value of every untouched
+        // redacted line, and refuse a marker that cannot be put back (the Raw Config rule)
+        let bytes = crate::rawedit::restore_redacted(&src.bytes, &bytes)?;
 
         self.stage(Stage::Parse);
         let reader = entry
@@ -1212,7 +1221,7 @@ impl Engine {
         let policy = self.ports.snapshots.policy();
         let infos = match self.ports.snapshots.list() {
             Ok(i) => i,
-            Err(_) => return Err(self.fail_pre(op, plan, EngineError::SnapshotFailed)),
+            Err(e) => return Err(self.fail_pre(op, plan, snapshot_failure(e))),
         };
         let prune = plan_prune(&infos, self.ports.clock.now(), plan.snapshot_bytes, &policy);
         if prune.would_pass_cap
@@ -1227,7 +1236,7 @@ impl Engine {
         };
         let info = match self.ports.snapshots.create(&req) {
             Ok(i) => i,
-            Err(_) => return Err(self.fail_pre(op, plan, EngineError::SnapshotFailed)),
+            Err(e) => return Err(self.fail_pre(op, plan, snapshot_failure(e))),
         };
         if j.set_snapshot(op, info.id).is_err() {
             return Err(self.fail_pre(op, plan, EngineError::Journal));

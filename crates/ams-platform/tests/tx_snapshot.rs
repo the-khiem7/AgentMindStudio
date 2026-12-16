@@ -548,17 +548,23 @@ fn the_read_only_gate_refuses_every_snapshot_change_and_read_of_a_copy() {
     let made = inner.create(&req(1, &[&t])).unwrap();
     let gate = ModeGate::new_read_only();
     let g = GatedSnapshots::new(inner, gate.clone());
-    assert_eq!(g.create(&req(2, &[&t])).unwrap_err(), SnapshotError::Io(5));
-    assert_eq!(g.open_entry(made.id, &t).unwrap_err(), SnapshotError::Io(5));
+    assert_eq!(
+        g.create(&req(2, &[&t])).unwrap_err(),
+        SnapshotError::ReadOnly
+    );
+    assert_eq!(
+        g.open_entry(made.id, &t).unwrap_err(),
+        SnapshotError::ReadOnly
+    );
     assert_eq!(
         g.mark_known_good(made.id).unwrap_err(),
-        SnapshotError::Io(5)
+        SnapshotError::ReadOnly
     );
     let plan = PrunePlan {
         by_age: vec![made.id],
         ..PrunePlan::default()
     };
-    assert_eq!(g.prune(&plan).unwrap_err(), SnapshotError::Io(5));
+    assert_eq!(g.prune(&plan).unwrap_err(), SnapshotError::ReadOnly);
     // inspection stays available
     assert_eq!(g.list().unwrap().len(), 1);
     g.verify(made.id).unwrap();

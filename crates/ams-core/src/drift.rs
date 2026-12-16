@@ -171,6 +171,40 @@ impl Drift {
     }
 }
 
+/// The drift types a domain plan fixes, from what it changes: an entry that did not exist is a
+/// missing binding; a changed field of an entry that exists is a structural difference, or a name
+/// collision when the plan came from an add whose name was taken. Remove, restore and Raw Config
+/// fix none (they are not a comparison between two bindings).
+pub fn fixed_by_plan(
+    kind: crate::ops::PlanKind,
+    targets: &[crate::plan::PlanTarget],
+) -> Vec<DriftType> {
+    use crate::ops::PlanKind;
+    let PlanKind::Domain(op) = kind else {
+        return Vec::new();
+    };
+    let mut out = BTreeSet::new();
+    for t in targets {
+        if t.changes.is_empty() {
+            continue;
+        }
+        let created = t.changes.iter().all(|c| c.before.is_none());
+        match op {
+            Operation::AddBinding if created => {
+                out.insert(DriftType::MissingBinding);
+            }
+            Operation::AddBinding => {
+                out.insert(DriftType::NameCollision);
+            }
+            Operation::UpdateBinding | Operation::DisableBinding => {
+                out.insert(DriftType::StructuralDifference);
+            }
+            _ => {}
+        }
+    }
+    out.into_iter().collect()
+}
+
 fn mcp(item: &Item) -> Option<&McpView> {
     match &item.body {
         ItemBody::Mcp(m) => Some(m),

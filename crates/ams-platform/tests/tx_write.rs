@@ -394,6 +394,41 @@ fn spaces_non_ascii_and_long_paths_write_and_read_back() {
     }
 }
 
+// ---------------------------------------------------------------- stray temporary files
+
+#[test]
+fn a_write_removes_only_the_stray_temporary_files_of_a_dead_ams_process() {
+    let sb = Sandbox::new("w-stray");
+    let p = sb.p("client/config.toml");
+    put(&p, b"old");
+    let dir = sb.p("client");
+    let own = std::process::id();
+    // a temporary file of AMS's own pattern, left by a process that is gone
+    put(&dir.join(".ams-tmp-2000001-3"), b"half a write");
+    put(&dir.join(".ams-tmp-2000002-0"), b"another");
+    // everything else stays: a live process (this one), other shapes, other folders
+    let keep = [
+        format!(".ams-tmp-{own}-999"),
+        ".ams-tmp-abc-def".to_owned(),
+        ".ams-tmp-12".to_owned(),
+        ".ams-tmpfoo".to_owned(),
+        "notes.ams-tmp-2000001-3".to_owned(),
+        "config.toml.bak".to_owned(),
+    ];
+    for k in &keep {
+        put(&dir.join(k), b"keep");
+    }
+    put(&sb.p("elsewhere/.ams-tmp-2000001-3"), b"other folder");
+    let (r, _) = do_write(&writer(&sb), &target(&p), &FileFp::of(b"old"), b"new");
+    assert_eq!(r.unwrap(), FileFp::of(b"new"));
+    let mut left = others(&p);
+    left.sort();
+    let mut want = keep.to_vec();
+    want.sort();
+    assert_eq!(left, want, "only the dead process's two files went");
+    assert!(sb.p("elsewhere/.ams-tmp-2000001-3").exists());
+}
+
 // ---------------------------------------------------------------- the read-only gate
 
 #[test]

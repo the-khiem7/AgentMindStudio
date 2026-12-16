@@ -20,6 +20,7 @@ pub mod plan;
 pub mod ports;
 pub mod present;
 pub mod process;
+pub mod rawedit;
 pub mod redact;
 pub mod retention;
 pub mod scan;

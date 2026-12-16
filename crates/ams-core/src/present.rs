@@ -7,10 +7,10 @@ use ams_adapter_api::capability::Reload;
 use ams_adapter_api::model::{Compat, CredentialForm, ScopeKind};
 use ams_view::{
     ApplyEvent as ViewApplyEvent, ApplyOutcome, ApplyResultView, ChangeRow, CompatView,
-    CredentialBinding, DiffRow, HistoryView, OpId, OperationRow, OperationStateView, PathOutcome,
-    PathProgressView, PlanId as ViewPlanId, PlanReview, PreservedBinding, PruneNote, RedactedValue,
-    ReviewKind, ReviewWarning, SafeText, SnapshotNote, StageView, TargetReview, UserFacingError,
-    WarningKind,
+    CredentialBinding, DiffRow, DriftKind, HistoryView, OpId, OperationRow, OperationStateView,
+    PathOutcome, PathProgressView, PlanId as ViewPlanId, PlanReview, PreservedBinding, PruneNote,
+    RedactedValue, ReviewKind, ReviewWarning, SafeText, SnapshotNote, StageView, TargetReview,
+    UserFacingError, WarningKind,
 };
 
 use crate::diff::RawDiff;
@@ -108,6 +108,19 @@ fn diff_rows(d: &RawDiff) -> Vec<DiffRow> {
             comment_kept: l.comment_kept,
         })
         .collect()
+}
+
+pub fn drift_view(d: crate::drift::DriftType) -> DriftKind {
+    use crate::drift::DriftType as D;
+    match d {
+        D::MissingBinding => DriftKind::MissingBinding,
+        D::StructuralDifference => DriftKind::StructuralDifference,
+        D::VersionDrift => DriftKind::VersionDrift,
+        D::NameCollision => DriftKind::NameCollision,
+        D::AliasDifference => DriftKind::AliasDifference,
+        D::CredentialBindingDifference => DriftKind::CredentialBindingDifference,
+        D::UnsupportedField => DriftKind::UnsupportedField,
+    }
 }
 
 /// The final apply review of a plan (FLOW-6). `snapshot_location` and `cap_bytes` come from the
@@ -211,6 +224,7 @@ pub fn review(
         operation: SafeText::from_catalogue(plan.kind.label()),
         targets,
         changes,
+        drift: plan.drift.iter().map(|d| drift_view(*d)).collect(),
         preserved,
         warnings,
         compat: compat_view(plan.compat),
@@ -377,7 +391,7 @@ pub fn format_time(secs: i64) -> String {
     )
 }
 
-const CODES: [&str; 31] = [
+const CODES: [&str; 33] = [
     "AMS-ENG-001",
     "AMS-ENG-002",
     "AMS-ENG-003",
@@ -404,6 +418,8 @@ const CODES: [&str; 31] = [
     "AMS-ENG-024",
     "AMS-ENG-025",
     "AMS-ENG-026",
+    "AMS-ENG-027",
+    "AMS-ENG-028",
     "AMS-ADP-005",
     "AMS-ADP-009",
     "AMS-ADP-010",
@@ -591,6 +607,18 @@ fn catalogue(e: &EngineError) -> (&'static str, Option<&'static str>, &'static s
             None,
             "Check the selection and try again.",
         ),
+        EngineError::ReadOnly => (
+            "AMS is in read-only mode, so nothing can be changed.",
+            Some("Every write is refused until you switch to Standard mode."),
+            "Open Settings and switch to Standard mode if you want to make changes.",
+        ),
+        EngineError::RedactionMarker => (
+            "The text still holds a hidden value that AMS cannot put back.",
+            Some(
+                "A line that shows [redacted] was changed, so the original value cannot be restored.",
+            ),
+            "Type the real value in place of [redacted], or undo the change on that line.",
+        ),
         EngineError::Adapter(_) => (
             "The adapter refused the change.",
             Some("The file or the plan failed an adapter check."),
@@ -706,6 +734,7 @@ pub(crate) mod tests_support {
             kind: PlanKind::Domain(Operation::AddBinding),
             targets: Vec::new(),
             warnings: Vec::new(),
+            drift: Vec::new(),
             compat: Compat::Exact,
             prune: PrunePlan::default(),
             snapshot_bytes: 0,

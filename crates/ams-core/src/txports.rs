@@ -174,6 +174,9 @@ pub enum SnapshotError {
     NotFound,
     #[error("AMS-SNP-005 the snapshot store failed (os error {0})")]
     Io(i32),
+    /// The mode is read-only: the store refused the call before touching anything.
+    #[error("AMS-SNP-006 the mode is read-only")]
+    ReadOnly,
 }
 
 /// Retention numbers (AMS-D30, amended with the total cap).

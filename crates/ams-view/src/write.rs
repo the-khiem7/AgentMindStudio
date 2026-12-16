@@ -58,6 +58,33 @@ pub struct ReviewWarning {
     pub needs_ack: bool,
 }
 
+/// The seven drift types (AMS-D79) a plan can fix between bindings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum DriftKind {
+    MissingBinding,
+    StructuralDifference,
+    VersionDrift,
+    NameCollision,
+    AliasDifference,
+    CredentialBindingDifference,
+    UnsupportedField,
+}
+
+impl DriftKind {
+    /// The words the Plan screen shows.
+    pub const fn label(self) -> &'static str {
+        match self {
+            DriftKind::MissingBinding => "Missing binding",
+            DriftKind::StructuralDifference => "Structural difference",
+            DriftKind::VersionDrift => "Version drift",
+            DriftKind::NameCollision => "Name collision",
+            DriftKind::AliasDifference => "Alias difference",
+            DriftKind::CredentialBindingDifference => "Credential binding difference",
+            DriftKind::UnsupportedField => "Unsupported field",
+        }
+    }
+}
+
 /// One row of the semantic summary. `before` and `after` are redacted display text.
 #[derive(Clone, Debug)]
 pub struct ChangeRow {
@@ -143,6 +170,8 @@ pub struct PlanReview {
     pub operation: SafeText,
     pub targets: Vec<TargetReview>,
     pub changes: Vec<ChangeRow>,
+    /// The drift types this plan fixes between bindings (AMS-D79); empty for Raw Config and Restore.
+    pub drift: Vec<DriftKind>,
     pub preserved: Vec<PreservedBinding>,
     pub warnings: Vec<ReviewWarning>,
     pub compat: CompatView,
