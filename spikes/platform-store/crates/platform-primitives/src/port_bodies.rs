@@ -148,3 +148,55 @@ pub fn tst48_read_only_purity<F: FsPort, R: RunPort, N: NetPort>(fs: &F, proc_ca
     fs.replace("scan/d0/f0.toml", b"v = changed").expect("control write");
     assert_ne!(fs.digest().expect("digest"), before, "the digest sees a write");
 }
+
+// ---------------------------------------------------------------- NetPort bodies (P17)
+
+/// URLs of the paths a network fixture serves. RealNet is tested against a loopback listener,
+/// the fake against a route table; both serve the same paths and bodies.
+pub struct NetFixture {
+    /// Base URL without a trailing slash, for example `http://127.0.0.1:41234`.
+    pub base: String,
+    /// The same host under another name, a different origin (for example `http://localhost:41234`).
+    pub other_origin: String,
+    /// The size cap the NetPort under test was built with.
+    pub max_bytes: usize,
+}
+
+/// The payload of `/ok`.
+pub const NET_OK_BODY: &[u8] = b"hello";
+
+/// NET-1: the contract of `NetPort::get` under the product defaults (cap, timeouts, https only,
+/// no cross-origin redirect). The NetPort must be built with `allow_loopback_http`, a 1 KiB cap and a
+/// 600 ms total timeout.
+pub fn net_contract<N: NetPort>(net: &N, fx: &NetFixture) {
+    let url = |p: &str| format!("{}{}", fx.base, p);
+    assert_eq!(net.get(&url("/ok")).expect("ok"), NET_OK_BODY, "plain 200 returns the body");
+    assert_eq!(net.get(&url("/empty")).expect("empty"), Vec::<u8>::new(), "an empty 200 is an empty body");
+    assert_eq!(net.get(&url("/exact")).expect("exact").len(), fx.max_bytes, "a body of exactly the cap is accepted");
+    assert_eq!(net.get(&url("/big")), Err(PortError::TooLarge), "declared length above the cap");
+    assert_eq!(net.get(&url("/big-nolen")), Err(PortError::TooLarge), "no length header, body above the cap");
+    assert_eq!(net.get(&url("/missing")), Err(PortError::Http(404)), "404 is a status error");
+    assert_eq!(net.get(&url("/server-error")), Err(PortError::Http(500)), "500 is a status error");
+    assert_eq!(net.get(&url("/redir-same")).expect("same-origin redirect"), NET_OK_BODY, "a same-origin redirect is followed");
+    assert_eq!(net.get(&url("/redir-rel")).expect("relative redirect"), NET_OK_BODY, "a relative redirect is followed");
+    assert_eq!(net.get(&url("/redir-cross")), Err(PortError::RedirectRefused), "another origin without the flag");
+    assert_eq!(net.get(&url("/redir-http-other")), Err(PortError::SchemeRefused), "redirect to plain http on a non-loopback host");
+    assert_eq!(net.get(&url("/redir-loop")), Err(PortError::RedirectLimit), "redirect loop hits the limit");
+    assert_eq!(net.get(&url("/hang")), Err(PortError::Timeout), "no answer within the time limit");
+    assert_eq!(net.get(&url("/stall-body")), Err(PortError::Timeout), "headers sent, body stalls");
+    assert_eq!(net.get("http://example.invalid/x"), Err(PortError::SchemeRefused), "plain http to a non-loopback host");
+    assert_eq!(net.get("ftp://example.invalid/x"), Err(PortError::SchemeRefused), "ftp");
+    assert_eq!(net.get("file:///C:/Windows/win.ini"), Err(PortError::SchemeRefused), "file");
+    assert_eq!(net.get("http://user:pw@127.0.0.1/x"), Err(PortError::SchemeRefused), "user info in the URL");
+    assert_eq!(net.get("not a url"), Err(PortError::SchemeRefused), "garbage");
+}
+
+/// NET-2: with the cross-origin flag the same redirect is followed. X_cross_origin` and `allow_loopback_http`.
+pub fn net_cross_origin_flag<N: NetPort>(net: &N, fx: &NetFixture) {
+    assert_eq!(net.get(&format!("{}/redir-cross", fx.base)).expect("flagged redirect"), NET_OK_BODY);
+}
+
+/// NET-3: with the product defaults (no loopback flag), a loopback `http` URL is refused.
+pub fn net_default_refuses_http<N: NetPort>(net: &N, fx: &NetFixture) {
+    assert_eq!(net.get(&format!("{}/ok", fx.base)), Err(PortError::SchemeRefused));
+}

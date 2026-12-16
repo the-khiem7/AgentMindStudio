@@ -1,0 +1,8 @@
+// The app logic of the single-instance proof: a forwarded start is delivered to a callback.
+export component AppWindow inherits Window {
+    in-out property <int> forwarded-count: 0;
+    in-out property <string> last-args: "";
+    callback args-received(string);
+    title: "AMS single instance proof";
+    Text { text: "forwarded " + root.forwarded-count + ": " + root.last-args; }
+}

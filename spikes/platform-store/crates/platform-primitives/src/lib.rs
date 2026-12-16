@@ -8,3 +8,4 @@ pub mod proc;
 pub mod replace;
 pub mod sandbox;
 pub mod scan;
+pub mod single_instance;

@@ -1,0 +1,15 @@
+[package]
+name = "single-instance-app"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+description = "SPK-1 P1.9 proof: single instance with a per-user named mutex and a named pipe, run on the Slint testing backend (no window)"
+
+[dependencies]
+slint = "=1.19.1"
+i-slint-backend-testing = { version = "=1.19.1", features = ["renderer-software"] }
+platform-primitives = { path = "../platform-primitives" }
+
+[build-dependencies]
+slint-build = "=1.19.1"

@@ -38,6 +38,18 @@ pub enum PortError {
     /// The mutation was refused because the mode is read-only.
     ReadOnly,
     Io(i32),
+    /// `NetPort`: a time limit passed.
+    Timeout,
+    /// `NetPort`: scheme not allowed (https only unless the loopback flag is set).
+    SchemeRefused,
+    /// `NetPort`: redirect to another origin without the flag, or an unusable redirect.
+    RedirectRefused,
+    /// `NetPort`: more redirects than the limit.
+    RedirectLimit,
+    /// `NetPort`: the server answered with this non-success status.
+    Http(u16),
+    /// `NetPort`: connection, DNS, TLS or proxy failure.
+    Network,
 }
 
 pub type PortResult<T> = Result<T, PortError>;
@@ -486,12 +498,236 @@ impl RunPort for FakeRun {
     }
 }
 
-/// Fake `NetPort`; the spike has no real network implementation (see the results file).
+/// Trivial fake `NetPort` for the read-only purity body: every call returns an empty body.
 #[derive(Default)]
 pub struct FakeNet;
 impl NetPort for FakeNet {
     fn get(&self, _url: &str) -> PortResult<Vec<u8>> {
         Ok(Vec::new())
+    }
+}
+
+// ---------------------------------------------------------------- network
+
+/// How the real network implementation picks a proxy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProxyMode {
+    /// `ALL_PROXY`, `HTTPS_PROXY` and `HTTP_PROXY`, minus `NO_PROXY`, read when the RealNet is built.
+    /// The Windows per-user proxy setting is not read.
+    FromEnv,
+    /// Direct connections.
+    Direct,
+    /// A fixed proxy URL, for example `http://127.0.0.1:3128`.
+    Explicit(String),
+}
+
+/// Policy of a network NetPort. The defaults are the product defaults.
+#[derive(Debug, Clone)]
+pub struct NetConfig {
+    pub connect_timeout: Duration,
+    /// Limit for the whole call (resolve, connect, send, headers, body), redirects included.
+    pub total_timeout: Duration,
+    /// Largest response body in bytes; a larger body is `PortError::TooLarge`.
+    pub max_bytes: usize,
+    /// Test flag: also allow plain `http` when the host is a loopback address (`127.0.0.0/8`, `::1`, `localhost`).
+    pub allow_loopback_http: bool,
+    /// Flag: follow a redirect to another origin (scheme, host name or the number after the colon differs). Off by default.
+    pub follow_cross_origin: bool,
+    pub max_redirects: u32,
+    pub proxy: ProxyMode,
+    pub user_agent: String,
+}
+
+impl Default for NetConfig {
+    fn default() -> Self {
+        NetConfig {
+            connect_timeout: Duration::from_secs(5),
+            total_timeout: Duration::from_secs(15),
+            max_bytes: 1024 * 1024,
+            allow_loopback_http: false,
+            follow_cross_origin: false,
+            max_redirects: 3,
+            proxy: ProxyMode::FromEnv,
+            user_agent: "AgentMindStudio-spike".to_string(),
+        }
+    }
+}
+
+/// An origin: scheme, lower-case host and effective TCP number.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Origin {
+    pub scheme: String,
+    pub host: String,
+    pub tcp_port: u16,
+}
+
+/// Parses an absolute URL into its origin, rejecting user info and anything but `http`/`https`.
+pub fn parse_origin(url: &str) -> PortResult<Origin> {
+    let uri: ureq::http::Uri = url.parse().map_err(|_| PortError::SchemeRefused)?;
+    let scheme = uri.scheme_str().ok_or(PortError::SchemeRefused)?.to_ascii_lowercase();
+    let default_port = match scheme.as_str() {
+        "https" => 443,
+        "http" => 80,
+        _ => return Err(PortError::SchemeRefused),
+    };
+    let authority = uri.authority().ok_or(PortError::SchemeRefused)?;
+    if authority.as_str().contains('@') {
+        return Err(PortError::SchemeRefused);
+    }
+    let host = authority.host().trim_matches(|c| c == '[' || c == ']').to_ascii_lowercase();
+    Ok(Origin { scheme, host, tcp_port: authority.port_u16().unwrap_or(default_port) })
+}
+
+fn is_loopback_host(host: &str) -> bool {
+    host == "localhost" || host.parse::<std::net::IpAddr>().map(|ip| ip.is_loopback()).unwrap_or(false)
+}
+
+/// The scheme rule shared by the real implementation and the scripted fake; applies to every redirect hop.
+pub fn check_scheme(cfg: &NetConfig, o: &Origin) -> PortResult<()> {
+    match o.scheme.as_str() {
+        "https" => Ok(()),
+        "http" if cfg.allow_loopback_http && is_loopback_host(&o.host) => Ok(()),
+        _ => Err(PortError::SchemeRefused),
+    }
+}
+
+/// Resolves a `Location` value against the URL that returned it (absolute, `/path` or relative).
+pub fn resolve_location(current: &str, location: &str) -> PortResult<String> {
+    if location.contains("://") {
+        return Ok(location.to_string());
+    }
+    let (scheme, rest) = current.split_once("://").ok_or(PortError::RedirectRefused)?;
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    if location.starts_with('/') {
+        Ok(format!("{scheme}://{host}{location}"))
+    } else {
+        let dir = path.rsplit_once('/').map(|(d, _)| format!("{d}/")).unwrap_or_default();
+        Ok(format!("{scheme}://{host}/{dir}{location}"))
+    }
+}
+
+/// Real `NetPort`: blocking HTTPS GET with timeouts, a body size cap, an `https`-only default and
+/// manual redirect handling so an origin change can be refused. Built on `ureq` 3 (rustls).
+pub struct RealNet {
+    agent: ureq::Agent,
+    cfg: NetConfig,
+}
+
+impl RealNet {
+    pub fn new(cfg: NetConfig) -> PortResult<Self> {
+        let proxy = match &cfg.proxy {
+            ProxyMode::FromEnv => ureq::Proxy::try_from_env(),
+            ProxyMode::Direct => None,
+            ProxyMode::Explicit(u) => Some(ureq::Proxy::new(u).map_err(|_| PortError::Network)?),
+        };
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .timeout_connect(Some(cfg.connect_timeout))
+            .timeout_global(Some(cfg.total_timeout))
+            .max_redirects(0)
+            .http_status_as_error(false)
+            .proxy(proxy)
+            .user_agent(cfg.user_agent.clone())
+            .build()
+            .into();
+        Ok(RealNet { agent, cfg })
+    }
+    pub fn config(&self) -> &NetConfig {
+        &self.cfg
+    }
+}
+
+fn map_ureq(e: ureq::Error) -> PortError {
+    match e {
+        ureq::Error::Timeout(_) => PortError::Timeout,
+        ureq::Error::BodyExceedsLimit(_) => PortError::TooLarge,
+        ureq::Error::Io(ref io) if matches!(io.kind(), io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock) => PortError::Timeout,
+        ureq::Error::RequireHttpsOnly(_) | ureq::Error::BadUri(_) => PortError::SchemeRefused,
+        _ => PortError::Network,
+    }
+}
+
+impl NetPort for RealNet {
+    fn get(&self, url: &str) -> PortResult<Vec<u8>> {
+        let start = parse_origin(url)?;
+        check_scheme(&self.cfg, &start)?;
+        let mut current = url.to_string();
+        let mut origin = start;
+        for _hop in 0..=self.cfg.max_redirects {
+            let mut resp = self.agent.get(&current).call().map_err(map_ureq)?;
+            let status = resp.status().as_u16();
+            if (300..400).contains(&status) && status != 304 {
+                let loc = resp.headers().get("location").and_then(|v| v.to_str().ok()).ok_or(PortError::RedirectRefused)?;
+                let next = resolve_location(&current, loc)?;
+                let next_origin = parse_origin(&next)?;
+                check_scheme(&self.cfg, &next_origin)?;
+                if next_origin != origin && !self.cfg.follow_cross_origin {
+                    return Err(PortError::RedirectRefused);
+                }
+                current = next;
+                origin = next_origin;
+                continue;
+            }
+            if !(200..300).contains(&status) {
+                return Err(PortError::Http(status));
+            }
+            let declared = resp.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
+            if declared.map(|n| n > self.cfg.max_bytes as u64).unwrap_or(false) {
+                return Err(PortError::TooLarge);
+            }
+            return resp.body_mut().with_config().limit(self.cfg.max_bytes as u64).read_to_vec().map_err(map_ureq);
+        }
+        Err(PortError::RedirectLimit)
+    }
+}
+
+/// One scripted reply of `ScriptedNet`.
+#[derive(Debug, Clone)]
+pub enum Reply {
+    Body(Vec<u8>),
+    Redirect(String),
+    Status(u16),
+    /// The server never answers within the time limit.
+    Hang,
+}
+
+/// Fake `NetPort` with a route table keyed by path. It applies the same scheme, size, redirect,
+/// origin and limit rules as `RealNet` (through the shared helpers), so the shared bodies see one contract.
+pub struct ScriptedNet {
+    cfg: NetConfig,
+    routes: BTreeMap<String, Reply>,
+}
+
+impl ScriptedNet {
+    pub fn new(cfg: NetConfig, routes: BTreeMap<String, Reply>) -> Self {
+        ScriptedNet { cfg, routes }
+    }
+}
+
+impl NetPort for ScriptedNet {
+    fn get(&self, url: &str) -> PortResult<Vec<u8>> {
+        let start = parse_origin(url)?;
+        check_scheme(&self.cfg, &start)?;
+        let mut current = url.to_string();
+        let mut origin = start;
+        for _hop in 0..=self.cfg.max_redirects {
+            let path = current.split("://").nth(1).and_then(|r| r.split_once('/')).map(|(_, p)| format!("/{p}")).unwrap_or_else(|| "/".into());
+            match self.routes.get(&path).cloned().unwrap_or(Reply::Status(404)) {
+                Reply::Body(b) => return if b.len() > self.cfg.max_bytes { Err(PortError::TooLarge) } else { Ok(b) },
+                Reply::Status(s) => return Err(PortError::Http(s)),
+                Reply::Hang => return Err(PortError::Timeout),
+                Reply::Redirect(loc) => {
+                    let next = resolve_location(&current, &loc)?;
+                    let o = parse_origin(&next)?;
+                    check_scheme(&self.cfg, &o)?;
+                    if o != origin && !self.cfg.follow_cross_origin {
+                        return Err(PortError::RedirectRefused);
+                    }
+                    current = next;
+                    origin = o;
+                }
+            }
+        }
+        Err(PortError::RedirectLimit)
     }
 }
 
