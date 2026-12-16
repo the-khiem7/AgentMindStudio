@@ -20,7 +20,7 @@ Milestones from research to MVP release and beyond. Status: Phase 0 is in progre
 
 ## Phase 0 - Research and foundation spikes
 
-Status: in progress. Depends on: nothing. Goal: remove the decisions that could force a redesign and produce first evidence for every technical choice before product code is written.
+Status: done (2026-12-17, product owner exit decision; every Phase 0 gate passed or passed for Phase 0, deferred and blocked items keep their named place). Depends on: nothing. Goal: remove the decisions that could force a redesign and produce first evidence for every technical choice before product code is written.
 
 Spike status words: done (every procedure ran and passed), partial (some procedures ran, others not run or blocked), blocked (nothing can run on the reference host), in progress (proofs are being run now). A proof row in the blocked table is `deferred` when it needs a virtual machine the reference host cannot run (see the blocked-by-host table). The reference host is defined in the introduction, section 2.
 
@@ -83,7 +83,7 @@ Phase 0 is not done. Review date 2026-12-17. The table is a summary; the classif
 | GT-07 | passed for Phase 0 | VM (screen reader, UI Automation `expanded` of the combo box, apply-review placement, real-display captures); Revise tasks DR-1 to DR-8 in Phases 1, 2 and 4 |
 | GT-08 | passed for Phase 0 | Phase 4 (product gateway, private sources, GitHub prune of a deleted skill), Phase 1 (check stack of the product workspace), VM (standard user without Developer Mode, AMS-D63), blocked (real Notion account) |
 
-Phase 0 exit: ready for the product owner's decision. Nothing blocks Phase 0 exit: no still Phase 0 item remains, and every other open item is deferred or blocked with a named place. Phase 0 is set to done only by the product owner's decision.
+Phase 0 exit: done on 2026-12-17 by the product owner's decision. No still Phase 0 item remained, and every other open item is deferred or blocked with a named place.
 
 The last two still Phase 0 items passed on 2026-12-16: the conflict drop-down in the high-contrast token set (the fluent ComboBox failed, the own AmsCombo passes; AMS-D46) and the full cargo xtask check without --fast (exit 0, 192.1 s cold, with cargo-deny 0.22.3 and cargo-nextest 0.9.154; SPK-2 section 15).
 
@@ -130,7 +130,7 @@ These need no unblock step; they were outside the passes that ran (2026-12-15 an
 Proofs that ran in the second pass and left this list: SPK-1 the Markdown transform on four fixture skill files and a 200 KB file, the custom grid with arrow keys, `@tr()` in a build; SPK-2 the fixtures verifier, `insta`, `assert_fs`, the Slint testing backend (in SPK-10), exclusivity of the `windows` and `slint` edges, `cargo-deny` wrappers; SPK-3 the same bodies against a fake and the real ports, `ModeGate`, the rename fallback with an ACL copy, case-sensitive directory detection; SPK-4 H8 at 100,000 files, the content-reference guard, settings in the database; SPK-8 cancel with staging rollback, path redaction, `update` with an upstream change, the text parsers, the search endpoint, the malicious package suite; SPK-8 third pass (2026-12-16) the package gate with tests, the cap survey, the runner contract test, the private repository and the archive and well-known sources; SPK-12 the TST-S7 parts as one suite; SPK-9 A3, A5, A9; SPK-10 text spacing and text size (pass after the fixes, AMS-D66) and the side-by-side scroll sync; SPK-8 fourth pass (2026-12-16) `update --prune` and `--discover`, Notion flow against a mock, symlink denial, the runner tests in `cargo xtask check --fast`; SPK-3 third pass (2026-12-16) the real `NetPort` and single instance; SPK-2 section 14 the headless debug stack; SPK-9 the clipboard behaviour.
 ## Phase 1 - Read-only foundation
 
-Status: planned. Depends on: Phase 0. Goal: useful visibility without changing any user configuration.
+Status: in progress (started 2026-12-17). Depends on: Phase 0 (done). Goal: useful visibility without changing any user configuration.
 
 Deliverables: application scaffold; platform ports (paths, bounded filesystem, argument-array process); adapter registry and client detection; read-only adapters for the five surfaces; bounded path discovery with custom paths; parsers for JSON, JSONC, TOML, YAML front matter and Markdown; normalized inventory; metadata schema and repositories populated from observations (no secrets, no snapshot bytes) with the ER diagram added to the pack; redaction and sensitive-field classification; effective-layer and shadowing analysis; Overview, Clients, Inventory, Coverage, structured detail and redacted raw views; the fixtures verifier inside `cargo xtask check`; metadata-only diagnostics export with no content and no secrets; credential-store and release-packaging ports only when a use case needs them.
 
@@ -358,9 +358,9 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 ## Next action
 
-Phase 0 exit and Phase 1 start (roadmap Phase 0 exit rule and Phase 1):
+Phase 1 start (Phase 0 is done):
 
-1. Product owner's Phase 0 exit decision. Phase 0 exit: ready for the product owner's decision (the Phase 0 exit status table above: no still Phase 0 item remains). Do not set Phase 0 to done until the product owner decides. The deferred rows are accepted as open for exit (AMS-D63) and the locked rows keep their unblock steps in the blocked-by-host table.
+1. Phase 0 is done (2026-12-17, product owner exit decision). The deferred rows stay open under AMS-D63 and the blocked rows keep their unblock steps in the blocked-by-host table.
 2. Start Phase 1 with the product workspace taken from `spikes/toolchain-skeleton/` (AMS-D33), the adapter crates from `spikes/adapter-contract/` and the platform and store crates from `spikes/platform-store/`.
 3. Build the application scaffold with the platform tasks of Phase 1 (application shell AMS-D69, network port and proxy setting AMS-Q71, clipboard helper AMS-D67) and put the runner contract test and gate tests into the product `cargo xtask check` (AMS-D60, AMS-D68).
 4. Build the Phase 1 screens with the design review tasks DR-1 to DR-6, running the box-collision check at the WCAG 1.4.12 values and at text size 1.5 and 2.25 (AMS-D66).
