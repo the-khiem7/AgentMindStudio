@@ -194,10 +194,10 @@ Ready-to-run isolated procedure (commands run on the reference host, 2026-12-15)
 | Rust spawn, pipes, job object kill, timeouts | done in `spikes/skills-runner/` (section 11); the full TST-46 suite belongs with SPK-3 |
 | Cancel a running `add` mid-clone and confirm staging holds no partial target | done: `results.md` item 1 |
 | `add` for Kilo and Copilot alone: where do files land | done: `results.md` item 3 (shared root, cause in the source) |
-| `update` with an actual upstream change | done: `results.md` item 5. `--prune` and `--discover` still not run |
+| `update` with an actual upstream change | done: `results.md` item 5; `--prune` and `--discover` run in the fourth pass (`results.md`, fourth pass item 1) |
 | Private repository access under an isolated profile | git credentials live in the real profile; isolation removes them. Product decision needed (credential helper, token env var) |
-| Symlink mode on a machine without link privileges | junction worked here; behaviour of `add` without junction rights not tested |
-| Install with an archive URL, well-known endpoint and Notion sources | not run; they have their own codes |
+| Symlink mode on a machine without link privileges | junction worked here; fourth pass item 3: the runner links with junctions only (no link privilege needed) and silently copies when no link can be made; run with an emulated denial, not with a real standard user without Developer Mode |
+| Install with an archive URL, well-known endpoint and Notion sources | archive and well-known sources: third pass item 5; Notion sources: fourth pass item 2 (needs the Notion CLI `ntn` signed in; flow proven against a loopback mock, the real service blocked) |
 | Behaviour with a skill containing symlinks, executables, oversized files | characterized in `results.md` item 6; the AMS-side gate is still to be written and tested (TST-S3, Phase 4) |
 | Re-check of every hazard and shape on any new pin | AMS-D13, ASM-5 |
 | Pin integrity: ship tarball with hash versus install from registry | AMS-Q52 and release design |
@@ -254,3 +254,7 @@ Host: the reference host, Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryze
 ## 13. Gate exit evidence (GT-08, TST-51)
 
 GT-08 evidence (TST-51) now holds for every item the first pass listed as missing: cancel mid-clone with rollback of staging (`results.md` item 1), redaction of paths in runner messages (item 2), the Kilo and Copilot target explanation (item 3), text parsers with tests (item 4), `update` with an upstream change (item 5) and the malicious package suite characterization (item 6). The invocation half holds as before: the contract checks listed in section 9 (`--version`, empty `ls`, `add` of a fixture folder with `--copy`, `ls`, `use`, `remove`, unknown command, missing source) ran from Rust with timeouts, with exit code, JSON keys, staged files and "nothing written outside staging" asserted; `spikes/skills-runner/` is the starting point for the contract test in the SPK-2 test stack. Still missing before GT-08 can be marked passed: the AMS-side package gate for the six malicious cases written as code with tests, the contract test wired into the SPK-2 stack, a private repository under an isolated profile (credential decision), and archive and well-known sources.
+
+## 14. Fourth pass status (2026-12-16)
+
+Run in `results.md` (fourth pass): `update --prune` and `--discover` (item 1: project scope only, verified removal with refusals that exit 0; discover installs every new skill with no selection, so AMS keeps both out of its command allowlist), Notion sources (item 2: partial, the authenticated part against the real service is blocked), symlink mode without link privileges (item 3: partial, emulated denial) and the contract test and package gate tests called from `cargo xtask check` of `spikes/toolchain-skeleton/` (item 4: pass, fails when the runner pin drifts). Recommendation status: AMS-Q35 confirmed, AMS-Q37 confirmed and strengthened, AMS-Q39 Notion characterized and the real-service part unconfirmed, AMS-Q69 unchanged (`results.md`, fourth pass, section 5).

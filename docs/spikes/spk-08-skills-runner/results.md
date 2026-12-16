@@ -393,7 +393,7 @@ What the gate must add for archive and well-known sources:
 4. Set the child's `SKILLS_DOWNLOAD_MAX_BYTES`, `SKILLS_EXTRACT_MAX_BYTES` and `SKILLS_EXTRACT_MAX_FILES` from AMS caps for `download` sources so the runner stops before AMS has to; the well-known limits (50 MiB, 1,000 files) are fixed.
 5. A source URL typed by the user is fetched from wherever it points, including loopback and private addresses; AMS should accept `https` by default and require a confirmation for `http` and for a host that resolves to a private address.
 
-Outcome: pass (recorded). Not run: Notion sources, `--prune`, `--discover`.
+Outcome: pass (recorded). Notion sources, `--prune` and `--discover` were run in the fourth pass (below).
 
 ## 6. Recommendation status after the third pass
 
@@ -414,4 +414,172 @@ Outcome: pass (recorded). Not run: Notion sources, `--prune`, `--discover`.
 | Private repository under an isolated profile | yes for HTTPS with a credential helper or a URL credential (section 4); the Git Credential Manager and SSH paths are not run |
 | Archive and well-known sources | yes (section 5) |
 
-Remaining for GT-08: symlink mode on a host without link privileges (the reference host can create links); `update --prune` and `--discover`; Notion sources; the call from the check stack (`cargo xtask check`); the gate used from a product gateway (promotion from staging to the real roots, the diff preview and the review UI are Phase 4 work); a decision on `hooks` (block or confirm); the Git Credential Manager sign-in path (needs a window, so not run here).
+Remaining for GT-08 at the end of the third pass: the gate used from a product gateway (promotion from staging to the real roots, the diff preview and the review UI are Phase 4 work); a decision on `hooks` (block or confirm); the Git Credential Manager sign-in path (needs a window, so not run here). The four items listed as still Phase 0 (symlink mode, `update --prune` and `--discover`, Notion sources, the call from `cargo xtask check`) were run in the fourth pass; see its section 6.
+
+# Fourth pass (2026-12-16): update flags, Notion sources, symlink mode, check-stack wiring
+
+Host: the reference host, Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM. Developer Mode flag on (`AllowDevelopmentWithoutDevLicense` 1).
+Versions: `skills` 1.11.0 (the pinned runner folder under `%TEMP%`, installed with `--ignore-scripts`), Node 24.13.1, git 2.53.0, PowerShell 7.5.4, rustc and cargo 1.100.1, Notion CLI `ntn` 0.23.38 (extracted from the npm tarball, not installed), `cargo-nextest` 0.9.154 (installed into a folder under `%TEMP%`, not on the global PATH).
+Method: every case ran in a sandbox profile under `%TEMP%` (home folder with the user-path segment `SENTINEL_USER_7f3a`, `APPDATA`, `LOCALAPPDATA`, `TEMP` and `TMP` inside it, cleared environment plus the README section 3 allowlist, `GIT_CONFIG_NOSYSTEM=1`, `GIT_TERMINAL_PROMPT=0`, `DISABLE_TELEMETRY=1`). The real profile was not read or written. Cargo output went to a target folder under `%TEMP%` on the system drive and was deleted at the end.
+Code and scripts: `spikes/skills-runner/tools/pass4-lib.ps1` (sandbox helpers), `pass4-update.ps1`, `pass4-update2.ps1` (`-Network` adds the GitHub cases), `pass4-notion.ps1`, `pass4-symlink.ps1`, `pass4-run.ps1` (runs all and writes `captures/pass4-*.txt`), `connlog.mjs` (logging CONNECT proxy, records host names and byte counts only), `notionmock.mjs` (loopback stand-in for the Notion API), `symlink-shim.cjs` (makes link creation fail like libuv does without link rights); `tests/gate_update.rs` (5 tests); `cargo xtask skills` in `spikes/toolchain-skeleton/`. The scripts need PowerShell 7 (`pwsh`): Windows PowerShell 5.1 has no `ProcessStartInfo.ArgumentList` and the first run failed on it (the scripts now require `pwsh`; run them with `pwsh -NoProfile -ExecutionPolicy Bypass -File <script>` because the host policy blocks unsigned scripts).
+
+## Summary (fourth pass)
+
+| Item | Outcome | Key numbers |
+|---|---|---|
+| 1 `update --prune` and `--discover` | pass | local git source and GitHub source, project and global scope; prune removed 1 verified skill and refused 4 unverifiable cases with exit 0; discover installed 1 new skill from a local git source and 8 from a GitHub source (3 to 593 files in 5 to 22 s project scope, 8 to 52 s global scope) with no selection step |
+| 2 Notion sources | partial | source and `--help` read; no unauthenticated path exists (the runner needs the Notion CLI, `ntn`, logged in); the flow after `ntn` ran against a loopback mock (skill page, pack list, pack install, update, hook package); the part against the real Notion service is blocked (login needs a browser window or a real token) |
+| 3 Symlink mode without link privileges | partial | on the reference host both a file link and a junction can be created, so the condition was emulated with a preload that fails `fs.symlink` with EPERM; the runner links agent folders with junctions only, and falls back to a silent full copy when no link can be made |
+| 4 Contract test and gate in `cargo xtask check` | pass | new step `skills-runner` and subcommand `cargo xtask skills`; `check --fast` passes in 20 s warm (283 s cold) with 14 + 14 + 4 + 23 + 8 + 5 skills tests; with the runner folder edited to 1.12.0 the step fails with `package version drifted` and `check` exits 1 |
+
+## 1. `update --prune` and `update --discover` in 1.11.0
+
+What the flags are (`update --help` and the source of `update.mjs`):
+
+| Flag | Help text | What the code does |
+|---|---|---|
+| `--prune` | "Remove verified project skills deleted upstream" | For each locked skill whose folder no longer exists in the current checkout, runs `pruneSkipReason`. A skill is removed (through the runner's own `remove`, with `-y`) only if every check holds, otherwise it prints `[SKILLS_SKILL_SKIPPED] Skipped <name> - cannot prune: <reason>` on stderr and goes on. Checks: project scope only (global lock has no portable content hash); lock entry has `computedHash`, `source`, `skillPath` and a 40-hex `commit`; source type is not `local` or `node_modules`; the skill was not renamed; the upstream path is verified missing in the current checkout (`git` path lookup); a second clone of the recorded commit reproduces `computedHash`; the lock entry did not change during the run; no other lock entry has the same install name; no install path is shared with a global install, resolves outside the project, or is a link other than an agent link to the canonical folder; every copy of the skill in every agent folder matches the original commit byte for byte and by file mode. |
+| `--discover` | "Install new skills from tracked Git sources" | Re-scans each tracked git source (types `github`, `gitlab`, `git`) and installs every skill found that is not in the lock (including skills at paths that were never installed), to the agents the runner detects for the current scope, then writes lock entries. No selection step with `-y`; in a terminal it does not ask either. |
+| neither | n/a | `update` prints `Warning: The following skills ... appear to have been deleted upstream` with `Skipping deletion in non-interactive mode.` and the tips `npx skills update -p --prune` and `npx skills update -p --discover`; it changes nothing. `check` forces both flags off (`options.discover = false; options.prune = false`). |
+
+Observed runs (`captures/pass4-update-local-git.txt`, `pass4-update-refusals.txt`, `pass4-update-github.txt`). Source A is a local git repository used through a `file:///` URL (upstream v1: skills `alpha`, `beta`; v2: `beta` deleted, `gamma` added); source B is the public repository `vercel-labs/agent-skills`. Project scope means `-p` inside a project folder.
+
+| Case | Command | Exit, time | Files and lock after |
+|---|---|---|---|
+| A0 add | `add file:///<repo> -p -y --copy --agent codex --skill alpha --skill beta --json` | 0, 0.5 s | `.agents/skills/alpha`, `.agents/skills/beta`, `skills-lock.json` (version 2) with entries `alpha`, `beta`: `source` and `sourceUrl` the URL, `sourceType` `git`, `skillPath` `skills/<name>/SKILL.md`, `commit`, `computedHash`, `installMode` `copy` |
+| A1 plain update after v2 | `update -p -y` | 0, 0.5 s | nothing changed (fingerprint of the project tree equal, asserted by a test); output names `beta` as deleted upstream, `gamma` as a new skill and prints both tips |
+| A2 discover | `update -p -y --discover` | 0, 0.6 s | `gamma` installed to `.agents/skills/gamma` and, although the add used only `codex`, also to `.claude/skills/gamma` (the update reports `Updating for: Universal, Claude Code`); lock gains `gamma` with the new `commit`; `alpha` and `beta` untouched; `beta` still reported deleted upstream |
+| A3 prune | `update -p -y --prune` | 0, 1.0 s | `.agents/skills/beta` and its lock entry removed (`Successfully removed 1 skill(s)`); `alpha` and `gamma` untouched; the `.claude` copy of `gamma` stays |
+| B1 prune, installed copy edited | `update -p -y --prune` after appending a line to `beta/SKILL.md` | 0, 0.9 s | nothing removed; stderr `[SKILLS_SKILL_SKIPPED] Skipped beta - cannot prune: it has local changes or cannot be verified` |
+| B2 prune, extra file in the copy | same, with `beta/notes.txt` added | 0, 0.9 s | nothing removed; same line |
+| C1 global scope | `add <file URL> -g ...` then `update -g -y --prune` and `--discover` | 0, 0.2 s | the global add of a plain git URL writes no lock entry (third pass finding), so `update -g` prints `No global skills tracked in lock file.` and changes nothing |
+| E1 prune with a name | `update alpha -p -y --prune` | 0, 0.5 s | `beta` (not named) kept; the new skill tip is printed |
+| E2 both flags | `update -p -y --prune --discover` | 0, 1.1 s | `beta` removed and `gamma` installed in one run; `alpha` untouched |
+| E3 check | `check` | 0, 0.4 s | `All project skills are up to date`; `check` never prunes or discovers |
+| D1 GitHub add | `add vercel-labs/agent-skills -p -y --copy --agent codex --skill web-design-guidelines --json` | 0, 1.7 s | one skill; lock entry `sourceType` `github`, no `sourceUrl` in the project lock |
+| D2 plain update | `update -p -y` | 0, 1.3 to 1.6 s | `All project skills are up to date`; no new-skill tip although 8 more skills exist upstream |
+| D3 discover | `update -p -y --discover` | 0, 5.1 s and 22 s in two runs | 8 new skills installed (`deploy-to-vercel`, `vercel-cli-with-tokens`, `vercel-composition-patterns`, `vercel-optimize`, `vercel-react-best-practices`, `vercel-react-native-skills`, `vercel-react-view-transitions`, `writing-guidelines`), 3 files grew to 593 files, 8 of them also copied to `.claude/skills` |
+| D4 prune, forged lock entry | lock entry `ghost-skill` (path absent upstream, hash zeros) and a copied folder; `update -p -y --prune` | 0, 4.9 to 28.8 s | warned as deleted upstream, then `[SKILLS_SKILL_SKIPPED] Skipped ghost-skill - cannot prune: the installed or original contents cannot be inspected`; folder and entry kept |
+| D5 global discover, no global skills | `update -g -y --discover` | 0, 0.2 to 0.9 s | `No global skills tracked in lock file.` |
+| D6 to D8 global GitHub | `add ... -g`, then `update -g -y --discover`, then a forged `ghost-skill` entry and `update -g -y --prune` | 0; discover 8 to 52 s over three runs; prune 2.1 to 4.2 s | global lock (version 3) records `sourceUrl`, `skillFolderHash` (a git tree hash) and `commit` for the GitHub skill; discover installed the same 8 new skills to `.agents/skills` only; prune warned and then `[SKILLS_SKILL_SKIPPED] Skipped ghost-skill - cannot prune: the global lock does not contain a portable installed-content hash`; nothing removed |
+
+Network (GitHub cases D1 to D8 behind the logging proxy, connection counts): `api.github.com:443` 5, `github.com:443` 7, `raw.githubusercontent.com:443` 18, `skills.sh:443` 18 (the runner's audit lookups, one per installed skill; `DISABLE_TELEMETRY=1` does not stop them). The local git cases made no network connection.
+
+Tests added (`tests/gate_update.rs`, 5 tests, 3.5 to 4.1 s, local git only): plain update changes nothing; `--discover` installs unchanged upstream content (a hooks key, `scripts/install.ps1`, a `curl ... | sh` line) to `.agents/skills` and `.claude/skills`, exit 0, and `check_staged_candidates` then flags `ScriptHook`, `ExecutableFile` and `BodyCommand` and blocks; `--prune` removes only the deleted skill and its lock entry and leaves `alpha` byte-identical; `--prune` refuses an edited copy and exits 0; a global add of a git URL leaves no lock so `update -g` does nothing.
+
+What the package gate must check after each (proposed rules, folded into the pack later):
+
+1. Run both flags only on a staged copy of the profile (lock file and the skill roots), never on the real roots: the runner installs and deletes in place, unreviewed, and an `update --discover` run writes to client folders the original add did not use.
+2. After `--discover`: list the folders and lock keys that are new compared with the snapshot taken before the run; each new folder goes through `check_staged_candidates` (hooks block, scripts and command lines flag, names, caps); the sum of new files and bytes is checked against the caps for the whole run (8 skills and 590 files came from one command); every new client folder is compared with the clients the user selected; promote only the folders the user approved in a diff preview. Because the runner offers no selection, AMS should not call `update --discover`; it should call `add <source> --list` and then `add --skill <name>` for the chosen skills through the normal gated path. Decision (proposed): `--discover` is not in the AMS command allowlist.
+3. After `--prune`: exit 0 and the word "removed" do not prove anything; compare the tree and lock before and after. Allowed change: the pruned skill's folders in every client root and its lock entry; nothing else may differ (fingerprint of every other skill). A `[SKILLS_SKILL_SKIPPED] ... cannot prune` line is a normal outcome and must be shown as "kept because it could not be verified". The runner's verification covers project scope only; AMS manages global scope (AMS-D3) and in global scope `--prune` cannot remove anything. Decision (proposed): AMS does not use `--prune`; it shows "deleted upstream" (parsed from the `appear to have been deleted upstream` block that `update` and `check` print) as a review item and removes the skill with `remove -g <name>` after a confirmation, using `edited_locally` to warn about local changes first.
+4. After a plain `update`: the third pass rules still apply (section 5 of that pass); `update` never installs or removes files without the flags.
+5. New text anchors for the parsers: `appear to have been deleted upstream`, `Skipping deletion in non-interactive mode.`, `new skill available from`, `[SKILLS_SKILL_SKIPPED]`, `Installed new skill <name>`.
+
+Outcome: pass.
+
+## 2. Notion sources
+
+How 1.11.0 handles them (source of `pipeline.mjs` and `add.mjs`, `--help`, `diagnostics.mjs`; no source is accepted without the Notion CLI):
+
+| Source form | Handling |
+|---|---|
+| `add notion` | pack flow: runs `ntn api /v1/ai/plugins page_size==100 --notion-version 2026-03-11` (paged) and `ntn api /v1/users/me` (workspace name, failures ignored), lists the packs (`--list`), selects by name or id with `--skill`, otherwise all packs with `-y` or without a terminal; for each pack runs `ntn api /v1/ai/plugins/<id>`, downloads the returned `url`, discovers skills, and builds a temporary marketplace folder that is installed like a local source |
+| `https://notion.so/<...-32 hex>` or `www.notion.so`, `notion.com` | skill page flow: `ntn api /v1/ai/skills/<uuid>` and `ntn api /v1/users/me` in parallel, then downloads the returned `url` |
+| any other form | not Notion; normal classification |
+
+- The runner has no Notion network code of its own: it starts `ntn` with an argument array and no shell (`spawn("ntn", ...)`, 30 s timeout, 10 MiB output limit, the full environment passed through) and trusts the JSON. Without `ntn` on the path: `[SKILLS_NOTION_CLI_MISSING]`; without credentials `ntn` itself fails. An `ntn` that is only an npm `.cmd` shim was not tried; a `spawn` without a shell resolves an `.exe` only, and the executable used here was extracted from the npm tarball (`dist/ntn-win32-x64/ntn.exe`).
+- A returned `url` is accepted if it is `https` (any host) or `http` on `localhost`, `127.0.0.1` or `[::1]`; it is then fetched by the runner's own download code with limits 50 MiB download, 100 MiB extracted, 5,000 files (tighter than the AMS caps for extracted size, looser for count), and no authorization header.
+- No public page is accepted: there is no unauthenticated path, so a public Notion page cannot be installed without `ntn login` (a browser window) or `NOTION_API_TOKEN`. The `--help` text of `ntn` lists `NOTION_API_TOKEN` (overrides the OS keychain), `NOTION_KEYRING=0` (use a file under the home folder), `NOTION_API_BASE_URL`, `NOTION_BASE_URL`, `NOTION_WORKSPACE_ID` and `NOTION_ENV`.
+
+Runs (`captures/pass4-notion.txt`; page URL `https://www.notion.so/Demo-Skill-11111111222233334444555555555555` is synthetic and no request reached Notion):
+
+| Case | Setup | Result |
+|---|---|---|
+| N1 page URL, `ntn` absent | PATH without `ntn` | exit 1, 252 ms; JSON `status` `failed`, `error` "Notion CLI (ntn) is required. Install it from: https://developers.notion.com/cli/get-started/overview Then run `ntn login`."; code `[SKILLS_NOTION_CLI_MISSING]`; nothing written |
+| N2 `add notion`, `ntn` absent | same | exit 1, 163 ms; same error ("Failed to load Notion packs"); nothing written |
+| N3 page URL, real `ntn` 0.23.38, no login | `NOTION_KEYRING=0`, sandbox home | exit 1, 279 ms; `[SKILLS_NOTION_API_FAILED] ntn api failed: error: No workspace selected. hint: Run ntn login first, or set NOTION_WORKSPACE_ID.` (`ntn whoami` exit code 4); nothing written; network not measured for this case |
+| N4 skill page through real `ntn` and the mock | `NOTION_API_BASE_URL` and `NOTION_BASE_URL` set to the mock (loopback), `NOTION_API_TOKEN` a synthetic string, `NOTION_KEYRING=0`, `NOTION_WORKSPACE_ID` set | exit 0, 0.35 s; skill installed to `.agents/skills/notion-demo` (copy); JSON `source` is a temporary download folder path (redacted), `security` null; lock entry `sourceType` `download`, `source` and `sourceUrl` `https://www.notion.so/<32 hex>`, `skillPath` `SKILL.md`, `skillFolderHash` 64 hex, `installMode` `copy`; `ls -g --json` `tracked` with `sourceType` `download` |
+| N6, N7 unchanged page | `check`, `update -g -y` | exit 0, 0.23 to 0.25 s; `All global skills are up to date`; one `ntn` call and one download each |
+| N7b, N7c changed page | mock serves one more line | `check` exit 1 (`notion-demo has an update`); `update -g -y` exit 0 reinstalls the changed content, no review |
+| N8 `add notion --list` | pack mock | exit 0; lists `Mock Pack` and its description |
+| N9 `add notion -g -y --copy --agent codex` | one pack with `SKILL.md` and `references/a.md` | exit 0, 0.3 s; installed with `references/a.md`; lock entry `source` `notion`, `sourceUrl` `notion://packs/pack-0001`, `pluginName` `Mock Pack` |
+| N10 `update -g -y` after a pack install | unchanged | exit 0; two `ntn` calls (list and pack directory) and one download |
+| hook variants of N4 and N9 | mock content with a `hooks` key, a `curl ... \| sh` line and `scripts/run.ps1` | installed unchanged, exit 0, lock written; the staged-candidate gate is the only barrier (same installed shape as the archive sources in the third pass; the gate was not re-run on this output) |
+
+Mock request log (method, path, whether an authorization header arrived and its length, the `Notion-Version` header, user agent), one skill add: `GET /v1/ai/skills/<uuid>` auth yes (length 35), version 2026-03-11, agent `ntn`; `GET /v1/users/me` same; `GET /dl/skill.md` auth no, version none, agent `node`. A pack add: `GET /v1/ai/plugins?page_size=100`, `GET /v1/users/me`, `GET /v1/ai/plugins/<id>` (all through `ntn`, authorized) then `GET /dl/pack.zip` (runner, no header). The token value is never logged.
+
+What the gate adds for Notion:
+
+1. Prerequisite check: `ntn --version` (an `.exe` on the path) and a signed-in state before enabling the Notion source; AMS never stores or passes a Notion token. `ntn` keeps credentials in the OS credential store (help text; the store read was not tested), which is per Windows user and not part of a staged profile, so a staged run can use the user's real Notion login: a Notion add must be a user-initiated action with the workspace shown before the run.
+2. A Notion source is a `download` source: `check_staged_candidates` on the staged folders after the runner (hooks, executables, command lines, reserved names, caps), plus the runner's own limits (50 MiB, 100 MiB extracted, 5,000 files). Keep the child environment to the allowlist plus what `ntn` needs.
+3. The download URL comes from the API response, not from the user: a response can point to any `https` host. Show the host when the runner's debug line or the lock records it, and accept only the Notion and file-hosting domains observed with the real service once it can be tested.
+4. `check` returns exit 1 when a Notion skill changed and `update` reinstalls it without review: treat a Notion update like an add-again with a diff preview (`diff_dirs`, `edited_locally`).
+
+Blocked: the part against the real Notion service (which hosts `ntn` contacts, the real directory URL host, the pack and skill response shapes beyond what the runner's parser requires, and the `security` field). Unblock with a Notion workspace account and either `ntn login` in a user-driven window or an integration token placed in `NOTION_API_TOKEN` for a test workspace.
+
+Outcome: partial (code path and local behaviour proven; the real service blocked).
+
+## 3. Symlink mode without link privileges
+
+The condition did not hold on the reference host: with Developer Mode on, `New-Item -ItemType SymbolicLink` created a file link and `-ItemType Junction` created a junction for a standard (non-elevated) session. Changing Developer Mode or adding a second account would change the system, so the condition was emulated: `tools/symlink-shim.cjs`, loaded with `NODE_OPTIONS=--require=<file>`, makes `fs.symlink`, `fs.symlinkSync` and `fs.promises.symlink` fail with `EPERM: operation not permitted, symlink` (code `EPERM`, errno -4048, the error libuv returns without link rights), either for everything but junctions (`file`) or for every call (`all`). The emulation is not a real standard-user session; the real condition stays unproven.
+
+What the code does (`installer.mjs`): the runner always asks for a `junction` on Windows (`symlink(resolvedTarget, linkPath, "junction")`), never a file symbolic link and never a relative link. For a skill with more than one distinct agent folder (default install mode `symlink`, or `--symlink`) it writes the canonical copy to `.agents/skills/<name>` and links each other agent folder to it; agents that read the shared folder (Codex) get no extra folder. If creating the link fails, `createSymlink` returns false and the code writes a full copy into the agent folder (`symlinkFailed`). `--copy` skips all of it; when every target shares one base folder the default is copy.
+
+`captures/pass4-symlink.txt` (global scope, `add <local folder> -g -y --json --agent claude-code codex`, then `ls`, `remove link-demo`):
+
+| Case | Shim | Exit | Result |
+|---|---|---|---|
+| A `--symlink` | none | 0, 0.56 s | `.agents/skills/link-demo` (copy) and `.claude/skills/link-demo` a junction to it (one link call, type `junction`, allowed); JSON `mode` `symlink`; lock entry carries no `installMode`; `remove` deletes the junction and the canonical folder, nothing left |
+| B `--symlink` | `file` (file links denied, junctions allowed) | 0, 1.1 s | identical to A: the only link call is a junction, so it succeeds; privilege for file links is irrelevant to the runner |
+| C `--symlink` | `all` (every link denied) | 0, 0.44 s | one link call denied; `.claude/skills/link-demo` is a full copy (folder with `SKILL.md`, `references/a.md`); exit 0; JSON still `mode` `symlink` and both agents; stderr summary still prints `symlink -> Claude Code`; no warning; no link found; `remove` deletes both copies |
+| D default mode, two agents | `all` | 0, 0.44 s | same as C |
+| E `--symlink`, project scope | `all` | 0, 0.70 s | same as C inside the project folder; `skills-lock.json` written |
+
+Findings:
+
+1. Symlink mode on Windows needs no link privilege: the runner uses junctions, which any user can create (shown on the host, and with file links denied in B).
+2. When no link can be made at all (for example a volume without reparse points, or a policy), the runner silently copies and reports success: nothing in the exit code, the JSON, the lock or the text says a copy was made; the pre-existing finding that the exit code, JSON and filesystem can disagree applies. The only evidence is the filesystem.
+3. A copy per client duplicates bytes and, on `update`, only the canonical folder changes in link mode, while copies drift. A skill that was linked on one machine and copied on another has different semantics.
+
+What AMS must do: Decision (proposed): pass `--copy` on every add so the result does not depend on link support; after every install, read each target with `lstat` and record the actual form (copy or junction) from the disk, never from the JSON `mode`; if a junction is found when `--copy` was passed, treat it as an unexpected link (the gate's `StagedLink` finding) unless it is on the allowlist of runner-made links (`own_links`: the agent folder, pointing at the canonical folder inside the staging root); never follow a link when deleting (`remove_tree` removes the link, not its target; the test `runner_made_link_is_caught_unless_it_is_ours` covers the gate side).
+
+Outcome: partial (behaviour recorded with an emulated denial; a real standard user without Developer Mode was not available).
+
+## 4. Contract test and gate in `cargo xtask check`
+
+Change (the only edit outside the spike folders, as allowed): `spikes/toolchain-skeleton/xtask/src/main.rs` gains `skills_runner()`, a `skills` subcommand and a `skills-runner` step in `check` (after the doc tests, before `cargo deny`; also run with `--fast`). The step runs `cargo test --release --locked` with the current folder set to the `skills-runner` workspace (found from `CARGO_MANIFEST_DIR`, no relative path in the source), so that workspace's own manifest and lock apply. That runs the contract test (`tests/contract.rs`, 4 tests), the capture parsers and their guard on the captures folder (`tests/captures.rs`, 14), the package gate (`tests/gate.rs`, 23), the gate against the real runner (`tests/gate_runner.rs`, 8), the update tests (`tests/gate_update.rs`, 5) and the 14 unit tests. The first call installs the pinned package into `%TEMP%\ams-gt08-runner` (network and npm needed once); `GT08_RUNNER` selects another runner folder.
+
+Runs (cargo target folder on the system drive under `%TEMP%`, `cargo-nextest` from a folder under `%TEMP%` put on the PATH of the process only):
+
+| Run | Command | Exit | Result |
+|---|---|---|---|
+| 4a | `cargo xtask skills` | 0, 83 s cold | all test targets passed |
+| 4b | `cargo xtask check --fast`, first try | 1 | `fmt` step failed on the new `usage` line (a formatting diff); `cargo fmt -p xtask` fixed it |
+| 4c | `cargo xtask check --fast`, second try | 1 | the `skills-runner` step failed: `captures_hold_no_absolute_path_or_user_name` rejected the new capture files (the staged home segment, a `\n` inside a JSON string read as a drive path); the captures were cleaned (`$HOME`, `<nl>`) and the script that writes them now cleans them the same way |
+| 4d | `cargo xtask check --fast` | 0, 20 s warm (283 s cold including the first clippy build) | `fmt`, `clippy -D warnings`, `nextest` 22 passed, doc tests, `skills-runner` (14 + 14 + 4 + 23 + 8 + 5 passed), fixtures (16 manifests, 123 cases, 0 findings), layering OK |
+| 4e | runner folder copied and its `package.json` version edited to `1.12.0`, `GT08_RUNNER` set to it, `cargo xtask check --fast` | 1 | all steps before `skills-runner` passed; then `test pin_is_1_11_0_in_package_and_in_version_output ... FAILED`, `panicked at tests\contract.rs:28:5: package version drifted`, `FAILED: step 'skills-runner' failed with exit code: 101`; `fixtures` and `layering` did not run; `cargo xtask skills` alone returned exit 1 the same way |
+
+Not run: the full `cargo xtask check` (without `--fast`) needs `cargo-deny`, which is not installed on the reference host and was not installed. The `nextest` and `deny` steps of the skeleton need those tools on the PATH; installing `cargo-nextest` with `cargo install --locked cargo-nextest --version 0.9.154 --root <folder>` took about 4 minutes.
+
+Outcome: pass. 4c shows the check also stops on a leaking capture, which is a guard the earlier passes wrote.
+
+## 5. Recommendation status after the fourth pass
+
+| Question | Status |
+|---|---|
+| AMS-Q35 (wrap the pinned CLI, staged profile) | confirmed again by items 1 to 4: every case ran inside a sandbox, `update --discover` and `--prune` write in place and are therefore staged-profile only; proposed addition: the command allowlist excludes `update --discover` and `update --prune`, and every add passes `--copy` |
+| AMS-Q37 (typed results, verify the filesystem) | confirmed and strengthened: a skipped prune exits 0, a failed link silently becomes a copy with JSON `mode` `symlink`, a Notion JSON `source` is a temporary path; five new text anchors listed in item 1 |
+| AMS-Q39 (network, download, sources) | Notion sources characterized (item 2): they need `ntn` and a signed-in user; the real-service part stays unconfirmed (blocked); AMS still does not fetch skill content itself |
+| AMS-Q69 (caps) | unchanged; the runner's Notion limits (100 MiB extracted, 5,000 files) are inside the proposed 160 MiB and 7,000 files; one `--discover` run can add 590 files, so the cap check applies to the sum of a run |
+| Proposed decisions (to be recorded later) | no `--discover` and no `--prune` in the AMS allowlist, deleted-upstream skills are removed through `remove -g` after confirmation; `--copy` on every add with a post-install `lstat` of the real form; a Notion source needs a detected, signed-in `ntn` and is gated as a `download` source with a diff preview on update |
+
+## 6. GT-08 status after the fourth pass
+
+| Item | Holds |
+|---|---|
+| `update --prune` and `--discover` behaviour and the checks after each | yes (item 1) |
+| Notion sources | partly: source, errors and the whole flow after `ntn` proven; the real Notion service blocked |
+| Symlink mode without link privileges | partly: behaviour on emulated denial recorded; a real standard user without Developer Mode not available |
+| Contract test and gate called from `cargo xtask check` of `spikes/toolchain-skeleton/` and failing when the contract test fails | yes (item 4); the non-fast run needs `cargo-deny` |
+
+Still missing for GT-08: the real Notion service run (needs an account), a real standard-user session without Developer Mode, `cargo xtask check` without `--fast` (needs `cargo-deny` on the host), a GitHub `--prune` of a skill that was actually deleted upstream (only a forged entry was run, which is refused), and the deferred Phase 4 items listed in the roadmap (gate in the product gateway with promotion, review UI, hooks decision, Git Credential Manager sign-in, SSH and token headers). The wiring of the product workspace (Phase 1) repeats item 4 with the product crates.
