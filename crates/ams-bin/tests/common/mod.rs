@@ -2,6 +2,8 @@
 //! Shared pieces of the integration tests of the application: a sandbox profile under `%TEMP%`
 //! built from the client fixtures, the real service over it, and spies on every port.
 
+pub mod write;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -61,6 +63,23 @@ impl Profile {
             appdata,
             data,
         }
+    }
+
+    /// The profile of a sandbox another process made (a child of a crash test). The folder is not
+    /// removed when this value drops: the process that made it owns it.
+    pub fn existing(root: &Path) -> std::mem::ManuallyDrop<Self> {
+        let sandbox = Sandbox {
+            root: root.to_path_buf(),
+        };
+        let home = sandbox.p("profile");
+        let appdata = home.join("AppData").join("Roaming");
+        let data = sandbox.p("ams-data");
+        std::mem::ManuallyDrop::new(Profile {
+            sandbox,
+            home,
+            appdata,
+            data,
+        })
     }
 
     pub fn write(&self, rel: &str, bytes: &[u8]) {
