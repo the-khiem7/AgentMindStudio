@@ -390,7 +390,7 @@ pub enum Intent {
     },
     UpdateBinding {
         pointer: NativePointer,
-        set_enabled: Option<bool>,
+        change: BindingChange,
     },
     DisableBinding {
         pointer: NativePointer,
@@ -398,6 +398,14 @@ pub enum Intent {
     RemoveBinding {
         pointer: NativePointer,
     },
+}
+
+/// The portable fields an update may change. A credential binding is never part of it: an update
+/// leaves every environment value, header and token reference of the target as it is (AMS-D6).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BindingChange {
+    pub set_enabled: Option<bool>,
+    pub set_transport: Option<Transport>,
 }
 
 /// Portable structure only. Credential bindings are never part of a spec unless the user
@@ -449,12 +457,35 @@ pub enum Compat {
     Blocked,
 }
 
+/// A non-secret field value of a planned change. Credential-bearing fields (`env`, headers, token
+/// references) never appear as a `FieldChange`: they are preserved, not edited (AMS-D6, INV-17).
+/// A URL or an argument can still carry a credential, so core redacts every text before it is shown.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FieldValue {
+    Bool(bool),
+    Text(String),
+    List(Vec<String>),
+}
+
+/// One field of one entry, before and after the edit. `None` means "absent".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FieldChange {
+    pub pointer: NativePointer,
+    pub field: String,
+    pub before: Option<FieldValue>,
+    pub after: Option<FieldValue>,
+}
+
 #[derive(Clone, Debug)]
 pub struct PlanOutput {
     pub edits: Vec<PlannedEdit>,
     pub preconditions: Vec<Precondition>,
     pub compat: Compat,
     pub loss: Vec<SafeWarning>,
+    /// The semantic changes the candidate must show after a re-read.
+    pub changes: Vec<FieldChange>,
+    /// Credential bindings of the touched entry that stay as they are (names only).
+    pub preserved: Vec<CredentialRef>,
 }
 
 #[derive(Clone, Debug)]
@@ -467,9 +498,18 @@ pub struct CandidateFile {
     pub envelope: Vec<std::ops::Range<usize>>,
 }
 
+/// A fact about the candidate that the apply review must show (INV-3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ApplyFlag {
+    /// A comment above a removed entry stays in the file: "comment kept, its entry was removed"
+    /// (AMS-D28).
+    CommentKept { pointer: NativePointer },
+}
+
 #[derive(Clone, Debug)]
 pub struct Candidate {
     pub files: Vec<CandidateFile>,
+    pub flags: Vec<ApplyFlag>,
 }
 
 #[derive(Clone, Debug)]

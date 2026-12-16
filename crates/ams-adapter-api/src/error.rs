@@ -115,6 +115,11 @@ pub enum AdapterError {
     #[error("{} write unsupported for {}", ErrorCode::WriteUnsupported.as_str(), .row.as_str())]
     WriteUnsupported { row: BoundedName },
 
+    /// A write the adapter refuses for a closed reason (two config sources, a linked or missing
+    /// source, a malformed file). `reason` is a static identifier, never file text.
+    #[error("{} write blocked: {}", ErrorCode::WriteBlocked.as_str(), .reason)]
+    WriteBlocked { reason: &'static str },
+
     #[error("{} lossy write blocked for {}", ErrorCode::LossyWriteBlocked.as_str(), .field.as_str())]
     LossyWriteBlocked { field: BoundedName },
 
@@ -137,6 +142,7 @@ impl AdapterError {
             Self::ContractMismatch { .. } => ErrorCode::ContractMismatch,
             Self::SourceMalformed { .. } => ErrorCode::SourceMalformed,
             Self::WriteUnsupported { .. } => ErrorCode::WriteUnsupported,
+            Self::WriteBlocked { .. } => ErrorCode::WriteBlocked,
             Self::LossyWriteBlocked { .. } => ErrorCode::LossyWriteBlocked,
             Self::PreservationUnproven { .. } => ErrorCode::PreservationUnproven,
             Self::ValidationFailed { .. } => ErrorCode::ValidationFailed,

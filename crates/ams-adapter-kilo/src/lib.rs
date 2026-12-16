@@ -242,6 +242,8 @@ impl Planner for KiloAdapter {
             }],
             compat: Compat::Exact,
             loss: vec![],
+            changes: vec![],
+            preserved: vec![],
         })
     }
 }
@@ -309,6 +311,7 @@ impl Applier for KiloAdapter {
             _ => std::iter::once(0..src.bytes.len()).collect(),
         };
         Ok(Candidate {
+            flags: vec![],
             files: vec![CandidateFile {
                 source: SourceId(SOURCE.into()),
                 bytes,

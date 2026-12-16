@@ -299,6 +299,8 @@ impl Planner for CodexAdapter {
             }],
             compat: Compat::Exact,
             loss: vec![],
+            changes: vec![],
+            preserved: vec![],
         })
     }
 }
@@ -360,6 +362,7 @@ impl Applier for CodexAdapter {
             std::iter::once(0..src.bytes.len()).collect()
         };
         Ok(Candidate {
+            flags: vec![],
             files: vec![CandidateFile {
                 source: SourceId(SOURCE.into()),
                 bytes,

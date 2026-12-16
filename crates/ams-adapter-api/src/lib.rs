@@ -15,6 +15,7 @@ pub mod mcpjson;
 pub mod model;
 pub mod text;
 pub mod tokens;
+pub mod verify;
 
 use error::AdapterError;
 use model::{
