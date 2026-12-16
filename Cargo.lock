@@ -307,6 +307,7 @@ dependencies = [
 name = "ams-platform"
 version = "0.1.0"
 dependencies = [
+ "ams-adapter-api",
  "ams-core",
  "ams-registry",
  "arboard",
