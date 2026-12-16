@@ -9,7 +9,7 @@ code_ref: "6264c1c"
 
 # AgentMindStudio (AMS) - Decisions, open questions and rejected options
 
-The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D62 record the product decisions and the Phase 0 spike results accepted as decisions; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
+The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D65 record the product decisions and the Phase 0 spike results accepted as decisions; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
 
 ## Entry index
 
@@ -78,6 +78,8 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D61 | Private repository sources: no credential in a URL or on the command line | closed | AMS-D51, AMS-D53, AMS-Q39 |
 | AMS-D62 | Archive and well-known sources: what the runner accepts and what the gate adds | closed | AMS-D51, AMS-D58, AMS-Q39 |
 | AMS-D63 | Phase 0 exits with the virtual-machine proofs deferred | closed | AMS-Q70, AMS-Q60, AMS-Q66, AMS-Q68 |
+| AMS-D64 | Per-screen design review of the Patchbay proposals | closed | AMS-D26, AMS-D55, AMS-D65, AMS-Q16, AMS-Q65, AMS-Q66 |
+| AMS-D65 | The raw diff pane is a focusable, keyboard-scrollable region | closed | AMS-Q67, AMS-Q17, AMS-D45, AMS-D64 |
 | AMS-Q4 | Application shell and lifecycle | open | - |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -106,7 +108,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q63 | Log queue policy | open | AMS-D44 |
 | AMS-Q65 | WCAG text spacing: redesign or accepted limitation | open | AMS-Q17, AMS-Q66, AMS-D57 |
 | AMS-Q66 | Text size 2.25 collisions on six routes | open | AMS-Q17, AMS-Q65 |
-| AMS-Q67 | Keyboard scrolling of the raw diff pane | open | AMS-Q17, AMS-D45 |
 | AMS-Q68 | Snapshots at display scale other than 1.0 | open | AMS-D50 |
 
 ## Closed decisions
@@ -598,8 +599,23 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: no deferred row can change the storage or transaction model; the reference host has no hypervisor enabled (no Hyper-V management service, no Windows Sandbox, no third-party hypervisor), enabling one needs administrator rights and a reboot, and free disk is 22.7 GB on the system drive and 4.7 GB on the data drive, below what a Windows 11 VM needs (about 40 GB plus a 6 GB image). [user]
 - What breaks if ignored: Phase 0 waits on hardware and setup that do not change the core design.
 - Rejected: requiring every deferred row before Phase 0 exits (needs a hypervisor, administrator rights, a reboot and about 46 GB of free disk). [user]
-- Evidence: the blocked-by-host table and its `deferred` state in `agentmindstudio.roadmap.md`. Limits: this decision does not cover GT-07, which still needs the per-screen design review and AMS-Q65 to AMS-Q67 before Phase 0 can exit.
+- Evidence: the blocked-by-host table and its `deferred` state in `agentmindstudio.roadmap.md`. Limits: this decision does not cover GT-07, which still needs AMS-Q65 and AMS-Q66 and the raw diff pane proof (AMS-D65) before Phase 0 can exit.
 
+### AMS-D64: Per-screen design review of the Patchbay proposals
+
+- Decision: the per-screen proposal table in `docs/spikes/spk-10-slint-design/results.md` (second pass, item 7) is accepted as written, for all 11 routes and the four groups below it. Keep: Overview, Coverage, Compare (its one Discuss is closed by AMS-D65), Plan, Activity, Raw Config, Instructions, the apply review sheet, the restore, confirm and About sheets, and the page states. Revise: Clients (the owner chip "you" draws as a large circle; the layer cards carry empty space), Inventory (the tree pane needs a wider minimum so first-column labels do not collapse to "..."), Skills (the Discover, Installed, Initialize control stretches across the page; the list cards cut the warning text), Settings (Mode, Theme and Add a folder keep their natural width), and, shared by all screens, the breadcrumb (it covers only six routes, so Coverage, Skills, Activity and Settings show "Overview") and text spacing at the WCAG values. Every Revise and Discuss item is a named task (DR-1 to DR-8) in the phase that builds the screen; the list is in the roadmap (Phases 1, 2 and 4) and the verdict per screen is in section 8 of the use guide. The two tasks that depend on open questions (DR-5 on AMS-Q65, DR-6 on AMS-Q66) wait for them and are not decided work.
+- Decided: 2026-12-17, product decision.
+- Why: the proposals follow the proof results: the observed defects of proof 2, the keyboard walk of proof 3, the text spacing failure of proof 7.4 and the second pass fixes of items 2 and 3 in `results.md`. [user]
+- What breaks if ignored: GT-07 keeps waiting on a review, and production screens are built from sketches with known layout defects.
+- Evidence: `docs/spikes/spk-10-slint-design/results.md`, second pass item 7 (table) and items 2 to 4 (defects and fixes). Limits: the review accepts the proposals, not the open accessibility questions; AMS-Q65, AMS-Q66 and the screen-reader proofs stay open at GT-07.
+
+### AMS-D65: The raw diff pane is a focusable, keyboard-scrollable region
+
+- Decision: the raw diff pane of the Compare screen is one focusable region with a single tab stop and no focus trap (Tab and Shift+Tab leave it). When focused, Up and Down scroll by one line, Page Up and Page Down by one viewport, Home goes to the first line and End to the last line. In the side-by-side layout the two panes stay in sync, so a key on either pane moves both. A visible focus ring (the focus token) shows when the pane has focus, and its accessible name says it is a scrollable diff. Closes AMS-Q67.
+- Decided: 2026-12-17, product decision.
+- Why: A11Y-1 needs the raw view operable by keyboard; the first pass keyboard walk (step 10) found no tab stop on the raw diff, so a keyboard user could not scroll it (no trap, but no keyboard scrolling). Rows are virtualised and the pane's UIA subtree stays at 44 elements, so a focusable pane adds one element. [user]
+- What breaks if ignored: a keyboard-only user cannot read a raw diff longer than the pane, and A11Y-1 fails for the Compare screen.
+- Evidence: the implementation runs in the design studio (`spikes/design-studio/`) and its results go to `docs/spikes/spk-10-slint-design/results.md`, section "Raw diff keyboard scroll". The proof is `in progress` until that section reports; it must scroll 5,000 lines by keyboard and show side-by-side sync and no trap. Until then GT-07 lists the proof as missing (roadmap, gate details).
 ## Open questions
 
 ### AMS-Q4: Application shell and lifecycle
@@ -622,7 +638,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Recommendation: Standard widgets for basics (the fluent `ComboBox`, `LineEdit`, `TextEdit`, `ListView`, `ScrollView`), own components for the rest (including check box, switch and progress bar, AMS-D46), a design-system module, redaction by crate graph.
 - Evidence so far: the sketches compile (SPK-10 proof 1: 13 files, 11 kinds of fix, no construct dropped) with 40 building blocks and 5 globals, 43 after AMS-D46; the crate-graph half is shown (SPK-2 P4 fault e, SPK-5 P5-15); TST-54 (Instructions offers only "Copy redacted summary" and "Open source location"), TST-55 (6 states, glyph paths distinct) and TST-56 (231 trees, 28,557 strings, no value-like string) pass (SPK-10 proof 8).
 - Second pass (2026-12-16, headless, AMS-D50): the three replacement components are built and tested (AMS-D46; 43 building blocks and 6 globals); TST-56 now scans 31,807 strings over 231 trees; the per-screen proposal in `docs/spikes/spk-10-slint-design/results.md` is Keep for 10 rows (Compare with one Discuss), Revise for Clients, Inventory, Skills and Settings, and Revise (shared) for the breadcrumb and text spacing.
-- Missing: a check of the remaining standard widget (the fluent `ComboBox`) in the high-contrast set; run-time enumeration lists buttons, not callbacks, because Slint has no run-time list of a component's callbacks; the owner's per-screen review of the proposal table (GT-07).
+- Missing: a check of the remaining standard widget (the fluent `ComboBox`) in the high-contrast set; run-time enumeration lists buttons, not callbacks, because Slint has no run-time list of a component's callbacks; the Revise items of the accepted proposal table are tasks of the production phases (AMS-D64).
 
 ### AMS-Q17: Accessibility implementation and test method in Slint
 
@@ -631,7 +647,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Evidence so far (Slint 1.19.1): SPK-1 UIA tree, live region event, no keyboard trap in the raw editor. SPK-10: keyboard walk 22 of 22 passes after fixes; the grid cell is a `ListItem` with a full sentence name and `PositionInSet` 1 to 24 of 24; live settings polite (1) and assertive (2) exist; high-contrast flag read by `SystemParametersInfoW(SPI_GETHIGHCONTRAST)` is implemented and reads false on the reference host.
 - Second pass (headless, AMS-D50; SPK-10 `results.md` second pass, SPK-9 `slint-a11y.md`): fixed: focus returns to the invoker in 12 of 12 cases; the page behind a sheet reports disabled (0 enabled controls outside four sheets); `row-h`, `cell-h`, `button-h` and eight more tokens scale with `text-scale` (grid cell 108.0 px and button 99.0 px at 2.25); a disabled action reports `accessible-enabled` false with its reason in the description and as visible text; cards toggle on Enter, Space and the accessible actions. Spacing tokens `letter`, `line-factor` and `space-scale` exist (the first pass wrongly said Slint has no line-height property, AMS-D57).
 - Decided: landmark types are deferred and the page behind a sheet is disabled, not hidden (AMS-D55).
-- Findings still open: headings have no UIA level and the dialog flag and inherited live setting were not re-read in the second pass (they need a Windows UIA client on a real window); an assertive panel passes its setting to every descendant; a conflict `ComboBox` reports no expanded state (stays false while the popup is open); WCAG text spacing fails on all routes (AMS-Q65); text size 2.25 leaves 108 collisions on six routes (AMS-Q66); the raw diff pane is not keyboard-scrollable (AMS-Q67).
+- Findings still open: headings have no UIA level and the dialog flag and inherited live setting were not re-read in the second pass (they need a Windows UIA client on a real window); an assertive panel passes its setting to every descendant; a conflict `ComboBox` reports no expanded state (stays false while the popup is open); WCAG text spacing fails on all routes (AMS-Q65); text size 2.25 leaves 108 collisions on six routes (AMS-Q66); the raw diff pane is decided to be a focusable, keyboard-scrollable region and its proof is in progress (AMS-D65).
 - Missing: Narrator and NVDA transcripts (blocked by the host), Windows contrast themes (blocked), real display scale changes (blocked), a snapshot at display scale other than 1.0 (AMS-Q68).
 
 ### AMS-Q18: May version detection launch client processes in read-only mode
@@ -783,13 +799,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Recommendation: reflow the banner (two rows) and the list rows, and let Compare scroll horizontally at large text sizes; the owner confirms the supported maximum.
 - Evidence so far: the scaling tokens fixed Overview, Coverage and Settings (no new overlaps and nothing wider than the window at 2.25); the other six routes still show 108 new collisions or over-wide boxes at 2.25 and 100 at 1.5, mostly the Compare page content wider than the window, the banner crumb row and the skills and activity list rows (SPK-10 `results.md` item 3).
 - Missing: the reflow, a re-run of the collision check, and a real Windows text-size setting run (blocked by the host).
-
-### AMS-Q67: Keyboard scrolling of the raw diff pane
-
-- Options: a focusable pane (one tab stop, arrows, Page Up, Page Down, Home and End scroll it, a visible focus ring, a name that says it is a scrollable diff); a copy-out action only (the redacted diff is copied and read elsewhere); both
-- Recommendation: a focusable pane, because A11Y-1 needs the raw view operable by keyboard, with the copy-out action of A11Y-4 kept as the second way.
-- Evidence so far: the raw diff has no tab stop, so a keyboard user cannot scroll it (no trap, but no keyboard scrolling); rows are virtualised and the pane's UIA subtree stays at 44 elements; the review table marks Compare as Keep with one Discuss (SPK-10 `results.md` proof 3 step 10 and second pass item 7).
-- Missing: the decision and the focusable pane; a keyboard test that scrolls 5,000 lines.
 
 ### AMS-Q68: Snapshots at display scale other than 1.0
 

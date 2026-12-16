@@ -174,7 +174,7 @@ On a laptop with an integrated and a discrete GPU, AMS renders on the default GP
 | A11Y-6 | Plain-language labels beside client-native terms; the UI never implies that instruction formats of different clients are equivalent. |
 | A11Y-7 | Honour high-contrast and forced-colour system settings; layouts survive 200% and 400% scaling and increased text spacing. |
 
-How these are met in Slint and tested is `AMS-Q17`. Known limits in Slint 1.19.1: landmark types are not exposed to assistive technology and the page behind a sheet is disabled, not hidden (`AMS-D55`); WCAG text spacing and the largest text size are not met on every route (`AMS-Q65`, `AMS-Q66`); the raw diff pane has no keyboard scrolling yet (`AMS-Q67`). The verification pass is TST-53 to TST-59 in `agentmindstudio.sourcecode.md`.
+How these are met in Slint and tested is `AMS-Q17`. Known limits in Slint 1.19.1: landmark types are not exposed to assistive technology and the page behind a sheet is disabled, not hidden (`AMS-D55`); WCAG text spacing and the largest text size are not met on every route (`AMS-Q65`, `AMS-Q66`); the raw diff pane is a focusable, keyboard-scrollable region (`AMS-D65`) and its proof is in progress. The verification pass is TST-53 to TST-59 in `agentmindstudio.sourcecode.md`.
 
 ## 7. Unknowns the UI and diagnostics keep visible
 
@@ -182,7 +182,26 @@ Detected client version versus the adapter verification range; whether a layer i
 
 ## 8. Open design gate
 
-The design direction is Patchbay (`AMS-D26`): a binding is a plug, a client is a socket panel, coverage is the panel, and the apply review is an interlock in which Apply stays inert until the loss and the targets are acknowledged; state is carried by a drawn lamp and a word before colour. Dark is the primary look, light is a separate cream palette, and high contrast is a token set switched by AMS code because Slint has no high-contrast signal. The screens are accepted at gate GT-07 before production screens are built. Open items: the open SPK-10 items (per-screen review of the proposal table, text spacing, text size 2.25, raw diff keyboard scrolling, screen reader transcripts), apply-review placement (`AMS-Q58`), the semantic differ and side-by-side scroll sync (`AMS-Q64`), density options, localization (`AMS-Q27`), and how the controls the flows need (navigation, breadcrumb, data table or matrix, tabs, toggle group, badges, alert, dialog, side sheet, tooltip, progress, collapsible, toast, radio group, checkbox, search) are provided (`AMS-Q16`). Flow behaviour in section 3 and the accessibility criteria in section 6 are the contract the design must satisfy.
+The design direction is Patchbay (`AMS-D26`): a binding is a plug, a client is a socket panel, coverage is the panel, and the apply review is an interlock in which Apply stays inert until the loss and the targets are acknowledged; state is carried by a drawn lamp and a word before colour. Dark is the primary look, light is a separate cream palette, and high contrast is a token set switched by AMS code because Slint has no high-contrast signal. The per-screen proposals are accepted (`AMS-D64`, verdicts below) and the production screens are built from them; gate GT-07 stays open on the items below. Open items: text spacing (`AMS-Q65`), text size 2.25 (`AMS-Q66`), the raw diff pane keyboard proof (`AMS-D65`, in progress), screen reader transcripts, apply-review placement (`AMS-Q58`), the semantic differ and side-by-side scroll sync (`AMS-Q64`), density options, localization (`AMS-Q27`), and how the controls the flows need (navigation, breadcrumb, data table or matrix, tabs, toggle group, badges, alert, dialog, side sheet, tooltip, progress, collapsible, toast, radio group, checkbox, search) are provided (`AMS-Q16`). Flow behaviour in section 3 and the accessibility criteria in section 6 are the contract the design must satisfy.
+
+Design review verdicts per screen (`AMS-D64`; the proposals of `docs/spikes/spk-10-slint-design/results.md`, second pass item 7, accepted as written). Tasks DR-1 to DR-8 are listed in the roadmap under Phases 1, 2 and 4.
+
+| Screen | Verdict | Task |
+|---|---|---|
+| SCR-1 Overview | Keep | none |
+| SCR-2 Clients | Revise: owner chip "you" drawn as a large circle; empty space in the layer cards | DR-1 |
+| SCR-3 Inventory | Revise: the tree pane is too narrow and labels collapse to "..." | DR-2 |
+| SCR-4 Coverage | Keep (minor: elided "Intentional override" in the legend text; legend far below the grid) | DR-4 |
+| SCR-5 Comparison | Keep, with one Discuss: the raw diff pane is not keyboard-scrollable; closed by `AMS-D65` | DR-7 |
+| SCR-6 Plan and apply review sheet | Keep | none |
+| SCR-7 Skills catalog | Revise: the Discover, Installed, Initialize control stretches; list cards cut the warning text | DR-8 |
+| SCR-8 Error panel and the page states (loading, empty, error, busy, conflict, stale) | Keep | none |
+| SCR-9 Instructions | Keep | none |
+| SCR-10 Activity | Keep | none |
+| SCR-11 Settings | Revise: Mode, Theme and Add a folder stretch to the full panel width | DR-3 |
+| SCR-12 Raw Config | Keep | none |
+| SCR-13 About, restore sheet and confirm sheet | Keep | none |
+| All screens (shared) | Revise: the breadcrumb covers only six routes; text spacing at the WCAG values fails | DR-4, DR-5 (waits on `AMS-Q65`), DR-6 (waits on `AMS-Q66`) |
 
 ## 9. Terminology shown to users
 
