@@ -100,7 +100,7 @@ State words as in SPK-1: achievable, workaround, blocked, unknown. "Observed" me
 | A11Y-5 contrast and targets | tokens.md; 32 px rows, 44 px buttons (36 px compact exception) | achievable, observed (129 pairs pass) | 6 |
 | A11Y-6 plain language beside client terms | copy in the sketches; no screen implies instruction equivalence | design | review |
 | A11Y-7 high contrast | `Tokens.high-contrast` and host detection | workaround built (host reads `SPI_GETHIGHCONTRAST`); theme switch not observed; standard widgets ignore the set | 6, 9 |
-| A11Y-7 200 and 400 percent, text spacing | `text-scale`, 320 px minimum width, stacked layouts | partial: narrow layouts work, text size 2.25 clips in fixed-height rows and cells, banner clips at 320 px; text spacing untested (no spacing tokens) | 7 |
+| A11Y-7 200 and 400 percent, text spacing | `text-scale`, 320 px minimum width, stacked layouts | pass for letter spacing, line height, paragraph spacing and text size up to 2.25 (headless proof 7.2 and 7.4); word spacing is a Slint 1.19.1 limit, banner clips at 320 px; text spacing untested (no spacing tokens) | 7 |
 
 ## 4. Tests the design makes expressible (AMS-Q16, TST-54 to TST-56)
 
@@ -124,3 +124,13 @@ State words as in SPK-1: achievable, workaround, blocked, unknown. "Observed" me
 - `Tokens`: scaling tokens (`k`, `chip-h`, `badge-h`, `crumb-h`, `banner-h`, `gallery-h`, `diff-row-h`, `card-h`, `sem-row-h`, `check-size`, `nav-w`) and spacing tokens (`letter`, `line-factor`, `space-scale`).
 - Page body in a `ScrollView`; nested lists and the grid have minimum heights; the narrow layout starts at 720 px x text scale.
 - `ApplyReview` resets its acknowledgements and the raw diff toggle on every opening.
+
+## 6. Text spacing and size changes (AMS-Q65, AMS-Q66)
+
+- Heights that hold text use `Tokens.kh` (text size x line factor); chips, badges, cells and list rows grow with the line height.
+- Grid cells, headers, `MarkBadge` and the Skills and Activity list rows wrap instead of eliding. Skills and Activity rows size from their content with the old height as the minimum.
+- Banner: one row at the design size; two rows from `Tokens.banner-two-rows` (row 2: last-change action and the two status chips).
+- Page bodies of Clients, Inventory, Skills and Activity use a `GridLayout`; the detail panel moves under the list from `Tokens.stack-columns`.
+- Coverage: the matrix is shown while `stack-columns` is off (text load below 1.25); otherwise the same data is the list.
+- `CompareScreen` is a `Rectangle` root with the content's minimum width, so the page scrolls sideways when the content is wider than the window.
+- Limit: Slint 1.19.1 has no word-spacing property, so WCAG word spacing cannot be applied or tested.

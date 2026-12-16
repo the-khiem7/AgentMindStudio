@@ -91,7 +91,7 @@ Families: UI `Segoe UI Variable Text`, headings `Segoe UI Variable Display`, cod
 | `t-display` | 28 | reserved (first-run only) |
 | `t-mono` | 13 | paths, commands, diff lines |
 
-Weights: 400, 600, 700. Letter spacing 0.6 px only on the capital labels. Slint has no line-height property; wrapped text rows size from `preferred-height`. Proof 7.2 found the exception: `row-h`, `cell-h` and `button-h` are fixed and clip text at text size 2.25, so they must scale with `text-scale`.
+Weights: 400, 600, 700. Letter spacing 0.6 px only on the capital labels. Slint `Text` has `line-height-factor` and `letter-spacing`; wrapped text rows size from `preferred-height`. Proof 7.2 found the exception: `row-h`, `cell-h` and `button-h` are fixed and clip text at text size 2.25, so they must scale with `text-scale`.
 
 ## 4. Space, size, radius
 
@@ -133,3 +133,17 @@ Easing is written inline at each `animate` block: `ease-out` for things that arr
 | Theming without style rebuild | one `Tokens` global; the Slint style stays `fluent` for standard widgets (SPK-1) |
 
 A test that should exist once a toolchain does: a Rust unit test that reads `Tokens` through the generated API for each scheme and asserts every pair in section 2 against its threshold, so the contrast table cannot drift from the file.
+
+## 7. Text spacing and size tokens (AMS-Q65, AMS-Q66)
+
+| Token | Value | Use |
+|---|---|---|
+| `kl` | max(1, `line-factor`) | line-height multiplier for heights |
+| `kh` | `k` x `kl` | multiplier of `row-h`, `cell-h` (48 px comfortable, 36 px high density), `chip-h`, `badge-h`, `crumb-h`, `banner-h`, `diff-row-h`, `card-h`, `sem-row-h` |
+| `text-load` | `text-scale` x (1 + `letter` / 7 px) | how much wider text runs than the design |
+| `banner-two-rows-at` | 1.25 | threshold on `text-load` |
+| `banner-two-rows` | `text-load` >= 1.25 | banner second row |
+| `stack-columns` | `text-load` >= 1.25 | two-column bodies become one column; Coverage matrix becomes the list |
+| `nav-w` | 216 px x max(`k`, `text-load`) | navigation width |
+
+Largest supported text scale: 2.25. WCAG 1.4.12 test values: letter 2.4 px (0.12 of the 20 px title; 0.12 of 14 px body is 1.68 px), line factor 1.5, spacing scale 2. Word spacing: no Slint 1.19.1 property; documented, not tested.

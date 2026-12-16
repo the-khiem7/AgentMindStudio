@@ -146,7 +146,7 @@ Standard widgets do not follow the high-contrast token set: the `CheckBox` fill 
 | 7.1 high DPI | pass (simulated scales) | native 115 percent and `SLINT_SCALE_FACTOR` 1, 1.5, 2: snapshots 1280 x 800, 1920 x 1200, 2560 x 1600; text, 1 px edges, 2 px focus ring and glyph strokes sharp (`shots/proof7-scale200-coverage-crop.png`). `Window::scale_factor()` reads 1.0 directly after `show()` and 1.1458334 after 500 ms; read it after the first frame. Changing the Windows display scale and dragging between monitors: blocked (one display; system setting) |
 | 7.2 text size | fail | `AMS_GALLERY_TEXT_SCALE` 1.5: readable, coverage sub-lines elided. 2.25: coverage cells keep `cell-h` 48 px and clip the sub-line, breadcrumb and status chips overlap, gallery bar labels overlap (`shots/proof7-textscale225-coverage.png`). `row-h`, `cell-h`, `button-h` must scale with `text-scale` |
 | 7.3 200 and 400 percent | partial | at 640 logical px wide the narrow layout takes over (top page row, coverage as a list with surface headings) and is readable; at 320 px the list works but the banner clips the breadcrumb and chips (`shots/proof7-width640-coverage.png`, `-width320-`) |
-| 7.4 text spacing | blocked | `Tokens` has no letter, word or line spacing tokens to raise, and Slint `Text` has no line-height property; the test needs those tokens first |
+| 7.4 text spacing | superseded, see "Text spacing and size fixes" | earlier status: blocked; `Tokens` has no letter, word or line spacing tokens to raise, and Slint `Text` has no line-height property; the test needs those tokens first |
 | 7.5 diff size | pass (unified pane) | `scripts\bench-diff.ps1 -Lines 5000` on the restore sheet's raw diff: 300 wheel notches down and 150 up, 790 frames, median frame gap 16.4 ms, p95 19.6 ms, max 70.1 ms; working set 135 MB after start, 150 MB after scrolling (40-line baseline: 129 MB and 147 MB). The pane's UIA subtree has 44 elements for both sizes (rows are virtualised). Side-by-side scroll sync not measured: on Compare the diff `ListView` is squeezed to one row (proof 2) |
 | 7.5 `similar` inline API | pass | `cargo test --release --test similar_inline`: `similar` 3.3.0 with feature `inline` gives `TextDiff::iter_inline_changes` and `iter_strings_lossy`; a changed command line yields Delete and Insert lines with emphasised segments |
 
@@ -314,3 +314,41 @@ Changes made to the procedure and the sketch:
 - Screenshots: `shots/{dark,light,hc}-compare-ready.png` re-rendered (the default Compare view is the Semantic tab, so they are byte-identical to the earlier files); new `shots/{dark,light,hc}-compare-raw-focus.png` show the Raw view with the focus ring on the pane (about 214 to 219 KB each).
 
 Recommendation AMS-Q67: **confirmed by proofs RK1 to RK7**: make the raw diff pane focusable with a focus scope, keys Up, Down, Page Up, Page Down, Home, End, one shared offset, no trap. Not covered: a screen reader reading the pane (Narrator and NVDA stay blocked, proof 4) and pointer focus on click.
+
+## Text spacing and size fixes (AMS-Q65, AMS-Q66)
+
+Decision: text spacing (AMS-Q65) is met by wrapping and growing. Table cells, chips and the banner wrap and grow with the line height, so the WCAG 1.4.12 values for letter spacing (0.12 em), line height (1.5) and paragraph spacing (2 em) cause no clipping, elision or overlap. Word spacing is a toolkit limit of Slint 1.19.1 (no word-spacing property on `Text`); it is documented and not tested. Decision: 2.25 is the largest supported text scale (AMS-Q66). At large text the banner is two rows, two-column pages become one column, list rows wrap and grow, the Coverage matrix reflows into its list, and the Compare page scrolls sideways instead of overflowing.
+
+Changes (`spikes/design-studio/ui/`):
+
+- `tokens.slint`: `kl` = max(1, `line-factor`), `kh` = `k` x `kl`. `row-h`, `cell-h`, `chip-h`, `badge-h`, `crumb-h`, `banner-h`, `diff-row-h`, `card-h` and `sem-row-h` use `kh`, so every height that holds text follows both text size and line height. `text-load` = `text-scale` x (1 + `letter` / 7 px), the width growth of text. `banner-two-rows` and `stack-columns` switch on at `text-load` >= 1.25 (`banner-two-rows-at`). `nav-w` = 216 px x max(`k`, `text-load`).
+- `app.slint`: the banner is a vertical layout of content height. Row 1: skip link, glyph, breadcrumb (and, at one row, the last-change button and the two chips). From `banner-two-rows`: row 2 holds the last-change button and the two chips. Tab order is unchanged.
+- `screens-a.slint`, `-b`, `-c`: Clients, Inventory, Skills and Activity use a `GridLayout` whose detail panel moves under the list when `stack-columns` is set. The Skills and Activity list rows take `min-height` of the old fixed height and a `preferred-height` from their content, and their text wraps (no `elide`). Coverage shows the list (`PlainTable`) instead of the matrix when `stack-columns` is set; the matrix stays at line height 1.5 alone.
+- `grid.slint`: cell and header text wrap instead of eliding; the list rows size from `kh`.
+- `diff.slint`: `MarkBadge` text wraps and the badge grows with it.
+- `screens-b.slint`: `CompareScreen` is a `Rectangle` root whose minimum width comes from its content, so the page `ScrollView` scrolls it sideways when it is wider than the window.
+
+Measurement (headless, testing backend with the software renderer, 1280 x 3200 logical window, `tests/text_spacing.rs`). A collision is a pair of accessible boxes that overlap partly (neither contains the other), counted only when it is absent at the design values. "Wide" is a box that leaves the 1280 px window; boxes inside the Compare page are excluded because that page scrolls sideways. Format: new collisions / wide boxes.
+
+| Route | 7.4 WCAG before | 7.4 after | 7.2 at 1.5 before | after | 7.2 at 2.25 before | after |
+|---|---|---|---|---|---|---|
+| Overview | 10 / 1 | 0 / 0 | 2 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Clients | 7 / 7 | 0 / 0 | 7 / 13 | 0 / 0 | 10 / 13 | 0 / 0 |
+| Inventory | 7 / 1 | 0 / 0 | 8 / 0 | 0 / 0 | 11 / 0 | 0 / 0 |
+| Coverage | 14 / 1 | 0 / 0 | 2 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Compare | 9 / 37 | 0 / 0 (page scrolls) | 10 / 36 | 0 / 0 (page scrolls) | 12 / 36 | 0 / 0 (page scrolls) |
+| Plan | 8 / 1 | 0 / 0 | 9 / 0 | 0 / 0 | 8 / 0 | 0 / 0 |
+| Skills | 15 / 1 | 0 / 0 | 11 / 0 | 0 / 0 | 15 / 0 | 0 / 0 |
+| Activity | 12 / 1 | 0 / 0 | 6 / 0 | 0 / 0 | 3 / 0 | 0 / 0 |
+| Settings | 4 / 1 | 0 / 0 | 2 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Total | 137 | 0 | 106 | 0 | 108 | 0 |
+
+(Before = the earlier run of the same test on the same routes. Total counts collisions plus wide boxes; the 1.5 and 2.25 totals are from the same run, Inventory and Skills carrying 4 and 3 collisions at the design values that were not counted as new.)
+
+Checks added to the suite: `text_spacing_wcag_1_4_12` and `text_size_225_percent` now gate on 0 (they recorded a failure before); `line_height_alone_keeps_the_matrix` (line height 1.5 only: 0 new collisions, the matrix remains, a cell is 72 px = 48 x 1.5); `compare_scrolls_sideways_at_large_text` (at 2.25 Compare boxes lie beyond the window edge and a sideways scroll of the page moves them, x 12 to -105). The size-token test now measures a 57.6 px cell at 120 percent and checks that the matrix has reflowed at 225 percent.
+
+Outcome: proof 7.4 pass for letter spacing, line height and paragraph spacing (word spacing not testable in Slint 1.19.1). Proof 7.2 pass at 1.5 and 2.25 on all nine routes. `cargo test`: 36 tests, all green, including the keyboard walks, focus, raw diff keyboard, enumeration, layout and contrast tests.
+
+Shots (`shots/`, at most 380 KB each): the kept set re-rendered in dark, light and high contrast, plus `fix-wcag-spacing-<route>.png` (1280 x 1800, WCAG spacing) and `fix-textscale225-<route>.png` (1280 x 1300, text size 2.25) for all eleven routes, design-review bar off. They replace `proof7-textscale225-coverage.png` and the three `proof74-wcag-spacing-*.png` shots.
+
+Recommendations: AMS-Q65 confirmed by proof 7.4 (headless, all nine routes, 0 new collisions); word spacing is a documented toolkit limit. AMS-Q66 confirmed by proof 7.2 at 1.5 and 2.25. Method note: boxes are accessible elements, so a clipped glyph inside an element is seen only through the shots, which were read for each affected route.
