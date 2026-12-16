@@ -2,10 +2,15 @@
 //! No client is named here (INV-10). Machine-checks INV-7, INV-8 and "missing row means unknown".
 #![forbid(unsafe_code)]
 
+pub mod custom;
+pub mod detect;
+
 use ams_adapter_api::capability::{
     CapabilityRow, Confidence, Lookup, Maturity, Operation, Support,
 };
-use ams_adapter_api::model::{AdapterDescriptor, ArtifactKind, Format, ScopeKind, SurfaceId};
+use ams_adapter_api::model::{
+    AdapterDescriptor, AdapterId, ArtifactKind, Format, ScopeKind, SourceShape, SurfaceId,
+};
 use ams_adapter_api::{AdapterEntry, CONTRACT_VERSION, RegisterFn};
 use std::collections::BTreeSet;
 
@@ -29,6 +34,9 @@ pub enum Rule {
     V15ReadOnlyRowHasWrite,
     V16MaturityBelowVerifiedHasWrite,
     V17ContractUnsupported,
+    V18MarkdownDirNeedsSuffix,
+    V19DetectSurfaceNotDeclared,
+    V20DuplicateSourceId,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -78,6 +86,11 @@ impl Registry {
     pub fn entries(&self) -> &[AdapterEntry] {
         &self.entries
     }
+
+    /// The adapter registered under id.
+    pub fn adapter(&self, id: &AdapterId) -> Option<&AdapterEntry> {
+        self.entries.iter().find(|e| &e.descriptor.id == id)
+    }
 }
 
 pub fn validate(e: &AdapterEntry) -> Vec<Finding> {
@@ -100,6 +113,21 @@ pub fn validate(e: &AdapterEntry) -> Vec<Finding> {
     for s in &d.sources {
         if s.consumers.iter().any(|c| !surfaces.contains(c)) {
             push(Rule::V11ConsumerNotDeclared, None);
+        }
+    }
+
+    let mut source_ids = BTreeSet::new();
+    for s in &d.sources {
+        if !source_ids.insert(&s.id) {
+            push(Rule::V20DuplicateSourceId, None);
+        }
+        if s.shape == SourceShape::MarkdownDir && s.suffix.as_deref().is_none_or(str::is_empty) {
+            push(Rule::V18MarkdownDirNeedsSuffix, None);
+        }
+    }
+    for det in &d.detect {
+        if !surfaces.contains(&det.surface) {
+            push(Rule::V19DetectSurfaceNotDeclared, None);
         }
     }
 

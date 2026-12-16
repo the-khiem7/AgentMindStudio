@@ -13,4 +13,5 @@ workspace = true
 # of the adapters it was compiled with.
 [dependencies]
 ams-adapter-api.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
