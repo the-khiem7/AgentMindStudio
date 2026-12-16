@@ -6,7 +6,10 @@
 //!
 //! Every error is a closed enum with a stable `AMS-<LAYER>-<NNN>` code and no free text (INV-13).
 
-use ams_adapter_api::model::{AdapterId, ObservationSet, ScopeKind, SourceId, SurfaceId};
+/// Adapter and source identifiers used in journal records, re-exported so the store can name
+/// them without depending on the adapter contract crate.
+pub use ams_adapter_api::model::{AdapterId, SourceId};
+use ams_adapter_api::model::{ObservationSet, ScopeKind, SurfaceId};
 use thiserror::Error;
 
 use crate::ops::{FileFp, OpState, OperationId, PlanId, PlanKind, SnapshotId, TargetPath};
