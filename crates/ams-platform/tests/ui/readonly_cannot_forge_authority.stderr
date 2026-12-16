@@ -1,0 +1,12 @@
+error[E0423]: cannot initialize a tuple struct which contains private fields
+ --> tests/ui/readonly_cannot_forge_authority.rs:3:16
+  |
+3 |     let auth = WriteAuthority(());
+  |                ^^^^^^^^^^^^^^
+  |
+  = note: a struct named `WriteAuthority` exists in another namespace
+note: constructor is not visible here due to private fields
+ --> $WORKSPACE/crates/ams-core/src/mode.rs
+  |
+  | pub struct WriteAuthority(());
+  |                           ^^ private field

@@ -1,0 +1,15 @@
+error[E0061]: this function takes 2 arguments but 1 argument was supplied
+ --> tests/ui/readonly_cannot_open_write_root.rs:4:14
+  |
+4 |     let _w = WriteRoot::open(std::path::Path::new("."));
+  |              ^^^^^^^^^^^^^^^--------------------------- argument #2 of type `&WriteAuthority` is missing
+  |
+note: associated function defined here
+ --> src/caps.rs
+  |
+  |     pub fn open(path: &Path, _auth: &WriteAuthority) -> io::Result<Self> {
+  |            ^^^^
+help: provide the argument
+  |
+4 |     let _w = WriteRoot::open(std::path::Path::new("."), /* &WriteAuthority */);
+  |                                                       +++++++++++++++++++++++

@@ -5,10 +5,39 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
+build = "build.rs"
 
-[lints]
-workspace = true
+# The platform layer calls Win32 and holds the unsafe code of the product, so it denies instead of
+# forbidding. A crate cannot extend the workspace lint table, so the rest is repeated.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "deny"
+print_stdout = "warn"
+panic = "warn"
 
 [dependencies]
 ams-core.workspace = true
-ams-domain.workspace = true
+cap-std.workspace = true
+dunce.workspace = true
+fd-lock.workspace = true
+process-wrap.workspace = true
+crossbeam-channel.workspace = true
+sha2.workspace = true
+ureq.workspace = true
+windows.workspace = true
+
+[dev-dependencies]
+blake3.workspace = true
+cap-fs-ext.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+trybuild.workspace = true
+
+[build-dependencies]
+embed-manifest.workspace = true
