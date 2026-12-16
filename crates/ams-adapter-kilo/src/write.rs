@@ -94,6 +94,17 @@ struct Spans {
     comment_above: bool,
 }
 
+/// Where an appended member may land in an object: after its last member up to the closing brace.
+/// An object written on one line is expanded to several lines by the edit, which rewrites the text
+/// right after the opening brace too, so its whole interior is the envelope.
+fn append_range(text: &str, o: &Object<'_>) -> Range<usize> {
+    let interior = o.range.start + 1..o.range.end.saturating_sub(1);
+    if !text.get(interior.clone()).unwrap_or("").contains('\n') {
+        return interior;
+    }
+    o.properties.last().map_or(interior.start, |p| p.range.end)..interior.end
+}
+
 fn spans(text: &str, name: Option<&str>) -> Result<Spans, AdapterError> {
     let parsed = parse_to_ast(text, &CollectOptions::default(), &strict_jsonc())
         .map_err(|_| invalid("jsonc reparse"))?;
@@ -109,11 +120,7 @@ fn spans(text: &str, name: Option<&str>) -> Result<Spans, AdapterError> {
         }
         Some(_) => return Err(lossy("<root>")),
     };
-    let root_append = root
-        .properties
-        .last()
-        .map_or(root.range.start + 1, |p| p.range.end)
-        ..root.range.end.saturating_sub(1);
+    let root_append = append_range(text, &root);
     let Some(mcp_prop) = prop(&root, "mcp") else {
         return Ok(Spans {
             append: root_append,
@@ -125,10 +132,7 @@ fn spans(text: &str, name: Option<&str>) -> Result<Spans, AdapterError> {
     let Ast::Object(mcp) = &mcp_prop.value else {
         return Err(lossy("mcp"));
     };
-    let append =
-        mcp.properties
-            .last()
-            .map_or(mcp.range.start + 1, |p| p.range.end)..mcp.range.end.saturating_sub(1);
+    let append = append_range(text, mcp);
     let mut entry_content = None;
     let mut removal = None;
     let mut comment_above = false;
