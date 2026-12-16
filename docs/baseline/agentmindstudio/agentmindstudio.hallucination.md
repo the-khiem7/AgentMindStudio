@@ -77,6 +77,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D60 | The pinned runner contract test is a `cargo test` and a step of the product check | closed | AMS-D53, AMS-D33 |
 | AMS-D61 | Private repository sources: no credential in a URL or on the command line | closed | AMS-D51, AMS-D53, AMS-Q39 |
 | AMS-D62 | Archive and well-known sources: what the runner accepts and what the gate adds | closed | AMS-D51, AMS-D58, AMS-Q39 |
+| AMS-D63 | Phase 0 exits with the virtual-machine proofs deferred | closed | AMS-Q70, AMS-Q60, AMS-Q66, AMS-Q68 |
 | AMS-Q4 | Application shell and lifecycle | open | - |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -107,7 +108,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q66 | Text size 2.25 collisions on six routes | open | AMS-Q17, AMS-Q65 |
 | AMS-Q67 | Keyboard scrolling of the raw diff pane | open | AMS-Q17, AMS-D45 |
 | AMS-Q68 | Snapshots at display scale other than 1.0 | open | AMS-D50 |
-| AMS-Q70 | Are the deferred virtual-machine proofs accepted as open for Phase 0 exit | open | AMS-Q60, AMS-Q62, AMS-Q68 |
 
 ## Closed decisions
 
@@ -591,6 +591,15 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - What breaks if ignored: a device-named file is promoted to a real skills root; a hook or script arrives unreviewed; a hostile URL reaches a private network address.
 - Evidence: SPK-8 `results.md` section 5 (third pass) in `docs/spikes/spk-08-skills-runner/`; code `spikes/skills-runner/tools/archsrv.mjs`, `tools/dlprobe.mjs`, `src/bin/gt08b.rs archive` and `real-archive`. Limits: Notion sources, `update --prune` and `--discover` were not run; the `https` default and the `http` and private-address confirmation are rules from the findings and are not yet tested in code.
 
+### AMS-D63: Phase 0 exits with the virtual-machine proofs deferred
+
+- Decision: the proofs marked `deferred` in the blocked-by-host table of the roadmap (the 8 rows that need a virtual machine) are accepted as open for Phase 0 exit. They move to the Phase 5 gates GT-09 and GT-10, keep their unblock steps, and are re-opened if the renderer fallback (AMS-Q60) or the text size and display scale results (AMS-Q66, AMS-Q68) could change the design. Closes AMS-Q70.
+- Decided: 2026-12-16, product decision.
+- Why: no deferred row can change the storage or transaction model; the reference host has no hypervisor enabled (no Hyper-V management service, no Windows Sandbox, no third-party hypervisor), enabling one needs administrator rights and a reboot, and free disk is 22.7 GB on the system drive and 4.7 GB on the data drive, below what a Windows 11 VM needs (about 40 GB plus a 6 GB image). [user]
+- What breaks if ignored: Phase 0 waits on hardware and setup that do not change the core design.
+- Rejected: requiring every deferred row before Phase 0 exits (needs a hypervisor, administrator rights, a reboot and about 46 GB of free disk). [user]
+- Evidence: the blocked-by-host table and its `deferred` state in `agentmindstudio.roadmap.md`. Limits: this decision does not cover GT-07, which still needs the per-screen design review and AMS-Q65 to AMS-Q67 before Phase 0 can exit.
+
 ## Open questions
 
 ### AMS-Q4: Application shell and lifecycle
@@ -788,10 +797,3 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Recommendation: keep headless snapshots at 1.0, take one real-window capture per scale in a throwaway session (the first-pass 200 percent crop stands), and re-test the testing backend at each Slint release.
 - Evidence so far: at a scale factor other than 1.0 the testing backend of Slint 1.19.1 sizes the snapshot buffer from the unscaled window and the software renderer panics (`buffer of size 1024000 with 1280 pixels per line is too small to handle a window of size 2560x1600`); layout, keys and the tree work at any scale (SPK-10 `results.md` second pass item 1).
 - Missing: a real-display capture at 150 and 200 percent (blocked in the blocked-by-host table) or an upstream fix.
-
-### AMS-Q70: Are the deferred virtual-machine proofs accepted as open for Phase 0 exit
-
-- Options: accept the deferred rows as open for Phase 0 exit and carry them to the Phase 5 gates (GT-09, GT-10); require every deferred row before Phase 0 exits (needs a hypervisor, administrator rights, a reboot and about 46 GB of free disk); close each row by another route where one exists (a second account, a throwaway profile, a second machine)
-- Recommendation: accept the deferral for Phase 0 exit and carry the rows to GT-09 and GT-10, because no deferred row can change the storage or transaction model; re-open the choice if the renderer fallback (AMS-Q60) or text size and display scale results (AMS-Q66, AMS-Q68) could change the design.
-- Evidence so far: the reference host has no hypervisor enabled (no Hyper-V management service, no Windows Sandbox, no third-party hypervisor); enabling one needs administrator rights and a reboot; free disk is 22.7 GB on the system drive and 4.7 GB on the data drive, below what a Windows 11 VM needs (about 40 GB plus a 6 GB image). The rows are marked `deferred` in the blocked-by-host table of the roadmap with their unblock steps.
-- Missing: the product decision.
