@@ -4,12 +4,12 @@ pack: "agentmindstudio"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "26a3458"
+code_ref: "2339165"
 ---
 
 # AgentMindStudio (AMS) - Decisions, open questions and rejected options
 
-The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D69 record the product decisions and the Phase 0 spike results accepted as decisions, AMS-D70 to AMS-D77 what the Phase 1 build settled; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
+The why of the product: closed decisions with reasons and rejected alternatives, open questions with options and a recommendation, and rejected assumptions. AMS-D1 to AMS-D21 are the founding decisions. AMS-D22 to AMS-D69 record the product decisions and the Phase 0 spike results accepted as decisions, AMS-D70 to AMS-D78 what the Phase 1 build settled, AMS-D79 and AMS-D80 what the design of the mutation engine settled; each names the proof ids and the spike folder under `docs/spikes/` as evidence. A question stays open when a spike marked its recommendation unconfirmed or partial; its entry states the evidence so far and what proof or input is missing.
 
 ## Entry index
 
@@ -44,7 +44,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D27 | Installed-client probe matrix and unverified surfaces | closed | AMS-Q56, AMS-D2 |
 | AMS-D28 | Comment above a removed JSON or JSONC property is kept and flagged | closed | AMS-D40 |
 | AMS-D29 | Two Kilo config sources both present blocks writes | closed | AMS-D40 |
-| AMS-D30 | Snapshot format, snapshot retention and log retention | closed | AMS-Q29, AMS-D7 |
+| AMS-D30 | Snapshot format, snapshot retention with a total size cap and log retention | closed | AMS-Q29, AMS-D7 |
 | AMS-D31 | Adapter contract, capability data, purity and delivery | closed | AMS-Q10, AMS-Q11, AMS-Q12, AMS-Q13, AMS-D11 |
 | AMS-D32 | Error model, UI to service boundary and error catalogue | closed | AMS-Q7, AMS-Q14 |
 | AMS-D33 | Toolchain, workspace layout, check command and dependency policy | closed | AMS-Q3, AMS-Q8, AMS-Q42, AMS-Q43, AMS-Q59 |
@@ -93,6 +93,8 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D76 | Starting `ams` without a window for tests and scripts | closed | AMS-Q4, AMS-D69 |
 | AMS-D77 | Redaction of the raw view | closed | AMS-D44, AMS-Q30 |
 | AMS-D78 | Client versions in read-only mode come from files only | closed | AMS-Q18, AMS-D10 |
+| AMS-D79 | Drift between bindings has seven types, alias difference included | closed | AMS-Q44, AMS-D8 |
+| AMS-D80 | The operation vocabulary is closed at seven; create, duplicate, edit and enable map onto it | closed | AMS-Q49, AMS-D11 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -105,12 +107,10 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q36 | Which roots Raw Config and custom paths may open | open | - |
 | AMS-Q38 | Is MCP connection testing in MVP | open | AMS-Q39 |
 | AMS-Q40 | File watching versus recheck-only drift detection | open | - |
-| AMS-Q44 | Are there seven drift types | open | - |
 | AMS-Q45 | Client and surface status vocabulary | open | - |
 | AMS-Q46 | Is an empty file a distinct parse state or a warning | open | - |
 | AMS-Q47 | Which success metrics become release criteria | open | - |
 | AMS-Q48 | Product gaps the requirements leave open | open | - |
-| AMS-Q49 | How duplicate, export, create and edit map onto the operation vocabulary | open | - |
 | AMS-Q51 | How the effective view is produced when only global scope is read | open | - |
 | AMS-Q55 | Uninstall behaviour and data retention | open | AMS-D41 |
 | AMS-Q58 | Apply-review placement | open | AMS-D26, AMS-D55 |
@@ -195,6 +195,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided by: product owner, 2026-12-15
 - Why: these rules keep writes provably safe and let a client be added without editing core. [user]
 - Rejected: one adapter interface per client; adapter-wide read/write booleans; adapters writing files directly; treating an unknown version as unsupported; partial conversion writable by default [user]
+- Phase 2 state (decided by product owner, 2026-12-17): the shipped descriptors declare no write table until the per-row proof of Phase 3; the engine and integration tests use registries whose rows carry a verified write table, so no real write is reachable before that proof. [user]
 
 ### AMS-D12: Structured UI first, Raw Config through the same pipeline
 
@@ -337,9 +338,9 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 ### AMS-D30: Snapshot format and retention, log retention
 
-- Decision: a snapshot is a plain per-operation directory of byte-exact copies with opaque names, a manifest written last, hash verification on restore, links recorded and not followed, entry files read-only, verbatim paths for long targets. Retention keeps every snapshot younger than 30 days and at least the last 20 per target; FR-SAFE-4 still applies (the last known-good snapshot is never removed automatically). Daily log files are kept for 14 days (`max_log_files(15)`: the 14 previous days plus the current one). Closes AMS-Q29.
-- Decided by: product owner, 2026-12-15
-- Why: enough for rollback on a personal tool with bounded disk use. [user]
+- Decision: a snapshot is a plain per-operation directory of byte-exact copies with opaque names, a manifest written last, hash verification on restore, links recorded and not followed, entry files read-only, verbatim paths for long targets. Retention keeps every snapshot younger than 30 days and at least the last 20 per target; FR-SAFE-4 still applies (the last known-good snapshot is never removed automatically). A total cap of 5 GiB bounds all snapshots: when a new snapshot would pass it, the oldest snapshots beyond the last 3 per target are pruned first (never the last known-good one), the prune plan is computed before apply, and the apply review warns with the bytes that would be freed. Daily log files are kept for 14 days (`max_log_files(15)`: the 14 previous days plus the current one). Closes AMS-Q29.
+- Decided by: product owner, 2026-12-15 (retention and logs), 2026-12-17 (total cap)
+- Why: enough for rollback on a personal tool with bounded disk use; the total cap bounds the disk when large skill folders are snapshotted, at about 100 MiB per snapshot for 10,000 files (SPK-4 H8). [user]
 - What breaks if ignored: unbounded snapshots fill the disk (SPK-4 H8: about 100 MiB per operation for a 10,000-file skill folder, so 20 retained operations of such a folder are about 2 GiB; estimate from the H8 arithmetic of 5 GiB for 50 operations).
 - Evidence: SPK-4 H7 (54 files restored byte-exact, 2 links not followed, 4 fault injections refused, orphan detection) and H8 in `docs/spikes/spk-04-metadata-store/results.md`; H8 at 100,000 files was measured on 2026-12-16: 236 to 340 s to snapshot 1.00 GiB, 22.1 MiB manifest, verified restore 281 s (index ordering: AMS-D54); SPK-9 S8 (`max_log_files(n)` keeps n files including the current day) in `docs/spikes/spk-09-secrets-logging/results.md`. Archive, deduplication and compression are deferred.
 
@@ -732,6 +733,19 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Rejected: run version commands during the scan with strict limits; registry lookups as a version source - the owner chose files only. [user]
 - Evidence: `MetadataProbe` has no method that starts a process (PATH lookup, file-version resource, small file read, folder listing); TST-48 in `crates/ams-bin/tests/service_read.rs` counts 0 process calls with a spy on the process port over a scan, every detail, raw view and coverage view; the real-profile run on the reference host detected 5 of 5 surfaces this way.
 
+### AMS-D79: Drift between bindings has seven types, alias difference included
+
+- Decision: drift has seven types: missing binding, structural difference, version drift, name collision, alias difference, credential binding difference and unsupported field. Closes AMS-Q44.
+- Decided by: product owner, 2026-12-17
+- Why: alias difference is the state in which two names share one endpoint and a link is offered; the recommendation of the open question named it. [user]
+- Rejected: six types without alias difference [user]
+
+### AMS-D80: The operation vocabulary is closed at seven; create, duplicate, edit and enable map onto it
+
+- Decision: the engine's operation type is exactly the seven operations of the introduction: add binding, update binding, disable binding, remove binding, uninstall content, remove everywhere and restore snapshot. Create and duplicate are add binding; edit and enable are update binding; export is deferred. Raw Config is a separate plan kind that runs the same pipeline and is not an operation. Remove everywhere is an explicit fan-out of remove binding with every target listed in the plan review. Uninstall content is typed and refused with a stable code until the content-reference store of Phase 4. Closes AMS-Q49.
+- Decided by: product owner, 2026-12-17
+- Why: a small closed vocabulary keeps every write reviewable. [user]
+- Rejected: new operations for create, duplicate and export; Raw Config as an eighth operation [user]
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle
 
@@ -811,11 +825,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Options: notify with a debouncer; polling with hashes; recheck at plan and apply time only (no watcher in MVP)
 - Recommendation: Recommendation: recheck at scan, plan and apply in MVP and add a debounced watcher as the P1 drift epic; confirm in Phase 1.
 
-### AMS-Q44: Are there seven drift types
-
-- Options: Seven (including alias difference) versus six without alias difference
-- Recommendation: Recommendation: seven, with alias difference included; confirm with the owner.
-
 ### AMS-Q45: Client and surface status vocabulary
 
 - Options: Ready; Detected, not configured; Partially readable; Unsupported or unverified version; Permission blocked; Not detected, versus a shorter list (detected, not installed, partially configured, unsupported version, permission blocked)
@@ -835,11 +844,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 - Options: (a) meaning of "tool policy" in the MCP list; (b) how aliases persist and display when one side is later renamed; (c) Raw Config validation per format; (d) stable result codes for MCP tests; (e) which skills commands map to which gateway operations and the exact semantics of "use" when the backend cannot do it safely
 - Recommendation: Recommendation: answer (a) to (e) in Phase 1 design reviews before the related screens are built, recording each answer as a decision.
-
-### AMS-Q49: How duplicate, export, create and edit map onto the operation vocabulary
-
-- Options: Map create and duplicate onto AddBinding and UpdateBinding; defer skill export to the portable-bundle phase; add new operations
-- Recommendation: Recommendation: map create, edit and duplicate onto the existing operations and defer export; confirm before Phase 3.
 
 ### AMS-Q51: How the effective view is produced when only global scope is read
 
