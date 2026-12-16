@@ -352,3 +352,35 @@ Outcome: proof 7.4 pass for letter spacing, line height and paragraph spacing (w
 Shots (`shots/`, at most 380 KB each): the kept set re-rendered in dark, light and high contrast, plus `fix-wcag-spacing-<route>.png` (1280 x 1800, WCAG spacing) and `fix-textscale225-<route>.png` (1280 x 1300, text size 2.25) for all eleven routes, design-review bar off. They replace `proof7-textscale225-coverage.png` and the three `proof74-wcag-spacing-*.png` shots.
 
 Recommendations: AMS-Q65 confirmed by proof 7.4 (headless, all nine routes, 0 new collisions); word spacing is a documented toolkit limit. AMS-Q66 confirmed by proof 7.2 at 1.5 and 2.25. Method note: boxes are accessible elements, so a clipped glyph inside an element is seen only through the shots, which were read for each affected route.
+
+
+## ComboBox in high contrast
+
+Date: 2026-12-16. Proof: `spikes/design-studio/tests/combobox_hc.rs` (1 test, passes; the suite is now 37 tests, all green). Run on the Slint testing backend with the software renderer (no window, no input), Slint 1.19.1, on the reference host. It renders the two screens that use a drop-down, Plan (conflict selector, `Conflict action for Kiro (IDE and CLI)`) and Inventory (`Client filter`), in the high-contrast token set (page `#000000`, text and `line-strong` `#FFFFFF`, focus `#00FFFF`, accent `#FFFF00`), closed, focused and with the list open. Pixels come from `take_snapshot`; roles and states from the accessibility tree.
+
+Outcome: fail with the fluent `ComboBox`, fixed with an own `AmsCombo` (`ui/controls.slint`). Pass condition of the check: text at least 4.5:1, border and focus ring at least 3:1 against the high-contrast background, `expanded` true while the list is open, colours equal to the tokens.
+
+| Measure | Fluent `ComboBox` (before) | `AmsCombo` (after) |
+|---|---|---|
+| closed text, Inventory | `#FEFEFE`, 19.01:1 | `#FEFEFE`, 20.82:1 (anti-aliased `#FFFFFF`) |
+| closed text, Plan | not sampled | `#FFFFFF`, 21.00:1 |
+| closed border (weakest of four edges) | `#242424`, 1.35:1 (fail, needs 3) | `#FFFFFF`, 21.00:1 |
+| focus ring | none outside the box; the fluent focus border draws inside it in the style palette (outer stroke `#FFFFFF` in the dark scheme), not `Tokens.focus` | `#00FFFF`, 16.75:1, 3 px, outside a 2 px gap |
+| open list background | `#2C2C2C` (fluent palette), 3 of 3 list checks failed (list edge `#232323`, 1.34:1; row text not distinguishable from the grey) | `#000000` (`Tokens.raised`) |
+| open list edge | 1.34:1 | `#FFFFFF`, 21.00:1 |
+| open list row text, weakest row | fail | `#000000` on `#FFFF00` (hot row), 19.56:1; other rows `#FFFFFF` on `#000000` |
+| expanded after the accessible expand action | true | true |
+| expanded after Space | false (stays false; second-pass finding confirmed) | true |
+| after Down then Return | list stayed open (state true) | closed, value changed ("Skip" in Plan, "Copilot CLI" in Inventory) |
+| Escape | collapsed, focus returns to the control | collapsed, focus returns to the control |
+| colours from tokens | no: fixed fluent palette that follows the dark or light scheme and ignores `Tokens.high-contrast` | yes: only `Tokens.text`, `line-strong`, `raised`, `panel`, `accent`, `on-accent`, `focus` |
+
+Windows accent: the fluent `ComboBox` uses no accent colour in its fill or border, so the accent was not the problem; the problem was the fixed grey palette. No pixel of the `AmsCombo` focus ring matches the accent `#FFB900` (checked in the test).
+
+What `AmsCombo` does: 2 px `line-strong` border, `panel` fill, a drawn chevron, text from `Tokens.text`; the list opens in a `PopupWindow` under the control, with a `line-strong` edge, `raised` fill, the hot row in `accent` with `on-accent` text, a drawn tick and bold weight on the current row (state does not rest on colour). The focus ring stays while the list is open. `expanded` follows the focus of the list (focus moves into the list on open and leaves on close), as the fluent control did, but Space, Return, F4 and Alt+Down also open it. Closed, Up, Down, Home and End change the value directly (as a Windows combo does). In the list, Up, Down, Home and End move the hot row, Space and Return choose, Escape closes. Like the other own controls it reports disabled behind a modal sheet (`in-sheet` switch).
+
+Limits: the Windows UI Automation mapping of `expanded` still cannot be read here (headless); the accessibility tree is the input Slint gives to AccessKit. Alt+Down and F4 are implemented and not covered by the test (Space and Return are). The list has no scroll, which holds for the five and six items used; a longer model needs a scroll view. Light and dark shots of the two screens were re-rendered too, and all 36 earlier tests pass unchanged.
+
+Shots re-rendered: `hc-plan-ready.png`, `hc-inventory-ready.png`, `dark-` and `light-` of both. New: `hc-plan-conflict-focus.png`, `hc-plan-conflict-open.png`, `hc-inventory-client-focus.png`, `hc-inventory-client-open.png` (each below 400 KB).
+
+Recommendation (replaces "keep the fluent `ComboBox`", proof 9 and Item 5): changed. Use `AmsCombo` for every drop-down; confirmed by this test for the high-contrast set. GT-07 evidence for drop-downs holds.
