@@ -187,7 +187,9 @@ pub fn open_and_prepare(path: &Path, steps: &[Step], now_ms: i64) -> Result<Conn
     Ok(c)
 }
 
-/// Startup classification: interrupted operations become `recovery_required`.
+/// Startup classification of the store proof: interrupted operations become `recovery_required`
+/// with the reason `process_interrupted`. The product classifies through
+/// `journal::SqliteJournal::open`, which stores the engine's code `AMS-ENG-016` instead.
 pub fn classify_startup(c: &Connection) -> Result<usize, StoreCode> {
     Ok(c.execute(
         "UPDATE operation SET state='recovery_required', reason_code='process_interrupted'

@@ -225,15 +225,6 @@ pub(crate) fn err_stale() -> UserFacingError {
     )
 }
 
-pub(crate) fn err_standard_mode() -> UserFacingError {
-    user_error(
-        "AMS-APP-005",
-        "Standard mode is not available in this release.",
-        Some("This release reads client settings and never writes them."),
-        "Keep read-only mode.",
-    )
-}
-
 pub(crate) fn err_folder_outside_profile() -> UserFacingError {
     user_error(
         "AMS-APP-006",

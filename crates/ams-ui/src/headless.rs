@@ -175,6 +175,12 @@ impl Headless {
         settle();
     }
 
+    /// Opens the structured detail of the item with this key, as a click on its row does.
+    pub fn open_item(&self, key: ams_view::ItemKey) {
+        self._controller.open_detail(key);
+        settle();
+    }
+
     /// Opens the redacted raw view of the item whose detail is open.
     pub fn open_raw(&self) {
         self.ui.global::<Actions>().invoke_open_raw();
@@ -197,6 +203,61 @@ impl Headless {
             }
             None => false,
         }
+    }
+
+    /// Invokes the default action of the first element whose accessible label starts with `prefix`.
+    pub fn press_prefix(&self, prefix: &str) -> bool {
+        let mut found: Option<ElementHandle> = None;
+        self.ui
+            .root_element()
+            .visit_descendants(|e: ElementHandle| {
+                if e.accessible_label().is_some_and(|l| l.starts_with(prefix)) {
+                    found = Some(e);
+                    return ControlFlow::Break(());
+                }
+                ControlFlow::Continue(())
+            });
+        match found {
+            Some(e) => {
+                e.invoke_accessible_default_action();
+                settle();
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The Settings action: 0 is read-only, 1 is Standard mode.
+    pub fn set_mode(&self, index: i32) {
+        self.ui.global::<Actions>().invoke_set_mode(index);
+        settle();
+    }
+
+    /// "Plan a change" on the item whose detail is open.
+    pub fn plan_from_detail(&self) {
+        self.ui.global::<Actions>().invoke_plan_from_detail();
+        settle();
+    }
+
+    /// "Build plan": operation 0 add, 1 enable, 2 disable, 3 remove here, 4 remove everywhere;
+    /// `client` is the target column and `conflict` the choice for a name that exists.
+    pub fn build_plan(&self, operation: i32, client: i32, conflict: i32) {
+        self.ui
+            .global::<Actions>()
+            .invoke_build_plan(operation, client, conflict);
+        settle();
+    }
+
+    /// "Continue to final review": opens the apply review sheet.
+    pub fn open_review(&self) {
+        self.ui.global::<Actions>().invoke_open_review();
+        settle();
+    }
+
+    /// The Apply button of the review sheet (inert until every acknowledgement is given).
+    pub fn apply(&self) {
+        self.ui.global::<Actions>().invoke_apply();
+        settle();
     }
 
     /// Every string a screen reader or a pixel could show: the accessible label, description,

@@ -228,7 +228,7 @@ export component SettingsScreen inherits VerticalLayout {
                     // DR-3: controls keep their natural width
                     HorizontalLayout { alignment: start;
                         Segmented { label: "Mode"; options: ["Read-only", "Standard"]; current <=> Store.mode-idx; changed-to(i) => { Actions.set-mode(i); } } }
-                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Read-only: discover and compare only. This version never writes a client file in either mode."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Read-only: discover and compare only. Standard mode can plan, snapshot and apply a change, but in this release no client is writable yet, so no client file is changed."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
                 } }
             Panel { preferred-height: a.preferred-height;
                 a := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;

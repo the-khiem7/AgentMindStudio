@@ -14,7 +14,9 @@ mod raw;
 mod real;
 mod record;
 mod scanned;
+mod tokens;
 mod window;
+mod writeside;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -40,12 +42,14 @@ use ams_view::{
 
 use model::{
     Key, Text, decode_key, encode_key, err_cancelled, err_release_page, err_scan, err_stale,
-    err_standard_mode, err_store, kind_of_view, user_error,
+    err_store, kind_of_view, user_error,
 };
 use scanned::{Group, Scanned, build_groups, item_display_path};
 
 pub use ports::{CheckUpdate, Clock, LongPath, OpenRoot, OpenUrl, Ports, ScanFs, SharedFs};
 pub use real::real_ports;
+pub use tokens::Tokenizer;
+pub use writeside::{WriteHooks, WriteSide};
 
 /// Longest raw text the raw view reads and shows.
 const RAW_MAX: usize = 1024 * 1024;
@@ -74,7 +78,7 @@ struct Folder {
 }
 
 #[derive(Debug)]
-struct Inner {
+pub(crate) struct Inner {
     generation: u64,
     last: Option<Arc<Scanned>>,
     folders: Vec<Folder>,
@@ -85,12 +89,13 @@ struct Inner {
 /// The application service. One instance serves the whole UI; every method may run on its own
 /// worker thread.
 pub struct AppService {
-    registry: Registry,
+    registry: Arc<Registry>,
     cfg: AppConfig,
     ports: Ports,
     text: Text,
     db: Mutex<ams_store::Connection>,
-    inner: Mutex<Inner>,
+    inner: Arc<Mutex<Inner>>,
+    write: Arc<WriteSide>,
 }
 
 impl std::fmt::Debug for AppService {
@@ -109,6 +114,39 @@ fn under(base: &str, path: &str) -> bool {
     p == b || p.strip_prefix(b).is_some_and(|r| r.starts_with('\\'))
 }
 
+/// The path with its 8.3 short names expanded (rule T9), or as given when it has none.
+fn long_form_of(ports: &Ports, path: &str) -> String {
+    let short = path.split('\\').any(|s| {
+        s.as_bytes()
+            .windows(2)
+            .any(|w| w[0] == b'~' && w[1].is_ascii_digit())
+    });
+    if !short {
+        return path.to_owned();
+    }
+    (ports.long_path)(path)
+        .and_then(|l| normalize_abs(&l).ok())
+        .unwrap_or_else(|| path.to_owned())
+}
+
+fn env_of(cfg: &AppConfig, ports: &Ports) -> EnvSnapshot {
+    let long =
+        |p: &str| normalize_abs(p).map_or_else(|_| p.to_owned(), |n| long_form_of(ports, &n));
+    let home = long(&cfg.home);
+    let appdata = long(&cfg.appdata);
+    let vars: Vec<(String, String)> = cfg.vars.iter().map(|(k, v)| (k.clone(), long(v))).collect();
+    let vars: Vec<(&str, &str)> = vars.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    EnvSnapshot::new(Some(&home), Some(&appdata), &vars)
+}
+
+/// The token roots of the journal and the snapshot index, in the same long form as the scan.
+fn tokenizer_of(cfg: &AppConfig, ports: &Ports) -> Tokenizer {
+    let long =
+        |p: &str| normalize_abs(p).map_or_else(|_| p.to_owned(), |n| long_form_of(ports, &n));
+    let vars: Vec<(String, String)> = cfg.vars.iter().map(|(k, v)| (k.clone(), long(v))).collect();
+    Tokenizer::new(&long(&cfg.home), &long(&cfg.appdata), &vars)
+}
+
 fn id_hex(id: &Id) -> String {
     id.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -116,13 +154,26 @@ fn id_hex(id: &Id) -> String {
 impl AppService {
     /// Opens the database (applying any missing schema step) and loads the saved settings and custom folders.
     pub fn open(registry: Registry, cfg: AppConfig, ports: Ports) -> Result<Self, ServiceError> {
+        Self::open_with(registry, cfg, ports, WriteHooks::default())
+    }
+
+    /// [`AppService::open`] with the seams of the write side (failure injection, the retention
+    /// policy, the clock). The product passes the defaults.
+    pub fn open_with(
+        registry: Registry,
+        cfg: AppConfig,
+        ports: Ports,
+        hooks: WriteHooks,
+    ) -> Result<Self, ServiceError> {
+        let registry = Arc::new(registry);
         if let Some(dir) = cfg.db_path.parent() {
             std::fs::create_dir_all(dir).map_err(|_| err_store())?;
         }
         let now = (ports.now_ms)();
         let db = ams_store::open_and_prepare(&cfg.db_path, ams_store::STEPS, now)
             .map_err(|_| err_store())?;
-        ams_store::classify_startup(&db).map_err(|_| err_store())?;
+        // interrupted operations are classified by the journal when the write side opens below,
+        // with the stable cause code AMS-ENG-016 (introduction 3.7)
         let theme = match settings::get(&db, "ui.theme") {
             Ok(Value::Enum(m)) if m == "light" => Theme::Light,
             Ok(Value::Enum(m)) if m == "dark" => Theme::Dark,
@@ -141,19 +192,38 @@ impl AppService {
                 })
             })
             .collect();
+        let inner = Arc::new(Mutex::new(Inner {
+            generation: 0,
+            last: None,
+            folders,
+            theme,
+            release_url: None,
+        }));
+        let env = env_of(&cfg, &ports);
+        let tokenizer = tokenizer_of(&cfg, &ports);
+        let data_dir = cfg
+            .db_path
+            .parent()
+            .map_or_else(PathBuf::new, Path::to_path_buf);
+        let write = WriteSide::open(
+            writeside::WriteParts {
+                registry: Arc::clone(&registry),
+                inner: Arc::clone(&inner),
+                env,
+                data_dir,
+                tokenizer,
+                hooks,
+            },
+            &cfg.db_path,
+        )?;
         Ok(AppService {
             registry,
             cfg,
             ports,
             text: Text::default(),
             db: Mutex::new(db),
-            inner: Mutex::new(Inner {
-                generation: 0,
-                last: None,
-                folders,
-                theme,
-                release_url: None,
-            }),
+            inner,
+            write: Arc::new(write),
         })
     }
 
@@ -198,17 +268,13 @@ impl AppService {
     /// The environment of a scan with every folder in its long form, so the paths a source
     /// resolves to and the tokens they are shown with (`$HOME/...`) agree.
     fn env(&self) -> EnvSnapshot {
-        let long = |p: &str| normalize_abs(p).map_or_else(|_| p.to_owned(), |n| self.long_form(&n));
-        let home = long(&self.cfg.home);
-        let appdata = long(&self.cfg.appdata);
-        let vars: Vec<(String, String)> = self
-            .cfg
-            .vars
-            .iter()
-            .map(|(k, v)| (k.clone(), long(v)))
-            .collect();
-        let vars: Vec<(&str, &str)> = vars.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-        EnvSnapshot::new(Some(&home), Some(&appdata), &vars)
+        env_of(&self.cfg, &self.ports)
+    }
+
+    /// The write side, as the UI takes it: plan, review, apply, restore, recover and the history.
+    /// It refuses every call that could change a file until the mode is Standard.
+    pub fn write_service(&self) -> Arc<WriteSide> {
+        Arc::clone(&self.write)
     }
 
     /// The declared roots of a scan: the profile, the roaming data folder, every override folder
@@ -232,17 +298,7 @@ impl AppService {
 
     /// The path with its 8.3 short names expanded (rule T9), or as given when it has none.
     fn long_form(&self, path: &str) -> String {
-        let short = path.split('\\').any(|s| {
-            s.as_bytes()
-                .windows(2)
-                .any(|w| w[0] == b'~' && w[1].is_ascii_digit())
-        });
-        if !short {
-            return path.to_owned();
-        }
-        (self.ports.long_path)(path)
-            .and_then(|l| normalize_abs(&l).ok())
-            .unwrap_or_else(|| path.to_owned())
+        long_form_of(&self.ports, path)
     }
 
     fn roots(&self, bases: &[String]) -> Vec<FsRoot<SharedFs>> {
@@ -323,7 +379,11 @@ impl AppService {
     fn settings_view(&self) -> SettingsView {
         let g = lock(&self.inner);
         SettingsView {
-            mode: Mode::ReadOnly,
+            mode: if self.write.is_read_only() {
+                Mode::ReadOnly
+            } else {
+                Mode::Standard
+            },
             theme: g.theme,
             custom_folders: g
                 .folders
@@ -513,6 +573,7 @@ impl Service for AppService {
             )
         };
         let env = self.env();
+        self.write.scan_finished(env.clone());
         let detections = detect(&self.registry, &env, &*self.ports.probe);
         let custom = self.custom_paths(&folders_snapshot);
         let bases = self.bases(&folders_snapshot);
@@ -667,9 +728,11 @@ impl Service for AppService {
 
     fn set_mode(&self, mode: Mode) -> Result<SettingsView, ServiceError> {
         match mode {
-            Mode::ReadOnly => Ok(self.settings_view()),
-            Mode::Standard => Err(err_standard_mode()),
+            Mode::ReadOnly => self.write.disable(),
+            Mode::Standard => self.write.enable()?,
         }
+        tracing::info!(code = "mode_changed", read_only = self.write.is_read_only());
+        Ok(self.settings_view())
     }
 
     fn set_theme(&self, theme: Theme) -> Result<SettingsView, ServiceError> {

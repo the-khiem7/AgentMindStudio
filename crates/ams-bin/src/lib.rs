@@ -77,7 +77,8 @@ pub fn ui_entry(ctx: shell::AppContext) -> shell::UiOutcome {
             }
         }),
     };
-    let result = ams_ui::run_hosted(service, appearance(), host);
+    let write = service.write_service();
+    let result = ams_ui::run_writable(service, write, appearance(), host);
     ctx.shutdown.request();
     match result {
         Ok(()) => shell::UiOutcome::Quit,

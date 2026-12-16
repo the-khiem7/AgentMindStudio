@@ -96,9 +96,79 @@ pub fn restore_redacted(original: &[u8], edited: &[u8]) -> Result<Vec<u8>, Engin
     Ok(out.into_bytes())
 }
 
+/// Puts the original value back for every line of `edited` that the user left exactly as the
+/// redacted view `shown` showed it. `shown` is the view of `original` line for line; a view that
+/// does not have one line per original line (a value spanning lines was hidden as a whole) restores
+/// nothing, so a marker in it is refused. A marker on a line that is not one of the shown lines,
+/// in order, is refused (`RedactionMarker`): the marker never reaches a file.
+pub fn restore_from_view(
+    original: &[u8],
+    shown: &str,
+    edited: &str,
+) -> Result<String, EngineError> {
+    if !edited.contains(MARKER) {
+        return Ok(edited.to_owned());
+    }
+    let original_text = std::str::from_utf8(original).map_err(|_| EngineError::RedactionMarker)?;
+    let originals = lines(original_text);
+    let views = lines(shown);
+    let aligned = originals.len() == views.len();
+    let mut cursor = 0usize;
+    let mut out = String::with_capacity(edited.len());
+    for line in lines(edited) {
+        if line.text.contains(MARKER) {
+            if !aligned {
+                return Err(EngineError::RedactionMarker);
+            }
+            let j = (cursor..views.len())
+                .find(|&j| views[j].text == line.text)
+                .ok_or(EngineError::RedactionMarker)?;
+            cursor = j + 1;
+            out.push_str(originals[j].text);
+        } else {
+            out.push_str(line.text);
+        }
+        out.push_str(line.eol);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_untouched_view_line_gets_its_original_line_back_whatever_the_view_hid() {
+        let original = "a = 1\r\nh = { X = \"s3cr3t\" }\r\nu = \"https://x/?t=abc\"\r\n";
+        let shown = "a = 1\nh = \"[redacted]\"\nu = \"https://x/?t=[redacted]\n";
+        let edited = "a = 2\nh = \"[redacted]\"\nu = \"https://x/?t=[redacted]\n";
+        assert_eq!(
+            restore_from_view(original.as_bytes(), shown, edited).unwrap(),
+            "a = 2\nh = { X = \"s3cr3t\" }\nu = \"https://x/?t=abc\"\n"
+        );
+    }
+
+    #[test]
+    fn a_changed_or_new_marker_line_and_an_unaligned_view_are_refused() {
+        let original = "a = 1\nh = \"s\"\n";
+        let shown = "a = 1\nh = [redacted]\n";
+        for edited in [
+            "a = 1\nh2 = [redacted]\n",
+            "a = 1\nh = [redacted]\nn = [redacted]\n",
+        ] {
+            assert!(matches!(
+                restore_from_view(original.as_bytes(), shown, edited),
+                Err(EngineError::RedactionMarker)
+            ));
+        }
+        assert!(
+            restore_from_view(original.as_bytes(), "h = [redacted]\n", "h = [redacted]\n").is_err()
+        );
+        assert_eq!(
+            restore_from_view(original.as_bytes(), shown, "x = 1\n").unwrap(),
+            "x = 1\n"
+        );
+    }
 
     const ORIGINAL: &str = "[mcp_servers.a]\r\ncommand = \"x\"\r\nbearer_token = \"s3cr3t-value\"\r\nurl = \"https://u:pw@host/p\"\r\n";
 

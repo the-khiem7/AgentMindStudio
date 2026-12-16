@@ -232,9 +232,16 @@ fn tst_48_read_only_mode_changes_nothing_installs_nothing_and_starts_no_process(
     svc.set_theme(Theme::Dark).unwrap();
     svc.about();
     svc.diagnostics_preview().unwrap();
-    // the mode cannot leave read-only
-    assert!(svc.set_mode(Mode::Standard).is_err());
+    // the first launch is read-only, and the write side refuses every plan in that mode
     assert_eq!(svc.settings().unwrap().mode, Mode::ReadOnly);
+    let refused = ams_service_api::WriteService::create_plan(
+        &*svc.write_service(),
+        ams_view::WritePlanRequest::DisableBinding {
+            item: ams_view::ItemKey(1),
+        },
+    )
+    .unwrap_err();
+    assert_eq!(refused.code, "AMS-ENG-027");
     // a custom folder is read, never created
     let sub = p.home.join("work").join("ai-config");
     std::fs::create_dir_all(&sub).unwrap();

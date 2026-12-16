@@ -37,6 +37,11 @@ pub struct ResolvedItem {
 pub trait ItemResolver: Send + Sync {
     /// The binding behind an item key, `None` when the key is stale.
     fn resolve(&self, item: ItemKey) -> Option<ResolvedItem>;
+    /// Every binding behind an item key: a logical item that several clients hold resolves to one
+    /// binding per file. Empty when the key is stale. Used by "remove everywhere", which lists every file.
+    fn resolve_all(&self, item: ItemKey) -> Vec<ResolvedItem> {
+        self.resolve(item).into_iter().collect()
+    }
     /// The target a client's MCP configuration is written through, `None` when the client has none.
     fn target_for(&self, client: ClientId) -> Option<TargetRef>;
 }
@@ -135,12 +140,21 @@ impl<R: ItemResolver> WriteApp<R> {
                     name: i.name,
                 }
             }
-            WritePlanRequest::RemoveEverywhere { items } => Request::RemoveEverywhere {
-                targets: items
-                    .into_iter()
-                    .map(|k| self.item(k).map(|i| (i.target, i.name)))
-                    .collect::<Result<_, _>>()?,
-            },
+            WritePlanRequest::RemoveEverywhere { items } => {
+                let mut targets: Vec<(TargetRef, String)> = Vec::new();
+                for k in items {
+                    let all = self.resolver.resolve_all(k);
+                    if all.is_empty() {
+                        return Err(self.stale());
+                    }
+                    for i in all {
+                        if !targets.iter().any(|(t, _)| *t == i.target) {
+                            targets.push((i.target, i.name));
+                        }
+                    }
+                }
+                Request::RemoveEverywhere { targets }
+            }
             WritePlanRequest::UninstallContent { item } => Request::UninstallContent {
                 content: self.item(item)?.name,
             },

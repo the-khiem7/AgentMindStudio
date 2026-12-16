@@ -392,6 +392,12 @@ impl Controller {
         }
     }
 
+    /// Opens the detail of one item by its key, as a click on its inventory row does.
+    #[cfg(any(test, feature = "headless"))]
+    pub(crate) fn open_detail(self: &Arc<Self>, key: ItemKey) {
+        self.request_detail(key);
+    }
+
     fn request_detail(self: &Arc<Self>, key: ItemKey) {
         self.lock().detail_key = Some(key);
         let svc = Arc::clone(&self.service);
