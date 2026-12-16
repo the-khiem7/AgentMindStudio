@@ -1,0 +1,12 @@
+S23    [pass] Semantic radio reachable
+S23    [pass] Right selects Raw: got "RadioButton | Raw"
+S23    [pass] Tab: layout choice: got "RadioButton | Side by side"
+S23    Tab to the raw diff                          -> Groupbox | Raw diff, 400 lines
+S23    [pass] the raw diff pane is the next stop: got "Groupbox | Raw diff, 400 lines"
+S23    [pass] Down scrolls one line (32 px): got -32.0
+S23    [pass] Page Down scrolls one viewport, both panes together
+S23    [pass] End then Home returns both panes to the top: got (0.0, 0.0)
+S23    Tab leaves                                   -> RadioButton | Ready
+S23    [pass] Tab leaves the pane (no trap)
+S23    [pass] Shift+Tab comes back: got "Groupbox | Raw diff, 400 lines"
+S23    [pass] Shift+Tab leaves backwards: got "RadioButton | Side by side"

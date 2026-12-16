@@ -63,7 +63,7 @@ Design estimate: 38 building blocks plus 12 screens plus the window. Counted aft
 |---|---|---|
 | `Segmented` | radio group for Semantic or Raw, layout, mode, theme | `radio-group` with `radio-button` children, checked state, Left and Right keys, roving tab stop |
 | `MarkBadge` | mark glyph and word | text role |
-| `DiffRow`, `RawPane`, `RawDiff` | raw rows, one pane, side by side or unified | each row a list item with sign, word, line number, note; padding rows labelled; no focus trap because there is no focusable text inside |
+| `DiffRow`, `RawPane`, `RawDiff` | raw rows, one pane, side by side or unified | each row a list item with sign, word, line number, note; padding rows labelled; `RawDiff` is one tab stop on Compare and Plan (`focusable`): group box role, label "Raw diff, N lines", Up and Down one line, Page Up and Page Down one viewport, Home and End first and last line, one shared offset for both panes, focus ring from `Tokens.focus`, other keys (Tab, Shift+Tab, Escape) pass through, so no trap (proofs RK1 to RK7); in the sheets it is not a stop |
 | `SemanticTable`, `DiffView` | semantic rows, tab and layout controls | rows read as sentences; controls reachable by Tab |
 
 ### Sheets (`sheets.slint`)
@@ -90,7 +90,7 @@ State words as in SPK-1: achievable, workaround, blocked, unknown. "Observed" me
 | A11Y-1 cards expand with Enter and Space, no nested targets | `SurfaceCard` | achievable, observed | 3 |
 | A11Y-1 coverage grid keys | `CoverageGrid` | workaround observed for keys (roving stop, arrows, Home, End, Ctrl+Home, Ctrl+End); grid semantics blocked upstream; cells expose PositionInSet and SizeOfSet | 3, 4 |
 | A11Y-1 plain table alternative | `PlainTable`, also auto at narrow width | workaround, observed at 640 and 320 px | 4, 7 |
-| A11Y-1 no keyboard trap in the raw view | `TextEdit` default Tab behaviour; diff panes have no focusable text | achievable, observed (Tab and Shift+Tab leave `TextEdit`); raw diff panes cannot be scrolled by keyboard | 3 |
+| A11Y-1 no keyboard trap in the raw view | `TextEdit` default Tab behaviour; `FocusScope` on `RawDiff` | achievable, observed (Tab and Shift+Tab leave `TextEdit`); the raw diff pane is a tab stop and scrolls by keyboard (RK1 to RK7) | 3, RK |
 | A11Y-2 visible focus indicator | `Tokens.focus` ring on every custom control; at least 7.55:1 | achievable, observed (ring pixels match the token; sharp at scale 2) | 6, 7 |
 | A11Y-2 focus to the new page heading | `PageHeading.focus-heading()` from `init` | workaround, observed; no UIA heading level | 3, 4 |
 | A11Y-2 close restores focus to invoker | `Nav.focus-return-tick`; exact invoker needs a host helper | workaround observed: focus returns to the main region, not the invoker | 5 |

@@ -1,0 +1,17 @@
+K0     Tab to the raw diff                          -> Groupbox | Raw diff, 400 lines
+       row height 32 px, viewport 344 px, 400 lines = 12800 px, end offset -12456
+K0     [pass] focus is on the pane: role group, label 'Raw diff, 400 lines'
+K1     [pass] start at the top
+K1     [pass] Down moves one line: (-32.0, -32.0)
+K1     [pass] Down again: (-64.0, -64.0)
+K2     [pass] Up moves one line back: (-32.0, -32.0)
+K2     [pass] Up at the top stays at the top
+K3     [pass] Page Down moves one viewport (344 px): (-344.0, -344.0)
+K3     [pass] Page Down again: (-688.0, -688.0)
+K4     [pass] Page Up moves one viewport back: (-344.0, -344.0)
+K5     [pass] End shows the last line: (-12456.0, -12456.0) (want -12456)
+K5     [pass] Down and Page Down at the end stay at the end
+K5     [pass] the last line (400) is among the rows laid out
+K4     [pass] Page Up from the end: (-12112.0, -12112.0)
+K6     [pass] Home shows the first line
+K6     [pass] Page Up at the top stays

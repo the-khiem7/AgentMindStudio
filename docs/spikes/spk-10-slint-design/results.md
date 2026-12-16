@@ -12,7 +12,7 @@ Toolchain and crates: rustc and cargo 1.100.1, `stable-x86_64-pc-windows-msvc`, 
 |---|---|---|
 | 1 Sketches compile | pass | 13 files compile after 11 kinds of fix (about 30 edits); no construct had to be dropped |
 | 2 Render every screen and state | partial | 252 renders, all 1467 x 917; 54 kept in `shots/`; layout defects listed; design review pending |
-| 3 Keyboard-only walk | pass after fixes | 22 of 22 steps pass on the final build; 5 failed on the first run and were fixed |
+| 3 Keyboard-only walk | pass after fixes | 22 of 22 steps pass on the final build (step 23, raw diff keys, added later: pass); 5 failed on the first run and were fixed |
 | 4 Screen reader check | partial (Narrator and NVDA blocked) | UIA tree: 0 landmarks of 161 elements, no heading level; live settings and item position present |
 | 5 Sheet focus and the page behind | partial | Tab trap holds in all four sheets; page behind stays in the UIA tree; focus returns to the main region, not the invoker |
 | 6 Contrast, forced colours, focus ring | partial | 129 token pairs pass, tightest 3.02 (light `line-strong` on `inset`); every token hex found in rendered pixels; contrast-theme switch blocked |
@@ -260,7 +260,7 @@ The review below is a proposal for owner review; the owner records the final Kee
 | Clients | Revise | the owner chip "you" draws as a large circle; the layer cards carry empty space; the segmented client picker is fine |
 | Inventory | Revise | the tree pane is too narrow: first-column labels collapse to "..." and the row text is cut; give the tree a wider minimum |
 | Coverage | Keep | matrix, glyph plus word in every cell, legend; minor: "Intentional overr..." is elided and the legend sits far below the grid |
-| Compare | Keep, with one Discuss | layout holds at 1280 x 800 now; Discuss: the raw diff is not keyboard-scrollable (A11Y-1), decide between a focusable pane and a copy-out action |
+| Compare | Keep, with one Discuss | layout holds at 1280 x 800 now; the raw diff pane is now a tab stop and scrolls by keyboard (AMS-Q67, section "Raw diff keyboard scroll") |
 | Plan | Keep | target list, route map and secret dependencies read well after the checkbox and route-map fixes |
 | Skills | Revise | the Discover, Installed, Initialize control stretches across the page; the list cards cut the warning text |
 | Activity | Keep | list plus detail, reason text for the disabled restore |
@@ -275,3 +275,42 @@ The review below is a proposal for owner review; the owner records the final Kee
 ## GT-07 after the second pass
 
 Still missing, in order of weight: (1) Narrator and NVDA transcripts (blocked: no screen reader, needs a VM); (2) the UIA landmark type, deferred with the reason in item 3 and dependent on upstream AccessKit work; (3) the page behind a sheet cannot be removed from the tree, only disabled (item 3); (4) proof 7.4 fails and text size 1.5 and 2.25 still collide on six routes; (5) high-DPI captures at scales other than 1.0 cannot be produced headless, the first-pass ones stand; (6) contrast-theme and animation-setting switching (system settings); (7) owner review of the table above and acceptance of the render set; (8) the raw diff keyboard scrolling decision; (9) the Windows UIA properties (heading level, dialog, inherited live setting) were not re-read in this pass.
+
+## Raw diff keyboard scroll (AMS-Q67)
+
+Date: 2026-12-16. Proof ids RK1 to RK7, headless on the Slint 1.19.1 testing backend (software renderer, mock time, no window, no operating-system input), Rust 1.100.1, `i-slint-backend-testing` 1.19.1. Command: `cargo test` in `spikes/design-studio/` (34 tests, 0 failed; the new file is `tests/raw_diff_keys.rs`, 7 tests). All timings are on the reference host (Windows 11 Pro 23H2 (build 22631) x64, 8-core AMD Ryzen 7 6800H laptop CPU, integrated AMD Radeon GPU, 24 GB RAM), display scale 1.0 in the headless buffer. Transcripts: `evidence/headless-rawkeys-*.txt` and `evidence/headless-walk-e-compare-raw-diff.txt`.
+
+Outcome: **pass**. Decision: the raw diff on Compare and Plan is one tab stop (a `FocusScope` around both panes), not one per pane.
+
+| Proof | What it checks | Outcome | Key number |
+|---|---|---|---|
+| RK1 | Up and Down move one line; Up at the top and Down at the end stay | pass | 32 px per press (row height at 100 percent); 400-line diff, side by side and unified |
+| RK2 | Page Up and Page Down move one viewport | pass | 344 px per press at 1280 x 1000 (viewport of the list, pane minus its 28 px title strip) |
+| RK3 | Home and End go to the first and last line | pass | End offset -12,456 px for 400 lines (12,800 px content), last line laid out; Home returns to 0 |
+| RK4 | Side by side: both panes stay in sync | pass | left and right offsets equal (within 1.5 px) after every key; right pane reaches the same End offset |
+| RK5 | Focus enters and leaves, no trap | pass | Tab enters from the layout radio and leaves to the next stop; Shift+Tab returns and leaves backwards; in 60 Tab and 60 Shift+Tab presses no two presses in a row stay on the pane; Escape and Space are not consumed; Semantic view has no stop |
+| RK6 | Focus ring from the tokens, role and label | pass | ring pixel equals `Tokens.focus` and is gone after Tab: dark #FFD84D (2 px), light #003E9C (2 px), high contrast #00FFFF (3 px); role group box, label "Raw diff, 14 lines" for the sample and "Raw diff, N lines" from the model (400, 5,000) |
+| RK7 | 5,000-line diff, cost per key press | pass | see below |
+
+RK7, 550 key presses on a 5,000-line diff (200 Down, 100 Up, 100 Page Down, 50 Page Up, 50 Home and 50 End, side by side). "Layout" is the key event, the 600 ms mock-time settle, the layout of the visible rows and a read of the accessibility tree; "with render" adds a full software render into a buffer.
+
+| Key | Presses | Layout median / p95 | With render median / p95 |
+|---|---|---|---|
+| Down | 200 | 2.14 / 3.28 ms | 13.51 / 18.36 ms |
+| Up | 100 | 2.06 / 2.70 ms | 12.92 / 15.00 ms |
+| Page Down | 100 | 3.99 / 4.44 ms | 14.74 / 16.12 ms |
+| Page Up | 50 | 4.12 / 6.84 ms | 16.04 / 23.13 ms |
+| Home and End | 100 | 4.08 / 4.97 ms | 15.31 / 19.10 ms |
+| All | 550 | 2.76 / 4.59 ms | 14.51 / 18.74 ms |
+
+The tree stays at 503 to 491 elements and 11 rows are laid out per pane, so the diff stays virtualised. After 200 Down the offset is -6,400 px, after 100 more Page Down it is -37,600 px, End is -159,656 px, all as computed. Numbers vary by about 20 percent between runs.
+
+Changes made to the procedure and the sketch:
+- `RawDiff` gets an `in property <bool> focusable` (off by default). `DiffView` (Compare and Plan) turns it on. The restore and apply sheets keep it off because their Tab cycle is asserted exactly (walk steps 14 and 18); a later step can decide whether the sheet's raw diff should be a stop too.
+- One shared scroll offset drives both panes, so the keys cannot desynchronise them. The page size is the list's `visible-height`, reported by the first pane.
+- The element tree holds only elements with an accessible role, so the ring is verified from snapshot pixels at the left edge of the scope's bounds, not by reading the ring element.
+- The headless role name is "Groupbox" (Slint `groupbox`); the focus ring is drawn inside the bounds so the panel clip cannot cut it.
+- Keyboard walk: step S23 added (23 steps); step S10 now records that the Semantic view has no raw diff stop. Walk tests: 5 (was 4).
+- Screenshots: `shots/{dark,light,hc}-compare-ready.png` re-rendered (the default Compare view is the Semantic tab, so they are byte-identical to the earlier files); new `shots/{dark,light,hc}-compare-raw-focus.png` show the Raw view with the focus ring on the pane (about 214 to 219 KB each).
+
+Recommendation AMS-Q67: **confirmed by proofs RK1 to RK7**: make the raw diff pane focusable with a focus scope, keys Up, Down, Page Up, Page Down, Home, End, one shared offset, no trap. Not covered: a screen reader reading the pane (Narrator and NVDA stay blocked, proof 4) and pointer focus on click.

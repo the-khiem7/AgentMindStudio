@@ -1,0 +1,16 @@
+F0     [pass] Semantic view: no raw diff stop
+F1     Tab enters                                   -> Groupbox | Raw diff, 400 lines
+F1     [pass] focus entered the pane with Tab
+F1     [pass] keys act while focused
+F2     Tab leaves                                   -> RadioButton | Ready
+F2     [pass] Tab moved focus to another element
+F2     [pass] leaving does not scroll
+F2     [pass] keys no longer scroll the pane once focus is elsewhere
+F3     [pass] Shift+Tab returns to the pane: got "Groupbox | Raw diff, 400 lines"
+F3     Shift+Tab leaves backwards                   -> RadioButton | Side by side
+F3     [pass] Shift+Tab moves to the layout radio before it
+       60 Tab presses: the pane appears 3 times
+F4     [pass] the pane is one stop per cycle and no two Tab presses in a row stay on it
+F4     [pass] same with Shift+Tab
+F5     [pass] back on the pane
+F5     [pass] Escape and Space are ignored by the pane and do not move focus

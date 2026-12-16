@@ -1,0 +1,1 @@
+X1     [pass] restore sheet cycle: ["Button | Restore snapshot", "Button | Cancel", "Button | Restore snapshot", "Button | Cancel", "Button | Restore snapshot", "Button | Cancel"]

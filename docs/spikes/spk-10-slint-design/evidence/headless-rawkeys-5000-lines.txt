@@ -1,0 +1,16 @@
+       5,000 synthetic lines, side by side; viewport 344 px; 11 rows laid out per pane; 503 elements in the tree
+P1     [pass] 200 x Down: offset -6400 (want -6400), panes in sync
+P1     [pass] 100 x Up: offset -3200
+P1     [pass] 100 x Page Down: offset -37600 (want -37600)
+P2     [pass] End: offset -159656 (want -159656)
+       per key press, on the software renderer of the reference host (key + settle + layout + accessibility tree read; then + full render):
+       Down      n=200 layout median 2.14 ms, p95 3.28 ms | with render median 13.51 ms, p95 18.36 ms
+       Up        n=100 layout median 2.06 ms, p95 2.70 ms | with render median 12.92 ms, p95 15.00 ms
+       PageDown  n=100 layout median 3.99 ms, p95 4.44 ms | with render median 14.74 ms, p95 16.12 ms
+       PageUp    n=50  layout median 4.12 ms, p95 6.84 ms | with render median 16.04 ms, p95 23.13 ms
+       Home/End  n=100 layout median 4.08 ms, p95 4.97 ms | with render median 15.31 ms, p95 19.10 ms
+       all 550 key presses: layout median 2.76 ms, p95 4.59 ms; with render median 14.51 ms, p95 18.74 ms
+       tree 503 -> 491 elements; rows laid out per pane now 11
+P3     [pass] the accessibility tree does not grow with scrolling
+P3     [pass] rows stay virtualised (fewer than 60 of 5,000)
+P3     [pass] p95 layout 4.6 ms and p95 with render 18.7 ms are under the 100 ms budget

@@ -1,0 +1,6 @@
+A1     [pass] role: got "Groupbox"
+A1     [pass] label reads 'Raw diff, N lines' with N from the model: got Some("Raw diff, 14 lines")
+       N = 14 (the sample); description: Some("Up and Down scroll one line. Page Up and Page Down scroll one page. Home and End go to the first and last line.")
+A1     [pass] the description names the keys
+A1     [pass] the focused element is that one: got "Groupbox | Raw diff, 14 lines"
+A1     [pass] label follows the model: 5000 lines
