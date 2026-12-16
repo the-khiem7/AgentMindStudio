@@ -1,5 +1,5 @@
 //! Contract of the engine ports, run against the fakes. The platform and store implementations run
-//! the same bodies in step B (AMS-D48): each test uses only the port traits.
+//! the same bodies (AMS-D48): each test uses only the port traits.
 
 use ams_core::ops::Operation;
 use ams_core::ops::{FileFp, OpState, OperationId, PlanId, PlanKind, SnapshotId, TargetPath};
