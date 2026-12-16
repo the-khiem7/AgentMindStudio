@@ -13,6 +13,7 @@ use rusqlite::{ErrorCode, TransactionBehavior};
 use sha2::{Digest, Sha256};
 
 pub mod custom_folder;
+pub mod journal;
 pub mod observation;
 pub mod scan;
 pub mod settings;
@@ -63,6 +64,11 @@ pub const STEPS: &[Step] = &[
         n: 7,
         name: "custom_folder",
         sql: include_str!("steps/0007_custom_folder.sql"),
+    },
+    Step {
+        n: 8,
+        name: "operation_journal",
+        sql: include_str!("steps/0008_operation_journal.sql"),
     },
 ];
 

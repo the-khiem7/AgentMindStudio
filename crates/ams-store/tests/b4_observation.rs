@@ -112,7 +112,7 @@ fn pinned(n: usize) -> String {
 
 #[test]
 fn b4_1_step_checksums_and_edit_refused() {
-    assert_eq!(STEPS.len(), 7);
+    assert_eq!(STEPS.len(), 8);
     for (i, s) in STEPS.iter().enumerate() {
         assert_eq!(s.n as usize, i + 1);
     }
@@ -153,7 +153,7 @@ fn b4_1_step_checksums_and_edit_refused() {
         .unwrap()
         .map(|x| x.unwrap())
         .collect();
-    assert_eq!(stored.len(), 3);
+    assert_eq!(stored.len(), 4);
     for (n, sum) in &stored {
         assert_eq!(sum.as_slice(), step_checksum(STEPS[*n as usize - 1].sql));
     }
@@ -228,7 +228,8 @@ fn b4_2_upgrade_from_step_4_with_data_and_idempotence() {
             (4, 10),
             (5, 20),
             (6, 20),
-            (7, 20)
+            (7, 20),
+            (8, 20)
         ]
     );
     let theme: String = c
@@ -265,7 +266,7 @@ fn b4_2_upgrade_from_step_4_with_data_and_idempotence() {
         .count() as i64;
     assert_eq!(fk, 0);
     println!(
-        "RESULT B4.2 upgrade of a populated 4-step database to 7 steps in {upgrade:?}; data kept, reopen idempotent"
+        "RESULT B4.2 upgrade of a populated 4-step database to 8 steps in {upgrade:?}; data kept, reopen idempotent"
     );
 }
 
@@ -306,6 +307,8 @@ fn b4_3_no_column_can_hold_a_secret_or_file_content() {
         ("setting", "value"),
         ("source", "path_token"),
         ("custom_folder", "path_token"),
+        ("operation_path", "path_token"),
+        ("audit_path", "path_token"),
     ];
     let tables: Vec<String> = c
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")

@@ -301,6 +301,8 @@ fn h2_runner_suite() {
         ("binding", "target_token"),
         ("source", "path_token"),
         ("custom_folder", "path_token"),
+        ("operation_path", "path_token"),
+        ("audit_path", "path_token"),
         ("setting", "value"),
     ];
     let tables: Vec<String> = c

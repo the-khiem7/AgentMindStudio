@@ -20,7 +20,7 @@ const STATES: [&str; 11] = [
     "recovered",
     "partial_recovery",
 ];
-const ALLOWED: [(&str, &str); 18] = [
+const ALLOWED: [(&str, &str); 23] = [
     ("planned", "confirmed"),
     ("confirmed", "snapshotting"),
     ("snapshotting", "applying"),
@@ -39,6 +39,11 @@ const ALLOWED: [(&str, &str); 18] = [
     ("recovering", "recovered"),
     ("recovering", "partial_recovery"),
     ("recovering", "failed"),
+    ("confirmed", "succeeded"),
+    ("snapshotting", "recovering"),
+    ("applying", "recovering"),
+    ("verifying", "recovering"),
+    ("recovery_required", "failed"),
 ];
 
 fn id(n: u8) -> [u8; 16] {
@@ -87,11 +92,11 @@ fn h5_transition_grid() {
         }
     }
     println!(
-        "RESULT H5.1 11x11 grid (121 ordered pairs): allowed transitions succeeded={ok}/18, same-state updates (no change, accepted)={noop}, invalid pairs raising invalid_operation_transition={rejected}, unexpected={wrong} {msg}; outgoing attempts from the 4 terminal states rejected={terminal_out} of 40 (4 states x 10 other targets)"
+        "RESULT H5.1 11x11 grid (121 ordered pairs): allowed transitions succeeded={ok}/23, same-state updates (no change, accepted)={noop}, invalid pairs raising invalid_operation_transition={rejected}, unexpected={wrong} {msg}; outgoing attempts from the 4 terminal states rejected={terminal_out} of 40 (4 states x 10 other targets)"
     );
     assert_eq!(
         (ok, noop, rejected, wrong, terminal_out),
-        (18, 11, 92, 0, 40)
+        (23, 11, 87, 0, 40)
     );
 }
 

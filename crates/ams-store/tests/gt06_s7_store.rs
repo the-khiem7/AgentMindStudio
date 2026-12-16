@@ -65,6 +65,8 @@ fn s7_10_schema_has_no_secret_or_snapshot_content_columns() {
         ("setting", "value"),
         ("source", "path_token"),
         ("custom_folder", "path_token"),
+        ("operation_path", "path_token"),
+        ("audit_path", "path_token"),
     ];
     let tables: Vec<String> = c
         .prepare("SELECT name FROM sqlite_master WHERE type='table'")
@@ -108,6 +110,9 @@ fn s7_10_schema_has_no_secret_or_snapshot_content_columns() {
                 "binding_id",
                 "scan_run_id",
                 "digest",
+                "restores_id",
+                "before_digest",
+                "after_digest",
                 "fingerprint",
                 "checksum"
             ]
@@ -551,7 +556,7 @@ const STATES: [&str; 11] = [
     "recovered",
     "partial_recovery",
 ];
-const ALLOWED: [(&str, &str); 18] = [
+const ALLOWED: [(&str, &str); 23] = [
     ("planned", "confirmed"),
     ("confirmed", "snapshotting"),
     ("snapshotting", "applying"),
@@ -570,6 +575,11 @@ const ALLOWED: [(&str, &str); 18] = [
     ("recovering", "recovered"),
     ("recovering", "partial_recovery"),
     ("recovering", "failed"),
+    ("confirmed", "succeeded"),
+    ("snapshotting", "recovering"),
+    ("applying", "recovering"),
+    ("verifying", "recovering"),
+    ("recovery_required", "failed"),
 ];
 
 #[test]
@@ -599,7 +609,7 @@ fn s7_15_state_transitions_and_interrupted_state_classification() {
             }
         }
     }
-    assert_eq!((ok, noop, rejected, wrong), (18, 11, 92, 0));
+    assert_eq!((ok, noop, rejected, wrong), (23, 11, 87, 0));
     // startup classification: one operation per state, four are interrupted
     let dir2 = tempfile::tempdir().unwrap();
     let c = open_and_prepare(&dir2.path().join("ams.db"), STEPS, NOW).unwrap();
