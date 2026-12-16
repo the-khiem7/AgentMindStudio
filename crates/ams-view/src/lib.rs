@@ -3,6 +3,9 @@
 //! or domain entities. Nothing here derives `Serialize` for client-derived text; see `SafeText`.
 #![forbid(unsafe_code)]
 
+mod read;
+pub use read::*;
+
 /// Opaque handles. The UI echoes them back; it cannot build or interpret them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ItemKey(pub u64);
@@ -18,6 +21,10 @@ pub struct SafeText(String);
 impl SafeText {
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+    /// Fixed catalogue text written in the product source (labels, sentences). Never client data.
+    pub fn from_catalogue(s: &'static str) -> Self {
+        Self(s.to_owned())
     }
     #[doc(hidden)]
     pub fn __from_redactor(s: String) -> Self {
