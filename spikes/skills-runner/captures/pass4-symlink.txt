@@ -1,0 +1,439 @@
+Host: Developer Mode flag = 1
+file symbolic link by this user: created
+directory junction by this user: created
+##### A. two agents, symlink mode, no shim (shim=off)
+--- add --symlink --agent claude-code codex: exit 0, 273 ms
+[
+  {
+    "name": "link-demo",
+    "status": "installed",
+    "source": "%SANDBOX%\\src\\pkg",
+    "ref": null,
+    "hash": "f5cdf5c704242b0d0619beabdb010971a86a78758843539678a7f0114f82b5d5",
+    "path": "$HOME\\.agents\\skills\\link-demo",
+    "scope": "global",
+    "agents": [
+      "Claude Code",
+      "Codex"
+    ],
+    "mode": "symlink",
+    "security": null
+  }
+]
+[stderr]
+
+T   skills
+|
+|  Tip: use the --yes (-y) and --global (-g) flags to install without prompts.
+|
+ΓÇó  Skill: link-demo
+|
+|  Synthetic skill link-demo.
+
+|
+o  Installation Summary -------+
+|                              |
+|  ~\.agents\skills\link-demo  |
+|    universal: Codex          |
+|    symlink ΓåÆ Claude Code     |
+|                              |
++------------------------------+
+tree (L = reparse point):
+.agents [dir]
+.agents\.skill-lock.json [file 488]
+.agents\skills [dir]
+.agents\skills\link-demo [dir]
+.agents\skills\link-demo\references [dir]
+.agents\skills\link-demo\references\a.md [file 7]
+.agents\skills\link-demo\SKILL.md [file 99]
+.claude [dir]
+.claude\skills [dir]
+.claude\skills\link-demo [LINK]
+links:
+.claude\skills\link-demo  type=Junction  target=$HOME\.agents\skills\link-demo
+lock installMode:
+link-demo:
+shim log:
+ALLOW promises.symlink type=junction
+--- ls --json: exit 0, 149 ms
+[
+  {
+    "name": "link-demo",
+    "path": "$HOME\\.agents\\skills\\link-demo",
+    "scope": "global",
+    "agents": [
+      "Claude Code"
+    ],
+    "source": "%SANDBOX%\\src\\pkg",
+    "sourceUrl": "%SANDBOX%\\src\\pkg",
+    "sourceType": "local",
+    "renamedFrom": null,
+    "status": "tracked"
+  }
+]
+--- remove link-demo: exit 0, 196 ms
+|
+o  Found 1 unique installed skill(s)
+|
+o  Removal process complete
+|
+*  Successfully removed 1 skill(s)
+
+|
+ΓÇö  Done!
+after remove:
+.agents [dir]
+.agents\.skill-lock.json [file 54]
+.agents\skills [dir]
+.claude [dir]
+.claude\skills [dir]
+##### B. two agents, symlink mode, symbolic links denied (junctions allowed) (shim=file)
+--- add --symlink --agent claude-code codex: exit 0, 281 ms
+[
+  {
+    "name": "link-demo",
+    "status": "installed",
+    "source": "%SANDBOX%\\src\\pkg",
+    "ref": null,
+    "hash": "f5cdf5c704242b0d0619beabdb010971a86a78758843539678a7f0114f82b5d5",
+    "path": "$HOME\\.agents\\skills\\link-demo",
+    "scope": "global",
+    "agents": [
+      "Claude Code",
+      "Codex"
+    ],
+    "mode": "symlink",
+    "security": null
+  }
+]
+[stderr]
+
+T   skills
+|
+|  Tip: use the --yes (-y) and --global (-g) flags to install without prompts.
+|
+ΓÇó  Skill: link-demo
+|
+|  Synthetic skill link-demo.
+
+|
+o  Installation Summary -------+
+|                              |
+|  ~\.agents\skills\link-demo  |
+|    universal: Codex          |
+|    symlink ΓåÆ Claude Code     |
+|                              |
++------------------------------+
+tree (L = reparse point):
+.agents [dir]
+.agents\.skill-lock.json [file 488]
+.agents\skills [dir]
+.agents\skills\link-demo [dir]
+.agents\skills\link-demo\references [dir]
+.agents\skills\link-demo\references\a.md [file 7]
+.agents\skills\link-demo\SKILL.md [file 99]
+.claude [dir]
+.claude\skills [dir]
+.claude\skills\link-demo [LINK]
+links:
+.claude\skills\link-demo  type=Junction  target=$HOME\.agents\skills\link-demo
+lock installMode:
+link-demo:
+shim log:
+ALLOW promises.symlink type=junction
+--- ls --json: exit 0, 146 ms
+[
+  {
+    "name": "link-demo",
+    "path": "$HOME\\.agents\\skills\\link-demo",
+    "scope": "global",
+    "agents": [
+      "Claude Code"
+    ],
+    "source": "%SANDBOX%\\src\\pkg",
+    "sourceUrl": "%SANDBOX%\\src\\pkg",
+    "sourceType": "local",
+    "renamedFrom": null,
+    "status": "tracked"
+  }
+]
+--- remove link-demo: exit 0, 196 ms
+|
+o  Found 1 unique installed skill(s)
+|
+o  Removal process complete
+|
+*  Successfully removed 1 skill(s)
+
+|
+ΓÇö  Done!
+after remove:
+.agents [dir]
+.agents\.skill-lock.json [file 54]
+.agents\skills [dir]
+.claude [dir]
+.claude\skills [dir]
+##### C. two agents, symlink mode, every link denied (shim=all)
+--- add --symlink --agent claude-code codex: exit 0, 272 ms
+[
+  {
+    "name": "link-demo",
+    "status": "installed",
+    "source": "%SANDBOX%\\src\\pkg",
+    "ref": null,
+    "hash": "f5cdf5c704242b0d0619beabdb010971a86a78758843539678a7f0114f82b5d5",
+    "path": "$HOME\\.agents\\skills\\link-demo",
+    "scope": "global",
+    "agents": [
+      "Claude Code",
+      "Codex"
+    ],
+    "mode": "symlink",
+    "security": null
+  }
+]
+[stderr]
+
+T   skills
+|
+|  Tip: use the --yes (-y) and --global (-g) flags to install without prompts.
+|
+ΓÇó  Skill: link-demo
+|
+|  Synthetic skill link-demo.
+
+|
+o  Installation Summary -------+
+|                              |
+|  ~\.agents\skills\link-demo  |
+|    universal: Codex          |
+|    symlink ΓåÆ Claude Code     |
+|                              |
++------------------------------+
+tree (L = reparse point):
+.agents [dir]
+.agents\.skill-lock.json [file 488]
+.agents\skills [dir]
+.agents\skills\link-demo [dir]
+.agents\skills\link-demo\references [dir]
+.agents\skills\link-demo\references\a.md [file 7]
+.agents\skills\link-demo\SKILL.md [file 99]
+.claude [dir]
+.claude\skills [dir]
+.claude\skills\link-demo [dir]
+.claude\skills\link-demo\references [dir]
+.claude\skills\link-demo\references\a.md [file 7]
+.claude\skills\link-demo\SKILL.md [file 99]
+links:
+lock installMode:
+link-demo:
+shim log:
+DENY  promises.symlink type=junction
+--- ls --json: exit 0, 148 ms
+[
+  {
+    "name": "link-demo",
+    "path": "$HOME\\.agents\\skills\\link-demo",
+    "scope": "global",
+    "agents": [
+      "Claude Code"
+    ],
+    "source": "%SANDBOX%\\src\\pkg",
+    "sourceUrl": "%SANDBOX%\\src\\pkg",
+    "sourceType": "local",
+    "renamedFrom": null,
+    "status": "tracked"
+  }
+]
+--- remove link-demo: exit 0, 196 ms
+|
+o  Found 1 unique installed skill(s)
+|
+o  Removal process complete
+|
+*  Successfully removed 1 skill(s)
+
+|
+ΓÇö  Done!
+after remove:
+.agents [dir]
+.agents\.skill-lock.json [file 54]
+.agents\skills [dir]
+.claude [dir]
+.claude\skills [dir]
+##### D. default mode (no flag), two agents, every link denied (shim=all)
+--- add --agent claude-code codex: exit 0, 273 ms
+[
+  {
+    "name": "link-demo",
+    "status": "installed",
+    "source": "%SANDBOX%\\src\\pkg",
+    "ref": null,
+    "hash": "f5cdf5c704242b0d0619beabdb010971a86a78758843539678a7f0114f82b5d5",
+    "path": "$HOME\\.agents\\skills\\link-demo",
+    "scope": "global",
+    "agents": [
+      "Claude Code",
+      "Codex"
+    ],
+    "mode": "symlink",
+    "security": null
+  }
+]
+[stderr]
+
+T   skills
+|
+|  Tip: use the --yes (-y) and --global (-g) flags to install without prompts.
+|
+ΓÇó  Skill: link-demo
+|
+|  Synthetic skill link-demo.
+
+|
+o  Installation Summary -------+
+|                              |
+|  ~\.agents\skills\link-demo  |
+|    universal: Codex          |
+|    symlink ΓåÆ Claude Code     |
+|                              |
++------------------------------+
+tree (L = reparse point):
+.agents [dir]
+.agents\.skill-lock.json [file 488]
+.agents\skills [dir]
+.agents\skills\link-demo [dir]
+.agents\skills\link-demo\references [dir]
+.agents\skills\link-demo\references\a.md [file 7]
+.agents\skills\link-demo\SKILL.md [file 99]
+.claude [dir]
+.claude\skills [dir]
+.claude\skills\link-demo [dir]
+.claude\skills\link-demo\references [dir]
+.claude\skills\link-demo\references\a.md [file 7]
+.claude\skills\link-demo\SKILL.md [file 99]
+links:
+lock installMode:
+link-demo:
+shim log:
+DENY  promises.symlink type=junction
+--- ls --json: exit 0, 147 ms
+[
+  {
+    "name": "link-demo",
+    "path": "$HOME\\.agents\\skills\\link-demo",
+    "scope": "global",
+    "agents": [
+      "Claude Code"
+    ],
+    "source": "%SANDBOX%\\src\\pkg",
+    "sourceUrl": "%SANDBOX%\\src\\pkg",
+    "sourceType": "local",
+    "renamedFrom": null,
+    "status": "tracked"
+  }
+]
+--- remove link-demo: exit 0, 189 ms
+|
+o  Found 1 unique installed skill(s)
+|
+o  Removal process complete
+|
+*  Successfully removed 1 skill(s)
+
+|
+ΓÇö  Done!
+after remove:
+.agents [dir]
+.agents\.skill-lock.json [file 54]
+.agents\skills [dir]
+.claude [dir]
+.claude\skills [dir]
+##### E. project scope, symlink mode, every link denied (shim=all)
+--- add --symlink --agent claude-code codex: exit 0, 266 ms
+[
+  {
+    "name": "link-demo",
+    "status": "installed",
+    "source": "%SANDBOX%\\src\\pkg",
+    "ref": null,
+    "hash": "f5cdf5c704242b0d0619beabdb010971a86a78758843539678a7f0114f82b5d5",
+    "path": "%SANDBOX%\\work\\proj\\.agents\\skills\\link-demo",
+    "scope": "project",
+    "agents": [
+      "Claude Code",
+      "Codex"
+    ],
+    "mode": "symlink",
+    "security": null
+  }
+]
+[stderr]
+
+T   skills
+|
+|  Tip: use the --yes (-y) and --global (-g) flags to install without prompts.
+|
+ΓÇó  Skill: link-demo
+|
+|  Synthetic skill link-demo.
+
+|
+o  Installation Summary -------+
+|                              |
+|  .\.agents\skills\link-demo  |
+|    universal: Codex          |
+|    symlink ΓåÆ Claude Code     |
+|                              |
++------------------------------+
+tree (L = reparse point):
+.agents [dir]
+.agents\skills [dir]
+.agents\skills\link-demo [dir]
+.agents\skills\link-demo\references [dir]
+.agents\skills\link-demo\references\a.md [file 7]
+.agents\skills\link-demo\SKILL.md [file 99]
+.claude [dir]
+.claude\skills [dir]
+.claude\skills\link-demo [dir]
+.claude\skills\link-demo\references [dir]
+.claude\skills\link-demo\references\a.md [file 7]
+.claude\skills\link-demo\SKILL.md [file 99]
+skills-lock.json [file 214]
+links:
+lock installMode:
+link-demo:
+shim log:
+DENY  promises.symlink type=junction
+--- ls --json: exit 0, 141 ms
+[
+  {
+    "name": "link-demo",
+    "path": "%SANDBOX%\\work\\proj\\.agents\\skills\\link-demo",
+    "scope": "project",
+    "agents": [
+      "Claude Code"
+    ],
+    "source": "%SANDBOX%\\src\\pkg",
+    "sourceUrl": null,
+    "sourceType": "local",
+    "renamedFrom": null,
+    "status": "tracked"
+  }
+]
+--- remove link-demo: exit 0, 198 ms
+|
+o  Found 1 unique installed skill(s)
+|
+o  Removal process complete
+|
+*  Successfully removed 1 skill(s)
+
+|
+ΓÇö  Done!
+after remove:
+.agents [dir]
+.agents\skills [dir]
+.claude [dir]
+.claude\skills [dir]
+skills-lock.json [file 35]

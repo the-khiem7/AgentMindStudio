@@ -1,0 +1,104 @@
+--- B: prune with a locally edited beta: exit 0, 930 ms
+Checking for skill updatesΓÇª
+
+Updating for: Universal, Claude Code
+Checking 2 skill(s)ΓÇª
+
+Fetching 1 sourceΓÇª
+
+Warning: The following skills from file:///%SANDBOX%/src/up appear to have been deleted upstream:
+  ΓÇó beta
+
+1 new skill available from file:///%SANDBOX%/src/up: gamma
+  Tip: To install new skills, run npx skills update -p --discover
+
+1 project skill(s) already up to date
+[stderr]
+[SKILLS_SKILL_SKIPPED] ΓÜá Skipped beta ΓÇö cannot prune: it has local changes or cannot be verified
+B result: folders [.agents\skills\alpha; .agents\skills\beta]; lock [alpha, beta]
+--- B2: prune with an extra file in beta: exit 0, 925 ms
+Checking for skill updatesΓÇª
+
+Updating for: Universal, Claude Code
+Checking 2 skill(s)ΓÇª
+
+Fetching 1 sourceΓÇª
+
+Warning: The following skills from file:///%SANDBOX%/src/up appear to have been deleted upstream:
+  ΓÇó beta
+
+1 new skill available from file:///%SANDBOX%/src/up: gamma
+  Tip: To install new skills, run npx skills update -p --discover
+
+1 project skill(s) already up to date
+[stderr]
+[SKILLS_SKILL_SKIPPED] ΓÜá Skipped beta ΓÇö cannot prune: it has local changes or cannot be verified
+B2 result: folders [.agents\skills\alpha; .agents\skills\beta]; lock [alpha, beta]
+C setup: global lock [(no lock)]
+--- C: update -g --prune: exit 0, 164 ms
+Checking for skill updatesΓÇª
+
+No global skills tracked in lock file.
+Install skills with npx skills add <package> -g
+C result after prune: folders [skills\alpha; skills\beta]; lock [(no lock)]
+--- C: update -g --discover: exit 0, 152 ms
+Checking for skill updatesΓÇª
+
+No global skills tracked in lock file.
+Install skills with npx skills add <package> -g
+C result after discover: folders [.agents\skills\alpha; .agents\skills\beta]; lock [(no lock)]
+C tree:
+.agents [dir]
+.agents\skills [dir]
+.agents\skills\alpha [dir]
+.agents\skills\alpha\SKILL.md [file 91]
+.agents\skills\beta [dir]
+.agents\skills\beta\SKILL.md [file 89]
+--- E1: update alpha --prune (beta is not named): exit 0, 481 ms
+Updating alphaΓÇª
+
+Updating for: Universal, Claude Code
+Checking 1 skill(s)ΓÇª
+
+Fetching 1 sourceΓÇª
+
+1 new skill available from file:///%SANDBOX%/src/up: gamma
+  Tip: To install new skills, run npx skills update -p --discover
+
+Γ£ô All project skills are up to date
+E1 result: folders [.agents\skills\alpha; .agents\skills\beta]; lock [alpha, beta]
+--- E2: update --prune --discover: exit 0, 1082 ms
+Checking for skill updatesΓÇª
+
+Updating for: Universal, Claude Code
+Checking 2 skill(s)ΓÇª
+
+Fetching 1 sourceΓÇª
+
+Warning: The following skills from file:///%SANDBOX%/src/up appear to have been deleted upstream:
+  ΓÇó beta
+Removing betaΓÇª
+|
+o  Found 2 unique installed skill(s)
+|
+o  Removal process complete
+|
+*  Successfully removed 1 skill(s)
+
+|
+ΓÇö  Done!
+
+  Γ£ô Installed new skill gamma
+
+1 project skill(s) already up to date
+
+Γ£ô Updated 1 skill(s)
+E2 result: folders [.agents\skills\alpha; .agents\skills\gamma; .claude\skills\gamma]; lock [alpha, gamma]
+--- E3: check afterwards: exit 0, 427 ms
+Checking for skill updatesΓÇª
+
+Updating for: Universal, Claude Code
+Checking 2 skill(s)ΓÇª
+
+Fetching 1 sourceΓÇª
+Γ£ô All project skills are up to date
