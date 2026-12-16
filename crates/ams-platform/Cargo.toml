@@ -23,6 +23,7 @@ panic = "warn"
 
 [dependencies]
 ams-core.workspace = true
+ams-adapter-api.workspace = true
 ams-registry.workspace = true
 cap-std.workspace = true
 dunce.workspace = true

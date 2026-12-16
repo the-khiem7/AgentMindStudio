@@ -12,7 +12,12 @@ pub mod caps;
 pub mod casefs;
 #[allow(unsafe_code)] // the clipboard sequence number is one Win32 call
 pub mod clipboard;
+pub mod clockids;
 pub mod diag;
+#[allow(unsafe_code)] // Win32 calls and process environment access
+pub mod filediscover;
+pub mod filesnap;
+pub mod filewrite;
 #[allow(unsafe_code)] // Win32 calls and process environment access
 pub mod fsx;
 pub mod hostenv;
@@ -43,6 +48,7 @@ pub mod scan;
 #[allow(unsafe_code)] // Win32 calls and process environment access
 pub mod single_instance;
 pub mod snapshot;
+pub mod txfs;
 pub mod update;
 #[allow(unsafe_code)] // Win32 window and shell calls
 pub mod window;
