@@ -4,8 +4,13 @@
 //! `ams-platform`. Pure: no filesystem, process, environment or network access.
 #![forbid(unsafe_code)]
 
+pub mod analysis;
+pub mod fingerprint;
+pub mod inventory;
+pub mod link;
 pub mod mode;
 pub mod ports;
 pub mod process;
 pub mod redact;
+pub mod scan;
 pub mod snapshot;
