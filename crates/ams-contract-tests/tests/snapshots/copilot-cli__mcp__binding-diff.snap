@@ -1,0 +1,11 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $COPILOT_HOME/mcp-config.json layer=user shape=File state=Valid linked=false notes=[] surfaces=[copilot-cli]
+item Mcp primary-alias #0 entry="" layer=user state=Valid conf=Unknown linked=false ro=false notes=[] surfaces=[copilot-cli] vis=[copilot-cli:effective]
+  Remote https://shared.example.invalid/mcp enabled=None creds=[HeaderTokenRef:AMS_FAKE_TOKEN_A] unknown=[] fp=Normalized:dd0b71d6 cred_in_url=false
+item Mcp secondary-alias #1 entry="" layer=user state=Valid conf=Unknown linked=false ro=false notes=[] surfaces=[copilot-cli] vis=[copilot-cli:effective]
+  Remote https://shared.example.invalid/mcp enabled=None creds=[HeaderTokenRef:AMS_FAKE_TOKEN_B] unknown=[] fp=Normalized:dd0b71d6 cred_in_url=false
+relation LinkedAliasCandidate #0 ~ #1
+relation CredentialBindingsDiffer #0 ~ #1

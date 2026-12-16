@@ -1,0 +1,7 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $HOME/.claude/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[copilot-vscode,kilo-cli,kilo-jetbrains,kilo-vscode]
+item Skill ams-claude-root-skill #0 entry="ams-claude-root-skill/SKILL.md" layer=user state=Valid conf=Unknown linked=false ro=false notes=[] surfaces=[copilot-vscode,kilo-cli,kilo-jetbrains,kilo-vscode] vis=[copilot-vscode:effective,kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  skill name=Some("ams-claude-root-skill") dir=ams-claude-root-skill desc=present unknown=[]

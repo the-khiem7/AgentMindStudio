@@ -22,6 +22,10 @@ similar.workspace = true
 [dev-dependencies]
 ams-adapter-codex.workspace = true
 ams-adapter-kilo.workspace = true
+ams-adapter-kiro.workspace = true
+ams-adapter-copilot-cli.workspace = true
+ams-adapter-copilot-vscode.workspace = true
+ams-core.workspace = true
 ams-registry.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -29,5 +33,6 @@ jsonc-parser.workspace = true
 toml_edit.workspace = true
 saphyr.workspace = true
 pulldown-cmark.workspace = true
+insta.workspace = true
 proptest.workspace = true
 json-strip-comments.workspace = true

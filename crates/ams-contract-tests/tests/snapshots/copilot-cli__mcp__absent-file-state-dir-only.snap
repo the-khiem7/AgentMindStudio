@@ -1,0 +1,5 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+

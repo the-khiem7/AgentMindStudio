@@ -1,0 +1,7 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $HOME/.kilo/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode]
+item Skill ams-shell-skill #0 entry="ams-shell-skill/SKILL.md" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  skill name=Some("ams-shell-skill") dir=ams-shell-skill desc=present unknown=[]

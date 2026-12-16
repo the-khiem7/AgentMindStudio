@@ -1,0 +1,5 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $APPDATA/Code/User/prompts layer=user shape=MarkdownDir state=Empty linked=false notes=[] surfaces=[copilot-vscode]

@@ -1,0 +1,7 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $KIRO_HOME/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[kiro-cli,kiro-ide]
+item Skill ams-other-name #0 entry="ams-dir-name/SKILL.md" layer=user state=Valid conf=Verified linked=false ro=false notes=[NameDirMismatch] surfaces=[kiro-cli,kiro-ide] vis=[kiro-cli:effective,kiro-ide:effective]
+  skill name=Some("ams-other-name") dir=ams-dir-name desc=present unknown=[]

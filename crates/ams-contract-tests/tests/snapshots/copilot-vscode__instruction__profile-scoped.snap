@@ -1,0 +1,6 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+item Instruction ams-profile.instructions.md #0 entry="profiles/-1a2b3c4d/prompts/ams-profile.instructions.md" layer=user state=Valid conf=Unknown linked=false ro=true notes=[] surfaces=[copilot-vscode] vis=[copilot-vscode:effective]
+  instruction title=ams-profile.instructions.md activation=AllFiles precedence=None selected=None

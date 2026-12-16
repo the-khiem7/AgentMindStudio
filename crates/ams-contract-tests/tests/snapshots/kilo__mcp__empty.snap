@@ -1,0 +1,5 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $HOME/.config/kilo/kilo.jsonc layer=user shape=File state=Empty linked=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode]

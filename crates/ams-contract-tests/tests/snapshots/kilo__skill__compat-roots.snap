@@ -1,0 +1,10 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $HOME/.agents/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide,copilot-cli,copilot-vscode,kilo-cli,kilo-jetbrains,kilo-vscode,kiro-cli]
+source $HOME/.claude/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[copilot-vscode,kilo-cli,kilo-jetbrains,kilo-vscode]
+item Skill ams-compat-agents #0 entry="ams-compat-agents/SKILL.md" layer=user state=Valid conf=Unknown linked=false ro=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide,copilot-cli,copilot-vscode,kilo-cli,kilo-jetbrains,kilo-vscode,kiro-cli] vis=[codex-cli:effective,codex-desktop:effective,codex-ide:effective,copilot-cli:effective,copilot-vscode:effective,kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective,kiro-cli:effective]
+  skill name=Some("ams-compat-agents") dir=ams-compat-agents desc=present unknown=[]
+item Skill ams-compat-claude #1 entry="ams-compat-claude/SKILL.md" layer=user state=Valid conf=Unknown linked=false ro=false notes=[] surfaces=[copilot-vscode,kilo-cli,kilo-jetbrains,kilo-vscode] vis=[copilot-vscode:effective,kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  skill name=Some("ams-compat-claude") dir=ams-compat-claude desc=present unknown=[]

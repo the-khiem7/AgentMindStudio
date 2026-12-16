@@ -1,0 +1,18 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $CODEX_HOME/config.toml layer=user shape=File state=Valid linked=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide]
+source C:\custom\project-layer\config.toml layer=project-layer shape=File state=Valid linked=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide]
+item Mcp collision #0 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide] vis=[codex-cli:shadowed-by-3,codex-desktop:shadowed-by-3,codex-ide:shadowed-by-3]
+  Remote https://one.example.invalid/mcp enabled=None creds=[EnvName:AMS_FAKE_TOKEN_ONE] unknown=[] fp=Normalized:ff75cf7c cred_in_url=false
+item Mcp local-tool #1 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide] vis=[codex-cli:effective,codex-desktop:effective,codex-ide:effective]
+  Local ams-fake-tool --mode read enabled=None creds=[EnvName:AMS_FAKE_LOCAL_TOKEN,EnvValueBinding:AMS_FAKE_MODE] unknown=[] fp=Normalized:28a07560 cred_in_url=false
+item Mcp primary-alias #2 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide] vis=[codex-cli:effective,codex-desktop:effective,codex-ide:effective]
+  Remote https://shared.example.invalid/mcp enabled=None creds=[EnvName:AMS_FAKE_TOKEN_A] unknown=[] fp=Normalized:dd0b71d6 cred_in_url=false
+item Mcp collision #3 entry="" layer=project-layer state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide] vis=[codex-cli:effective,codex-desktop:effective,codex-ide:effective]
+  Remote https://two.example.invalid/mcp enabled=None creds=[EnvName:AMS_FAKE_TOKEN_ONE] unknown=[] fp=Normalized:2ee4d120 cred_in_url=false
+item Mcp secondary-alias #4 entry="" layer=project-layer state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide] vis=[codex-cli:effective,codex-desktop:effective,codex-ide:effective]
+  Remote https://shared.example.invalid/mcp enabled=None creds=[EnvName:AMS_FAKE_TOKEN_A] unknown=[] fp=Normalized:dd0b71d6 cred_in_url=false
+relation NameCollision #0 ~ #3
+relation LinkedAliasCandidate #2 ~ #4

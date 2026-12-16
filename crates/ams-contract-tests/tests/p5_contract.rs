@@ -84,12 +84,12 @@ fn t2_missing_row_lookup_is_unknown() {
     let reg = Registry::new(&[ams_adapter_codex::register, ams_adapter_kilo::register])
         .map_err(|f| format!("{f:?}"))
         .unwrap();
-    // no row for a skill on a Codex surface, none for a surface nobody declared
+    // no managed-scope skill row on a Codex surface, none for a surface nobody declared
     assert!(matches!(
         reg.lookup(
             &SurfaceId("codex-cli".into()),
             ArtifactKind::Skill,
-            ScopeKind::User
+            ScopeKind::Managed
         ),
         Lookup::Unknown
     ));
@@ -349,12 +349,8 @@ fn adapters_read_the_fixtures_as_designed() {
     assert!(matches!(&c.mcp[0].transport, Transport::Remote { url } if url.ends_with("/mcp")));
     assert_eq!(
         c.mcp[0].unknown_fields,
-        vec![
-            "startup_timeout_sec",
-            "x_ams_unknown_field",
-            "enabled_tools",
-            "tools"
-        ]
+        vec!["x_ams_unknown_field"],
+        "the documented Codex fields are modelled, only the client-only field is listed"
     );
 
     let c = codex()
@@ -363,15 +359,13 @@ fn adapters_read_the_fixtures_as_designed() {
         .read(&obs("codex.config", &fixture_bytes(CODEX_FIXTURES[2])))
         .unwrap();
     assert_eq!(c.mcp.len(), 2);
-    assert!(
-        c.mcp.iter().all(|a| a.credential_refs.is_empty()),
-        "bearer_token_env_var is not modelled by the adapter yet"
-    );
-    assert!(
-        c.mcp
-            .iter()
-            .all(|a| a.unknown_fields == vec!["bearer_token_env_var"])
-    );
+    let names: Vec<&str> = c
+        .mcp
+        .iter()
+        .flat_map(|a| a.credential_refs.iter().map(|r| r.name.as_str()))
+        .collect();
+    assert_eq!(names, ["AMS_FAKE_TOKEN_A", "AMS_FAKE_TOKEN_B"]);
+    assert!(c.mcp.iter().all(|a| a.unknown_fields.is_empty()));
 
     let k = kilo()
         .reader
@@ -380,7 +374,7 @@ fn adapters_read_the_fixtures_as_designed() {
         .unwrap();
     assert_eq!(k.mcp.len(), 2);
     assert_eq!(k.mcp[0].credential_refs.len(), 1);
-    assert_eq!(k.mcp[0].credential_refs[0].name, "X-Fake-Header");
+    assert_eq!(k.mcp[0].credential_refs[0].name, "AMS_FAKE_TOKEN_A");
     let k = kilo()
         .reader
         .unwrap()
@@ -407,8 +401,8 @@ fn adapters_read_the_fixtures_as_designed() {
         .unwrap();
     assert_eq!(
         k.parse_states[&SourceId("kilo.config".into())],
-        ParseState::Valid,
-        "BOM is stripped before parsing"
+        ParseState::Empty,
+        "BOM is stripped before parsing; the file declares nothing, so it is empty (TST-1)"
     );
 }
 
@@ -514,7 +508,7 @@ fn p5_3_kilo_instruction_globs_through_read_followup() {
         sources: vec![],
         env: env(),
     };
-    for g in &first.followups {
+    for (idx, g) in first.followups.iter().enumerate() {
         let (dir, pat) = g.glob.rsplit_once('/').unwrap();
         let files: Vec<String> = if pat.contains('*') {
             let mut v: Vec<String> = std::fs::read_dir(base.join(dir))
@@ -529,35 +523,54 @@ fn p5_3_kilo_instruction_globs_through_read_followup() {
             vec![g.glob.clone()]
         };
         for rel in files {
-            match std::fs::read(base.join(&rel)) {
-                Ok(b) => more.sources.push(present(&rel, &b)),
-                Err(_) => more.sources.push(ObservedSource {
-                    source: SourceId(rel),
-                    state: ReadState::NotFound,
-                    bytes: vec![],
-                    sha256: [0; 32],
-                }),
-            }
+            let mut o = match std::fs::read(base.join(&rel)) {
+                Ok(b) => present(&g.source.0, &b),
+                Err(_) => ObservedSource::absent(g.source.clone(), ReadState::NotFound),
+            };
+            o.entry = rel;
+            o.followup = Some(idx);
+            more.sources.push(o);
         }
     }
     let second = k.read_followup(&first, &more).unwrap();
-    let got: Vec<(String, ParseState)> = second
-        .parse_states
+    let got: Vec<(String, ParseState, Option<u32>)> = second
+        .instructions
         .iter()
-        .map(|(k, v)| (k.0.clone(), *v))
+        .map(|i| {
+            let order = match i.activation {
+                ams_adapter_api::model::Activation::OrderedReference { order } => Some(order),
+                _ => None,
+            };
+            (i.entry.clone(), i.state, order)
+        })
         .collect();
     assert_eq!(
         got,
         vec![
-            ("rules/ams-first.md".to_owned(), ParseState::Valid),
-            ("rules/ams-missing.md".to_owned(), ParseState::NotFound),
-            ("rules/extra/ams-glob-a.md".to_owned(), ParseState::Valid),
-            ("rules/extra/ams-glob-b.md".to_owned(), ParseState::Valid),
+            ("rules/ams-first.md".to_owned(), ParseState::Valid, Some(0)),
+            (
+                "rules/extra/ams-glob-a.md".to_owned(),
+                ParseState::Valid,
+                Some(1)
+            ),
+            (
+                "rules/extra/ams-glob-b.md".to_owned(),
+                ParseState::Valid,
+                Some(1)
+            ),
+            (
+                "rules/ams-missing.md".to_owned(),
+                ParseState::NotFound,
+                Some(2)
+            ),
         ]
     );
+    assert_eq!(
+        second.instructions[3].notes,
+        [ams_adapter_api::model::ArtifactNote::MissingReference]
+    );
 }
-
-/// A skill adapter written against the same trait: it receives the files of one skill directory as
+// A skill adapter written against the same trait: it receives the files of one skill directory as
 /// observations (SKILL.md plus siblings) and needs no handle.
 struct SkillStub;
 impl Reader for SkillStub {
@@ -670,6 +683,7 @@ impl Reader for KiroStub {
                     name: name.clone(),
                     source: id.clone(),
                     pointer: NativePointer(format!("mcpServers.{name}")),
+                    entry: String::new(),
                     transport,
                     enabled: None,
                     credential_refs: vec![],
@@ -684,6 +698,7 @@ impl Reader for KiroStub {
 fn kiro() -> AdapterEntry {
     AdapterEntry {
         descriptor: toml_edit::de::from_str(KIRO_DESCRIPTOR).unwrap(),
+        tokens: vec![],
         reader: Some(Box::new(KiroStub)),
         planner: None,
         applier: None,

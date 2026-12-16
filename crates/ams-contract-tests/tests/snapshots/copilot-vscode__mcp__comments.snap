@@ -1,0 +1,9 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $APPDATA/Code/User/mcp.json layer=user shape=File state=Valid linked=false notes=[] surfaces=[copilot-vscode]
+item Mcp first #0 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[copilot-vscode] vis=[copilot-vscode:effective]
+  Remote https://one.example.invalid/mcp enabled=None creds=[] unknown=[] fp=Normalized:ff75cf7c cred_in_url=false
+item Mcp second #1 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[copilot-vscode] vis=[copilot-vscode:effective]
+  Local ams-fake-tool enabled=None creds=[] unknown=[] fp=Normalized:df9dfa0a cred_in_url=false

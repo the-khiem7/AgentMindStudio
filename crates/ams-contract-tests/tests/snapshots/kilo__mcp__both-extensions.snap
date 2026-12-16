@@ -1,0 +1,11 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $HOME/.config/kilo/kilo.jsonc layer=user shape=File state=Ambiguous linked=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] ambiguous_with=C:\Users\test\.config\kilo\kilo.json
+source $HOME/.config/kilo/kilo.json layer=user shape=File state=Ambiguous linked=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] ambiguous_with=C:\Users\test\.config\kilo\kilo.jsonc
+item Mcp from-json #0 entry="" layer=user state=Ambiguous conf=Verified linked=false ro=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  Remote https://one.example.invalid/mcp enabled=None creds=[] unknown=[] fp=Normalized:ff75cf7c cred_in_url=false
+item Mcp from-jsonc #1 entry="" layer=user state=Ambiguous conf=Verified linked=false ro=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  Remote https://two.example.invalid/mcp enabled=None creds=[] unknown=[] fp=Normalized:2ee4d120 cred_in_url=false
+diag AMS-ADP-016 decl=- entry= pos=None

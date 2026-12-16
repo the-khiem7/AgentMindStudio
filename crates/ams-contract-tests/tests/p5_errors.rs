@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 
 const SENTINEL: &str = "AMS_SENTINEL_SECRET_7f3a";
 
-const ALL_CODES: [ErrorCode; 15] = [
+const ALL_CODES: [ErrorCode; 16] = [
     ErrorCode::ContractMismatch,
     ErrorCode::VersionUnverified,
     ErrorCode::SourceNotFound,
@@ -30,6 +30,7 @@ const ALL_CODES: [ErrorCode; 15] = [
     ErrorCode::ExternalChange,
     ErrorCode::SecretRedactionFailed,
     ErrorCode::InternalAdapterFailure,
+    ErrorCode::SourceAmbiguous,
 ];
 
 /// Exhaustive on purpose: adding an `ErrorCode` variant breaks this function until `ALL_CODES` is updated.
@@ -50,6 +51,7 @@ fn ordinal(c: ErrorCode) -> usize {
         ErrorCode::ExternalChange => 12,
         ErrorCode::SecretRedactionFailed => 13,
         ErrorCode::InternalAdapterFailure => 14,
+        ErrorCode::SourceAmbiguous => 15,
     }
 }
 
@@ -67,7 +69,7 @@ fn p5_12_codes_are_unique_stable_and_in_inv13_order() {
         );
         assert!(seen.insert(c.as_str()), "duplicate {}", c.as_str());
     }
-    assert_eq!(seen.len(), 15);
+    assert_eq!(seen.len(), 16);
 }
 
 // ---- P5-13 -------------------------------------------------------------------------------------

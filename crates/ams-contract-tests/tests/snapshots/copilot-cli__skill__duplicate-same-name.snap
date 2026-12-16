@@ -1,0 +1,11 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $HOME/.agents/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide,copilot-cli,copilot-vscode,kilo-cli,kilo-jetbrains,kilo-vscode,kiro-cli]
+source $COPILOT_HOME/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[copilot-cli,copilot-vscode]
+item Skill ams-dup-skill #0 entry="ams-dup-skill/SKILL.md" layer=user state=Valid conf=Unknown linked=false ro=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide,copilot-cli,copilot-vscode,kilo-cli,kilo-jetbrains,kilo-vscode,kiro-cli] vis=[codex-cli:effective,codex-desktop:effective,codex-ide:effective,copilot-cli:contested,copilot-vscode:contested,kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective,kiro-cli:effective]
+  skill name=Some("ams-dup-skill") dir=ams-dup-skill desc=present unknown=[]
+item Skill ams-dup-skill #1 entry="ams-dup-skill/SKILL.md" layer=user state=Valid conf=Unknown linked=false ro=false notes=[] surfaces=[copilot-cli,copilot-vscode] vis=[copilot-cli:contested,copilot-vscode:contested]
+  skill name=Some("ams-dup-skill") dir=ams-dup-skill desc=present unknown=[]
+relation NameCollision #0 ~ #1

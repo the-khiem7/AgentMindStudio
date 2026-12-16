@@ -1,0 +1,8 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $HOME/.kilo/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode]
+item Skill ams-colon-skill #0 entry="ams-colon-skill/SKILL.md" layer=user state=Malformed conf=Verified linked=false ro=false notes=[YamlInvalid] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  skill name=None dir=ams-colon-skill desc=none unknown=[]
+diag AMS-ADP-005 decl=kilo.skills entry=ams-colon-skill/SKILL.md pos=None

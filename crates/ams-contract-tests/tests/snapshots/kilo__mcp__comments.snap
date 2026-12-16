@@ -1,0 +1,9 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $HOME/.config/kilo/kilo.jsonc layer=user shape=File state=Valid linked=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode]
+item Mcp first #0 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  Remote https://one.example.invalid/mcp enabled=None creds=[] unknown=[] fp=Normalized:ff75cf7c cred_in_url=false
+item Mcp second #1 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  Local ams-fake-tool enabled=None creds=[] unknown=[] fp=Normalized:df9dfa0a cred_in_url=false

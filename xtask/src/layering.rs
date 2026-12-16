@@ -96,7 +96,15 @@ pub fn allowed_dev() -> BTreeMap<&'static str, Vec<&'static str>> {
         ("ams-store", vec!["ams-platform"]),
         (
             "ams-contract-tests",
-            vec!["ams-adapter-codex", "ams-adapter-kilo", "ams-registry"],
+            vec![
+                "ams-adapter-codex",
+                "ams-adapter-kilo",
+                "ams-adapter-kiro",
+                "ams-adapter-copilot-cli",
+                "ams-adapter-copilot-vscode",
+                "ams-registry",
+                "ams-core",
+            ],
         ),
     ])
 }
@@ -201,6 +209,7 @@ const ADAPTER_ALLOWED_DIRECT: &[&str] = &[
     "serde_json",
     "toml_edit",
     "jsonc-parser",
+    "saphyr",
     "thiserror",
 ];
 /// Crates whose normal-dependency closure must hold no capability-bearing crate.

@@ -1,0 +1,11 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $HOME/.kilo/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode]
+source C:\custom\project-layer\.kilo\skills layer=project-layer shape=SkillRoot state=Valid linked=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode]
+item Skill ams-dup-skill #0 entry="ams-dup-skill/SKILL.md" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:contested,kilo-jetbrains:contested,kilo-vscode:contested]
+  skill name=Some("ams-dup-skill") dir=ams-dup-skill desc=present unknown=[]
+item Skill ams-dup-skill #1 entry="ams-dup-skill/SKILL.md" layer=project-layer state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:contested,kilo-jetbrains:contested,kilo-vscode:contested]
+  skill name=Some("ams-dup-skill") dir=ams-dup-skill desc=present unknown=[]
+relation NameCollision #0 ~ #1

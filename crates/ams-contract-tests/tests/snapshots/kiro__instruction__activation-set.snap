@@ -1,0 +1,13 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $KIRO_HOME/steering layer=user shape=MarkdownDir state=Valid linked=false notes=[] surfaces=[kiro-cli,kiro-ide]
+item Instruction ams-always.md #0 entry="ams-always.md" layer=user state=Valid conf=Verified linked=false ro=true notes=[] surfaces=[kiro-cli,kiro-ide] vis=[kiro-cli:effective,kiro-ide:effective]
+  instruction title=ams-always.md activation=Always precedence=None selected=None
+item Instruction ams-auto.md #1 entry="ams-auto.md" layer=user state=Valid conf=Verified linked=false ro=true notes=[] surfaces=[kiro-cli,kiro-ide] vis=[kiro-cli:effective,kiro-ide:effective]
+  instruction title=ams-auto.md activation=Auto { complete: true } precedence=None selected=None
+item Instruction ams-file-match.md #2 entry="ams-file-match.md" layer=user state=Valid conf=Verified linked=false ro=true notes=[] surfaces=[kiro-cli,kiro-ide] vis=[kiro-cli:effective,kiro-ide:effective]
+  instruction title=ams-file-match.md activation=FileMatch { pattern: Some("**/*.rs") } precedence=None selected=None
+item Instruction ams-manual.md #3 entry="ams-manual.md" layer=user state=Valid conf=Verified linked=false ro=true notes=[] surfaces=[kiro-cli,kiro-ide] vis=[kiro-cli:effective,kiro-ide:effective]
+  instruction title=ams-manual.md activation=Manual precedence=None selected=None

@@ -1,0 +1,11 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $HOME/.config/kilo/kilo.jsonc layer=user shape=File state=Valid linked=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode]
+item Mcp primary-alias #0 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  Remote https://shared.example.invalid/mcp enabled=None creds=[HeaderTokenRef:AMS_FAKE_TOKEN_A] unknown=[] fp=Normalized:dd0b71d6 cred_in_url=false
+item Mcp secondary-alias #1 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  Remote https://shared.example.invalid/mcp enabled=None creds=[HeaderTokenRef:AMS_FAKE_TOKEN_B] unknown=[] fp=Normalized:dd0b71d6 cred_in_url=false
+relation LinkedAliasCandidate #0 ~ #1
+relation CredentialBindingsDiffer #0 ~ #1

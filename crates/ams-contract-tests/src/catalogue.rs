@@ -100,6 +100,12 @@ const fn texts(c: ErrorCode) -> [&'static str; 4] {
             "A defect in the adapter.",
             "Report the problem with the error code.",
         ],
+        ErrorCode::SourceAmbiguous => [
+            "Two configuration files exist for one target.",
+            "Nothing was changed and no file was chosen.",
+            "The client reads both files and the app cannot tell which one wins.",
+            "Keep one of the files or merge them by hand, then rescan.",
+        ],
     }
 }
 

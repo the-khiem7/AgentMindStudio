@@ -1,0 +1,7 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $COPILOT_HOME/instructions layer=user shape=MarkdownDir state=Valid linked=false notes=[] surfaces=[copilot-cli]
+item Instruction ams-apply.instructions.md #0 entry="ams-apply.instructions.md" layer=user state=Valid conf=Unknown linked=false ro=true notes=[] surfaces=[copilot-cli] vis=[copilot-cli:effective]
+  instruction title=ams-apply.instructions.md activation=Always precedence=None selected=None

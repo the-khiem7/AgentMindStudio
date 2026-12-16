@@ -1,0 +1,11 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $KIRO_HOME/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[kiro-cli,kiro-ide]
+source C:\custom\layer-workspace\skills layer=layer-workspace shape=SkillRoot state=Valid linked=false notes=[] surfaces=[kiro-cli,kiro-ide]
+item Skill ams-dup-skill #0 entry="ams-dup-skill/SKILL.md" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[kiro-cli,kiro-ide] vis=[kiro-cli:contested,kiro-ide:contested]
+  skill name=Some("ams-dup-skill") dir=ams-dup-skill desc=present unknown=[]
+item Skill ams-dup-skill #1 entry="ams-dup-skill/SKILL.md" layer=layer-workspace state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[kiro-cli,kiro-ide] vis=[kiro-cli:contested,kiro-ide:contested]
+  skill name=Some("ams-dup-skill") dir=ams-dup-skill desc=present unknown=[]
+relation NameCollision #0 ~ #1

@@ -1,0 +1,10 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $APPDATA/Code/User/mcp.json layer=user shape=File state=Valid linked=false notes=[] surfaces=[copilot-vscode]
+source $APPDATA/Code/User/globalStorage/storage.json layer=user shape=File state=Valid linked=false notes=[ActiveProfileUnknown] surfaces=[copilot-vscode]
+item Mcp in-default #0 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[copilot-vscode] vis=[copilot-vscode:effective]
+  Remote https://one.example.invalid/mcp enabled=None creds=[] unknown=[] fp=Normalized:ff75cf7c cred_in_url=false
+item Mcp in-profile #1 entry="profiles/-1a2b3c4d/mcp.json" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[copilot-vscode] vis=[copilot-vscode:effective]
+  Remote https://two.example.invalid/mcp enabled=None creds=[] unknown=[] fp=Normalized:2ee4d120 cred_in_url=false

@@ -1,0 +1,7 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $APPDATA/Code/User/prompts layer=user shape=MarkdownDir state=Valid linked=false notes=[] surfaces=[copilot-vscode]
+item Instruction ams-empty.instructions.md #0 entry="ams-empty.instructions.md" layer=user state=Empty conf=Unknown linked=false ro=true notes=[EmptyInstruction] surfaces=[copilot-vscode] vis=[copilot-vscode:effective]
+  instruction title=ams-empty.instructions.md activation=NotStated precedence=None selected=None

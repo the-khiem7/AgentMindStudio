@@ -1,0 +1,7 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $COPILOT_HOME/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[copilot-cli,copilot-vscode]
+item Skill ams-plain-skill #0 entry="ams-plain-skill/SKILL.md" layer=user state=Malformed conf=Unknown linked=false ro=false notes=[NoFrontMatter] surfaces=[copilot-cli,copilot-vscode] vis=[copilot-cli:effective,copilot-vscode:effective]
+  skill name=None dir=ams-plain-skill desc=none unknown=[]

@@ -1,0 +1,7 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $APPDATA/Code/User/mcp.json layer=user shape=File state=Valid linked=false notes=[] surfaces=[copilot-vscode]
+item Mcp gallery-installed #0 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[copilot-vscode] vis=[copilot-vscode:effective]
+  Local ams-fake-tool --mode read enabled=None creds=[] unknown=[x_ams_unknown_field] fp=Normalized:28a07560 cred_in_url=false

@@ -1,0 +1,6 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $COPILOT_HOME/mcp-config.json layer=user shape=File state=Malformed linked=false notes=[] surfaces=[copilot-cli]
+diag AMS-ADP-005 decl=copilot-cli.mcp entry= pos=Some((2, 29))

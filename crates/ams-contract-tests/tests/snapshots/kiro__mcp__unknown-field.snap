@@ -1,0 +1,7 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $KIRO_HOME/settings/mcp.json layer=user shape=File state=Valid linked=false notes=[] surfaces=[kiro-cli,kiro-ide]
+item Mcp with-extras #0 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[kiro-cli,kiro-ide] vis=[kiro-cli:effective,kiro-ide:effective]
+  Remote https://one.example.invalid/mcp enabled=Some(true) creds=[] unknown=[x_ams_unknown_field] fp=Normalized:ff75cf7c cred_in_url=false

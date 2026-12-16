@@ -1,0 +1,11 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $APPDATA/Code/User/prompts layer=user shape=MarkdownDir state=Valid linked=false notes=[] surfaces=[copilot-vscode]
+item Instruction ams-all-files.instructions.md #0 entry="ams-all-files.instructions.md" layer=user state=Valid conf=Unknown linked=false ro=true notes=[] surfaces=[copilot-vscode] vis=[copilot-vscode:effective]
+  instruction title=ams-all-files.instructions.md activation=AllFiles precedence=None selected=None
+item Instruction ams-glob.instructions.md #1 entry="ams-glob.instructions.md" layer=user state=Valid conf=Unknown linked=false ro=true notes=[] surfaces=[copilot-vscode] vis=[copilot-vscode:effective]
+  instruction title=ams-glob.instructions.md activation=FileMatch { pattern: Some("**/*.rs") } precedence=None selected=None
+item Instruction ams-semantic.instructions.md #2 entry="ams-semantic.instructions.md" layer=user state=Valid conf=Unknown linked=false ro=true notes=[] surfaces=[copilot-vscode] vis=[copilot-vscode:effective]
+  instruction title=ams-semantic.instructions.md activation=Semantic precedence=None selected=None

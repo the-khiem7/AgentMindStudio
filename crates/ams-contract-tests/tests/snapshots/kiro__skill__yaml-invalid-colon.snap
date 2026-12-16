@@ -1,0 +1,8 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $KIRO_HOME/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[kiro-cli,kiro-ide]
+item Skill ams-colon-skill #0 entry="ams-colon-skill/SKILL.md" layer=user state=Malformed conf=Verified linked=false ro=false notes=[YamlInvalid] surfaces=[kiro-cli,kiro-ide] vis=[kiro-cli:effective,kiro-ide:effective]
+  skill name=None dir=ams-colon-skill desc=none unknown=[]
+diag AMS-ADP-005 decl=kiro.skills entry=ams-colon-skill/SKILL.md pos=None

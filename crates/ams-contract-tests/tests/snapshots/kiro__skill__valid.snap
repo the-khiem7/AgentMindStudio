@@ -1,0 +1,7 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $KIRO_HOME/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[kiro-cli,kiro-ide]
+item Skill ams-valid-skill #0 entry="ams-valid-skill/SKILL.md" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[kiro-cli,kiro-ide] vis=[kiro-cli:effective,kiro-ide:effective]
+  skill name=Some("ams-valid-skill") dir=ams-valid-skill desc=present unknown=[x-ams-unknown-field]

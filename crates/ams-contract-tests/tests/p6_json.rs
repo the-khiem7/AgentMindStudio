@@ -339,7 +339,7 @@ fn c11_instructions_array_untouched_by_mcp_add() {
 }
 
 #[test]
-fn c12_both_extensions_the_adapter_reads_one_silently() {
+fn c12_both_extensions_are_reported_as_an_ambiguity() {
     use ams_adapter_api::model::*;
     let o = ObservationSet {
         sources: vec![
@@ -363,16 +363,23 @@ fn c12_both_extensions_the_adapter_reads_one_silently() {
         .unwrap()
         .read(&o)
         .unwrap();
-    println!(
-        "C12 parse states: {:?}, warnings: {}",
-        out.parse_states,
-        out.warnings.len()
+    // AMS-D29: both files present is the closed `Ambiguous` state with its own warning code
+    // (AMS-ADP-016); both are read and listed, and neither is chosen.
+    for id in ["kilo.config", "kilo.config.json"] {
+        assert_eq!(
+            out.parse_states[&SourceId(id.into())],
+            ParseState::Ambiguous
+        );
+    }
+    assert_eq!(out.warnings.len(), 1);
+    assert_eq!(
+        out.warnings[0].code,
+        ams_adapter_api::error::ErrorCode::SourceAmbiguous
     );
-    // FINDING: no warning is produced for the ambiguity; the contract has no code or state for it
-    assert!(out.warnings.is_empty());
-    assert_eq!(out.parse_states.len(), 1);
+    let mut names: Vec<&str> = out.mcp.iter().map(|m| m.name.as_str()).collect();
+    names.sort();
+    assert_eq!(names, ["from-json", "from-jsonc"]);
 }
-
 // ---- P6-5: envelope fault injection --------------------------------------------------------------
 
 #[test]

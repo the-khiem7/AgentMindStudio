@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 //! Shared helpers for the proof tests: fixture access and observation builders.
-use ams_adapter_api::model::{ObservationSet, ObservedSource, ReadState, SourceId};
+use ams_adapter_api::model::{ObservationSet, ObservedSource, SourceId};
 use ams_adapter_api::tokens::EnvSnapshot;
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
@@ -27,12 +27,11 @@ pub fn env() -> EnvSnapshot {
 }
 
 pub fn present(id: &str, bytes: &[u8]) -> ObservedSource {
-    ObservedSource {
-        source: SourceId(id.to_owned()),
-        state: ReadState::Present,
-        bytes: bytes.to_vec(),
-        sha256: Sha256::digest(bytes).into(),
-    }
+    ObservedSource::present(
+        SourceId(id.to_owned()),
+        bytes.to_vec(),
+        Sha256::digest(bytes).into(),
+    )
 }
 
 pub fn obs(id: &str, bytes: &[u8]) -> ObservationSet {
@@ -43,3 +42,4 @@ pub fn obs(id: &str, bytes: &[u8]) -> ObservationSet {
 }
 
 pub mod edit;
+pub mod fixtures;

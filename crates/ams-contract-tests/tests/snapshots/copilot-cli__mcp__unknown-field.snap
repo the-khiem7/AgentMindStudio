@@ -1,0 +1,7 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $COPILOT_HOME/mcp-config.json layer=user shape=File state=Valid linked=false notes=[] surfaces=[copilot-cli]
+item Mcp with-extras #0 entry="" layer=user state=Valid conf=Unknown linked=false ro=false notes=[] surfaces=[copilot-cli] vis=[copilot-cli:effective]
+  Remote https://one.example.invalid/mcp enabled=None creds=[] unknown=[x_ams_unknown_field] fp=Normalized:ff75cf7c cred_in_url=false

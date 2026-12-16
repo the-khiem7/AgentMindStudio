@@ -1,0 +1,6 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $APPDATA/Code/User/mcp.json layer=user shape=File state=Malformed linked=false notes=[] surfaces=[copilot-vscode]
+diag AMS-ADP-005 decl=copilot-vscode.mcp entry= pos=Some((2, 26))

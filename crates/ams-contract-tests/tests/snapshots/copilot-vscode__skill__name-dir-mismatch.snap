@@ -1,0 +1,7 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $COPILOT_HOME/skills layer=user shape=SkillRoot state=Valid linked=false notes=[] surfaces=[copilot-cli,copilot-vscode]
+item Skill ams-other-name #0 entry="ams-dir-name/SKILL.md" layer=user state=Valid conf=Unknown linked=false ro=false notes=[NameDirMismatch] surfaces=[copilot-cli,copilot-vscode] vis=[copilot-cli:effective,copilot-vscode:effective]
+  skill name=Some("ams-other-name") dir=ams-dir-name desc=present unknown=[]

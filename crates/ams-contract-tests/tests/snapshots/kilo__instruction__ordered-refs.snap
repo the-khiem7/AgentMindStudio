@@ -1,0 +1,13 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $HOME/.config/kilo/kilo.jsonc layer=user shape=File state=Valid linked=false notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode]
+item Instruction ams-first.md #0 entry="rules/ams-first.md" layer=user state=Valid conf=Unknown linked=false ro=true notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  instruction title=ams-first.md activation=OrderedReference { order: 0 } precedence=None selected=None
+item Instruction rules/ams-missing.md #1 entry="rules/ams-missing.md" layer=user state=NotFound conf=Unknown linked=false ro=true notes=[MissingReference] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  instruction title=rules/ams-missing.md activation=OrderedReference { order: 2 } precedence=None selected=None
+item Instruction ams-glob-a.md #2 entry="rules/extra/ams-glob-a.md" layer=user state=Valid conf=Unknown linked=false ro=true notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  instruction title=ams-glob-a.md activation=OrderedReference { order: 1 } precedence=None selected=None
+item Instruction ams-glob-b.md #3 entry="rules/extra/ams-glob-b.md" layer=user state=Valid conf=Unknown linked=false ro=true notes=[] surfaces=[kilo-cli,kilo-jetbrains,kilo-vscode] vis=[kilo-cli:effective,kilo-jetbrains:effective,kilo-vscode:effective]
+  instruction title=ams-glob-b.md activation=OrderedReference { order: 1 } precedence=None selected=None

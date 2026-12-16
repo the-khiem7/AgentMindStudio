@@ -1,0 +1,7 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $KIRO_HOME/steering layer=user shape=MarkdownDir state=Valid linked=false notes=[] surfaces=[kiro-cli,kiro-ide]
+item Instruction AGENTS.md #0 entry="AGENTS.md" layer=user state=Valid conf=Verified linked=false ro=true notes=[] surfaces=[kiro-cli,kiro-ide] vis=[kiro-cli:effective,kiro-ide:effective]
+  instruction title=AGENTS.md activation=Always precedence=None selected=None

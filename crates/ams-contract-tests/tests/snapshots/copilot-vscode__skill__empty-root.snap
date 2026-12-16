@@ -1,0 +1,5 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $COPILOT_HOME/skills layer=user shape=SkillRoot state=Empty linked=false notes=[] surfaces=[copilot-cli,copilot-vscode]

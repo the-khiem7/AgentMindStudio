@@ -1,0 +1,9 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $CODEX_HOME/config.toml layer=user shape=File state=Valid linked=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide]
+item Mcp first #0 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide] vis=[codex-cli:effective,codex-desktop:effective,codex-ide:effective]
+  Remote https://one.example.invalid/mcp enabled=Some(true) creds=[] unknown=[] fp=Normalized:ff75cf7c cred_in_url=false
+item Mcp second #1 entry="" layer=user state=Valid conf=Verified linked=false ro=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide] vis=[codex-cli:effective,codex-desktop:effective,codex-ide:effective]
+  Local ams-fake-tool --mode read enabled=None creds=[] unknown=[] fp=Normalized:28a07560 cred_in_url=false

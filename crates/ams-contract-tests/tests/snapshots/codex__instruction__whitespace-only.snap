@@ -1,0 +1,7 @@
+---
+source: crates/ams-contract-tests/tests/fixtures_read.rs
+expression: "summary(&scan.inv, adapter)"
+---
+source $CODEX_HOME/AGENTS.md layer=user shape=File state=Empty linked=false notes=[] surfaces=[codex-cli,codex-desktop,codex-ide]
+item Instruction AGENTS.md #0 entry="" layer=user state=Empty conf=Verified linked=false ro=true notes=[EmptyInstruction] surfaces=[codex-cli,codex-desktop,codex-ide] vis=[codex-cli:effective,codex-desktop:effective,codex-ide:effective]
+  instruction title=AGENTS.md activation=Always precedence=Some(0) selected=Some(false)
