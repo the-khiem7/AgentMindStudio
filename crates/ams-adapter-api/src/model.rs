@@ -410,7 +410,7 @@ pub struct BindingChange {
 
 /// Portable structure only. Credential bindings are never part of a spec unless the user
 /// explicitly selects a replacement (AMS-D6).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct McpArtifactSpec {
     pub name: String,
     pub transport: Transport,

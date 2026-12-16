@@ -267,6 +267,102 @@ impl Redactor {
         self.redact_text(u)
     }
 
+    /// Redacts a whole client source line by line for a raw diff or a raw view. Besides the pattern
+    /// net of `redact_text`, every value inside an `env`, `environment`, `headers`, `http_headers`
+    /// or `env_http_headers` map is replaced, whatever its key: a TOML table of that name, a JSON
+    /// object of that name over several lines, an inline table or object, and a dotted key. One entry
+    /// per line, without the line break. A line keeps its number, so a diff can use the result by index.
+    pub fn redact_source_lines(&self, text: &str) -> Vec<RedactedText> {
+        use std::sync::OnceLock;
+        struct Res {
+            header: Regex,
+            inline: Regex,
+            json_key: Regex,
+            json_member: Regex,
+            dotted: Regex,
+        }
+        static RES: OnceLock<Res> = OnceLock::new();
+        #[allow(clippy::unwrap_used)] // literal patterns, exercised by the tests
+        let res = RES.get_or_init(|| Res {
+            header: Regex::new(r#"^\s*\[\[?\s*([^\]]*?)\s*\]\]?\s*(#.*)?$"#).unwrap(),
+            inline: Regex::new(
+                r#"(?i)(["']?(?:env|environment|headers|http_headers|env_http_headers)["']?\s*[=:]\s*)\{[^{}]*\}"#,
+            )
+            .unwrap(),
+            json_key: Regex::new(
+                r#"(?i)^\s*"(?:env|environment|headers|http_headers|env_http_headers)"\s*:\s*\{"#,
+            )
+            .unwrap(),
+            json_member: Regex::new(r#"^(\s*"[^"]*"\s*:\s*)(.*?)(,?)\s*$"#).unwrap(),
+            dotted: Regex::new(
+                r#"(?i)^(\s*(?:env|environment|headers|http_headers|env_http_headers)\.[^=\s]+\s*=\s*)(.*)$"#,
+            )
+            .unwrap(),
+        });
+        let map_names = [
+            "env",
+            "environment",
+            "headers",
+            "http_headers",
+            "env_http_headers",
+        ];
+        let mut in_table = false;
+        let mut json_depth: i32 = 0;
+        let mut out = Vec::new();
+        for raw in text.split('\n') {
+            let line = raw.strip_suffix('\r').unwrap_or(raw);
+            let braces = |s: &str| -> i32 {
+                let opens = i32::try_from(s.matches('{').count()).unwrap_or(0);
+                let closes = i32::try_from(s.matches('}').count()).unwrap_or(0);
+                opens - closes
+            };
+            let shown: String = if json_depth > 0 {
+                let trimmed = line.trim();
+                let next = json_depth + braces(line);
+                let replaced = if trimmed == "}" || trimmed == "}," {
+                    line.to_owned()
+                } else if let Some(c) = res.json_member.captures(line) {
+                    let tail = if c[2].starts_with('{') { "{" } else { MARKER };
+                    format!("{}{}{}", &c[1], tail, &c[3])
+                } else {
+                    MARKER.to_owned()
+                };
+                json_depth = next.max(0);
+                replaced
+            } else if let Some(c) = res.header.captures(line) {
+                let last = c[1]
+                    .rsplit('.')
+                    .next()
+                    .unwrap_or("")
+                    .trim_matches(|ch| ch == '"' || ch == '\'')
+                    .to_ascii_lowercase();
+                in_table = map_names.contains(&last.as_str());
+                line.to_owned()
+            } else if in_table && line.contains('=') && !line.trim_start().starts_with('#') {
+                let (k, _) = line.split_once('=').unwrap_or((line, ""));
+                format!("{k}= {MARKER}")
+            } else if res.json_key.is_match(line) {
+                let d = braces(line);
+                json_depth = d.max(0);
+                if d == 0 {
+                    res.inline
+                        .replace_all(line, |c: &Captures| format!("{}{{ {MARKER} }}", &c[1]))
+                        .into_owned()
+                } else {
+                    line.to_owned()
+                }
+            } else if let Some(c) = res.dotted.captures(line) {
+                format!("{}{MARKER}", &c[1])
+            } else {
+                res.inline
+                    .replace_all(line, |c: &Captures| format!("{}{{ {MARKER} }}", &c[1]))
+                    .into_owned()
+            };
+            out.push(self.redact_text(&shown));
+        }
+        out
+    }
+
     /// Final net over serialized output (fail-closed check): the text must be unchanged by redaction.
     pub fn final_check(&self, serialized: &str) -> Result<(), &'static str> {
         if self.redact_text(serialized).0 == serialized {

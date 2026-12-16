@@ -5,12 +5,19 @@
 #![forbid(unsafe_code)]
 
 pub mod analysis;
+pub mod conflict;
+pub mod diff;
+pub mod engine;
+pub mod envelope;
+pub mod error;
 pub mod fingerprint;
 pub mod inventory;
 pub mod link;
 pub mod mode;
 pub mod ops;
+pub mod plan;
 pub mod ports;
+pub mod present;
 pub mod process;
 pub mod redact;
 pub mod retention;

@@ -205,6 +205,13 @@ impl FakeDiscover {
             ),
         }
     }
+    /// Replaces the declaration of the same source id (or adds it).
+    pub fn redeclare(&self, adapter: &str, s: FakeSource) {
+        let mut g = lock(&self.sources);
+        let list = g.entry(AdapterId(adapter.to_owned())).or_default();
+        list.retain(|x| x.source != s.source);
+        list.push(s);
+    }
     pub fn declare(&self, adapter: &str, s: FakeSource) {
         lock(&self.sources)
             .entry(AdapterId(adapter.to_owned()))
@@ -710,25 +717,43 @@ pub struct Rig {
     pub disk: Arc<FakeDisk>,
     pub spy: Arc<Spy>,
     pub clock: Arc<FakeClock>,
-    pub discover: FakeDiscover,
-    pub write: FakeWrite,
-    pub snapshots: FakeSnapshots,
-    pub journal: FakeJournal,
+    pub discover: Arc<FakeDiscover>,
+    pub write: Arc<FakeWrite>,
+    pub snapshots: Arc<FakeSnapshots>,
+    pub journal: Arc<FakeJournal>,
 }
 
 impl Rig {
     pub fn new() -> Self {
+        Self::with_policy(RetentionPolicy::default())
+    }
+
+    pub fn with_policy(policy: RetentionPolicy) -> Self {
         let disk = FakeDisk::new();
         let spy = Spy::new();
         let clock = FakeClock::new(1_800_000_000);
         Rig {
-            discover: FakeDiscover::new(disk.clone(), spy.clone()),
-            write: FakeWrite::new(disk.clone(), spy.clone()),
-            snapshots: FakeSnapshots::new(disk.clone(), spy.clone(), clock.clone()),
-            journal: FakeJournal::new(spy.clone()),
+            discover: Arc::new(FakeDiscover::new(disk.clone(), spy.clone())),
+            write: Arc::new(FakeWrite::new(disk.clone(), spy.clone())),
+            snapshots: Arc::new(
+                FakeSnapshots::new(disk.clone(), spy.clone(), clock.clone()).with_policy(policy),
+            ),
+            journal: Arc::new(FakeJournal::new(spy.clone())),
             disk,
             spy,
             clock,
+        }
+    }
+
+    /// The engine ports over these fakes. A rig made again from the same disk, journal and
+    /// snapshots models a restart after a crash.
+    pub fn ports(&self) -> crate::engine::Ports {
+        crate::engine::Ports {
+            discover: self.discover.clone(),
+            write: self.write.clone(),
+            snapshots: self.snapshots.clone(),
+            journal: self.journal.clone(),
+            clock: self.clock.clone(),
         }
     }
 }
@@ -736,5 +761,11 @@ impl Rig {
 impl Default for Rig {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+impl crate::plan::StageObserver for Spy {
+    fn stage(&self, stage: crate::plan::Stage) {
+        lock(&self.log).push(format!("stage:{stage:?}"));
     }
 }
