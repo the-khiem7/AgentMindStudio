@@ -6,8 +6,8 @@ import { AmsButton, GuardedButton, Callout, Chip, Label, Mono, KV, Panel, PageHe
 import { RouteMap } from "layers.slint";
 import { DiffView, Segmented } from "diff.slint";
 import { StateFrame, ErrorPanel } from "frames.slint";
-import { LineEdit, ComboBox, ListView } from "std-widgets.slint";
-import { AmsCheckBox, AmsSwitch } from "controls.slint";
+import { LineEdit, ListView } from "std-widgets.slint";
+import { AmsCheckBox, AmsSwitch, AmsCombo } from "controls.slint";
 
 component BindingCard inherits Panel {
     in property <string> surface;
@@ -116,8 +116,8 @@ export component PlanScreen inherits VerticalLayout {
                                 Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; wrap: word-wrap; }
                                 Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: StateWords.compat-word(t.compat) + ". " + t.note; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
                             }
-                            ComboBox { enabled: !Nav.modal; visible: t.chosen; model: ["Keep target", "Overwrite target", "Create renamed copy", "Merge supported fields", "Skip"]; current-index: 3;
-                                       accessible-label: "Conflict action for " + t.name; }
+                            AmsCombo { visible: t.chosen; model: ["Keep target", "Overwrite target", "Create renamed copy", "Merge supported fields", "Skip"]; current-index: 3;
+                                       name: "Conflict action for " + t.name; }
                         }
                     }
                 }

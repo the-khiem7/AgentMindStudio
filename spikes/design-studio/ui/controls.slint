@@ -189,3 +189,160 @@ export component AmsProgress inherits Rectangle {
         background: Tokens.accent;
     }
 }
+
+// Own drop-down (GT-07 follow-up): the fluent ComboBox draws a 1.35:1 border, a grey list and no expanded state in the
+// high-contrast set. This one reads only Tokens: line-strong edge, text on panel, a raised list with a strong edge, the
+// hot row in accent with on-accent text, a drawn tick on the current row, and a focus ring that stays while the list is
+// open. `expanded` follows the list's focus (the list takes focus when it opens, loses it when it closes).
+export component AmsCombo inherits Rectangle {
+    in property <[string]> model;
+    in-out property <int> current-index: 0;
+    in property <bool> enabled: true;
+    in property <bool> in-sheet: false;
+    in property <string> name;           // accessible label
+    out property <string> current-value: root.model[root.current-index];
+    out property <bool> expanded: false;
+    out property <bool> has-focus: fs.has-focus;
+    callback selected(int);
+    property <bool> live: root.enabled && (root.in-sheet || !Nav.modal);
+    property <int> hot: 0;
+    forward-focus: fs;
+    public function focus-me() { fs.focus(); }
+
+    function step(d: int) {
+        root.current-index = max(0, min(root.model.length - 1, root.current-index + d));
+        root.selected(root.current-index);
+    }
+    function choose(i: int) {
+        root.current-index = i;
+        root.selected(i);
+        popup.close();
+        root.expanded = false;
+    }
+    function open() {
+        if (root.live && !root.expanded) { root.hot = root.current-index; popup.show(); }
+    }
+
+    min-width: 160px * Tokens.k;
+    min-height: Tokens.button-h;
+    preferred-height: self.min-height;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    border-radius: Tokens.r-control;
+    border-width: 2px;
+    border-color: !root.live ? Tokens.text-muted : Tokens.line-strong;
+    background: !root.live ? Tokens.inset : ta.has-hover ? Tokens.hover : Tokens.panel;
+    accessible-role: combobox;
+    accessible-label: root.name;
+    accessible-value: root.current-value;
+    accessible-enabled: root.live;
+    accessible-expandable: true;
+    accessible-expanded: root.expanded;
+    accessible-action-expand => { root.open(); }
+    accessible-action-default => { root.open(); }
+
+    ta := TouchArea { enabled: root.live; clicked => { fs.focus(); root.open(); } }
+    fs := FocusScope {
+        enabled: root.live;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return || e.text == Key.F4 || (e.modifiers.alt && e.text == Key.DownArrow)) { root.open(); return accept; }
+            if (e.text == Key.DownArrow) { root.step(1); return accept; }
+            if (e.text == Key.UpArrow) { root.step(-1); return accept; }
+            if (e.text == Key.Home) { root.step(-root.model.length); return accept; }
+            if (e.text == Key.End) { root.step(root.model.length); return accept; }
+            return reject;
+        }
+    }
+    HorizontalLayout {
+        padding-left: Tokens.s3;
+        padding-right: Tokens.s3;
+        spacing: Tokens.s2;
+        Text {
+            letter-spacing: Tokens.letter;
+            line-height-factor: Tokens.line-factor;
+            horizontal-stretch: 1;
+            text: root.current-value;
+            color: root.live ? Tokens.text : Tokens.text-muted;
+            font-size: Tokens.t-body;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Glyph {
+            d: "M 3 6 L 8 11 L 13 6";
+            tone: root.live ? Tokens.text : Tokens.text-muted;
+            size: 16px * Tokens.k;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+    Rectangle {
+        x: -(Tokens.focus-gap + Tokens.focus-width);
+        y: -(Tokens.focus-gap + Tokens.focus-width);
+        width: root.width + 2 * (Tokens.focus-gap + Tokens.focus-width);
+        height: root.height + 2 * (Tokens.focus-gap + Tokens.focus-width);
+        border-width: Tokens.focus-width;
+        border-color: Tokens.focus;
+        border-radius: Tokens.r-control + Tokens.focus-gap;
+        visible: (fs.has-focus || root.expanded) && root.live;
+    }
+
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: root.width;
+        height: root.model.length * Tokens.row-h + 2 * Tokens.s1 + 4px;
+        close-policy: close-on-click-outside;
+        forward-focus: pfs;
+        Rectangle {
+            background: Tokens.raised;
+            border-width: 2px;
+            border-color: Tokens.line-strong;
+            border-radius: Tokens.r-control;
+            pfs := FocusScope {
+                focus-changed-event => { root.expanded = self.has-focus; }
+                key-pressed(e) => {
+                    if (e.text == Key.Escape) { popup.close(); root.expanded = false; return accept; }
+                    if (e.text == Key.DownArrow) { root.hot = min(root.model.length - 1, root.hot + 1); return accept; }
+                    if (e.text == Key.UpArrow) { root.hot = max(0, root.hot - 1); return accept; }
+                    if (e.text == Key.Home) { root.hot = 0; return accept; }
+                    if (e.text == Key.End) { root.hot = root.model.length - 1; return accept; }
+                    if (e.text == " " || e.text == Key.Return) { root.choose(root.hot); return accept; }
+                    return reject;
+                }
+                VerticalLayout {
+                    padding: Tokens.s1 + 2px;
+                    for v[i] in root.model: Rectangle {
+                        height: Tokens.row-h;
+                        border-radius: Tokens.r-control;
+                        background: i == root.hot ? Tokens.accent : transparent;
+                        row-ta := TouchArea {
+                            changed has-hover => { if (self.has-hover) { root.hot = i; } }
+                            clicked => { root.choose(i); }
+                        }
+                        HorizontalLayout {
+                            padding-left: Tokens.s3;
+                            padding-right: Tokens.s3;
+                            spacing: Tokens.s2;
+                            Text {
+                                letter-spacing: Tokens.letter;
+                                line-height-factor: Tokens.line-factor;
+                                horizontal-stretch: 1;
+                                text: v;
+                                color: i == root.hot ? Tokens.on-accent : Tokens.text;
+                                font-size: Tokens.t-body;
+                                font-weight: i == root.current-index ? Tokens.w-heavy : 400;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            if i == root.current-index: Glyph {
+                                d: "M 3 8.5 L 6.5 12 L 13 4";
+                                tone: i == root.hot ? Tokens.on-accent : Tokens.text;
+                                size: 16px * Tokens.k;
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

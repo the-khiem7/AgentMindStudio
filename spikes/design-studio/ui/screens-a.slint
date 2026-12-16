@@ -9,8 +9,8 @@ import { SurfaceCard, LayerStack, TreeInventory } from "layers.slint";
 import { CoverageGrid, PlainTable } from "grid.slint";
 import { Segmented } from "diff.slint";
 import { StateFrame } from "frames.slint";
-import { LineEdit, ComboBox } from "std-widgets.slint";
-import { AmsCheckBox } from "controls.slint";
+import { LineEdit } from "std-widgets.slint";
+import { AmsCheckBox, AmsCombo } from "controls.slint";
 
 // ---- SCR-1 Overview / scan health (FLOW-1) -----------------------------------------------------
 export component OverviewScreen inherits VerticalLayout {
@@ -108,7 +108,7 @@ export component InventoryScreen inherits VerticalLayout {
     HorizontalLayout { spacing: Tokens.s3;
         Segmented { label: "Artifact type"; options: ["MCP servers", "Skills", "Instructions"]; current <=> root.tab; }
         LineEdit { enabled: !Nav.modal; placeholder-text: "Filter by name, client, layer"; accessible-label: "Filter inventory"; horizontal-stretch: 1; height: Tokens.button-h; }
-        ComboBox { enabled: !Nav.modal; model: ["All clients", "Copilot CLI", "Copilot VS Code", "Codex", "Kiro", "Kilo"]; accessible-label: "Client filter"; }
+        AmsCombo { model: ["All clients", "Copilot CLI", "Copilot VS Code", "Codex", "Kiro", "Kilo"]; name: "Client filter"; }
         if root.tab == 2: Chip { text: "Read-only"; glyph: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7"; }
     }
     StateFrame {
