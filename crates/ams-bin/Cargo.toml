@@ -19,12 +19,25 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
-ams-registry.workspace = true
+ams-adapter-api.workspace = true
 ams-adapter-codex.workspace = true
+ams-adapter-copilot-cli.workspace = true
+ams-adapter-copilot-vscode.workspace = true
 ams-adapter-kilo.workspace = true
+ams-adapter-kiro.workspace = true
+ams-core.workspace = true
 ams-platform.workspace = true
+ams-registry.workspace = true
+ams-service-api.workspace = true
+ams-store.workspace = true
+ams-ui.workspace = true
+ams-view.workspace = true
 thiserror.workspace = true
+sha2.workspace = true
 tracing.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
+ams-ui = { workspace = true, features = ["headless"] }
+serde_json.workspace = true
 tempfile.workspace = true

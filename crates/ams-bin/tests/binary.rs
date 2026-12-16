@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // test code
 //! Runs and inspects the built `ams` binary: the command line, the exit codes, the 8,000,000-byte
-//! stack reserve (AMS-D69) and the absence of the high-performance GPU exports (AMS-D47). No
-//! window opens; every child process has a 30 s limit and is killed when the guard drops.
+//! stack reserve (AMS-D69) and the absence of the high-performance GPU exports (AMS-D47). Every
+//! start sets `AMS_NO_WINDOW=1`, so no window opens; every child process has a 30 s limit and is killed when the guard drops.
 //! Run: cargo test -p agentmindstudio --test binary
 use std::io::Read;
 use std::process::{Child, Command, Stdio};
@@ -22,17 +22,30 @@ struct Run {
     code: i32,
     stdout: String,
     stderr: String,
+    /// The sandbox app data folder of the run (logs, database).
+    data: tempfile::TempDir,
 }
 
-fn run(args: &[&str], env: &[(&str, &str)]) -> Run {
+static SEQ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// The one way the tests start `ams`: always with `AMS_NO_WINDOW=1` (no window, no event loop), a
+/// sandbox `AMS_DATA_DIR` and an instance key of its own, so a test never shows a window or talks
+/// to a running AMS. `the_binary_is_started_only_through_the_no_window_helper` enforces it.
+fn run(args: &[&str]) -> Run {
+    let data = tempfile::tempdir().unwrap();
+    let key = format!(
+        "bin{}-{}",
+        std::process::id(),
+        SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+    );
     let mut cmd = Command::new(EXE);
     cmd.args(args)
+        .env("AMS_NO_WINDOW", "1")
+        .env("AMS_DATA_DIR", data.path())
+        .env("AMS_INSTANCE_KEY", &key)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    for (k, v) in env {
-        cmd.env(k, v);
-    }
     let mut child = Kill(cmd.spawn().expect("ams starts"));
     let deadline = Instant::now() + Duration::from_secs(30);
     let status = loop {
@@ -62,25 +75,73 @@ fn run(args: &[&str], env: &[(&str, &str)]) -> Run {
         code: status.code().unwrap(),
         stdout,
         stderr,
+        data,
+    }
+}
+
+/// Every `.rs` file below a folder.
+fn rust_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            if p.file_name().is_some_and(|n| n != "target") {
+                rust_files(&p, out);
+            }
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            out.push(p);
+        }
     }
 }
 
 #[test]
+fn the_binary_is_started_only_through_the_no_window_helper() {
+    let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap();
+    let mut files = Vec::new();
+    rust_files(crates, &mut files);
+    let me = std::path::Path::new(file!()).file_name().unwrap();
+    let mut checked = 0;
+    for f in files {
+        let text = std::fs::read_to_string(&f).unwrap();
+        let mentions_bin = text.contains(&["CARGO_BIN_EXE", "_ams"].concat())
+            || text.contains(&["ams", ".exe\""].concat());
+        if f.file_name() == Some(me) {
+            // here: exactly one process start, inside the helper that sets the switch
+            assert_eq!(
+                text.matches(&["Command", "::new("].concat()).count(),
+                1,
+                "{}",
+                f.display()
+            );
+            assert!(text.contains(&[".env(\"AMS_NO_WINDOW", "\", \"1\")"].concat()));
+            checked += 1;
+        } else {
+            assert!(
+                !mentions_bin,
+                "{} starts the ams binary outside the no-window helper",
+                f.display()
+            );
+        }
+    }
+    assert_eq!(checked, 1);
+}
+#[test]
 fn version_flag_prints_the_package_version_and_exits_zero() {
-    let r = run(&["--version"], &[]);
+    let r = run(&["--version"]);
     assert_eq!(r.code, 0);
     assert_eq!(
         r.stdout.trim_end(),
         format!("ams {}", env!("CARGO_PKG_VERSION"))
     );
     assert!(r.stderr.is_empty());
-    let short = run(&["-V"], &[]);
+    let short = run(&["-V"]);
     assert_eq!(short.stdout, r.stdout);
 }
 
 #[test]
 fn an_unknown_option_exits_with_the_usage_code() {
-    let r = run(&["--no-such-option"], &[]);
+    let r = run(&["--no-such-option"]);
     assert_eq!(r.code, 2);
     assert!(r.stdout.is_empty());
     assert!(r.stderr.contains("AMS-BIN-005"), "{}", r.stderr);
@@ -88,19 +149,11 @@ fn an_unknown_option_exits_with_the_usage_code() {
 
 #[test]
 fn a_start_without_the_window_logs_and_exits_zero() {
-    let dir = tempfile::tempdir().unwrap();
-    let key = format!("bin{}", std::process::id());
-    let r = run(
-        &[],
-        &[
-            ("AMS_INSTANCE_KEY", &key),
-            ("AMS_DATA_DIR", dir.path().to_str().unwrap()),
-        ],
-    );
+    let r = run(&[]);
     assert_eq!(r.code, 0, "{}", r.stderr);
     assert!(r.stdout.is_empty());
     let mut text = String::new();
-    for e in std::fs::read_dir(dir.path().join("logs"))
+    for e in std::fs::read_dir(r.data.path().join("logs"))
         .unwrap()
         .flatten()
     {

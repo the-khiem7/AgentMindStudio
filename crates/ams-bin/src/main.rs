@@ -1,6 +1,5 @@
 //! AgentMindStudio entry point. All behaviour lives in the `ams_app` library; this file only
-//! connects the process to it. The window comes at integration: `ams_app::headless_entry` is the
-//! stand-in for the user-interface entry until then.
+//! connects the process to it: `ams_app::ui_entry` opens the window.
 #![allow(clippy::print_stdout)]
 
 use std::process::ExitCode;
@@ -10,7 +9,7 @@ fn main() -> ExitCode {
     let exit = ams_app::shell::run(
         &args,
         ams_app::shell::Options::from_environment(),
-        ams_app::headless_entry,
+        ams_app::ui_entry,
         &mut std::io::stdout(),
         &mut std::io::stderr(),
     );

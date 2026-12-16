@@ -102,6 +102,9 @@ pub struct Options {
     pub init_logging: bool,
     pub is_elevated: fn() -> io::Result<bool>,
     pub forward_limit: Duration,
+    /// `AMS_NO_WINDOW=1`: a test and scripting switch. The shell runs the headless entry instead
+    /// of the user-interface entry it was given, so no window and no event loop is ever created.
+    pub no_window: bool,
 }
 
 impl Default for Options {
@@ -112,6 +115,7 @@ impl Default for Options {
             init_logging: true,
             is_elevated: winenv::is_elevated,
             forward_limit: FORWARD_LIMIT,
+            no_window: false,
         }
     }
 }
@@ -124,8 +128,9 @@ fn valid_key(k: &str) -> bool {
 }
 
 impl Options {
-    /// The defaults with the two environment overrides: `AMS_INSTANCE_KEY` (a separate instance
-    /// name, for side-by-side runs and tests) and `AMS_DATA_DIR` (a portable app data folder).
+    /// The defaults with the environment overrides: `AMS_INSTANCE_KEY` (a separate instance name,
+    /// for side-by-side runs and tests), `AMS_DATA_DIR` (a portable app data folder) and
+    /// `AMS_NO_WINDOW=1` (no window, for tests and scripts).
     pub fn from_environment() -> Self {
         let mut o = Options::default();
         if let Ok(k) = std::env::var("AMS_INSTANCE_KEY")
@@ -136,6 +141,7 @@ impl Options {
         if let Some(d) = std::env::var_os("AMS_DATA_DIR").filter(|d| !d.is_empty()) {
             o.data_dir = Some(PathBuf::from(d));
         }
+        o.no_window = std::env::var("AMS_NO_WINDOW").is_ok_and(|v| v == "1");
         o
     }
 }
@@ -263,7 +269,14 @@ where
         data_dir,
         log_dir,
     };
-    let outcome = catch_unwind(AssertUnwindSafe(|| ui_entry(ctx)));
+    let no_window = opts.no_window;
+    let outcome = catch_unwind(AssertUnwindSafe(|| {
+        if no_window {
+            crate::headless_entry(ctx)
+        } else {
+            ui_entry(ctx)
+        }
+    }));
     let exit = match outcome {
         Ok(UiOutcome::Quit) => Exit::Ok,
         Ok(UiOutcome::Failed) => Exit::Failure,

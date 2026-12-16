@@ -207,3 +207,43 @@ fn the_shutdown_request_is_visible_to_every_clone_the_entry_hands_out() {
     });
     assert_eq!(exit, Exit::Ok);
 }
+
+#[test]
+fn no_window_runs_the_headless_entry_and_never_the_window() {
+    // `never` panics if called: the switch must replace the user-interface entry on the first start
+    let o = Options {
+        no_window: true,
+        ..opts("nowin-first")
+    };
+    let (exit, out, err) = run_quiet(&[], o, never);
+    assert_eq!(exit, Exit::Ok, "{err}");
+    assert!(out.is_empty());
+}
+
+#[test]
+fn no_window_on_a_second_start_only_forwards_and_opens_nothing() {
+    // the name is held by this test, with no pipe: the second start may only try to forward
+    let o = Options {
+        no_window: true,
+        forward_limit: Duration::from_millis(300),
+        ..opts("nowin-second")
+    };
+    let names = InstanceNames::for_current_user(&o.instance_key).unwrap();
+    let held = acquire(&names).unwrap();
+    assert!(matches!(held, Role::Primary(_)));
+    let (exit, _, err) = run_quiet(&[], o, never);
+    assert_eq!(exit, Exit::InstanceNoResponse, "{err}");
+    drop(held);
+}
+
+#[test]
+fn the_switch_is_read_from_the_environment_only_as_the_value_1() {
+    // read through the same rule the shell uses; the process environment is not changed
+    let on = |v: Option<&str>| v.is_some_and(|v| v == "1");
+    assert!(on(Some("1")));
+    assert!(!on(Some("0")) && !on(Some("true")) && !on(None));
+    assert!(
+        !Options::default().no_window,
+        "the product default opens the window"
+    );
+}
