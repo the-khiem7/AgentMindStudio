@@ -1,4 +1,5 @@
-//! Single automation entry: `cargo xtask check [--fast]`, `cargo xtask layering` and\n//! `cargo xtask fixtures [--root <dir>]`.
+//! Single automation entry: `cargo xtask check [--fast]`, `cargo xtask layering`,
+//! `cargo xtask skills` and `cargo xtask fixtures [--root <dir>]`.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 mod fixtures;
@@ -88,6 +89,30 @@ fn fixtures_cmd(root: Option<PathBuf>) -> Result<(), String> {
     }
 }
 
+/// Pinned skills runner contract test and package gate tests (AMS-D60, GT-08). The probe workspace sits next to
+/// this skeleton under `spikes/`; the call runs inside it so its own manifest, lock file and config apply.
+/// A drift of the runner pin, JSON shape, lock shape or staging layout fails the contract test and this step.
+fn skills_runner() -> Result<(), String> {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(|skeleton| skeleton.parent())
+        .map(|spikes| spikes.join("skills-runner"))
+        .ok_or("cannot locate the skills-runner workspace")?;
+    if !dir.join("Cargo.toml").is_file() {
+        return Err(format!("no skills-runner workspace at {}", dir.display()));
+    }
+    println!("== skills-runner: cargo test --release --locked (contract, gate, update tests)");
+    match Command::new("cargo")
+        .args(["test", "--release", "--locked"])
+        .current_dir(&dir)
+        .status()
+    {
+        Ok(s) if s.success() => Ok(()),
+        Ok(s) => Err(format!("step 'skills-runner' failed with {s}")),
+        Err(e) => Err(format!("step 'skills-runner' could not start: {e}")),
+    }
+}
+
 fn run(step: &str, args: &[&str], env: &[(&str, &str)]) -> Result<(), String> {
     println!("== {step}: cargo {}", args.join(" "));
     let mut c = Command::new("cargo");
@@ -127,6 +152,7 @@ fn check(fast: bool) -> Result<(), String> {
         &["test", "--workspace", "--doc", "--locked"],
         &[],
     )?;
+    skills_runner()?;
     if !fast {
         run("deny", &["deny", "--locked", "check"], &[])?;
     }
@@ -140,6 +166,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("check") => check(args.iter().any(|a| a == "--fast")),
+        Some("skills") => skills_runner(),
         Some("layering") => layering().map_err(|e| format!("step 'layering' failed:\n{e}")),
         Some("fixtures") => {
             let root = args
@@ -149,7 +176,10 @@ fn main() -> ExitCode {
                 .map(PathBuf::from);
             fixtures_cmd(root).map_err(|e| format!("step 'fixtures' failed: {e}"))
         }
-        _ => Err("usage: cargo xtask check [--fast] | layering | fixtures [--root <dir>]".into()),
+        _ => Err(
+            "usage: cargo xtask check [--fast] | layering | skills | fixtures [--root <dir>]"
+                .into(),
+        ),
     };
     match r {
         Ok(()) => {
