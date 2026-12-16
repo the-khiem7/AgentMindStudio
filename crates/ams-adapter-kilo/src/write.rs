@@ -95,7 +95,7 @@ struct Spans {
 }
 
 /// Where an appended member may land in an object: after its last member up to the closing brace.
-/// An object written on one line is expanded to several lines by the edit, which rewrites the text
+/// An object written on one line is expanded to several lines by the edit, which changes the text
 /// right after the opening brace too, so its whole interior is the envelope.
 fn append_range(text: &str, o: &Object<'_>) -> Range<usize> {
     let interior = o.range.start + 1..o.range.end.saturating_sub(1);

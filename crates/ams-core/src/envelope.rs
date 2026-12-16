@@ -1,7 +1,7 @@
 //! The minimal-diff check on a candidate (AMS-D40): the bytes outside the ranges an edit may touch
 //! must survive, in order and unchanged. The adapter names the ranges of the ORIGINAL file (the
 //! envelope); core compares the original with the candidate by fixed segments, so a candidate that
-//! rewrites, reorders or drops anything outside the envelope is refused (TST-41).
+//! changes, reorders or drops anything outside the envelope is refused (TST-41).
 
 use std::ops::Range;
 
@@ -93,7 +93,7 @@ mod tests {
     }
 
     #[test]
-    fn an_append_at_the_end_of_the_file_passes_and_a_rewrite_does_not() {
+    fn an_append_at_the_end_of_the_file_passes_and_a_change_of_the_first_line_does_not() {
         let o = b"one\ntwo\n";
         assert!(within(o, b"one\ntwo\nthree\n", &[8..8]));
         assert!(!within(o, b"ONE\ntwo\nthree\n", &[8..8]));
