@@ -47,35 +47,49 @@ fn profile_cmd(arg: Option<&String>, backup: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// The repository root: the parent of this crate's folder.
-fn repo_root() -> Result<PathBuf, String> {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .map(PathBuf::from)
-        .ok_or_else(|| "cannot locate the repository root".to_string())
-}
-
-/// Pinned skills runner contract test and package gate tests (AMS-D60, GT-08). The proof workspace
-/// sits at `spikes/skills-runner`; the call runs inside it so its own manifest, lock file and
-/// config apply. A drift of the runner pin, JSON shape, lock shape or staging layout fails the
-/// contract test and this step.
+/// Pinned skills runner contract test, parser captures, package gate and service tests (AMS-D60, GT-08).
+/// They are product tests: the runner is installed offline into a sandbox under the temp folder and every
+/// source is a fake on the loopback address. A drift of the runner pin, a JSON shape, the lock shape, the
+/// staging layout or an output text anchor fails the contract test and this step.
 fn skills_runner() -> Result<(), String> {
-    let dir = repo_root()?.join("spikes").join("skills-runner");
-    if !dir.join("Cargo.toml").is_file() {
-        return Err(format!("no skills-runner workspace at {}", dir.display()));
+    let steps: [&[&str]; 4] = [
+        &["test", "--locked", "-p", "ams-core", "--lib", "skills"],
+        &[
+            "test",
+            "--locked",
+            "-p",
+            "ams-core",
+            "--test",
+            "skills_parse",
+            "--test",
+            "skills_engine",
+        ],
+        &[
+            "test",
+            "--locked",
+            "-p",
+            "ams-platform",
+            "--test",
+            "skills_contract",
+            "--test",
+            "skills_gateway",
+            "--test",
+            "skills_flow",
+        ],
+        &[
+            "test",
+            "--locked",
+            "-p",
+            "ams-contract-tests",
+            "--test",
+            "skills_rows",
+        ],
+    ];
+    for args in steps {
+        run("skills-runner", args, &[])?;
     }
-    println!("== skills-runner: cargo test --release --locked (contract, gate, update tests)");
-    match Command::new("cargo")
-        .args(["test", "--release", "--locked"])
-        .current_dir(&dir)
-        .status()
-    {
-        Ok(s) if s.success() => Ok(()),
-        Ok(s) => Err(format!("step 'skills-runner' failed with {s}")),
-        Err(e) => Err(format!("step 'skills-runner' could not start: {e}")),
-    }
+    Ok(())
 }
-
 fn run(step: &str, args: &[&str], env: &[(&str, &str)]) -> Result<(), String> {
     println!("== {step}: cargo {}", args.join(" "));
     let mut c = Command::new("cargo");
