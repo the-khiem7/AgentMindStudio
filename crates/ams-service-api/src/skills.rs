@@ -25,6 +25,23 @@ pub trait SkillsService: Send + Sync + 'static {
         Err(not_available())
     }
 
+    /// The exact command that installs the pinned runner into the AMS runner folder, and the telemetry
+    /// state. The runner is installed only when the user asks for it (AMS-D100); nothing runs here.
+    fn runner_install_preview(&self) -> Result<RunPreviewView, ServiceError> {
+        Err(not_available())
+    }
+
+    /// Installs the pinned runner after the user confirmed `runner_install_preview`, and returns the
+    /// status that follows. The events are the steps of the install; there is no cancel once the
+    /// package manager runs.
+    fn install_runner(
+        &self,
+        progress: &mut dyn FnMut(SkillProgressEvent),
+    ) -> Result<RunnerStatusView, ServiceError> {
+        let _ = progress;
+        Err(not_available())
+    }
+
     /// The user's telemetry choice, recorded before the first runner run (INV-16, AMS-D100). The
     /// default is off; `On` is a setting the user sets.
     fn confirm_telemetry(
@@ -156,6 +173,15 @@ impl<S: SkillsService + ?Sized> SkillsService for Arc<S> {
     fn runner_status(&self) -> Result<RunnerStatusView, ServiceError> {
         (**self).runner_status()
     }
+    fn runner_install_preview(&self) -> Result<RunPreviewView, ServiceError> {
+        (**self).runner_install_preview()
+    }
+    fn install_runner(
+        &self,
+        progress: &mut dyn FnMut(SkillProgressEvent),
+    ) -> Result<RunnerStatusView, ServiceError> {
+        (**self).install_runner(progress)
+    }
     fn confirm_telemetry(
         &self,
         state: TelemetryStateView,
@@ -268,6 +294,14 @@ mod tests {
         assert_eq!(s.runner_status().err().map(|e| e.code), Some("AMS-SVC-010"));
         assert_eq!(s.skill_targets().err().map(|e| e.code), Some("AMS-SVC-010"));
         assert_eq!(s.installed().err().map(|e| e.code), Some("AMS-SVC-010"));
+        assert_eq!(
+            s.runner_install_preview().err().map(|e| e.code),
+            Some("AMS-SVC-010")
+        );
+        assert_eq!(
+            s.install_runner(&mut |_| {}).err().map(|e| e.code),
+            Some("AMS-SVC-010")
+        );
         assert_eq!(
             s.run_preview(SkillOperationKind::Preview, &request())
                 .err()
