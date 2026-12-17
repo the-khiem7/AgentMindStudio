@@ -454,6 +454,16 @@ Exit criteria:
 - No unresolved Critical or High security finding; upgrade and uninstall preserve user-owned configuration.
 - Known limitations are published in the supported-client matrix.
 
+Progress of Phase 5 (step A, 2026-12-17; the phase is not done):
+
+- Decisions: AMS-D109 to AMS-D113 (virtual-machine rows deferred, MCP connection test to Phase 6, release window once in a remote session, push and publish wait for a go and a leak audit, static C runtime).
+- Activity restores a skill folder through a reviewed skill plan and rows read Install skill, Update skill, Remove skill and Restore skill (AMS-D108); the application scans and reads the inventory again after a skill apply. Tests: `skillsrestore` (5 headless tests), `a_skill_folder_operation_uses_skill_wording_and_a_file_operation_keeps_its_own`, and the wording asserts of `a_skill_snapshot_is_restored_from_activity_byte_for_byte`.
+- About dialog: the `AboutSlint` widget, the Apache-2.0 licence, the version and the notice file names, with the details as one keyboard-scrollable tab stop (`about` tests, 4).
+- `cargo xtask package` (release build 6 min 54 s cold, 2 min 16 s with a warm cache on the reference host): `ams.exe` 43,877,376 bytes, zip 17,006,685 bytes (6 files). Release-form checks pass from a path with a space: `--version` and an `AMS_NO_WINDOW=1` start exit 0, only the log is written (to the sandbox data folder), nothing beside the exe, `asInvoker` manifest, 22 system DLL imports and no C runtime import.
+- Owner-run, not run: `tst_49_the_release_window_opens_and_closes_cleanly` (AMS-D111).
+- Full `cargo xtask check`: exit 0 in 295 s (nextest 1,118 passed, 18 skipped).
+- Still open in Phase 5: accessibility verification of every flow (GT-09), journeys TST-29 to TST-35 on the release-form build, the performance and cold-start measurements, the recovery guide, the supported-client matrix, the update check acceptance TST-60, and the pilot measurements.
+
 ## Phase 6 - Additional client adapters (post-MVP)
 
 Status: planned. Depends on: Phase 5. Goal: Claude Code, Cursor and Cline adapters (global config, MCP, instruction/rule, skill), deprecated-path warnings without silent moves, per-version fixtures, documented global-scope coverage per adapter. Exit: each write-capable adapter passes the full transaction and round-trip suite; unsupported features remain visible and do not disappear during unrelated writes; the core domain and transaction model are unchanged.
