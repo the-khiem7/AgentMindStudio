@@ -92,6 +92,7 @@ pub const fn warning_code(kind: WarningKind) -> &'static str {
         WarningKind::RawEdit => "AMS-WRN-006",
         WarningKind::MultiTarget => "AMS-WRN-007",
         WarningKind::ChangedSincePlan => "AMS-WRN-008",
+        WarningKind::SharedSource => "AMS-WRN-009",
     }
 }
 

@@ -49,6 +49,9 @@ pub enum WarningKind {
     MultiTarget,
     /// The file changed after the plan was made, or the restore would overwrite a newer change.
     ChangedSincePlan,
+    /// The file is also read by other surfaces of the client, which stay read-only: the change
+    /// reaches them too. The review names them.
+    SharedSource,
 }
 
 #[derive(Clone, Debug)]

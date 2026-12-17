@@ -751,6 +751,19 @@ impl Engine {
             });
         }
         let desc = &p.entry.descriptor;
+        // the sibling surfaces of a shared source stay read-only and are named in the plan
+        if let Some(note) = ams_registry::compat::shared_source_note(
+            &self.registry,
+            &desc.id,
+            source,
+            &p.target.surface,
+        ) {
+            warnings.push(PlanWarning {
+                kind: WarningKind::SharedSource,
+                needs_ack: false,
+                subject: note,
+            });
+        }
         let target = PlanTarget {
             adapter: desc.id.clone(),
             adapter_version: format!(

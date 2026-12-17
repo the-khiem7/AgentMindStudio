@@ -84,6 +84,7 @@ fn warning_text(kind: WarningKind) -> &'static str {
         WarningKind::ChangedSincePlan => {
             "The file changed after the operation wrote it; the restore overwrites that change."
         }
+        WarningKind::SharedSource => "Other surfaces of this client read this file too.",
     }
 }
 
@@ -197,6 +198,8 @@ pub fn review(
                     ""
                 }
             )),
+            // the subject of this warning is the whole sentence naming the other surfaces
+            WarningKind::SharedSource if !w.subject.is_empty() => safe_text(redactor, &w.subject),
             _ if w.subject.is_empty() => SafeText::from_catalogue(base),
             _ => safe_text(redactor, &format!("{base} ({})", w.subject)),
         };

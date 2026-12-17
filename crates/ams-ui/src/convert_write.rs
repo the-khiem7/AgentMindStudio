@@ -29,6 +29,7 @@ pub(crate) fn warning_word(k: v::WarningKind) -> &'static str {
         v::WarningKind::RawEdit => "Raw Config edit",
         v::WarningKind::MultiTarget => "Several files change",
         v::WarningKind::ChangedSincePlan => "A file changed since the plan was made",
+        v::WarningKind::SharedSource => "Other surfaces read this file too",
     }
 }
 

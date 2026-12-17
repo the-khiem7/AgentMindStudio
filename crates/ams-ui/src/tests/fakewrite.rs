@@ -264,6 +264,7 @@ impl FakeWrite {
                         WarningKind::RawEdit => "Raw Config bypasses the guided forms.",
                         WarningKind::MultiTarget => "The operation changes every listed file.",
                         WarningKind::ChangedSincePlan => "A file changed after the operation. Restoring overwrites that change.",
+                        WarningKind::SharedSource => "Other surfaces of this client read this file too.",
                     }
                 )),
                 needs_ack: *ack,
