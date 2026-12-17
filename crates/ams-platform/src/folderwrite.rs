@@ -135,6 +135,11 @@ fn werr(e: &std::io::Error) -> FolderWriteError {
     }
 }
 
+/// ERROR_DIR_NOT_EMPTY
+fn is_not_empty(e: &std::io::Error) -> bool {
+    e.raw_os_error() == Some(145)
+}
+
 fn rename_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     move_file_ex_noclobber(&verbatim(from), &verbatim(to))
 }
@@ -528,13 +533,26 @@ impl FolderPort for FolderAccess {
         if let Some(c) = req.candidate {
             req.caps.check(&c.stats()).map_err(FolderWriteError::Caps)?;
         }
-        // AMS creates no skill root and writes through no link
+        // AMS writes through no link. A skill root is created only by an install that asks for it
+        // (create_root), as one folder below a parent that exists; the guard takes that folder
+        // away again when the write does not finish.
         let rp = probe(&root).map_err(|e| werr(&e))?;
         if rp.linked {
             return Err(FolderWriteError::Linked);
         }
+        let mut root_guard = RootGuard {
+            path: root.clone(),
+            armed: false,
+        };
         if rp.kind != Kind::Dir {
-            return Err(FolderWriteError::RootMissing);
+            if !(req.create_root && rp.kind == Kind::Missing && req.candidate.is_some()) {
+                return Err(FolderWriteError::RootMissing);
+            }
+            if !parent_is_folder(&root) {
+                return Err(FolderWriteError::RootMissing);
+            }
+            std::fs::create_dir(verbatim(&root)).map_err(|e| werr(&e))?;
+            root_guard.armed = true;
         }
         if req.candidate.is_none() && *req.expected == TreeState::Absent {
             return Err(FolderWriteError::Changed);
@@ -563,10 +581,33 @@ impl FolderPort for FolderAccess {
         if matches!(r, Err(Crash::Died)) {
             // a process that died cleans nothing up
             guard.armed = false;
+            root_guard.armed = false;
         }
+        if r.is_ok() {
+            root_guard.armed = false;
+        }
+        drop(root_guard);
         drop(guard);
         drop(held);
         r.map_err(FolderWriteError::from)
+    }
+
+    fn root_parent_exists(&self, root: &TargetPath) -> bool {
+        clean(root).is_ok_and(|r| parent_is_folder(&r))
+    }
+
+    fn remove_empty_root(&self, root: &TargetPath) -> Result<bool, PortFailure> {
+        let path = clean(root).map_err(|e| failure(&e))?;
+        let p = probe(&path).map_err(|e| failure(&e))?;
+        if p.kind != Kind::Dir || p.linked {
+            return Ok(false);
+        }
+        match std::fs::remove_dir(verbatim(&path)) {
+            Ok(()) => Ok(true),
+            // a folder that holds anything is not an empty root: it stays
+            Err(e) if is_not_empty(&e) => Ok(false),
+            Err(e) => Err(failure(&e)),
+        }
     }
 
     fn settle(&self, target: &FolderTarget) -> Result<Settled, PortFailure> {
@@ -622,6 +663,29 @@ impl FolderPort for FolderAccess {
         }
         drop(held);
         Ok(out)
+    }
+}
+
+/// The folder above `root` exists as a folder and is not a link or reparse point.
+fn parent_is_folder(root: &Path) -> bool {
+    let Some(parent) = root.parent() else {
+        return false;
+    };
+    probe(parent).is_ok_and(|p| p.kind == Kind::Dir && !p.linked)
+}
+
+/// Removes the skill root this write created when the write does not finish. `remove_dir` fails
+/// on a folder that holds anything, so a root somebody filled in the meantime stays.
+struct RootGuard {
+    path: PathBuf,
+    armed: bool,
+}
+
+impl Drop for RootGuard {
+    fn drop(&mut self) {
+        if self.armed {
+            let _ = std::fs::remove_dir(verbatim(&self.path));
+        }
     }
 }
 
@@ -682,5 +746,16 @@ impl<P: FolderPort> FolderPort for GatedFolders<P> {
             .check_mutation()
             .map_err(|_| PortFailure::Denied)?;
         self.inner.settle(target)
+    }
+
+    fn root_parent_exists(&self, root: &TargetPath) -> bool {
+        self.inner.root_parent_exists(root)
+    }
+
+    fn remove_empty_root(&self, root: &TargetPath) -> Result<bool, PortFailure> {
+        self.gate
+            .check_mutation()
+            .map_err(|_| PortFailure::Denied)?;
+        self.inner.remove_empty_root(root)
     }
 }

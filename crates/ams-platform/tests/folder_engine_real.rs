@@ -811,9 +811,10 @@ fn an_unverified_declaration_and_a_missing_root_write_nothing() {
     );
     assert!(strays(&f, &[]).is_empty());
 
-    // the skill root does not exist: AMS creates none
+    // the skill root and its parent do not exist: AMS creates no folder two levels deep
     let g = fx();
     std::fs::remove_dir(verbatim(&skill_root(&g))).unwrap();
+    std::fs::remove_dir(verbatim(skill_root(&g).parent().unwrap())).unwrap();
     assert!(matches!(
         g.install("alpha", make_tree("alpha", 2, "n")),
         Err(EngineError::SourceBlocked {
@@ -933,4 +934,111 @@ fn a_real_client_lists_the_installed_skill() {
         out.contains("ams-owner-check"),
         "the client output does not name the skill"
     );
+}
+
+// ------------------------------------------------------------------------------ missing skill root
+
+/// A sandbox whose skill root does not exist; its parent folder does.
+fn fx_without_root(hook: Option<Hook>) -> Fx {
+    let f = fx_with(true, hook);
+    std::fs::remove_dir(verbatim(&skill_root(&f))).unwrap();
+    f
+}
+
+#[test]
+fn an_install_creates_the_missing_root_one_level_and_a_restore_removes_it_again() {
+    let f = fx_without_root(None);
+    let t = make_tree("alpha", 3, "one");
+    let r = f.install("alpha", t.clone()).unwrap();
+    assert!(r.plan.new_root.is_some());
+    assert!(!skill_root(&f).exists(), "planning created nothing");
+    let rep = f.run(&r).unwrap();
+    assert_eq!(rep.result, AuditResult::Succeeded);
+    assert_eq!(on_disk(&f.folder("alpha")), expected(&t));
+    assert_eq!(
+        strays(&f, &["alpha"]),
+        Vec::<String>::new(),
+        "no staging or aside folder is left"
+    );
+    // the plan of the rollback gives the root back
+    let undo = f
+        .engine
+        .create_folder_plan(FolderRequest::Restore {
+            operation: rep.operation,
+        })
+        .unwrap();
+    assert!(undo.plan.drop_root);
+    f.run(&undo).unwrap();
+    assert!(!skill_root(&f).exists(), "the empty root is gone again");
+    assert!(skill_root(&f).parent().unwrap().exists());
+}
+
+#[test]
+fn a_root_two_levels_deep_is_not_created() {
+    let f = fx_without_root(None);
+    std::fs::remove_dir(verbatim(skill_root(&f).parent().unwrap())).unwrap();
+    assert!(matches!(
+        f.install("alpha", make_tree("alpha", 1, "one")),
+        Err(EngineError::SourceBlocked {
+            reason: "root-missing"
+        })
+    ));
+    assert!(
+        !skill_root(&f).parent().unwrap().exists(),
+        "nothing was created"
+    );
+}
+
+#[test]
+fn a_failed_write_and_a_crash_leave_no_root_behind() {
+    // a failure after the root was created removes it again
+    let f = fx_without_root(Some(Arc::new(|p, _| {
+        (p == FolderPoint::StageVerified).then_some(FolderFault::Fail(112))
+    })));
+    let r = f.install("alpha", make_tree("alpha", 3, "one")).unwrap();
+    assert!(f.run(&r).is_err());
+    assert!(
+        !skill_root(&f).exists(),
+        "the root of the failed write is gone"
+    );
+
+    // a crash after the folder moved in: start-up recovery removes folder and root
+    let g = fx_without_root(Some(Arc::new(|p, _| {
+        if p == FolderPoint::AfterVerify {
+            // the process dies here: nothing after this line runs
+            std::panic::resume_unwind(Box::new("simulated crash"));
+        }
+        None
+    })));
+    let r = g.install("alpha", make_tree("alpha", 3, "one")).unwrap();
+    let died = std::panic::catch_unwind(AssertUnwindSafe(|| g.run(&r)));
+    assert!(died.is_err());
+    assert!(g.folder("alpha").exists(), "the crash left the new folder");
+    let engine = make_engine(&g.sb, &g.registry, &g.journal, &g.snapshots, &g.clock, None);
+    let ops = engine.startup().unwrap();
+    assert_eq!(ops.len(), 1);
+    let rep = engine.recover(ops[0]).unwrap();
+    assert_eq!(rep.result, AuditResult::Recovered);
+    assert!(
+        !skill_root(&g).exists(),
+        "recovery removed the folder and the root"
+    );
+}
+
+#[test]
+fn a_root_somebody_filled_in_stays_when_the_install_is_rolled_back() {
+    let f = fx_without_root(None);
+    let r = f.install("alpha", make_tree("alpha", 2, "one")).unwrap();
+    let rep = f.run(&r).unwrap();
+    std::fs::create_dir_all(verbatim(&f.folder("mine"))).unwrap();
+    std::fs::write(verbatim(&f.folder("mine").join("SKILL.md")), b"mine").unwrap();
+    let undo = f
+        .engine
+        .create_folder_plan(FolderRequest::Restore {
+            operation: rep.operation,
+        })
+        .unwrap();
+    f.run(&undo).unwrap();
+    assert!(f.folder("mine").join("SKILL.md").exists());
+    assert!(!f.folder("alpha").exists());
 }

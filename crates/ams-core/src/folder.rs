@@ -94,6 +94,11 @@ pub struct FolderPlan {
     /// The package passes a threshold of AMS-D58: the review needs an explicit confirmation of the
     /// package, besides the confirmation of the operation.
     pub needs_package_confirmation: bool,
+    /// The skill root does not exist and this install creates it (one level, below an existing
+    /// parent). Holds the tokenized root path for display; the review shows it as a new folder.
+    pub new_root: Option<String>,
+    /// A restore of an install that created the root: the root goes back too when it is empty.
+    pub drop_root: bool,
     pub caps: TreeCaps,
     pub warnings: Vec<PlanWarning>,
     pub prune: PrunePlan,
@@ -226,6 +231,15 @@ fn short_display(root: &str, rel: &str) -> String {
     } else {
         s.chars().take(400).collect()
     }
+}
+
+/// True when the operation created the skill root: its journal holds the path row of the root
+/// itself, which only an install into a missing root writes.
+fn root_created(rec: &OperationRecord, tr: &TreeRecord) -> bool {
+    let root = root_of(&tr.folder, &tr.name);
+    rec.paths
+        .iter()
+        .any(|p| p.target.0.eq_ignore_ascii_case(&root.0))
 }
 
 /// The root of a folder path: everything before the last separator.
@@ -473,6 +487,8 @@ impl Engine {
             candidate: None,
             stats: TreeStats::default(),
             needs_package_confirmation: false,
+            new_root: None,
+            drop_root: false,
             caps: self.tree_caps,
             warnings: Vec::new(),
             prune: PrunePlan::default(),
@@ -489,6 +505,7 @@ impl Engine {
         adapter: &AdapterId,
         source: &SourceId,
         name: &str,
+        may_create_root: bool,
     ) -> Result<
         (
             crate::folderports::ResolvedRoot,
@@ -507,15 +524,19 @@ impl Engine {
         if root.scope != ScopeKind::User {
             return Err(EngineError::NotWritable { rule: "scope" });
         }
-        if !root.exists {
-            return Err(EngineError::SourceBlocked {
-                reason: "root-missing",
-            });
-        }
         let target = FolderTarget {
             root: root.root.clone(),
             name: name.to_owned(),
         };
+        if !root.exists {
+            // an install creates a missing skill root, one folder, only below an existing parent
+            if !(may_create_root && folders.root_parent_exists(&root.root)) {
+                return Err(EngineError::SourceBlocked {
+                    reason: "root-missing",
+                });
+            }
+            return Ok((root, target, FolderObservation::absent()));
+        }
         let obs = folders.observe(&target, &self.tree_caps)?;
         check_observation(&obs)?;
         Ok((root, target, obs))
@@ -533,8 +554,13 @@ impl Engine {
         let entry = self.entry(&target.adapter)?;
         let (decl, reload) =
             self.skill_gate(&entry.descriptor, Some(&target.surface), &target.source)?;
-        let (root, ft, obs) =
-            self.observe_for_write(folders, &target.adapter, &target.source, name)?;
+        let (root, ft, obs) = self.observe_for_write(
+            folders,
+            &target.adapter,
+            &target.source,
+            name,
+            op == Operation::AddBinding,
+        )?;
         let before = obs.state();
 
         self.stage(Stage::Parse);
@@ -554,6 +580,9 @@ impl Engine {
             reload,
         );
         plan.before = before.clone();
+        if !root.exists {
+            plan.new_root = Some(root.display.clone());
+        }
         if let Some(tree) = tree {
             // the caps refuse an oversized package before anything is written (AMS-D58)
             let stats = tree.stats();
@@ -629,7 +658,8 @@ impl Engine {
         self.stage(Stage::Discover);
         let entry = self.entry(&tr.adapter)?;
         let (_, reload) = self.skill_gate(&entry.descriptor, None, &tr.source)?;
-        let (root, ft, obs) = self.observe_for_write(folders, &tr.adapter, &tr.source, &tr.name)?;
+        let (root, ft, obs) =
+            self.observe_for_write(folders, &tr.adapter, &tr.source, &tr.name, false)?;
         let current = obs.state();
 
         self.stage(Stage::Parse);
@@ -668,6 +698,8 @@ impl Engine {
         }
         plan.before = current;
         plan.after = after;
+        // an install that created the skill root: putting the folder back gives the root back too
+        plan.drop_root = tr.before.is_none() && root_created(&rec, &tr);
         plan.stats = candidate
             .as_ref()
             .map_or(TreeStats::default(), |c| c.stats());
@@ -750,9 +782,23 @@ impl Engine {
             state: OpState::Planned,
             attempts: 0,
             paths: plan
-                .changes
+                .new_root
                 .iter()
-                .map(|c| PathRecord {
+                .map(|display| PathRecord {
+                    // the root this install creates: a row with no content, so recovery knows it
+                    // made the folder and may take it away again
+                    target: plan.target.root.clone(),
+                    adapter: plan.adapter.clone(),
+                    source: plan.source.clone(),
+                    display: format!("{display} (new folder)")
+                        .chars()
+                        .take(400)
+                        .collect(),
+                    before: FileFp::Absent,
+                    after: FileFp::Absent,
+                    progress: PathProgress::Pending,
+                })
+                .chain(plan.changes.iter().map(|c| PathRecord {
                     target: plan.target.file(&c.rel),
                     adapter: plan.adapter.clone(),
                     source: plan.source.clone(),
@@ -760,7 +806,7 @@ impl Engine {
                     before: c.before,
                     after: c.after,
                     progress: PathProgress::Pending,
-                })
+                }))
                 .collect(),
             snapshot: None,
             code: None,
@@ -1065,6 +1111,7 @@ impl Engine {
                     expected: &plan.before,
                     candidate: plan.candidate.as_deref(),
                     caps: plan.caps,
+                    create_root: plan.new_root.is_some(),
                 },
                 &mut |_: FolderStage| {},
             );
@@ -1109,6 +1156,11 @@ impl Engine {
         }
         if let Err(e) = self.all_paths(sink, op, plan, PathProgress::Verified) {
             return Err(self.fail_after_write_folder(op, e, sink));
+        }
+        // a restore of an install that made the skill root gives the empty root back (best effort:
+        // a root that holds anything stays)
+        if todo && plan.drop_root {
+            let _ = folders.remove_empty_root(&plan.target.root);
         }
 
         // ---- audit
@@ -1250,8 +1302,18 @@ impl Engine {
         }
         let cur = obs.state();
         let digest = cur.digest();
+        // the root an install created goes back with the folder, only when it is empty
+        let give_back_root = |out: FolderOutcome| {
+            if tr.before.is_none()
+                && root_created(rec, tr)
+                && folders.remove_empty_root(&target.root).is_err()
+            {
+                return FolderOutcome::Failed;
+            }
+            out
+        };
         if digest == tr.before {
-            return FolderOutcome::Untouched;
+            return give_back_root(FolderOutcome::Untouched);
         }
         if digest != tr.after {
             // neither the old nor the new tree: changed by someone else, or a write that stopped
@@ -1272,6 +1334,7 @@ impl Engine {
                 expected: &cur,
                 candidate: candidate.as_ref(),
                 caps: self.tree_caps,
+                create_root: false,
             },
             &mut |_: FolderStage| {},
         );
@@ -1281,7 +1344,7 @@ impl Engine {
         // verify: the exact old tree is back
         match folders.observe(&target, &self.tree_caps) {
             Ok(o) if o.links.is_empty() && !o.linked && o.state().digest() == tr.before => {
-                FolderOutcome::Restored
+                give_back_root(FolderOutcome::Restored)
             }
             _ => FolderOutcome::Failed,
         }

@@ -1031,3 +1031,199 @@ fn a_cancelled_apply_writes_nothing() {
     let _: OperationId = err.operation.expect("operation");
     let _ = f.rig.snapshots.list();
 }
+
+#[test]
+fn a_skill_write_needs_a_detected_version_inside_the_verified_range() {
+    use ams_core::versions::StaticVersions;
+    for (version, ok) in [
+        (Some("1.0.0"), true),
+        (Some("1.9.9"), true),
+        (Some("1.5.2"), true),
+        (Some("0.9.9"), false),
+        (Some("2.0.0"), false),
+        (Some("1.9.10"), false),
+        (Some("none"), false),
+        (None, false),
+    ] {
+        let f = fx_versions(true, &[CapOp::AddBinding], |_| match version {
+            Some(v) => StaticVersions::new().with("test", "s1", v),
+            None => StaticVersions::new(),
+        });
+        let r = f.engine.create_folder_plan(FolderRequest::Install {
+            target: f.target.clone(),
+            name: "alpha".into(),
+            tree: skill("alpha", &[]),
+        });
+        match (ok, r) {
+            (true, Ok(_)) => {}
+            (false, Err(EngineError::VersionUnverified)) => {}
+            (_, other) => panic!("{version:?}: {:?}", other.err()),
+        }
+        let offered = f.engine.offered_operations(&f.target, ArtifactKind::Skill);
+        assert_eq!(!offered.is_empty(), ok, "{version:?}");
+    }
+}
+
+// ------------------------------------------------------------------------------ missing skill root
+
+/// A fixture whose declared skill root does not exist yet; its parent exists.
+fn fx_missing_root() -> Fx {
+    let f = fx();
+    f.folders.declare_root(
+        "test",
+        ResolvedRoot {
+            source: SourceId("skills".into()),
+            root: TargetPath(ROOT.into()),
+            display: "$HOME/.client/skills".into(),
+            scope: ScopeKind::User,
+            linked: false,
+            exists: false,
+            surfaces: vec![SurfaceId("s1".into())],
+        },
+    );
+    f.folders.declare_parent(ROOT);
+    f
+}
+
+#[test]
+fn an_install_creates_a_missing_root_below_an_existing_parent_and_the_plan_shows_it() {
+    let f = fx_missing_root();
+    let r = f
+        .install("alpha", skill("alpha", &[("a.md", "a")]))
+        .expect("plan");
+    assert_eq!(r.plan.new_root.as_deref(), Some("$HOME/.client/skills"));
+    assert_eq!(
+        f.folders.root_exists(ROOT),
+        None,
+        "planning creates nothing"
+    );
+    let rep = f.run(&r).expect("apply");
+    assert_eq!(rep.result, AuditResult::Succeeded);
+    assert_eq!(f.folders.root_exists(ROOT), Some(true));
+    let rec = f.rig.journal.load(rep.operation).expect("record");
+    // one row for the new root and one per file
+    assert_eq!(rec.paths.len(), 3);
+    assert!(
+        rec.paths[0].display.ends_with("(new folder)"),
+        "{:?}",
+        rec.paths[0].display
+    );
+    assert_eq!(rec.paths[0].target.0, ROOT);
+    assert!(
+        rec.paths
+            .iter()
+            .all(|p| p.progress == PathProgress::Verified)
+    );
+}
+
+#[test]
+fn a_missing_root_is_created_only_for_an_install_and_only_below_an_existing_parent() {
+    // no parent: blocked as before
+    let f = fx_missing_root();
+    f.folders.declare_root(
+        "test",
+        ResolvedRoot {
+            source: SourceId("skills".into()),
+            root: TargetPath(r"C:\Users\test\.other\skills".into()),
+            display: "$HOME/.other/skills".into(),
+            scope: ScopeKind::User,
+            linked: false,
+            exists: false,
+            surfaces: vec![SurfaceId("s1".into())],
+        },
+    );
+    assert!(matches!(
+        f.install("alpha", skill("alpha", &[])),
+        Err(EngineError::SourceBlocked {
+            reason: "root-missing"
+        })
+    ));
+    // an update or a removal has nothing to act on in a missing root
+    let g = fx_missing_root();
+    for r in [g.update("alpha", skill("alpha", &[])), g.remove("alpha")] {
+        assert!(matches!(
+            r,
+            Err(EngineError::SourceBlocked {
+                reason: "root-missing"
+            })
+        ));
+    }
+    assert_eq!(g.folders.root_exists(ROOT), None);
+}
+
+#[test]
+fn a_failed_install_into_a_missing_root_leaves_no_new_root() {
+    for point in ["folder.stage", "folder.move_in", "folder.verify"] {
+        let f = fx_missing_root();
+        let r = f
+            .install("alpha", skill("alpha", &[("a.md", "a")]))
+            .expect("plan");
+        f.fail_next(point);
+        let e = f.run(&r).expect_err("fails");
+        assert_ne!(e.recovery, Recovery::Partial, "{point}");
+        assert_eq!(
+            f.folders.root_exists(ROOT),
+            Some(false),
+            "{point}: root removed again"
+        );
+        assert!(
+            f.rig.disk.files_under(&folder("alpha")).is_empty(),
+            "{point}"
+        );
+    }
+}
+
+#[test]
+fn recovery_and_rollback_remove_the_root_an_install_created() {
+    // a crash after the folder moved in: recovery removes the folder and then the root
+    let f = fx_missing_root();
+    let r = f
+        .install("alpha", skill("alpha", &[("a.md", "a")]))
+        .expect("plan");
+    f.crash_next("folder.verify");
+    let _ = std::panic::catch_unwind(AssertUnwindSafe(|| f.run(&r)));
+    f.rig.spy.clear_faults();
+    assert_eq!(f.folders.root_exists(ROOT), Some(true));
+    let ops = f.engine.startup().expect("startup");
+    let rep = f.engine.recover(ops[0]).expect("recover");
+    assert_eq!(rep.result, AuditResult::Recovered);
+    assert!(f.rig.disk.files_under(&folder("alpha")).is_empty());
+    assert_eq!(f.folders.root_exists(ROOT), Some(false));
+
+    // a finished install, then its rollback through a restore plan
+    let g = fx_missing_root();
+    let r = g
+        .install("alpha", skill("alpha", &[("a.md", "a")]))
+        .expect("plan");
+    let done = g.run(&r).expect("apply");
+    assert_eq!(g.folders.root_exists(ROOT), Some(true));
+    let undo = g
+        .engine
+        .create_folder_plan(FolderRequest::Restore {
+            operation: done.operation,
+        })
+        .expect("restore plan");
+    assert!(undo.plan.drop_root);
+    g.run(&undo).expect("restore");
+    assert_eq!(g.folders.root_exists(ROOT), Some(false));
+}
+
+#[test]
+fn a_root_that_holds_something_else_is_never_removed() {
+    let f = fx_missing_root();
+    let r = f
+        .install("alpha", skill("alpha", &[("a.md", "a")]))
+        .expect("plan");
+    let done = f.run(&r).expect("apply");
+    // the user keeps another skill in the root after the install
+    f.rig.disk.put(&format!(r"{ROOT}\mine\SKILL.md"), b"mine");
+    let undo = f
+        .engine
+        .create_folder_plan(FolderRequest::Restore {
+            operation: done.operation,
+        })
+        .expect("restore plan");
+    f.run(&undo).expect("restore");
+    assert_eq!(f.folders.root_exists(ROOT), Some(true));
+    assert!(f.rig.disk.get(&format!(r"{ROOT}\mine\SKILL.md")).is_some());
+}

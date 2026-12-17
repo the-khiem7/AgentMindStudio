@@ -43,6 +43,10 @@ pub struct FakeFolders {
     links: Mutex<BTreeMap<String, Vec<String>>>,
     /// Old folders set aside by a write that has not finished, by lower-case folder path.
     aside: Mutex<BTreeMap<String, Files>>,
+    /// Roots whose existence changed after they were declared (created or removed), lower case.
+    root_now: Mutex<BTreeMap<String, bool>>,
+    /// Roots whose parent folder exists, lower case.
+    parents: Mutex<BTreeSet<String>>,
 }
 
 impl std::fmt::Debug for FakeFolders {
@@ -60,7 +64,19 @@ impl FakeFolders {
             linked: Mutex::new(BTreeSet::new()),
             links: Mutex::new(BTreeMap::new()),
             aside: Mutex::new(BTreeMap::new()),
+            root_now: Mutex::new(BTreeMap::new()),
+            parents: Mutex::new(BTreeSet::new()),
         }
+    }
+
+    /// Says that the parent of this root exists, so an install may create the root.
+    pub fn declare_parent(&self, root: &str) {
+        lock(&self.parents).insert(root.to_lowercase());
+    }
+
+    /// Whether the root exists now (declared, created or removed since).
+    pub fn root_exists(&self, root: &str) -> Option<bool> {
+        lock(&self.root_now).get(&root.to_lowercase()).copied()
     }
 
     /// Declares the root an adapter source resolves to.
@@ -114,10 +130,31 @@ impl FolderPort for FakeFolders {
         if self.fault("folder.resolve") {
             return Err(PortFailure::Io(5));
         }
-        lock(&self.roots)
+        let mut r = lock(&self.roots)
             .get(&(adapter.clone(), source.clone()))
             .cloned()
-            .ok_or(PortFailure::NotFound)
+            .ok_or(PortFailure::NotFound)?;
+        if let Some(now) = lock(&self.root_now).get(&r.root.0.to_lowercase()) {
+            r.exists = *now;
+        }
+        Ok(r)
+    }
+
+    fn root_parent_exists(&self, root: &TargetPath) -> bool {
+        lock(&self.parents).contains(&root.0.to_lowercase())
+    }
+
+    fn remove_empty_root(&self, root: &TargetPath) -> Result<bool, PortFailure> {
+        let key = root.0.to_lowercase();
+        let declared = lock(&self.roots)
+            .values()
+            .any(|r| r.root.0.to_lowercase() == key);
+        let exists = lock(&self.root_now).get(&key).copied().unwrap_or(declared);
+        if !exists || !self.disk.files_under(&root.0).is_empty() {
+            return Ok(false);
+        }
+        lock(&self.root_now).insert(key, false);
+        Ok(true)
     }
 
     fn observe(
@@ -154,6 +191,45 @@ impl FolderPort for FakeFolders {
     }
 
     fn write(
+        &self,
+        req: &FolderWriteRequest<'_>,
+        stage: &mut dyn FnMut(FolderStage),
+    ) -> Result<TreeState, FolderWriteError> {
+        let root = req.target.root.0.to_lowercase();
+        let mut created = false;
+        if req.create_root {
+            let declared = lock(&self.roots)
+                .values()
+                .any(|r| r.root.0.to_lowercase() == root);
+            let exists = lock(&self.root_now).get(&root).copied().unwrap_or_else(|| {
+                lock(&self.roots)
+                    .values()
+                    .any(|r| r.root.0.to_lowercase() == root && r.exists)
+            });
+            if !declared || !self.root_parent_exists(&req.target.root) {
+                return Err(FolderWriteError::RootMissing);
+            }
+            if !exists {
+                lock(&self.root_now).insert(root.clone(), true);
+                created = true;
+            }
+        } else if lock(&self.root_now).get(&root) == Some(&false) {
+            return Err(FolderWriteError::RootMissing);
+        }
+        let r = self.write_inner(req, stage);
+        if r.is_err() && created {
+            lock(&self.root_now).insert(root, false);
+        }
+        r
+    }
+
+    fn settle(&self, target: &FolderTarget) -> Result<Settled, PortFailure> {
+        self.settle_inner(target)
+    }
+}
+
+impl FakeFolders {
+    fn write_inner(
         &self,
         req: &FolderWriteRequest<'_>,
         stage: &mut dyn FnMut(FolderStage),
@@ -249,7 +325,7 @@ impl FolderPort for FakeFolders {
         Ok(after)
     }
 
-    fn settle(&self, target: &FolderTarget) -> Result<Settled, PortFailure> {
+    fn settle_inner(&self, target: &FolderTarget) -> Result<Settled, PortFailure> {
         let key = target.folder().0.to_lowercase();
         let mut out = Settled::default();
         let Some(files) = lock(&self.aside).remove(&key) else {

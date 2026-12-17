@@ -142,6 +142,7 @@ fn write(
             expected,
             candidate: cand,
             caps: TreeCaps::D58,
+            create_root: false,
         },
         &mut |s| stages.push(s),
     );
@@ -673,6 +674,7 @@ fn the_caps_refuse_an_oversized_tree_before_anything_is_written() {
                 expected: &TreeState::Absent,
                 candidate: Some(&tree),
                 caps,
+                create_root: false,
             },
             &mut |_| {},
         );

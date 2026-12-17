@@ -114,6 +114,9 @@ pub struct FolderWriteRequest<'a> {
     /// The tree to put in place; `None` removes the folder.
     pub candidate: Option<&'a CandidateTree>,
     pub caps: TreeCaps,
+    /// The skill root does not exist and this write creates it: one folder, only when its parent
+    /// exists. The port removes it again when the write fails.
+    pub create_root: bool,
 }
 
 /// Progress inside one folder write, in order.
@@ -196,6 +199,20 @@ pub trait FolderPort: Send + Sync {
     /// removes the staging and aside folders of earlier runs of this target. Changes nothing when
     /// the target is in order.
     fn settle(&self, target: &FolderTarget) -> Result<Settled, PortFailure>;
+
+    /// The folder above the skill root exists as a folder, is not a link, and is not itself missing:
+    /// the one condition under which an install may create a missing skill root. A port that does
+    /// not create roots answers false.
+    fn root_parent_exists(&self, _root: &TargetPath) -> bool {
+        false
+    }
+
+    /// Removes the skill root again when it is an empty folder (a root an install created and a
+    /// rollback or recovery gives back). Returns whether a folder was removed; a root that holds
+    /// anything stays, and so does a root that is a link.
+    fn remove_empty_root(&self, _root: &TargetPath) -> Result<bool, PortFailure> {
+        Ok(false)
+    }
 }
 
 /// The request for a snapshot of one folder: every file as one entry, links recorded.
