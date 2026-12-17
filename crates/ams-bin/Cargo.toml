@@ -37,6 +37,9 @@ sha2.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 
+[build-dependencies]
+embed-manifest.workspace = true
+
 [dev-dependencies]
 ams-ui = { workspace = true, features = ["headless"] }
 serde_json.workspace = true

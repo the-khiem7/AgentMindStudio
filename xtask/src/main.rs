@@ -1,11 +1,12 @@
 //! Single automation entry: `cargo xtask check [--fast]`, `cargo xtask layering`,
 //! `cargo xtask purity`, `cargo xtask ui-deps`, `cargo xtask clippy-copies`,
 //! `cargo xtask skills`, `cargo xtask fixtures [--root <dir>]`, `cargo xtask profile-backup <dest>` and
-//! `cargo xtask profile-diff <backup>`.
+//! `cargo xtask profile-diff <backup>`, `cargo xtask package [--no-build]` and `cargo xtask package-verify <zip>`.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 mod fixtures;
 mod layering;
+mod package;
 mod profile;
 mod secrets;
 
@@ -221,9 +222,14 @@ fn main() -> ExitCode {
                 .map(PathBuf::from);
             fixtures_cmd(root).map_err(|e| format!("step 'fixtures' failed: {e}"))
         }
+        Some("package") => package::package(args.iter().any(|a| a == "--no-build")),
+        Some("package-verify") => match args.get(1) {
+            Some(z) => package::verify(&PathBuf::from(z)),
+            None => Err("usage: cargo xtask package-verify <zip>".into()),
+        },
         Some("profile-backup") => profile_cmd(args.get(1), true),
         Some("profile-diff") => profile_cmd(args.get(1), false),
-        _ => Err("usage: cargo xtask check [--fast] | layering | purity | ui-deps | clippy-copies | skills | fixtures [--root <dir>] | profile-backup <dest> | profile-diff <backup>".into()),
+        _ => Err("usage: cargo xtask check [--fast] | layering | purity | ui-deps | clippy-copies | skills | fixtures [--root <dir>] | profile-backup <dest> | profile-diff <backup> | package [--no-build] | package-verify <zip>".into()),
     };
     match r {
         Ok(()) => {

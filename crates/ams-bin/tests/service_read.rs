@@ -237,9 +237,13 @@ fn tst_48_read_only_mode_changes_nothing_installs_nothing_and_starts_no_process(
     assert!(
         notices
             .iter()
-            .any(|n| n.contains("LICENSE-SLINT-ROYALTY-FREE.txt"))
+            .any(|n| n.contains("LicenseRef-Slint-Royalty-free-2.0.md"))
     );
-    assert!(notices.iter().any(|n| n.contains("THIRD-PARTY-NOTICES")));
+    assert!(
+        notices
+            .iter()
+            .any(|n| n.contains("THIRD-PARTY-NOTICES.txt"))
+    );
     svc.diagnostics_preview().unwrap();
     // the first launch is read-only, and the write side refuses every plan in that mode
     assert_eq!(svc.settings().unwrap().mode, Mode::ReadOnly);

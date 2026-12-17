@@ -861,10 +861,10 @@ impl Service for AppService {
             licence: self.text.fixed("Apache-2.0"),
             notices: vec![
                 self.text.fixed(
-                    "Slint 1.19.1, Slint Royalty-free License 2.0. The licence text is in LICENSE-SLINT-ROYALTY-FREE.txt next to the application.",
+                    "Slint 1.19.1, Slint Royalty-free License 2.0. The licence text is in LICENSES\\LicenseRef-Slint-Royalty-free-2.0.md next to the application.",
                 ),
                 self.text.fixed(
-                    "Every other third-party component and its licence is listed in THIRD-PARTY-NOTICES next to the application.",
+                    "Every other third-party component and its licence is listed in THIRD-PARTY-NOTICES.txt next to the application.",
                 ),
             ],
         }

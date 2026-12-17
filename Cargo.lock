@@ -149,6 +149,7 @@ dependencies = [
  "ams-store",
  "ams-ui",
  "ams-view",
+ "embed-manifest",
  "serde_json",
  "sha2",
  "tempfile",

@@ -1,0 +1,50 @@
+AgentMindStudio {version} release notes
+=======================================
+
+This build
+----------
+- The build is NOT code-signed. Windows shows an "Unknown publisher" prompt
+  the first time you start ams.exe (AMS-D24). No checksum file is published.
+- It is a portable zip: no installer, no registry entry, no service.
+- The C runtime is linked statically (AMS-Q62): the zip runs without the
+  Visual C++ redistributable. A run on a clean machine that has none has not
+  been done yet (see the known limitations).
+- The window follows the Windows dark or light setting, a high-contrast theme
+  and the text size. The first start is read-only.
+- The update check runs only when you press it, asks GitHub once for the
+  latest release and opens the release page only after you confirm. AMS
+  downloads and installs nothing by itself.
+
+What it can write
+-----------------
+Only rows that were proved on the exact client version, after a reviewed plan
+and a confirmation, each with a snapshot:
+- Codex CLI 0.125.0: MCP servers in %USERPROFILE%\.codex\config.toml
+- Kiro CLI 3.10.3: MCP servers in %USERPROFILE%\.kiro\settings\mcp.json
+- Kilo in VS Code 7.8.40: MCP servers in %USERPROFILE%\.config\kilo\kilo.jsonc
+- Skill folders in %USERPROFILE%\.agents\skills (Codex CLI) and
+  %USERPROFILE%\.kiro\skills (Kiro CLI), through the Skills screen
+
+Known limitations
+-----------------
+- GitHub Copilot CLI and GitHub Copilot in VS Code are read-only: neither
+  client was installed where AMS was proved, so no write is verified for them.
+- Instructions and rules are compared and never written.
+- Every client version other than the ones listed above is refused for
+  writing (code AMS-ADP-002) until a later release proves it. Other surfaces of
+  the same clients (desktop app, IDE extensions, JetBrains, the Kilo CLI) are
+  read-only.
+- Kilo skills are read-only: the documented skill folder of Kilo 7.8.40 was not
+  found where AMS was proved.
+- MCP "Test connection" is not part of this release (planned for a later
+  release).
+- The Skills screen needs Node 22.20 or later. The skills runner is installed
+  only when you ask for it and confirm the command.
+- Proofs that need a virtual machine have not been run: a machine without the
+  Visual C++ redistributable, Windows with long paths turned off, a machine
+  without a GPU, a Windows contrast theme with a changed text size, and a
+  standard user without Developer Mode. These rows stay deferred.
+- Narrator and other screen readers were not run; keyboard use and the
+  accessibility tree are checked on the Slint testing backend.
+- Only the global (user) scope is read. Project folders are not searched.
+- Windows 11 x64 only.

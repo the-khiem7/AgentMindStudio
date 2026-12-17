@@ -102,6 +102,7 @@ fn the_binary_is_started_only_through_the_no_window_helper() {
     rust_files(crates, &mut files);
     let me = std::path::Path::new(file!()).file_name().unwrap();
     let mut checked = 0;
+    let mut windowed = 0;
     for f in files {
         let text = std::fs::read_to_string(&f).unwrap();
         let mentions_bin = text.contains(&["CARGO_BIN_EXE", "_ams"].concat())
@@ -116,6 +117,13 @@ fn the_binary_is_started_only_through_the_no_window_helper() {
             );
             assert!(text.contains(&[".env(\"AMS_NO_WINDOW", "\", \"1\")"].concat()));
             checked += 1;
+        } else if f.file_name().is_some_and(|n| n == "release_window.rs") {
+            // the one windowed start, for TST-49: ignored by default and run only with the owner's yes
+            assert!(text.contains("#[ignore = \"opens the release window"));
+            assert!(text.contains("needs the owner's yes per run"));
+            assert_eq!(text.matches(&["Command", "::new("].concat()).count(), 1);
+            assert!(text.contains(".env_remove(\"AMS_NO_WINDOW\")"));
+            windowed += 1;
         } else {
             assert!(
                 !mentions_bin,
@@ -125,6 +133,10 @@ fn the_binary_is_started_only_through_the_no_window_helper() {
         }
     }
     assert_eq!(checked, 1);
+    assert_eq!(
+        windowed, 1,
+        "the TST-49 release window test is the one windowed start"
+    );
 }
 #[test]
 fn version_flag_prints_the_package_version_and_exits_zero() {
@@ -297,4 +309,15 @@ fn the_pe_reader_finds_exports_in_a_dll_that_has_them() {
         sections,
     };
     assert!(dll.export_names().iter().any(|n| n == "GetLastError"));
+}
+
+/// The manifest asks for the rights of the user who starts the program and nothing more, so the
+/// release package needs no elevation (GT-10).
+#[test]
+fn the_binary_asks_for_no_elevation() {
+    let bytes = std::fs::read(EXE).unwrap();
+    let has = |needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
+    assert!(has(b"asInvoker"));
+    assert!(!has(b"requireAdministrator"));
+    assert!(!has(b"highestAvailable"));
 }

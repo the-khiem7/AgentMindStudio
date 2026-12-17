@@ -7,14 +7,14 @@
 use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 
-use windows::Win32::Foundation::{HWND, LPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, EnumWindows, GWL_EXSTYLE, GetSystemMetrics, GetWindowLongW,
     GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SM_CXVIRTUALSCREEN,
     SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SW_RESTORE, SW_SHOWNORMAL,
-    SetForegroundWindow, ShowWindow, WS_EX_TOOLWINDOW,
+    PostMessageW, SetForegroundWindow, ShowWindow, WM_CLOSE, WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, PCWSTR};
 
@@ -98,6 +98,63 @@ pub fn raise_own_window(title: &str) -> bool {
         }
         SetForegroundWindow(hwnd).as_bool()
     }
+}
+
+struct OtherProcess {
+    pid: u32,
+    close: bool,
+    count: usize,
+}
+
+unsafe extern "system" fn visit_other(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    // SAFETY: `lparam` is the address of the `OtherProcess` that `windows_of` keeps alive for the
+    // whole `EnumWindows` call.
+    let search = unsafe { &mut *(lparam.0 as *mut OtherProcess) };
+    let mut pid = 0u32;
+    // SAFETY: plain queries on a window handle that `EnumWindows` just produced; the close request
+    // is the message the close button of the window sends.
+    unsafe {
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if pid != search.pid || !IsWindowVisible(hwnd).as_bool() {
+            return BOOL(1);
+        }
+        if GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0 {
+            return BOOL(1);
+        }
+        search.count += 1;
+        if search.close {
+            let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+        }
+    }
+    BOOL(1)
+}
+
+fn other_process_windows(pid: u32, close: bool) -> usize {
+    let mut search = OtherProcess {
+        pid,
+        close,
+        count: 0,
+    };
+    // SAFETY: `visit_other` only dereferences `lparam` as the `OtherProcess` above, which outlives
+    // the call.
+    unsafe {
+        let _ = EnumWindows(
+            Some(visit_other),
+            LPARAM(std::ptr::from_mut(&mut search) as isize),
+        );
+    }
+    search.count
+}
+
+/// How many visible top-level windows (tool windows left out) the process `pid` has.
+pub fn windows_of(pid: u32) -> usize {
+    other_process_windows(pid, false)
+}
+
+/// Asks every visible top-level window of the process `pid` to close, as its close button does, and
+/// returns how many it asked. Used by the owner-run release window check; it takes no foreground.
+pub fn close_windows_of(pid: u32) -> usize {
+    other_process_windows(pid, true)
 }
 
 /// Opens an `https` page in the default browser. Only called after the user confirmed.

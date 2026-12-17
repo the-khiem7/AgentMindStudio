@@ -35,11 +35,14 @@ fn the_dialog_shows_the_slint_widget_the_licence_the_version_and_the_notices() {
     assert!(has(&r, "THIRD-PARTY NOTICES"), "the notices heading");
     assert!(has(&r, "Slint 1.19.1, Slint Royalty-free License 2.0"));
     assert!(
-        has(&r, "LICENSE-SLINT-ROYALTY-FREE.txt"),
+        has(&r, "LicenseRef-Slint-Royalty-free-2.0.md"),
         "the Slint licence text is named"
     );
     assert!(
-        has(&r, "listed in THIRD-PARTY-NOTICES next to the application"),
+        has(
+            &r,
+            "listed in THIRD-PARTY-NOTICES.txt next to the application"
+        ),
         "the notices file is named"
     );
     assert!(has(&r, "BUILT WITH"));
