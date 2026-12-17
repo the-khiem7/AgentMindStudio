@@ -51,8 +51,15 @@ fn profile_cmd(arg: Option<&String>, backup: bool) -> Result<(), String> {
 /// They are product tests: the runner is installed offline into a sandbox under the temp folder and every
 /// source is a fake on the loopback address. A drift of the runner pin, a JSON shape, the lock shape, the
 /// staging layout or an output text anchor fails the contract test and this step.
-fn skills_runner() -> Result<(), String> {
-    let steps: [&[&str]; 4] = [
+///
+/// `with_app` adds the application-level tests of the Skills screen (`skills_wiring`, `skills_e2e` and
+/// `skills_exit` of the `agentmindstudio` package: the headless flow with the process spy, the failure
+/// injection at every step, TST-S3, the restore from Activity and the redaction scan). `cargo xtask skills`
+/// runs them. `cargo xtask check` leaves them out of this step because its nextest step runs every test of
+/// the workspace, those three binaries included, and fails when one of them fails (running them twice
+/// would only repeat about 45 s).
+fn skills_runner(with_app: bool) -> Result<(), String> {
+    let mut steps: Vec<&[&str]> = vec![
         &["test", "--locked", "-p", "ams-core", "--lib", "skills"],
         &[
             "test",
@@ -85,6 +92,20 @@ fn skills_runner() -> Result<(), String> {
             "skills_rows",
         ],
     ];
+    if with_app {
+        steps.push(&[
+            "test",
+            "--locked",
+            "-p",
+            "agentmindstudio",
+            "--test",
+            "skills_wiring",
+            "--test",
+            "skills_e2e",
+            "--test",
+            "skills_exit",
+        ]);
+    }
     for args in steps {
         run("skills-runner", args, &[])?;
     }
@@ -160,7 +181,7 @@ fn check(fast: bool) -> Result<(), String> {
                 &[],
             )
         })?;
-        timed(&mut summary, "skills-runner", skills_runner)?;
+        timed(&mut summary, "skills-runner", || skills_runner(false))?;
         if !fast {
             timed(&mut summary, "deny", || {
                 run("deny", &["deny", "--locked", "check"], &[])
@@ -187,7 +208,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("check") => check(args.iter().any(|a| a == "--fast")),
-        Some("skills") => skills_runner(),
+        Some("skills") => skills_runner(true),
         Some("layering") => layering::layering().map_err(|e| format!("step 'layering' failed:\n{e}")),
         Some("purity") => layering::purity(),
         Some("ui-deps") => layering::ui_deps(),
