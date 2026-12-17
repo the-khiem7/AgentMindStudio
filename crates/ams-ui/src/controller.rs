@@ -348,7 +348,7 @@ impl Controller {
             Route::Inventory => self.load_inventory(),
             Route::Coverage => self.load_coverage(),
             Route::Settings => self.load_settings(),
-            // the write routes load through `writectl`, which reads the same navigation
+            // the write routes load through `writectl` and Skills through `skillsctl`, which read the same navigation
             Route::Overview
             | Route::Clients
             | Route::Raw
@@ -356,7 +356,8 @@ impl Controller {
             | Route::Plan
             | Route::Activity
             | Route::Restore
-            | Route::RawConfig => {}
+            | Route::RawConfig
+            | Route::Skills => {}
         }
     }
 

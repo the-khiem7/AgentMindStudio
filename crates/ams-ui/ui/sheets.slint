@@ -157,6 +157,8 @@ export component ApplySheet inherits SheetFrame {
     property <bool> conflict: Store.apply-phase == ApplyPhase.conflict;
     property <bool> failed: Store.apply-phase == ApplyPhase.failed;
     property <bool> restore: Store.review-kind == 2;
+    // a skill plan changes whole folders, not files
+    property <string> unit: Store.review-kind == 3 ? "folder(s)" : "file(s)";
     property <bool> can-apply: root.review && Store.ack-pending == 0 && Store.ack-targets;
     // the last stop is Apply when it is a stop (a disabled button is not one), else Cancel
     property <bool> apply-on: root.can-apply || root.conflict;
@@ -191,6 +193,7 @@ export component ApplySheet inherits SheetFrame {
                 body: Store.apply-error.protection + " " + Store.apply-error.cause + " " + Store.apply-error.next + (Store.apply-error.code != "" ? " (" + Store.apply-error.code + ")" : ""); }
             // risk first: the warnings, kept comments and the cap before the routine facts (FLOW-6)
             for w in Store.review-warnings: Callout { kind: w.kept ? "info" : "warn"; title: w.word; body: w.text; }
+            for w in Store.review-extras: Callout { kind: w.kept ? "info" : "warn"; title: w.word; body: w.text; }
             if Store.cap-warning != "": Callout { kind: "warn"; title: "Snapshot size cap"; body: Store.cap-warning; }
 
             Label { text: "WHAT WILL CHANGE"; wrap: word-wrap; }
@@ -198,14 +201,14 @@ export component ApplySheet inherits SheetFrame {
             KV { k: "Compatibility"; v: Store.review-compat; }
             KV { k: "Summary"; v: Store.review-summary; }
             for c in Store.review-changes: KV { k: c.entry + ", " + c.field; v: c.before + " to " + c.after; mono: true; }
-            Label { text: "FILES (SURFACES, LAYER AND RESOLVED PATH)"; wrap: word-wrap; }
+            Label { text: Store.review-kind == 3 ? "SKILL FOLDERS (SURFACE AND FOLDER)" : "FILES (SURFACES, LAYER AND RESOLVED PATH)"; wrap: word-wrap; }
             for t in Store.review-targets: Panel { preferred-height: tcol.preferred-height;
                 tcol := VerticalLayout { padding: Tokens.s3; spacing: Tokens.s1;
                     Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; wrap: word-wrap; }
                     Mono { text: t.display-path; wrap: char-wrap; }
                     Mono { text: "Resolved path: " + t.resolved-path; wrap: char-wrap; }
                     Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.layer + ". Reload: " + t.reload; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
-                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Fingerprint " + t.digests; color: Tokens.text-2; font-size: Tokens.t-small; wrap: char-wrap; }
+                    if Store.review-kind != 3: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Fingerprint " + t.digests; color: Tokens.text-2; font-size: Tokens.t-small; wrap: char-wrap; }
                 }
             }
             if Store.review-preserved.length > 0: Label { text: "CREDENTIAL BINDINGS THAT STAY (NAMES ONLY)"; wrap: word-wrap; }
@@ -246,7 +249,10 @@ export component ApplySheet inherits SheetFrame {
             for w[i] in Store.review-warnings: VerticalLayout {
                 if w.needs-ack: AmsCheckBox { in-sheet: true; text: "I reviewed: " + w.word; checked: w.acked; toggled => { Actions.toggle-ack(i); } }
             }
-            AmsCheckBox { in-sheet: true; text: "Write to the " + Store.review-targets.length + " file(s) listed above"; checked <=> Store.ack-targets; }
+            for w[i] in Store.review-extras: VerticalLayout {
+                if w.needs-ack: AmsCheckBox { in-sheet: true; text: "I reviewed: " + w.word; checked: w.acked; toggled => { Actions.toggle-extra-ack(i); } }
+            }
+            AmsCheckBox { in-sheet: true; text: "Write to the " + Store.review-targets.length + " " + root.unit + " listed above"; checked <=> Store.ack-targets; }
         }
         HorizontalLayout {
             spacing: Tokens.s3;
@@ -257,7 +263,7 @@ export component ApplySheet inherits SheetFrame {
                 clicked => { if (root.running) { Actions.cancel-apply(); } else { Actions.close-review(); Nav.close-sheet(); } }
             }
             apply := GuardedButton { in-sheet: true;
-                text: root.conflict ? "Rescan and compare" : root.restore ? "Restore snapshot" : "Apply to " + Store.review-targets.length + " file(s)";
+                text: root.conflict ? "Rescan and compare" : root.restore ? "Restore snapshot" : "Apply to " + Store.review-targets.length + " " + root.unit;
                 kind: root.restore ? ButtonKind.danger : ButtonKind.primary;
                 visible: root.review || root.conflict;
                 enabled: root.conflict || root.can-apply;

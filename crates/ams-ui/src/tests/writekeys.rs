@@ -63,14 +63,14 @@ fn the_navigation_reaches_compare_plan_and_activity_and_each_leaves_focus_on_its
             "focus after the route change to {item}"
         );
     }
-    // the navigation lists eight pages, and the entry of the current page is selected
+    // the navigation lists nine pages, and the entry of the current page is selected
     r.go(Route::Plan);
     let item = h::all(&r.ui)
         .into_iter()
         .find(|e| h::role_of(e) == "ListItem" && e.accessible_label().is_some_and(|l| l == "Plan"))
         .expect("the Plan entry");
     assert_eq!(item.accessible_item_selected(), Some(true));
-    assert_eq!(item.accessible_item_count(), Some(8));
+    assert_eq!(item.accessible_item_count(), Some(9));
 }
 
 #[test]

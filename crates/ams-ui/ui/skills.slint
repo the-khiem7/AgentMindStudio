@@ -1,0 +1,464 @@
+// The Skills page (DR-8, FR-MKT-1 to FR-MKT-13): the runner status, Discover, Installed and Initialize, the
+// target choice, the exact command and telemetry choice before a run, the preview of a staged package and its
+// progress. A change is written only through the apply review sheet. Every string arrives already redacted.
+import { LineEdit } from "std-widgets.slint";
+import { Tokens } from "tokens.slint";
+import { Nav, FocusProbe } from "state.slint";
+import { Route, PageState, ButtonKind, ErrorInfo } from "data.slint";
+import { AmsButton, GuardedButton, Callout, Chip, Label, Mono, KV, Panel, PageHeading } from "parts.slint";
+import { AmsCheckBox, AmsProgress, Segmented } from "controls.slint";
+import { StateFrame } from "frames.slint";
+
+// One client skill root the user may pick. A read-only surface has no check box, only its reason.
+export struct SkTarget {
+    id: int,
+    label: string,
+    root: string,
+    writable: bool,
+    note: string,
+    selected: bool,
+}
+
+export struct SkHit {
+    source: string,
+    skill: string,
+    installs: string,
+    url: string,
+}
+
+export struct SkInst {
+    target: string,
+    name: string,
+    folder: string,
+    source: string,
+    version: string,
+    edited: bool,
+    linked: bool,
+    can-act: bool,
+    why: string,
+}
+
+export struct SkFile {
+    path: string,
+    size: string,
+    flag: string,
+}
+
+export struct SkHook {
+    file: string,
+    content: string,
+}
+
+export struct SkPkg {
+    name: string,
+    desc: string,
+    size: string,
+    files: [SkFile],
+    hooks: [SkHook],
+    more: string,
+}
+
+export struct SkFinding {
+    text: string,
+    blocking: bool,
+}
+
+export global SkillsStore {
+    in-out property <int> view: 0;                       // 0 Discover, 1 Installed, 2 Initialize
+
+    // the runner
+    in-out property <PageState> runner-state: PageState.loading;
+    in-out property <ErrorInfo> runner-error;
+    in-out property <bool> runner-ready: false;
+    in-out property <bool> runner-can-install: false;
+    in-out property <string> runner-word: "";
+    in-out property <string> runner-node: "";
+    in-out property <string> runner-version: "";
+    in-out property <string> telemetry-word: "";
+    in-out property <string> runner-summary: "";
+
+    // targets
+    in-out property <[SkTarget]> targets: [];
+    in-out property <int> selected-count: 0;
+
+    // Discover
+    in-out property <string> query: "";
+    in-out property <string> source: "";
+    in-out property <string> skill-filter: "";
+    in-out property <bool> allow-insecure: false;
+    in-out property <PageState> find-state: PageState.empty;
+    in-out property <ErrorInfo> find-error;
+    in-out property <[SkHit]> hits: [];
+    in-out property <string> find-note: "";
+
+    // Installed
+    in-out property <PageState> installed-state: PageState.empty;
+    in-out property <ErrorInfo> installed-error;
+    in-out property <[SkInst]> installed: [];
+
+    // Initialize
+    in-out property <string> init-name: "";
+
+    // the confirmation before a run: 0 none, 1 install the runner, 2 run a runner command
+    in-out property <int> confirm-kind: 0;
+    in-out property <string> confirm-title: "";
+    in-out property <string> confirm-command: "";
+    in-out property <string> confirm-telemetry-word: "";
+    in-out property <bool> confirm-needs-choice: false;
+    in-out property <int> confirm-telemetry: 0;          // 0 off, 1 on
+
+    // a run in progress
+    in-out property <bool> busy: false;
+    in-out property <string> busy-text: "";
+    in-out property <float> busy-progress: -1;
+    in-out property <bool> busy-cancellable: true;
+    in-out property <[string]> busy-lines: [];
+
+    // the result of the last operation
+    in-out property <bool> op-failed: false;
+    in-out property <ErrorInfo> op-error;
+    in-out property <string> note: "";
+
+    // the preview of a staged package
+    in-out property <bool> preview-shown: false;
+    in-out property <string> preview-origin: "";
+    in-out property <string> preview-command: "";
+    in-out property <string> preview-telemetry: "";
+    in-out property <[SkPkg]> preview-packages: [];
+    in-out property <[SkFinding]> preview-findings: [];
+    in-out property <string> preview-caps: "";
+    in-out property <string> preview-totals: "";
+    in-out property <bool> preview-blocked: false;
+    in-out property <bool> preview-needs-package: false;
+    in-out property <bool> preview-needs-hook: false;
+    in-out property <string> preview-plan: "";
+}
+
+export global SkillsActions {
+    callback skills-navigated(Route);
+    callback set-view(int);
+    callback refresh();
+    callback ask-runner-install();
+    callback ask-search(string);
+    callback ask-preview(string, string);
+    callback toggle-target(int);
+    callback set-telemetry-choice(int);
+    callback confirm-run();
+    callback decline-run();
+    callback cancel-run();
+    callback review-plan();
+    callback discard-preview();
+    callback ask-update(int);
+    callback ask-remove(int);
+    callback ask-init(string);
+    callback dismiss-error();
+}
+
+component SkText inherits Text {
+    letter-spacing: Tokens.letter;
+    line-height-factor: Tokens.line-factor;
+    color: Tokens.text;
+    font-size: Tokens.t-body;
+    wrap: word-wrap;
+}
+
+component SkSmall inherits Text {
+    letter-spacing: Tokens.letter;
+    line-height-factor: Tokens.line-factor;
+    color: Tokens.text-2;
+    font-size: Tokens.t-small;
+    wrap: word-wrap;
+}
+
+// A label that names a field of a run: the command, the telemetry state.
+component Field inherits VerticalLayout {
+    in property <string> k;
+    in property <string> v;
+    in property <bool> mono: false;
+    spacing: Tokens.s1;
+    Label { text: root.k; wrap: word-wrap; }
+    if root.mono: Mono { text: root.v; wrap: char-wrap; }
+    if !root.mono: SkText { text: root.v; }
+}
+
+// ---- the runner ---------------------------------------------------------------------------------------------
+component RunnerPanel inherits Panel {
+    preferred-height: rc.preferred-height;
+    rc := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+        Label { text: "SKILLS RUNNER"; wrap: word-wrap; }
+        if SkillsStore.runner-state == PageState.loading: SkText { text: "Checking Node and the pinned runner"; accessible-role: AccessibleRole.text; accessible-live-region: AccessibleLiveness.polite; }
+        if SkillsStore.runner-state == PageState.error: Callout { kind: "danger"; title: SkillsStore.runner-error.title;
+            body: SkillsStore.runner-error.protection + " " + SkillsStore.runner-error.next + (SkillsStore.runner-error.code != "" ? " (" + SkillsStore.runner-error.code + ")" : ""); }
+        if SkillsStore.runner-state == PageState.ready: VerticalLayout { spacing: Tokens.s2;
+            HorizontalLayout { spacing: Tokens.s3; alignment: start;
+                Chip { text: SkillsStore.runner-word; tone: SkillsStore.runner-ready ? Tokens.ok : Tokens.warn; tint: SkillsStore.runner-ready ? Tokens.ok-tint : Tokens.warn-tint;
+                       glyph: SkillsStore.runner-ready ? "M 3 8.5 L 6.5 12 L 13 4" : "M 8 2 L 14.5 13.5 L 1.5 13.5 Z M 8 6.5 L 8 9.5 M 8 11.5 L 8 11.6"; }
+            }
+            KV { k: "Node"; v: SkillsStore.runner-node; }
+            KV { k: "Runner"; v: SkillsStore.runner-version; }
+            KV { k: "Telemetry"; v: SkillsStore.telemetry-word; }
+            SkText { text: SkillsStore.runner-summary; }
+            if SkillsStore.runner-can-install: HorizontalLayout { alignment: start;
+                GuardedButton { text: "Install the skills runner"; kind: ButtonKind.primary; return-key: "skills-install-runner";
+                    enabled: !SkillsStore.busy && SkillsStore.confirm-kind == 0;
+                    reason: SkillsStore.busy ? "A run is in progress." : "Answer the question above first.";
+                    clicked => { SkillsActions.ask-runner-install(); } }
+            }
+        }
+    }
+}
+
+// ---- the confirmation before a run -------------------------------------------------------------------------------
+component RunConfirm inherits Panel {
+    preferred-height: cc.preferred-height;
+    border-color: Tokens.warn;
+    border-width: 2px;
+    cc := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+        SkText { text: SkillsStore.confirm-title; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; accessible-role: AccessibleRole.text; accessible-live-region: AccessibleLiveness.polite; }
+        if SkillsStore.confirm-kind == 1: SkText { text: "AgentMindStudio runs this one command. It installs the pinned runner into its own data folder and does not run any skill. Nothing outside that folder changes."; }
+        if SkillsStore.confirm-kind == 2: SkText { text: "AgentMindStudio runs this command in a staging folder. The runner never receives a client folder, and nothing is written to a client folder before you review a plan."; }
+        Field { k: "COMMAND"; v: SkillsStore.confirm-command; mono: true; }
+        if SkillsStore.confirm-kind == 1: Field { k: "FOLDER"; v: "$AMS_DATA/skills/runner, inside the AgentMindStudio data folder"; }
+        Field { k: "TELEMETRY"; v: SkillsStore.confirm-telemetry-word; }
+        if SkillsStore.confirm-needs-choice: VerticalLayout { spacing: Tokens.s2;
+            SkText { text: "Choose the telemetry setting before the first run. Off is the default and the recommendation."; }
+            HorizontalLayout { alignment: start;
+                Segmented { label: "Runner telemetry"; options: ["Telemetry off", "Telemetry on"]; current <=> SkillsStore.confirm-telemetry;
+                    changed-to(i) => { SkillsActions.set-telemetry-choice(i); } }
+            }
+        }
+        HorizontalLayout { spacing: Tokens.s3; alignment: start;
+            AmsButton { text: SkillsStore.confirm-kind == 1 ? "Install runner" : "Run command"; kind: ButtonKind.primary; return-key: "skills-confirm-run"; clicked => { SkillsActions.confirm-run(); } }
+            AmsButton { text: "Cancel"; clicked => { SkillsActions.decline-run(); } }
+        }
+    }
+}
+
+// ---- a run in progress -----------------------------------------------------------------------------------------------
+component BusyPanel inherits Panel {
+    preferred-height: bc.preferred-height;
+    background: Tokens.link-tint;
+    border-color: Tokens.link;
+    accessible-role: AccessibleRole.text;
+    accessible-label: SkillsStore.busy-text;
+    accessible-live-region: AccessibleLiveness.polite;
+    bc := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s2;
+        SkText { text: SkillsStore.busy-text; font-weight: Tokens.w-strong; }
+        AmsProgress { progress: SkillsStore.busy-progress; label: "Skills run progress"; }
+        for l in SkillsStore.busy-lines: Mono { text: l; wrap: char-wrap; }
+        if SkillsStore.busy-cancellable: HorizontalLayout { alignment: start; AmsButton { text: "Cancel the run"; clicked => { SkillsActions.cancel-run(); } } }
+    }
+}
+
+// ---- the targets ---------------------------------------------------------------------------------------------------------
+component TargetList inherits Panel {
+    preferred-height: tc.preferred-height;
+    tc := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s2;
+        Label { text: "INSTALL TO"; wrap: word-wrap; }
+        SkText { text: "Only a surface whose skill folder is verified for writes can be chosen. The others show why they are read-only. Skills are copied, never linked."; }
+        for t[i] in SkillsStore.targets: VerticalLayout { spacing: Tokens.s1;
+            if t.writable: AmsCheckBox { text: t.label + ", " + t.root; hint: t.note; checked: t.selected; toggled => { SkillsActions.toggle-target(i); } }
+            if !t.writable: VerticalLayout { spacing: Tokens.s1;
+                accessible-role: AccessibleRole.text;
+                accessible-label: t.label + ", read-only. " + t.note;
+                SkText { text: t.label + ", " + t.root + ": read-only"; color: Tokens.text-2; }
+                SkSmall { text: t.note; }
+            }
+            if t.writable && t.note != "": SkSmall { text: t.note; }
+        }
+    }
+}
+
+// ---- the preview of a staged package -----------------------------------------------------------------------------
+component PackageCard inherits Panel {
+    in property <SkPkg> pkg;
+    inset: true;
+    preferred-height: pc.preferred-height;
+    pc := VerticalLayout { padding: Tokens.s3; spacing: Tokens.s2;
+        SkText { text: root.pkg.name; font-weight: Tokens.w-heavy; }
+        if root.pkg.desc != "": SkText { text: root.pkg.desc; color: Tokens.text-2; }
+        SkSmall { text: root.pkg.size; }
+        for f in root.pkg.files: VerticalLayout { spacing: Tokens.s1;
+            Mono { text: f.path + "  " + f.size; wrap: char-wrap; }
+            if f.flag != "": SkSmall { text: f.flag; color: Tokens.warn; }
+        }
+        if root.pkg.more != "": SkSmall { text: root.pkg.more; }
+        for h in root.pkg.hooks: Callout { kind: "danger"; title: "Hook declared in " + h.file;
+            body: "It is shown here and never run by AgentMindStudio. The review asks you to confirm it on its own."; 
+            Mono { text: h.content; wrap: char-wrap; }
+        }
+    }
+}
+
+component PreviewPanel inherits Panel {
+    preferred-height: vc.preferred-height;
+    vc := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+        Label { text: "PREVIEW OF THE STAGED PACKAGE: " + SkillsStore.preview-origin; wrap: word-wrap; }
+        SkText { text: "The package sits in a staging folder. Nothing is written to a client folder until you review the plan and apply it."; }
+        Field { k: "COMMAND THAT RAN"; v: SkillsStore.preview-command; mono: true; }
+        Field { k: "TELEMETRY"; v: SkillsStore.preview-telemetry; }
+        Field { k: "CONTENT"; v: SkillsStore.preview-totals; }
+        Field { k: "LIMITS"; v: SkillsStore.preview-caps; }
+        for f in SkillsStore.preview-findings: Callout { kind: f.blocking ? "danger" : "warn"; title: f.blocking ? "This blocks the install" : "Check this before you continue"; body: f.text; }
+        if SkillsStore.preview-needs-package: Callout { kind: "warn"; title: "Large package"; body: "This package passes the review size. You confirm it in the review step." ; }
+        if SkillsStore.preview-needs-hook: Callout { kind: "danger"; title: "A script hook is declared"; body: "A hook is shown, never run by AgentMindStudio, and needs its own confirmation in the review step."; }
+        if SkillsStore.preview-plan != "": SkText { text: SkillsStore.preview-plan; }
+        for p in SkillsStore.preview-packages: PackageCard { pkg: p; }
+        HorizontalLayout { spacing: Tokens.s3; alignment: start;
+            GuardedButton { text: "Review " + SkillsStore.preview-origin; kind: ButtonKind.primary; return-key: "skills-review";
+                enabled: !Nav.read-only && !SkillsStore.preview-blocked && !SkillsStore.busy && SkillsStore.confirm-kind == 0;
+                reason: Nav.read-only ? "Read-only mode. Switch to Standard mode in Settings." : SkillsStore.preview-blocked ? "A finding above blocks this package." : "Wait for the current run to end.";
+                clicked => { SkillsActions.review-plan(); } }
+            AmsButton { text: "Discard the preview"; clicked => { SkillsActions.discard-preview(); } }
+        }
+    }
+}
+
+// ---- Discover -------------------------------------------------------------------------------------------------------------
+component DiscoverView inherits VerticalLayout {
+    spacing: Tokens.s3;
+    Panel { preferred-height: sc.preferred-height;
+        sc := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+            Label { text: "SEARCH THE SKILLS DIRECTORY"; wrap: word-wrap; }
+            if !Tokens.stack-columns: HorizontalLayout { spacing: Tokens.s3;
+                LineEdit { enabled: !Nav.modal; text <=> SkillsStore.query; placeholder-text: "Search by name or topic"; accessible-label: "Search skills"; horizontal-stretch: 1; height: Tokens.button-h;
+                    changed has-focus => { if (self.has-focus) { FocusProbe.label = "Search skills"; } }
+                    accepted => { SkillsActions.ask-search(SkillsStore.query); } }
+                AmsButton { text: "Search"; kind: ButtonKind.primary; enabled: SkillsStore.query != "" && !SkillsStore.busy && SkillsStore.confirm-kind == 0; clicked => { SkillsActions.ask-search(SkillsStore.query); } }
+            }
+            if Tokens.stack-columns: VerticalLayout { spacing: Tokens.s3;
+                LineEdit { enabled: !Nav.modal; text <=> SkillsStore.query; placeholder-text: "Search by name or topic"; accessible-label: "Search skills"; height: Tokens.button-h;
+                    changed has-focus => { if (self.has-focus) { FocusProbe.label = "Search skills"; } }
+                    accepted => { SkillsActions.ask-search(SkillsStore.query); } }
+                HorizontalLayout { alignment: start; AmsButton { text: "Search"; kind: ButtonKind.primary; enabled: SkillsStore.query != "" && !SkillsStore.busy && SkillsStore.confirm-kind == 0; clicked => { SkillsActions.ask-search(SkillsStore.query); } } }
+            }
+        }
+    }
+    StateFrame {
+        st: SkillsStore.find-state;
+        empty-title: "Nothing searched yet";
+        empty-body: "Search the skills directory, or enter a source below. The search asks the skills directory once and writes nothing.";
+        loading-text: "Searching the skills directory";
+        error: SkillsStore.find-error;
+        can-cancel: false;
+        retry => { SkillsActions.ask-search(SkillsStore.query); }
+        VerticalLayout { spacing: Tokens.s2;
+            if SkillsStore.find-note != "": SkText { text: SkillsStore.find-note; }
+            for h in SkillsStore.hits: Panel { preferred-height: hc.preferred-height;
+                hc := VerticalLayout { padding: Tokens.s3; spacing: Tokens.s2;
+                    HorizontalLayout { spacing: Tokens.s3;
+                        SkText { text: h.skill; font-weight: Tokens.w-heavy; horizontal-stretch: 1; }
+                        Chip { text: h.installs + " installs"; }
+                    }
+                    Mono { text: h.source; wrap: char-wrap; }
+                    if h.url != "": SkSmall { text: h.url; }
+                    HorizontalLayout { alignment: start;
+                        AmsButton { text: "Preview " + h.skill + " from " + h.source; return-key: "skills-hit-" + h.skill;
+                            enabled: !SkillsStore.busy && SkillsStore.confirm-kind == 0 && SkillsStore.selected-count > 0 && !Nav.read-only;
+                            hint: SkillsStore.selected-count > 0 ? "" : "Choose a target first";
+                            clicked => { SkillsActions.ask-preview(h.source, h.skill); } }
+                    }
+                }
+            }
+        }
+    }
+    Panel { preferred-height: oc.preferred-height;
+        oc := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+            Label { text: "OR PREVIEW A SOURCE"; wrap: word-wrap; }
+            SkText { text: "A folder, a git address, an archive, a well-known address, or owner/repo. The package is fetched into a staging folder and inspected first."; }
+            LineEdit { enabled: !Nav.modal; text <=> SkillsStore.source; placeholder-text: "Source"; accessible-label: "Skill source"; height: Tokens.button-h;
+                changed has-focus => { if (self.has-focus) { FocusProbe.label = "Skill source"; } } }
+            LineEdit { enabled: !Nav.modal; text <=> SkillsStore.skill-filter; placeholder-text: "Only this skill of the source (optional)"; accessible-label: "Skill name in the source"; height: Tokens.button-h;
+                changed has-focus => { if (self.has-focus) { FocusProbe.label = "Skill name in the source"; } } }
+            AmsCheckBox { text: "The source is http or a private address and I trust it"; hint: "Confirms a source that is not https or points at a local or private address"; checked <=> SkillsStore.allow-insecure; }
+            HorizontalLayout { alignment: start;
+                GuardedButton { text: "Preview package"; kind: ButtonKind.primary; return-key: "skills-preview-source";
+                    enabled: SkillsStore.source != "" && SkillsStore.selected-count > 0 && !SkillsStore.busy && SkillsStore.confirm-kind == 0 && !Nav.read-only;
+                    reason: Nav.read-only ? "Read-only mode. Switch to Standard mode in Settings." : SkillsStore.source == "" ? "Enter a source first." : SkillsStore.selected-count == 0 ? "Choose a target first." : "Wait for the current run to end.";
+                    clicked => { SkillsActions.ask-preview(SkillsStore.source, SkillsStore.skill-filter); } }
+            }
+        }
+    }
+    TargetList { }
+}
+
+// ---- Installed -------------------------------------------------------------------------------------------------------------
+component InstalledView inherits VerticalLayout {
+    spacing: Tokens.s3;
+    StateFrame {
+        st: SkillsStore.installed-state;
+        empty-title: "No skills found";
+        empty-body: "None of the skill folders of the listed surfaces holds a skill yet.";
+        loading-text: "Reading the skill folders";
+        error: SkillsStore.installed-error;
+        can-cancel: false;
+        retry => { SkillsActions.refresh(); }
+        VerticalLayout { spacing: Tokens.s2;
+            for s[i] in SkillsStore.installed: Panel { preferred-height: ic.preferred-height;
+                ic := VerticalLayout { padding: Tokens.s3; spacing: Tokens.s2;
+                    HorizontalLayout { spacing: Tokens.s3;
+                        SkText { text: s.name; font-weight: Tokens.w-heavy; horizontal-stretch: 1; }
+                        if s.edited: Chip { text: "Edited locally"; tone: Tokens.warn; tint: Tokens.warn-tint; glyph: "M 8 2 L 14.5 13.5 L 1.5 13.5 Z M 8 6.5 L 8 9.5 M 8 11.5 L 8 11.6"; }
+                        if s.linked: Chip { text: "Linked folder"; tone: Tokens.link; tint: Tokens.link-tint; }
+                    }
+                    KV { k: "Surface"; v: s.target; }
+                    Mono { text: s.folder; wrap: char-wrap; }
+                    KV { k: "Source"; v: s.source; }
+                    KV { k: "Version"; v: s.version; mono: true; }
+                    if !s.can-act: SkSmall { text: s.why; }
+                    HorizontalLayout { spacing: Tokens.s3; alignment: start;
+                        AmsButton { text: "Update " + s.name + " in " + s.target; return-key: "skills-update-" + i; enabled: s.can-act && !SkillsStore.busy && SkillsStore.confirm-kind == 0 && !Nav.read-only && s.source != "No source recorded";
+                            clicked => { SkillsActions.ask-update(i); } }
+                        AmsButton { text: "Remove " + s.name + " from " + s.target; kind: ButtonKind.danger; return-key: "skills-remove-" + i; enabled: s.can-act && !SkillsStore.busy && SkillsStore.confirm-kind == 0 && !Nav.read-only;
+                            clicked => { SkillsActions.ask-remove(i); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---- Initialize -----------------------------------------------------------------------------------------------------------
+component InitializeView inherits VerticalLayout {
+    spacing: Tokens.s3;
+    Panel { preferred-height: nc.preferred-height;
+        nc := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+            Label { text: "A NEW SKILL FROM A TEMPLATE"; wrap: word-wrap; }
+            SkText { text: "The runner creates a template skill in a staging folder. You see the files it made, then review the plan before anything is written to a client folder."; }
+            LineEdit { enabled: !Nav.modal; text <=> SkillsStore.init-name; placeholder-text: "Skill name"; accessible-label: "New skill name"; height: Tokens.button-h;
+                changed has-focus => { if (self.has-focus) { FocusProbe.label = "New skill name"; } } }
+            HorizontalLayout { alignment: start;
+                GuardedButton { text: "Create the skill"; kind: ButtonKind.primary; return-key: "skills-init";
+                    enabled: SkillsStore.init-name != "" && SkillsStore.selected-count > 0 && !SkillsStore.busy && SkillsStore.confirm-kind == 0 && !Nav.read-only;
+                    reason: Nav.read-only ? "Read-only mode. Switch to Standard mode in Settings." : SkillsStore.init-name == "" ? "Enter a name first." : SkillsStore.selected-count == 0 ? "Choose a target first." : "Wait for the current run to end.";
+                    clicked => { SkillsActions.ask-init(SkillsStore.init-name); } }
+            }
+        }
+    }
+    TargetList { }
+}
+
+export component SkillsScreen inherits VerticalLayout {
+    public function focus-heading() { heading.focus-heading(); }
+    spacing: Tokens.s4;
+    heading := PageHeading { text: "Skills"; sub: "Find, preview, install, update and remove skills for your AI clients. A package is fetched by the pinned skills runner into a staging folder, inspected, and written only through a reviewed plan."; }
+    if Nav.read-only: Callout { kind: "info"; title: "Skills needs Standard mode";
+        body: "In read-only mode AgentMindStudio starts no runner, installs nothing and writes no skill folder. Switch to Standard mode in Settings to use Skills.";
+        AmsButton { text: "Open Settings"; return-key: "skills-open-settings"; clicked => { Nav.navigate(Route.settings); } } }
+    if !Nav.read-only: VerticalLayout { spacing: Tokens.s4;
+        RunnerPanel { }
+        if SkillsStore.confirm-kind != 0: RunConfirm { }
+        if SkillsStore.busy: BusyPanel { }
+        if SkillsStore.op-failed: Callout { kind: "danger"; assertive: true; title: SkillsStore.op-error.title;
+            body: SkillsStore.op-error.protection + " " + SkillsStore.op-error.cause + " " + SkillsStore.op-error.next + (SkillsStore.op-error.code != "" ? " (" + SkillsStore.op-error.code + ")" : "");
+            AmsButton { text: "Dismiss this message"; clicked => { SkillsActions.dismiss-error(); } } }
+        if SkillsStore.note != "": Callout { kind: "ok"; title: "Done"; body: SkillsStore.note; }
+        HorizontalLayout { alignment: start;
+            Segmented { label: "Skills view"; options: ["Discover", "Installed", "Initialize"]; current <=> SkillsStore.view; changed-to(i) => { SkillsActions.set-view(i); } }
+        }
+        if SkillsStore.preview-shown: PreviewPanel { }
+        if SkillsStore.view == 0: DiscoverView { }
+        if SkillsStore.view == 1: InstalledView { }
+        if SkillsStore.view == 2: InitializeView { }
+    }
+}

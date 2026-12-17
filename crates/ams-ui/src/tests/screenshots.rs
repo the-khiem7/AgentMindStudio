@@ -24,6 +24,7 @@ fn name(route: Route) -> &'static str {
         Route::Activity => "activity",
         Route::Restore => "restore",
         Route::RawConfig => "raw-config",
+        Route::Skills => "skills",
     }
 }
 

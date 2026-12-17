@@ -34,10 +34,41 @@ enum Origin {
     Plan,
     Restore,
     Raw,
+    /// A skill plan from the Skills page (the review is owned by `skillsctl`).
+    Skills,
+}
+
+/// A review that the Skills page owns: the apply sheet shows it and this trait confirms and applies the
+/// plans behind it. Only the Skills page implements it.
+pub(crate) trait ExternalReview: Send + Sync {
+    /// `acked[i]` is whether the user acknowledged `review.warnings[i]`; `extras[i]` the same for the extra
+    /// confirmations of the review.
+    fn confirm_and_apply(
+        &self,
+        extras: &[bool],
+        cancel: &CancelToken,
+        progress: &mut dyn FnMut(ApplyEvent),
+    ) -> Result<ApplyOutcome, ServiceError>;
+    /// The review was dropped without being applied.
+    fn cancel(&self);
+    /// The apply ended; `applied` is false when it failed. Runs on the UI thread.
+    fn finished(&self, applied: bool);
+}
+
+/// An extra confirmation of a review that is not an engine warning (a hook, a large package, the
+/// warnings of a skill plan).
+#[derive(Clone, Debug)]
+pub(crate) struct Extra {
+    pub word: String,
+    pub text: String,
+    pub needs_ack: bool,
+    pub acked: bool,
 }
 
 #[derive(Default)]
 struct WState {
+    external: Option<Arc<dyn ExternalReview>>,
+    extras: Vec<Extra>,
     review: Option<PlanReview>,
     origin: Origin,
     acked: Vec<bool>,
@@ -127,6 +158,10 @@ impl WriteController {
         a.on_toggle_ack({
             let c = k();
             move |i| c.toggle_ack(i)
+        });
+        a.on_toggle_extra_ack({
+            let c = k();
+            move |i| c.toggle_extra_ack(i)
         });
         a.on_apply({
             let c = k();
@@ -573,6 +608,7 @@ impl WriteController {
                     store.set_rawedit_error(info);
                     store.set_rawedit_state(st);
                 }
+                Origin::Skills => {}
             }
         });
     }
@@ -587,6 +623,7 @@ impl WriteController {
                 }
                 Origin::Restore => store.set_restore_state(st),
                 Origin::Raw => store.set_rawedit_state(st),
+                Origin::Skills => {}
             }
         });
     }
@@ -614,7 +651,9 @@ impl WriteController {
     /// Puts the review on every page that shows it. UI thread.
     fn show_review(self: &Arc<Self>, review: PlanReview, origin: Origin) {
         let acked = vec![false; review.warnings.len()];
-        let pending = review.warnings.iter().filter(|w| cw::needs_ack(w)).count();
+        let extras: Vec<Extra> = self.lock().extras.clone();
+        let pending = review.warnings.iter().filter(|w| cw::needs_ack(w)).count()
+            + extras.iter().filter(|e| e.needs_ack).count();
         let steps_text = if review.steps.is_empty() {
             default_steps()
         } else {
@@ -632,15 +671,27 @@ impl WriteController {
             .flat_map(|t| &t.diff)
             .filter(|r| r.kind == DiffKind::Redacted)
             .count();
-        let summary = format!(
-            "{} field change(s) in {} file(s), {kept} comment(s) kept, {redacted} value(s) differ and are redacted.",
-            review.changes.len(),
-            review.targets.len()
-        );
-        let kind = match review.kind {
-            ReviewKind::Operation => 0,
-            ReviewKind::RawEdit => 1,
-            ReviewKind::Restore => 2,
+        let summary = if origin == Origin::Skills {
+            format!(
+                "{} file change(s) in {} skill folder(s).",
+                review.changes.len(),
+                review.targets.len()
+            )
+        } else {
+            format!(
+                "{} field change(s) in {} file(s), {kept} comment(s) kept, {redacted} value(s) differ and are redacted.",
+                review.changes.len(),
+                review.targets.len()
+            )
+        };
+        let kind = if origin == Origin::Skills {
+            3
+        } else {
+            match review.kind {
+                ReviewKind::Operation => 0,
+                ReviewKind::RawEdit => 1,
+                ReviewKind::Restore => 2,
+            }
         };
         {
             let mut st = self.lock();
@@ -672,6 +723,7 @@ impl WriteController {
             store.set_review_changes(cw::change_rows(&review.changes));
             store.set_review_preserved(cw::preserved_rows(&review.preserved));
             store.set_review_warnings(cw::warn_rows(&review.warnings, &acked));
+            store.set_review_extras(extra_rows(&extras));
             store.set_review_steps(cw::step_rows(&steps_text, &[]));
             store.set_snapshot_location(review.snapshot.location.as_str().into());
             store.set_snapshot_wording(review.snapshot.wording.as_str().into());
@@ -706,8 +758,37 @@ impl WriteController {
                     store.set_compare_state(PageState::Ready);
                     ui.global::<Nav>().set_sheet(SheetKind::Apply);
                 }
+                Origin::Skills => ui.global::<Nav>().set_sheet(SheetKind::Apply),
             }
         });
+    }
+
+    /// Puts a review that the Skills page owns on the apply sheet and opens it.
+    pub(crate) fn show_external(
+        self: &Arc<Self>,
+        review: PlanReview,
+        extras: Vec<Extra>,
+        ext: Arc<dyn ExternalReview>,
+    ) {
+        self.drop_review();
+        {
+            let mut st = self.lock();
+            st.external = Some(ext);
+            st.extras = extras;
+        }
+        self.show_review(review, Origin::Skills);
+    }
+
+    /// True while a review of the Skills page is held.
+    pub(crate) fn has_external(&self) -> bool {
+        self.lock().external.is_some()
+    }
+
+    /// Drops the review of the Skills page, if one is held.
+    pub(crate) fn drop_external(self: &Arc<Self>) {
+        if self.has_external() {
+            self.drop_review();
+        }
     }
 
     fn show_diff(&self, store: &Store<'_>, review: &PlanReview, target: usize) {
@@ -742,11 +823,20 @@ impl WriteController {
             return;
         }
         let acked = vec![false; review.warnings.len()];
-        let pending = review.warnings.iter().filter(|w| cw::needs_ack(w)).count();
+        let extras: Vec<Extra> = {
+            let mut st = self.lock();
+            for e in &mut st.extras {
+                e.acked = false;
+            }
+            st.extras.clone()
+        };
+        let pending = review.warnings.iter().filter(|w| cw::needs_ack(w)).count()
+            + extras.iter().filter(|e| e.needs_ack).count();
         self.lock().acked = acked.clone();
         self.with_ui(|ui| {
             let store = ui.global::<Store>();
             store.set_review_warnings(cw::warn_rows(&review.warnings, &acked));
+            store.set_review_extras(extra_rows(&extras));
             store.set_ack_targets(false);
             store.set_ack_pending(i32::try_from(pending).unwrap_or(i32::MAX));
             store.set_apply_phase(ApplyPhase::Review);
@@ -778,7 +868,7 @@ impl WriteController {
                         cw::needs_ack(w) && !st.acked.get(*j).copied().unwrap_or(false)
                     })
                     .count()
-            });
+            }) + st.extras.iter().filter(|e| e.needs_ack && !e.acked).count();
             (w, now, pending)
         };
         self.with_ui(|ui| {
@@ -786,6 +876,38 @@ impl WriteController {
             store
                 .get_review_warnings()
                 .set_row_data(i, cw::warn_row(&warning, now));
+            store.set_ack_pending(i32::try_from(pending).unwrap_or(i32::MAX));
+        });
+    }
+
+    /// An extra confirmation of a review the Skills page owns.
+    fn toggle_extra_ack(self: &Arc<Self>, i: i32) {
+        let Ok(i) = usize::try_from(i) else { return };
+        let (rows, pending) = {
+            let mut st = self.lock();
+            let warn_pending = st.review.as_ref().map_or(0, |r| {
+                r.warnings
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, w)| {
+                        cw::needs_ack(w) && !st.acked.get(*j).copied().unwrap_or(false)
+                    })
+                    .count()
+            });
+            let Some(e) = st.extras.get_mut(i) else {
+                return;
+            };
+            if !e.needs_ack {
+                return;
+            }
+            e.acked = !e.acked;
+            let pending =
+                warn_pending + st.extras.iter().filter(|e| e.needs_ack && !e.acked).count();
+            (st.extras.clone(), pending)
+        };
+        self.with_ui(|ui| {
+            let store = ui.global::<Store>();
+            store.set_review_extras(extra_rows(&rows));
             store.set_ack_pending(i32::try_from(pending).unwrap_or(i32::MAX));
         });
     }
@@ -807,7 +929,7 @@ impl WriteController {
         if !ready {
             return;
         }
-        let (plan, token, kinds, kind, cancel, n_steps) = {
+        let (plan, token, kinds, kind, cancel, n_steps, external, extra_flags) = {
             let mut st = self.lock();
             if st.applying {
                 return;
@@ -831,7 +953,9 @@ impl WriteController {
             st.paths.clear();
             let n = st.steps.len();
             st.steps = vec![0; n];
-            (plan, token, kinds, kind, cancel, n)
+            let external = st.external.clone();
+            let extra_flags: Vec<bool> = st.extras.iter().map(|e| e.acked).collect();
+            (plan, token, kinds, kind, cancel, n, external, extra_flags)
         };
         self.mailbox
             .lock()
@@ -850,10 +974,13 @@ impl WriteController {
         let mailbox = Arc::clone(&self.mailbox);
         self.spawn(
             move || {
-                svc.confirm(plan, token, &kinds)?;
                 let mut push = |e: ApplyEvent| {
                     mailbox.lock().unwrap_or_else(|p| p.into_inner()).push(e);
                 };
+                if let Some(ext) = external {
+                    return ext.confirm_and_apply(&extra_flags, &cancel, &mut push);
+                }
+                svc.confirm(plan, token, &kinds)?;
                 if kind == ReviewKind::Restore {
                     svc.restore(plan, &cancel, &mut push)
                 } else {
@@ -981,10 +1108,16 @@ impl WriteController {
                 st.origin,
             )
         };
+        let external = self.lock().external.clone();
         match r {
             Ok(outcome) => {
                 self.on_outcome(&outcome, restore, n_steps);
-                if matches!(
+                if let Some(ext) = &external {
+                    ext.finished(matches!(
+                        outcome.result,
+                        ApplyResultView::Applied | ApplyResultView::NoChange
+                    ));
+                } else if matches!(
                     outcome.result,
                     ApplyResultView::Applied | ApplyResultView::NoChange
                 ) {
@@ -993,6 +1126,9 @@ impl WriteController {
                 }
             }
             Err(e) => {
+                if let Some(ext) = &external {
+                    ext.finished(false);
+                }
                 let conflict = e.code == cw::CODE_EXTERNAL_CHANGE;
                 self.with_ui(|ui| {
                     let store = ui.global::<Store>();
@@ -1027,7 +1163,12 @@ impl WriteController {
                     let title = if o.result == ApplyResultView::NoChange {
                         "Nothing changed".to_owned()
                     } else {
-                        format!("{verified} of {} file(s) verified", o.paths.len())
+                        let unit = if self.lock().origin == Origin::Skills {
+                            "skill folder(s)"
+                        } else {
+                            "file(s)"
+                        };
+                        format!("{verified} of {} {unit} verified", o.paths.len())
                     };
                     let tail = if restore {
                         "The record this snapshot came from stays in Activity."
@@ -1088,7 +1229,8 @@ impl WriteController {
             return;
         }
         let phase = self.read_ui(|ui| ui.global::<Store>().get_apply_phase());
-        if phase == ApplyPhase::Review {
+        let origin_now = self.lock().origin;
+        if phase == ApplyPhase::Review && origin_now != Origin::Skills {
             return; // the plan stays on its page; Review plan opens it again
         }
         let (restore, origin) = {
@@ -1111,6 +1253,7 @@ impl WriteController {
                 }
                 Origin::Restore => store.set_restore_state(PageState::Empty),
                 Origin::Raw => store.set_rawedit_state(PageState::Ready),
+                Origin::Skills => {}
             }
             if restore && phase == ApplyPhase::Done {
                 ui.global::<Nav>().set_route(Route::Activity);
@@ -1120,15 +1263,17 @@ impl WriteController {
 
     /// Forgets the review that is open and asks the service to drop its plan (nothing was written by it).
     fn drop_review(self: &Arc<Self>) {
-        let old = {
+        let (old, external) = {
             let mut st = self.lock();
             st.acked.clear();
-            st.review.take()
+            st.extras.clear();
+            (st.review.take(), st.external.take())
         };
         self.with_ui(|ui| {
             let store = ui.global::<Store>();
             store.set_has_review(false);
             store.set_review_warnings(cw::warn_rows(&[], &[]));
+            store.set_review_extras(extra_rows(&[]));
             store.set_review_changes(cw::change_rows(&[]));
             store.set_review_targets(cw::target_rows(&[]));
             store.set_review_target_names(cw::target_names(&[]));
@@ -1139,7 +1284,15 @@ impl WriteController {
             store.set_apply_reload(cw::model(Vec::new()));
         });
         self.clear_compare();
-        if let Some(r) = old {
+        if let Some(ext) = external {
+            // a skill plan that was applied is gone already; the call then changes nothing
+            self.spawn(
+                move || {
+                    ext.cancel();
+                },
+                |_, ()| {},
+            );
+        } else if let Some(r) = old {
             // a plan that was applied is gone already; a refusal here changes nothing
             let svc = Arc::clone(&self.write);
             let plan = r.plan;
@@ -1393,6 +1546,22 @@ impl WriteController {
             self.open_raw_config();
         }
     }
+}
+
+/// The extra confirmations of a review as rows of the apply sheet.
+fn extra_rows(extras: &[Extra]) -> slint::ModelRc<crate::generated::WarnRow> {
+    cw::model(
+        extras
+            .iter()
+            .map(|e| crate::generated::WarnRow {
+                word: e.word.clone().into(),
+                text: e.text.clone().into(),
+                needs_ack: e.needs_ack,
+                acked: e.acked,
+                kept: !e.needs_ack,
+            })
+            .collect(),
+    )
 }
 
 /// A count as a fraction base. Counts here are a handful of files, so no precision is lost.

@@ -5,7 +5,8 @@
 //! The read screens are Overview, Clients, Inventory with structured detail, Coverage, Settings and the
 //! redacted Raw view, plus the About dialog. The write flow adds Compare, Plan, Activity, Restore and
 //! Raw Config and the apply review sheet. They reach a client file only through a `WriteService` and
-//! only in Standard mode; without one the write pages stay empty. Skills has no entry until Phase 4.
+//! only in Standard mode; without one the write pages stay empty. The Skills page reaches the skills runner
+//! only through a `SkillsService`, and a skill plan is applied only through the same apply review.
 //!
 //! [`run`] is the one entry the shell calls. Tests build the window through the same controller on the
 //! Slint testing backend and never call it.
@@ -17,6 +18,7 @@ mod convert_write;
 #[cfg(feature = "headless")]
 pub mod headless;
 mod placement;
+mod skillsctl;
 mod writectl;
 
 /// The generated Slint module. Generated code uses `unwrap` and `panic`, so the lints are relaxed
@@ -37,7 +39,7 @@ mod generated {
 pub use generated::AppWindow;
 pub use placement::{Geometry, Screen};
 
-use ams_service_api::{Service, WriteService};
+use ams_service_api::{Service, SkillsService, WriteService};
 use generated::Tokens;
 use slint::ComponentHandle;
 use std::sync::Arc;
@@ -124,7 +126,7 @@ pub fn run_hosted(
     appearance: Appearance,
     host: Host,
 ) -> Result<(), slint::PlatformError> {
-    run_inner(Arc::new(service), None, appearance, host)
+    run_inner(Arc::new(service), None, None, appearance, host)
 }
 
 /// [`run_hosted`] with the write side: Compare, Plan, Activity, Restore, Raw Config and the apply
@@ -135,12 +137,37 @@ pub fn run_writable(
     appearance: Appearance,
     host: Host,
 ) -> Result<(), slint::PlatformError> {
-    run_inner(Arc::new(service), Some(Arc::new(write)), appearance, host)
+    run_inner(
+        Arc::new(service),
+        Some(Arc::new(write)),
+        None,
+        appearance,
+        host,
+    )
+}
+
+/// [`run_writable`] with the skills command center: the Skills page reaches the runner through `skills`,
+/// and a skill plan is applied through the apply review of `write`.
+pub fn run_full(
+    service: impl Service,
+    write: impl WriteService,
+    skills: impl SkillsService,
+    appearance: Appearance,
+    host: Host,
+) -> Result<(), slint::PlatformError> {
+    run_inner(
+        Arc::new(service),
+        Some(Arc::new(write)),
+        Some(Arc::new(skills)),
+        appearance,
+        host,
+    )
 }
 
 fn run_inner(
     service: Arc<dyn Service>,
     write: Option<Arc<dyn WriteService>>,
+    skills: Option<Arc<dyn SkillsService>>,
     appearance: Appearance,
     host: Host,
 ) -> Result<(), slint::PlatformError> {
@@ -148,8 +175,10 @@ fn run_inner(
     apply_appearance(&ui, appearance);
     let controller =
         controller::Controller::install(&ui, service, Arc::new(controller::ThreadRunner));
-    let _writes =
-        write.map(|w| writectl::WriteController::install(&ui, Arc::clone(&controller), w));
+    let writes = write.map(|w| writectl::WriteController::install(&ui, Arc::clone(&controller), w));
+    let _skills = skills.map(|s| {
+        skillsctl::SkillsController::install(&ui, Arc::clone(&controller), s, writes.clone())
+    });
     let hosted = install_host(&ui, host);
     let result = ui.run();
     hosted.save_now(&ui);

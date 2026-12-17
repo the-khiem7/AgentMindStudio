@@ -13,10 +13,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::controller::{Controller, Reply, Runner};
-use crate::generated::{Actions, Nav, Route, SheetKind, Store};
+use crate::generated::{Actions, Nav, Route, SheetKind, SkillsActions, SkillsStore, Store};
+use crate::skillsctl::SkillsController;
 use crate::writectl::WriteController;
 use crate::{AppWindow, Appearance, apply_appearance};
-use ams_service_api::{Service, WriteService};
+use ams_service_api::{Service, SkillsService, WriteService};
 use ams_view::ArtifactKind;
 use i_slint_backend_testing::{ElementHandle, ElementRoot, TestingBackend, TestingBackendOptions};
 use slint::ComponentHandle;
@@ -63,6 +64,7 @@ pub enum Page {
     Compare,
     Plan,
     Activity,
+    Skills,
     Settings,
 }
 
@@ -71,6 +73,7 @@ pub struct Headless {
     ui: AppWindow,
     _controller: Arc<Controller>,
     _writes: Option<Arc<WriteController>>,
+    _skills: Option<Arc<SkillsController>>,
 }
 
 impl Drop for Headless {
@@ -91,7 +94,7 @@ impl std::fmt::Debug for Headless {
 impl Headless {
     /// Opens the window with the service and the appearance of the host and runs the first loads.
     pub fn open(service: Arc<dyn Service>, appearance: Appearance) -> Self {
-        Self::open_inner(service, None, appearance)
+        Self::open_inner(service, None, None, appearance)
     }
 
     /// [Headless::open] with the write side: Compare, Plan, Activity and the apply review call write.
@@ -100,12 +103,24 @@ impl Headless {
         write: Arc<dyn WriteService>,
         appearance: Appearance,
     ) -> Self {
-        Self::open_inner(service, Some(write), appearance)
+        Self::open_inner(service, Some(write), None, appearance)
+    }
+
+    /// [Headless::open_with_writes] with the skills command center: the Skills page calls `skills`, and a
+    /// skill plan is applied through the apply review of `write`.
+    pub fn open_with_skills(
+        service: Arc<dyn Service>,
+        write: Arc<dyn WriteService>,
+        skills: Arc<dyn SkillsService>,
+        appearance: Appearance,
+    ) -> Self {
+        Self::open_inner(service, Some(write), Some(skills), appearance)
     }
 
     fn open_inner(
         service: Arc<dyn Service>,
         write: Option<Arc<dyn WriteService>>,
+        skills: Option<Arc<dyn SkillsService>>,
         appearance: Appearance,
     ) -> Self {
         init();
@@ -113,6 +128,8 @@ impl Headless {
         apply_appearance(&ui, appearance);
         let controller = Controller::install(&ui, service, Arc::new(InlineRunner));
         let writes = write.map(|w| WriteController::install(&ui, Arc::clone(&controller), w));
+        let skills = skills
+            .map(|s| SkillsController::install(&ui, Arc::clone(&controller), s, writes.clone()));
         ui.show().expect("show on the testing backend");
         let w = ui.window();
         w.dispatch_event(WindowEvent::WindowActiveChanged(true));
@@ -122,6 +139,7 @@ impl Headless {
             ui,
             _controller: controller,
             _writes: writes,
+            _skills: skills,
         }
     }
 
@@ -135,6 +153,7 @@ impl Headless {
             Page::Compare => Route::Compare,
             Page::Plan => Route::Plan,
             Page::Activity => Route::Activity,
+            Page::Skills => Route::Skills,
             Page::Settings => Route::Settings,
         };
         self.ui.global::<Nav>().set_route(route);
@@ -267,6 +286,87 @@ impl Headless {
     pub fn apply(&self) {
         self.ui.global::<Actions>().invoke_apply();
         settle();
+    }
+
+    /// Skills page: chooses the view, 0 Discover, 1 Installed, 2 Initialize.
+    pub fn skills_view(&self, index: i32) {
+        self.ui.global::<SkillsActions>().invoke_set_view(index);
+        settle();
+    }
+
+    /// Skills page: ticks the target whose label starts with `prefix` when it is not ticked yet.
+    pub fn skills_pick(&self, prefix: &str) {
+        use slint::Model;
+        let rows = self.ui.global::<SkillsStore>().get_targets();
+        for i in 0..rows.row_count() {
+            if let Some(r) = rows.row_data(i)
+                && r.label.starts_with(prefix)
+                && !r.selected
+            {
+                self.ui
+                    .global::<SkillsActions>()
+                    .invoke_toggle_target(i32::try_from(i).unwrap_or(0));
+            }
+        }
+        settle();
+    }
+
+    /// Skills page: asks for a search; the confirmation of the exact command opens.
+    pub fn skills_ask_search(&self, query: &str) {
+        self.ui
+            .global::<SkillsActions>()
+            .invoke_ask_search(query.into());
+        settle();
+    }
+
+    /// Skills page: asks to preview a source (`confirm_run` then fetches it).
+    pub fn skills_ask_preview(&self, source: &str, insecure: bool) {
+        self.ui.global::<SkillsStore>().set_allow_insecure(insecure);
+        self.ui
+            .global::<SkillsActions>()
+            .invoke_ask_preview(source.into(), "".into());
+        settle();
+    }
+
+    /// Skills page: asks for the update of the installed row `index`.
+    pub fn skills_ask_update(&self, index: i32) {
+        self.ui.global::<SkillsActions>().invoke_ask_update(index);
+        settle();
+    }
+
+    /// Skills page: asks for the removal of the installed row `index`.
+    pub fn skills_ask_remove(&self, index: i32) {
+        self.ui.global::<SkillsActions>().invoke_ask_remove(index);
+        settle();
+    }
+
+    /// Skills page: confirms the command that the page shows (telemetry off unless chosen otherwise).
+    pub fn skills_confirm_run(&self) {
+        self.ui.global::<SkillsActions>().invoke_confirm_run();
+        settle();
+    }
+
+    /// Skills page: opens the review of the staged package.
+    pub fn skills_review(&self) {
+        self.ui.global::<SkillsActions>().invoke_review_plan();
+        settle();
+    }
+
+    /// Skills page: the confirmation that is open (0 none, 1 runner install, 2 runner run).
+    pub fn skills_confirm_kind(&self) -> i32 {
+        self.ui.global::<SkillsStore>().get_confirm_kind()
+    }
+
+    /// Skills page: true while a runner run is in progress.
+    pub fn skills_busy(&self) -> bool {
+        self.ui.global::<SkillsStore>().get_busy()
+    }
+
+    /// Skills page: the number of search hits and installed rows shown.
+    pub fn skills_counts(&self) -> (usize, usize) {
+        use slint::Model;
+        let s = self.ui.global::<SkillsStore>();
+        (s.get_hits().row_count(), s.get_installed().row_count())
     }
 
     /// Every string a screen reader or a pixel could show: the accessible label, description,

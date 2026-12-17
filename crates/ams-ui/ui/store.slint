@@ -84,6 +84,7 @@ export global Store {
     in-out property <[ChangeLineRow]> review-changes: [];
     in-out property <[PreservedRow]> review-preserved: [];
     in-out property <[WarnRow]> review-warnings: [];
+    in-out property <[WarnRow]> review-extras: [];       // confirmations of a skill plan: its warnings, a large package, a script hook
     in-out property <[StepRow]> review-steps: [];
     in-out property <string> snapshot-location: "";
     in-out property <string> snapshot-wording: "";
@@ -181,6 +182,7 @@ export global Actions {
     callback pick-diff-target(int);
     callback open-review();
     callback toggle-ack(int);
+    callback toggle-extra-ack(int);
     callback apply();
     callback cancel-apply();
     callback close-review();
