@@ -3,8 +3,8 @@ baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "roadmap"
 status: "active"
-updated: "2026-12-17"
-code_ref: "38865c9"
+updated: "2026-12-18"
+code_ref: "22c3651"
 ---
 
 # AgentMindStudio (AMS) - Roadmap and gates
@@ -442,7 +442,7 @@ Code state 38865c9. The table is the single owner of the Phase 4 exit result. Ph
   - The earlier check of a real client with a sandbox home (`a_real_client_lists_the_installed_skill`, Phase 3) stays as it was and needs its own yes.
 ## Phase 5 - MVP hardening and release
 
-Status: planned. Depends on: Phases 3 and 4. Goal: a release-form build the developer can use daily and publish.
+Status: in progress (step A 2026-12-17, step B 2026-12-18); not done. Depends on: Phases 3 and 4. Goal: a release-form build the developer can use daily and publish.
 
 Deliverables: accessibility verification of every flow (GT-09); performance test with large skill inventories and a cold-start measurement; release-form build verification including clean exit and no elevation (GT-10); recovery guide for every mutating feature; supported-client and version matrix with known limitations; the About dialog with the `AboutSlint` widget, the AMS licence and third-party notices; the portable zip built by `cargo xtask package` with the Slint Royalty-free licence text and no checksum file (AMS-D41, AMS-D24); the notify-only update check (FLOW-18, FR-UPD-1 to FR-UPD-3, AMS-D25) with its acceptance test TST-60; release notes that state the build is unsigned; pilot measurement of MET-1 to MET-6 where feasible; MCP connection test deferred to Phase 6 (AMS-D110). Phase 5 may close with the virtual-machine rows of GT-09 and GT-10 deferred (AMS-D109); the release window of TST-49 is opened once in a remote session (AMS-D111); pushing and publishing wait for a separate go and a leak audit (AMS-D112).
 
@@ -462,7 +462,105 @@ Progress of Phase 5 (step A, 2026-12-17; the phase is not done):
 - `cargo xtask package` (release build 6 min 54 s cold, 2 min 16 s with a warm cache on the reference host): `ams.exe` 43,877,376 bytes, zip 17,006,685 bytes (6 files). Release-form checks pass from a path with a space: `--version` and an `AMS_NO_WINDOW=1` start exit 0, only the log is written (to the sandbox data folder), nothing beside the exe, `asInvoker` manifest, 22 system DLL imports and no C runtime import.
 - Owner-run, not run: `tst_49_the_release_window_opens_and_closes_cleanly` (AMS-D111).
 - Full `cargo xtask check`: exit 0 in 295 s (nextest 1,118 passed, 18 skipped).
-- Still open in Phase 5: accessibility verification of every flow (GT-09), journeys TST-29 to TST-35 on the release-form build, the performance and cold-start measurements, the recovery guide, the supported-client matrix, the update check acceptance TST-60, and the pilot measurements.
+- Open after step A: accessibility verification of every flow (GT-09), journeys TST-29 to TST-35 on the release-form build, the performance and cold-start measurements, the recovery guide, the supported-client matrix, the update check acceptance TST-60, and the pilot measurements.
+
+Progress of Phase 5 (step B, 2026-12-18; the phase is not done):
+
+- Local paths (AMS-D114): `ams.exe` of step A held the user profile path 1,171 times, its 8.3 short form 31 times and the workspace path 3 times. The package build now remaps every local root for rustc and the C compiler and links a neutral PDB path; `cargo xtask package-verify` scans the exe and the 5 text files for 21 patterns (user name, profile, workspace, Cargo home, rustup home, toolchain, each with its short and `/` forms) and finds 0 hits. Symbols were already stripped by the release profile.
+- Final package: `ams.exe` 43,853,312 bytes, zip 17,004,873 bytes (6 files), release build 2 min 15 s with a warm cache on the reference host. Release-form checks pass from a path with a space: `--version` and an `AMS_NO_WINDOW=1` start exit 0, only the log is written, nothing beside the exe, `asInvoker`, 22 system DLL imports and no C runtime import (TST-49 no-window half).
+- TST-49 with a window passed on 2026-12-18 in a remote session (AMS-D111): the packaged exe showed its window after 1,101 ms and closed with exit 0 after 5,254 ms, with no elevation.
+- Release-profile tests: `cargo xtask release-tests` builds in the release profile with the flags of the package build; only the UI crate adds its element debug info for the headless queries (`AMS_UI_DEBUG_INFO=1`, never set by the package build). Results: `agentmindstudio` 40 passed (`phase3_exit` 17, `release_form` 6, `service_read` 8, `skills_e2e` 2, `skills_exit` 6, `vertical_slice` 1; 3 owner-run ignored), `ams-ui` 149 passed (2 ignored), `ams-platform` update tests 13 passed (1 real-network test ignored).
+- Journeys on the release build: A (TST-29, `tst_29_journey_a_the_first_inventory_lists_everything_and_changes_no_source`): 5 clients detected, 26 layers, 15 MCP, 9 skill and 11 instruction rows, no write, lock, process or request, the profile digest unchanged. B, C, D, F and G (TST-30 to TST-32, TST-34, TST-35): the 17 tests of `phase3_exit`, each through the service and on the headless screens; TST-54: 77 mutation requests on instruction items, all refused. E (TST-33): the 6 tests of `skills_exit` with the pinned runner offline in a sandbox.
+- TST-60 on the release build: the five outcomes from saved responses through the service and the Settings page (update available "Version 9.9.9 is available.", up to date, ahead, no release for a draft, a prerelease and a non-version tag, and an error from HTTP 500 shown with its code); each case makes 0 requests across 6 page changes before the press, in read-only mode, exactly 1 after it and none afterwards. A foreign `html_url` is rebuilt as `https://github.com/o/r/releases/tag/v9.9.9`. The code search finds 6 call sites, every one behind the press. The platform tests cover the version order, the release candidate, the invalid current version (no request) and the ignored shapes.
+- Performance on the release build, on the reference host (`perf_a_large_skill_inventory_on_the_release_build`, ignored by default): 2,000 skills with 25 files each (50,000 files, 188 MB) under `%TEMP%`, written in 14.8 s and deleted after the run. Scan to the first Overview 721 ms; Coverage of skills 54 ms to load and 9 ms for one software-rendered frame; Inventory of skills 101 ms and 6 ms; 6,009 skill rows (the shared folder is bound per client); peak working set of the test process 47 MB (14 MB before the scan). Cold start of the packaged exe with `AMS_NO_WINDOW=1` (process start to exit): median 83 ms of 5 (83, 83, 83, 84, 84 ms).
+- Upgrade and uninstall on a sandbox profile: `package-verify` unzips the zip as version A into an app folder, starts it without a window with the sandbox as profile and data folder, unzips the same zip over it as version B and starts it again, then deletes the app folder: the 3 client files and the 3 data files (database, snapshot manifest and copy) are byte-identical each time and the data folder stays. `release_form`: databases of 1 to 8 schema steps reach step 9 with their rows kept; a second service over the data folder of a first one that ran a scan and one write keeps 1 history row, 1 snapshot, 29 profile files and 9 steps. B is the same binary as A; an upgrade between two released versions is a Phase 8 item (AMS-D114).
+- Documents: the recovery guide for every mutating feature and the supported-client matrix with its known limitations (`agentmindstudio.useguide.md` sections 5b and 5c), the release notes of the zip (unsigned build, how to check SmartScreen, upgrade and removal, the limitations) and the README.
+- Full `cargo xtask check` without `--fast`: exit 0 in 390.3 s after the debug build was cleared (fmt 1.8 s, clippy 122.5 s, nextest 192.4 s with 1,125 passed and 20 skipped, doc tests 10.0 s, skills runner 60.3 s, deny 2.0 s, fixtures 0 findings, layering ok for 17 crates), with `cargo-nextest` 0.9.154 and `cargo-deny` 0.22.3 installed prebuilt. `cargo xtask package` and `cargo xtask package-verify` exit 0.
+- Owner-run, not run: `real_profile_upgrade_keeps_history_snapshots_and_client_files` (`release_form`), `public_github_call_answers_for_a_real_repository` (`ams-platform` update tests, one real request).
+
+GT-09 accessibility, headless on the release-profile UI (`ams-ui` 149 tests):
+
+| Test | Covered headless | Needs a screen reader or a Windows setting |
+|---|---|---|
+| TST-53 | pass | none |
+| TST-54 | pass | none |
+| TST-55 | pass | none |
+| TST-56 | pass | none |
+| TST-57 | pass | none |
+| TST-58 | pass | none |
+| TST-59 | partial | screen reader, high contrast, display scale |
+
+- TST-53: `keyboard` (skip link, every route moves focus to its heading, the About sheet traps Tab and returns focus), `writekeys`, `skillskeys` and `phase3::the_new_actions_and_the_apply_sheet_are_walked_by_keyboard_alone` (navigation, coverage cells, comparison, the apply review, focus return to each invoker).
+- TST-54: `enumeration::tst_54_no_route_offers_a_mutation_of_a_client_file`, `phase3::instructions_are_never_offered_a_write`, `writeflow::an_instruction_item_offers_no_plan_and_no_raw_config`.
+- TST-55: `a11y::coverage_states_have_glyph_word_and_accessible_name` and the state table of `enumeration`.
+- TST-56: `enumeration::tst_56_a_planted_secret_never_reaches_a_rendered_string_or_accessible_name`, `writeredact`, `skillsredact`, `phase3::a_planted_secret_reaches_no_rendered_string_or_accessible_label_of_the_changed_routes`, `a11y::redacted_bindings_say_so_in_every_name`.
+- TST-57: `phase3::in_read_only_mode_no_action_runs_and_the_reason_is_beside_the_buttons`, `phase3::a_service_that_mis_states_a_capability_still_offers_nothing_on_a_closed_row`, `phase3::a_closed_row_adds_no_tab_stop_to_the_coverage_page`.
+- TST-58: `writeflow::the_review_lists_everything_inv_3_names` and `writeflow::apply_is_inert_until_every_warning_and_the_files_are_acknowledged`, `skillsflow::a_hook_needs_its_own_confirmation_before_apply_does_anything`.
+- TST-59 headless half: the accessibility tree of every flow (`a11y`, `states`, `writestates`, `skillsstates`), keyboard-only passes with matrix arrow keys and focus restore, contrast pairs in the dark, light and high-contrast sets (`contrast`, `writecontrast`, `skillscontrast`, `controls::high_contrast_uses_system_black_and_white_for_the_own_controls`), and text size 1.5 and 2.25 and WCAG 1.4.12 spacing without collisions (`collisions`, `writecollisions`, `skillscollisions`). Deferred with AMS-D109 (each needs a screen reader or a Windows setting change, which this phase does not make): Narrator and NVDA transcripts of table headers, redaction labels, errors and apply warnings; a real Windows contrast theme; a real display scale and text size other than 100 percent; whether clipboard history skips an AMS copy (also needs the owner's yes for the clipboard).
+
+Security review of the Critical and High items of the threat model (`agentmindstudio.sourcecode.md` sections 3 and 4), 2026-12-18:
+
+| Item | Grade | Status |
+|---|---|---|
+| INV-26 write time | Critical | mitigated with test |
+| INV-27 MCP connection tests | Critical | not shipped (AMS-D110) |
+| INV-28 recursive deletion | Critical | mitigated with test |
+| INV-29 package acquisition | Critical | mitigated with test |
+| INV-30 processes | Critical/High | mitigated with test |
+| INV-31 persistence | High | mitigated with test |
+| INV-32 snapshots | High | mitigated with test |
+| INV-33 logs and errors | High | mitigated with test |
+| INV-34 export | Critical | mitigated with test |
+| INV-35 crash recovery | High | mitigated with test |
+| Local paths in the release exe | High | mitigated with test |
+
+- INV-26: `tx_write` (fingerprint recheck at replace time, outside edits before and inside the write, held and locked files, links never written through, a failure at every step), `p6_p7_replace`, TST-S1 in `service_write`.
+- INV-27: the capability is absent, so it carries no exposure (section 4.1); TST-S4 blocks it in Phase 6.
+- INV-28: `h11_content_guard`, `s7_14_deletion_guard_snapshots_and_shared_content`, the folder engine tests of `folder_engine` and `folder_engine_real` (literal targets, verified parents, no reparse point followed).
+- INV-29: TST-S3 `tst_s3_the_malicious_package_suite_is_blocked_or_confirmed_as_decided` and `skills_gateway` (staging outside the active roots, pinned runner, preview, escaping links refused twice, scripts never run).
+- INV-30: `gt06_s7_process` (argument preservation, separate streams, environment allowlist, timeout, cancellation, output limit) and `p9_process`.
+- INV-31: `s7_10_schema_has_no_secret_or_snapshot_content_columns`, `s7_11_step_idempotence`, `s7_12_checksum`, `s7_13_rollback_and_reopen`, and the upgrade tests of `release_form`.
+- INV-32: `tx_snapshot` (opaque read-only copies, a corrupt copy refused, verified restore) and TST-S2 in `service_write`; `the_diagnostics_export_is_metadata_only` keeps snapshot bytes out of the export.
+- INV-33: `s7_redaction`, `shell_logging`, the log and database scans of `vertical_slice` and `skills_exit`.
+- INV-34: `the_diagnostics_export_is_metadata_only`; content export does not exist.
+- INV-35: TST-S6 in `service_write` and `engine_failure`, and the three kill tests of `crash_write`.
+- Local paths: AMS-D114, the scan of `package-verify`.
+- Accepted residual risks stay as listed in section 4.3 (all Medium or below). No Critical or High item is open, so nothing stops Phase 5.
+
+Phase 5 deliverables:
+
+| Deliverable | Status |
+|---|---|
+| Accessibility verification of every flow (GT-09) | done headless; VM rows deferred |
+| Performance and cold-start measurement | done |
+| Release-form verification, clean exit, no elevation (GT-10) | done; clean-VM run deferred |
+| Recovery guide for every mutating feature | done |
+| Supported-client and version matrix with known limitations | done |
+| About dialog with `AboutSlint`, licence and notices | done (step A) |
+| Portable zip by `cargo xtask package`, no checksum file | done |
+| Notify-only update check with TST-60 | done |
+| Release notes that state the build is unsigned | done |
+| Pilot measurement of MET-1 to MET-6 | not done |
+| MCP connection test deferred to Phase 6 | done (AMS-D110) |
+
+- Pilot measurement: MET-1 to MET-6 need real users and real profiles over time; nothing in this phase may write a real profile, so the pilot needs the owner's go.
+- Still open from Phase 4 and not an exit criterion: the GitHub `--prune` of a skill deleted upstream.
+
+Phase 5 exit status:
+
+| Criterion | Status |
+|---|---|
+| Seven journeys TST-29 to TST-35 on the release-form build | pass |
+| Update check TST-60 | pass |
+| GT-09 passed | needs-owner-yes |
+| GT-10 passed | needs-owner-yes |
+| No unresolved Critical or High security finding | pass |
+| Upgrade and uninstall preserve user-owned configuration | pass |
+| Known limitations published in the supported-client matrix | pass |
+
+- GT-09: every headless row passes on the release-profile UI; the screen-reader, contrast-theme, display-scale and clipboard-history rows are deferred by AMS-D109. Passing the gate with those rows deferred is the owner's call.
+- GT-10: TST-49 (window and no-window halves), TST-29 to TST-35 and TST-60 pass on the release-form build; the clean-VM run (no Visual C++ redistributable) is deferred by AMS-D109. Passing the gate with it deferred is the owner's call.
+- Upgrade and uninstall: pass on a sandbox with the same build twice; the real-profile run is the owner-run test above, and an upgrade between two released versions is a Phase 8 item (AMS-D114).
 
 ## Phase 6 - Additional client adapters (post-MVP)
 
@@ -474,7 +572,7 @@ Status: planned. Depends on: Phase 5. Goal: validate the need first (FR-PROF-1),
 
 ## Phase 8 - Release hardening (post-MVP)
 
-Status: planned. Depends on: Phase 5. Goal: external security review of process execution and file operations; accessibility and keyboard review repeated; performance test with large skill inventories; published supported-client matrix; opt-in privacy-preserving crash reporting; a revisit of paid or foundation code signing and of an installer when the audience grows (AMS-D24 reopening trigger). Exit: no unresolved Critical or High findings; upgrade and uninstall preserve user-owned configuration; a recovery path exists for every mutating feature.
+Status: planned. Depends on: Phase 5. Goal: external security review of process execution and file operations; accessibility and keyboard review repeated; performance test with large skill inventories; published supported-client matrix; opt-in privacy-preserving crash reporting; a revisit of paid or foundation code signing and of an installer when the audience grows (AMS-D24 reopening trigger); the first upgrade between two different released versions, unzipped over each other on a sandbox profile (AMS-D114). Exit: no unresolved Critical or High findings; upgrade and uninstall preserve user-owned configuration; a recovery path exists for every mutating feature.
 
 ## Backlog beyond Phase 8
 
@@ -498,8 +596,8 @@ Each gate has an owner, what it blocks, dependencies, evidence, a pass condition
 | GT-06 Security entry suites | passed for Phase 2 | read foundation, first write, snapshots, skills, exports | GT-01 |
 | GT-07 UI design and flow acceptance (open design gate) | passed for Phase 0 | production screens | SPK-1, SPK-10 |
 | GT-08 Skills runner compatibility evidence | passed for Phase 4 on sandboxes | Phase 4 exit | SPK-8 |
-| GT-09 Accessibility verification | planned | Phase 5 exit | GT-07 |
-| GT-10 Release-form build verification | planned | Phase 5 exit | Phase 3 |
+| GT-09 Accessibility verification | headless rows pass; acceptance needs the owner | Phase 5 exit | GT-07 |
+| GT-10 Release-form build verification | rows pass; acceptance needs the owner | Phase 5 exit | Phase 3 |
 
 ### Gate details
 
@@ -567,8 +665,8 @@ Each gate lists its pass condition, then what holds and what is missing.
     - still Phase 0: none. The full `cargo xtask check` without `--fast` passed (SPK-2 section 15, exit 0, 192.1 s cold).
   - Phase 0 status: passed for Phase 0, because only deferred and blocked items remain. They are re-checked at GT-08 in the named phase.
   - Phase 4 status: passed for Phase 4 on sandboxes. Every item of the missing list above is pass or classified in the Phase 4 exit status (private, SSH and Notion sources by AMS-D101, the GitHub prune of a deleted skill to Phase 5, the standard-user symlink check to the VM); the owner-run real install and the real-client load check wait for the owner's yes.
-- GT-09: pass condition is TST-53 to TST-59 on the release-form build. Not started; SPK-1 and SPK-10 accessibility evidence feeds it.
-- GT-10: pass condition is TST-49 on the release-form build plus TST-29 to TST-35 and TST-60. Not started; the portable zip runs from a path with a space with exit 0 and no files outside its folder (SPK-11 P1); the clean-VM run and the hash test of client fixtures are missing.
+- GT-09: pass condition is TST-53 to TST-59 on the release-form build. Status 2026-12-18: TST-53 to TST-58 and the headless half of TST-59 pass on the release-profile UI (Phase 5 step B); deferred, VM (AMS-D109): Narrator and NVDA, Windows contrast themes, real display scale and text size, the clipboard-history effect. The gate waits for the owner's acceptance with those rows deferred.
+- GT-10: pass condition is TST-49 on the release-form build plus TST-29 to TST-35 and TST-60. Status 2026-12-18: TST-49 passes with a window (remote session, 1,101 ms to the window, exit 0 after 5,254 ms) and without one on the final package, and TST-29 to TST-35 and TST-60 pass on the release build; the hash test of client files runs in TST-29 and the upgrade checks. Deferred, VM (AMS-D109): the clean-machine run without the Visual C++ redistributable. The gate waits for the owner's acceptance with that row deferred.
 
 ## Risks
 
@@ -604,11 +702,11 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 ## Next action
 
-Phase 4 is done (2026-12-17, product owner exit decision): FR-MKT-13, the failure criterion, TST-S3, Journey E and the GT-08 missing list pass on sandboxes, the full check passes, and the one real install into the shared agents folder passed with a clean profile diff. The build is internal and not released. Phase 5 starts on a separate go from the product owner.
+Phase 5 is not done (step B, 2026-12-18): every exit criterion passes on the release-form build except the acceptance of GT-09 and GT-10 with their virtual-machine rows deferred (AMS-D109), which needs the owner's yes. The package is built and not published (AMS-D112). Phase 4 is done (2026-12-17, product owner exit decision): FR-MKT-13, the failure criterion, TST-S3, Journey E and the GT-08 missing list pass on sandboxes, the full check passes, and the one real install into the shared agents folder passed with a clean profile diff. The build is internal and not released.
 
-1. Needs the owner's yes per run: the real-client load check of an installed skill, a runner install into the real AMS data folder and any real network source.
+1. Needs the owner's yes: accepting GT-09 and GT-10 with the deferred rows and closing Phase 5; the real-profile upgrade check `real_profile_upgrade_keeps_history_snapshots_and_client_files`; the pilot measurement of MET-1 to MET-6; per run: the real-client load check of an installed skill, a runner install into the real AMS data folder and any real network source.
 2. Open in Phase 2, not blocking an exit criterion: storing alias links and intentional differences and the diff-screen conflict actions on a screen; the pinned checksum of step 0008.
 3. Deferred from Phase 3: the Kiro real-client load check (`kiro_loads_an_ams_planned_config`) runs only when no Kiro agent runs on the reference host, after a profile backup, and only with the product owner's yes.
-4. Deferred to Phase 5: the Restore button of the Activity screen for a skill folder operation (AMS-D108), skill wording of the Activity rows, the GitHub `--prune` of a skill deleted upstream.
+4. Open from Phase 4: the GitHub `--prune` of a skill deleted upstream (the Activity restore of a skill folder and its wording are done, AMS-D108).
 5. Answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) when their phase needs them.
 6. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).

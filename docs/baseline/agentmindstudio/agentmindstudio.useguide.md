@@ -3,8 +3,8 @@ baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "useguide"
 status: "active"
-updated: "2026-12-17"
-code_ref: "38865c9"
+updated: "2026-12-18"
+code_ref: "22c3651"
 ---
 
 # AgentMindStudio (AMS) - User contract: flows, screens, diff behaviour and accessibility
@@ -162,9 +162,9 @@ First launch is read-only. Raw views are redacted. Writes need dry-run plus conf
 
 On a laptop with an integrated and a discrete GPU, AMS renders on the default GPU of Windows, normally the integrated one, which gives a fast first frame and keeps the discrete GPU asleep. AMS does not ask for the discrete GPU. To change it, open Settings > System > Display > Graphics, choose AgentMindStudio, then Options, and select High performance or Power saving. The setting applies the next time AMS starts (AMS-D47).
 
-## 5b. Recovery path of every mutating feature
+## 5b. Recovery guide for every mutating feature
 
-Every mutating feature runs the same pipeline: a snapshot is created and verified before the first write, and every finished operation leaves an audit record in Activity. The recovery path of each:
+Every mutating feature runs the same pipeline: a snapshot is created and verified before the first write, and every finished operation leaves an audit record in Activity. AMS never writes a client file in the background, so every recovery below starts from an operation the user confirmed.
 
 | Feature | When it fails during the run | Afterwards |
 |---|---|---|
@@ -175,16 +175,44 @@ Every mutating feature runs the same pipeline: a snapshot is created and verifie
 | Remove everywhere | Automatic restore of each written file | Activity, Restore (all files) |
 | Raw Config | Automatic restore | Activity, Restore |
 | Restore snapshot | Automatic restore of the restore | Restore the restore |
-| Skill folder install, update, remove | Automatic restore of the exact old tree; a root the install created is removed again | Restore the operation (through the skills service; the Restore button of Activity does not route a skill folder yet, `AMS-D108`) |
+| Skill folder install, update, remove | Automatic restore of the exact old tree; a root the install created is removed again | Activity, Restore skill (a reviewed skill plan, `AMS-D108`) |
+| Skills runner install | Nothing of a client is written; the runner folder is a staging folder of AMS | Install it again from the Skills screen |
 | Uninstall content | Refused until a content-reference store exists (`AMS-Q55`) | not applicable |
 
-- During the run: when a write or the check after it fails, AMS restores every file it wrote from the snapshot, verifies the bytes and reports "Recovered"; a file someone else changed in the meantime is never overwritten and is reported as "Partial recovery" with the path.
-- Afterwards: Activity lists every operation; "Restore" previews the diff from the current files to the snapshot and runs as its own audited operation with its own snapshot, so a restore can be restored too. An operation that ended in partial recovery offers Restore as well.
-- After a crash or a forced close: the next start shows the operation as "Recovery required" with the code `AMS-ENG-016` in Activity, in either mode; "Recover" (Standard mode) restores every file that still holds the new bytes and reports per path. Snapshot folders that a crash left without a manifest are removed before the next snapshot, and a temporary file left next to a client file is removed at the next write to that folder.
-- Skill folders: a folder is built next to its skill root and renamed into place, so a client never reads a half-built skill; a restore puts back the exact old tree, and a recovery never overwrites a folder that holds neither the old nor the planned tree (`AMS-D95`).
-- Client files AMS does not own: a check that starts a real client can change files outside AMS. Take `cargo xtask profile-backup <dest>` first and run `cargo xtask profile-diff <backup>` afterwards: it lists changed, removed and new names and writes nothing; a changed or removed file is rolled back by copying it from the backup.
-- Read-only mode: every write, restore and recovery is refused with `AMS-ENG-027` ("AMS is in read-only mode"); switch to Standard mode in Settings.
+Steps for the user, per situation:
 
+1. A write failed and the result says "Recovered": nothing is left to do. The files hold the bytes they held before the plan. Rescan and plan again when the cause (a locked file, a changed file) is gone.
+2. The result says "Partial recovery": the sheet names each path that was not put back, because someone else changed it after AMS wrote it. Open Activity, select the operation and press Restore: the preview shows the diff from the current file to the snapshot, and the restore runs as its own operation with its own snapshot. Decide per file; AMS never overwrites the outside edit by itself.
+3. A change worked but is not wanted: open Activity, select the operation, press Restore (a file operation) or Restore skill (a skill folder operation), review the preview and confirm. Restart or reload the client as the guidance of the sheet says.
+4. AMS or Windows stopped during an apply: the next start shows the operation as "Recovery required" with `AMS-ENG-016` in Activity, in either mode. Switch to Standard mode and press Recover: every file that still holds the new bytes is put back and the result is reported per path. Snapshot folders that a crash left without a manifest are removed before the next snapshot, and a temporary file left next to a client file is removed at the next write to that folder.
+5. A skill folder looks half written: it cannot be, because a folder is built next to its skill root and renamed into place. A restore puts back the exact old tree, and a recovery never overwrites a folder that holds neither the old nor the planned tree (`AMS-D95`).
+6. A client itself changed its files (for example after a test run of the client): AMS did not write those changes, so Activity has no snapshot of them. Take `cargo xtask profile-backup <dest>` before such a run and `cargo xtask profile-diff <backup>` after it: the diff lists changed, removed and new names and writes nothing; copy a changed or removed file back from `<backup>\files\<n>\`.
+7. Read-only mode refuses a step with `AMS-ENG-027` ("AMS is in read-only mode"): switch to Standard mode in Settings and repeat it.
+8. Removing AMS: close it and delete the folder the zip was unzipped to. Client files stay as they are, and the AMS data folder `%LOCALAPPDATA%\AgentMindStudio` (database, snapshots, log) stays for the user: delete it by hand to remove the history and every snapshot, after restoring anything still wanted. Unzipping a newer version over the old folder keeps the data folder; the database gets the newer schema steps at its first start and keeps its rows.
+
+## 5c. Supported clients, versions and known limitations
+
+What this release reads and writes per client surface. "Write" means the row is verified (INV-7): an exact client version, a verified schema, at least one explicit operation, and proven preservation of unknown fields and credential bindings. Every other version of the same client is refused for writing with `AMS-ADP-002`.
+
+| Client surface | MCP servers | Skills | Instructions and rules |
+|---|---|---|---|
+| Codex CLI 0.125.0 | write | write (`.agents\skills`) | read-only |
+| Codex desktop app, IDE extension | read-only (1) | read-only (1) | read-only |
+| Kiro CLI 3.10.3 | write | write (`.kiro\skills`) | read-only |
+| Kiro IDE | read-only (1) | read-only (1) | read-only |
+| Kilo in VS Code 7.8.40 | write | read-only (2) | read-only |
+| Kilo CLI, Kilo in JetBrains | read-only (1) | read-only | read-only |
+| GitHub Copilot CLI | read-only (3) | read-only (3) | read-only |
+| GitHub Copilot in VS Code | read-only (3) | read-only (3) | read-only |
+
+- (1) The surface reads the same file or folder as the verified row of its client; a change made through that row reaches it, and the plan says so. The surface itself has no verified version.
+- (2) The documented skill folder of Kilo 7.8.40 was not found on the reference host, so the row stays unverified.
+- (3) The client was not installed where AMS was proved, so no row of it can be verified (`AMS-D27`). Coverage shows the reason "not verified on this computer" and offers no write.
+- Instructions and rules are compared and never written, by any path including Raw Config (INV-8).
+- Only the global (user) scope is read; project folders are not searched. Windows 11 x64 only.
+- MCP "Test connection" is not part of this release; it is planned for Phase 6 (`AMS-D110`).
+- Deferred, need a virtual machine (`AMS-D109`): a machine without the Visual C++ redistributable, Windows with long paths turned off, a machine without a GPU or in a remote session without one, Windows contrast themes, a real display scale and text size other than 100 percent, a screen reader (Narrator, NVDA), a time zone with daylight saving, and a standard user without Developer Mode (file links and junctions).
+- The upgrade check of this release unzipped the same build twice over a sandbox profile; an upgrade between two different released versions is first checked when a second version is released.
 ## 6. Accessibility criteria
 
 | Id | Criterion |

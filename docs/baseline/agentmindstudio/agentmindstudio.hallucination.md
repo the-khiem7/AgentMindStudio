@@ -3,8 +3,8 @@ baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "hallucination"
 status: "active"
-updated: "2026-12-17"
-code_ref: "abd3b33"
+updated: "2026-12-18"
+code_ref: "22c3651"
 ---
 
 # AgentMindStudio (AMS) - Decisions, open questions and rejected options
@@ -128,6 +128,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D111 | The release window of TST-49 is opened once, in a remote session | closed | AMS-D109 |
 | AMS-D112 | Pushing and publishing wait for a separate go and a leak audit | closed | AMS-D24, AMS-D41 |
 | AMS-D113 | The release build links the C runtime statically and the zip carries the release notes | closed | AMS-Q62, AMS-D41, AMS-D109 |
+| AMS-D114 | The release build carries no local path, and the upgrade check of the first release uses one build twice | closed | AMS-D41, AMS-D112, AMS-D113 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -1038,6 +1039,16 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - What breaks if ignored: the exe imports `VCRUNTIME140.dll` and does not start on a machine without the redistributable.
 - Rejected: the default dynamic C runtime with the Visual C++ redistributable as a user prerequisite. [user]
 - Evidence: `cargo xtask package` (release build 6 min 54 s on the reference host): ams.exe 43,877,376 bytes, zip 17,006,685 bytes; `dumpbin /dependents` lists 22 system DLLs and no `VCRUNTIME`, `MSVCP` or `api-ms-win-crt` import. The zip unpacked into a path with a space runs `--version` and an `AMS_NO_WINDOW=1` start with exit 0, writes only its log into the sandbox data folder and nothing beside the exe.
+
+### AMS-D114: The release build carries no local path, and the upgrade check of the first release uses one build twice
+
+- Decision: `cargo xtask package` remaps the workspace root, the Cargo home, the rustup home, the toolchain folder and the user profile (each also in its 8.3 short form) to neutral prefixes for rustc (`--remap-path-prefix`) and for the MSVC C compiler of the build scripts (`/d1trimfile:`), and links with `/PDBALTPATH:%_PDB%`; `cargo xtask package-verify` fails when the exe or any packaged text file holds the user name or one of those folders, read from the environment at run time. The upgrade check of the first release unzips the same build twice over a sandbox profile and proves the database step upgrade in-process from a database of the first steps; an upgrade between two different released versions is first checked when a second version is released (Phase 8).
+- Decided: 2026-12-18, product decision.
+- Why: the release audit found the user profile path about 1,200 times (panic locations and debug paths of the registry sources and of the C sources of `aws-lc-sys`), its short form and the workspace path (the PDB path) in `ams.exe`; a published binary cannot be recalled (AMS-D112). The version comes from the workspace manifest and a start without a window opens no store, so a second build with a bumped version would add a build and prove nothing the in-process check does not. [user]
+- What breaks if ignored: a published exe tells every reader the build account name and folder layout; a release passes an upgrade check that never ran.
+- Rejected: an optional build-time version suffix for a real version B; editing the workspace version during a package run. [user]
+- Evidence: before the fix 1,171 hits of the profile path, 31 of its short form and 3 of the workspace path in `ams.exe`; after it 0 hits in all 6 packaged files (21 patterns). `cargo xtask package-verify`: version A and B unzipped and started, 3 client files and 3 data files unchanged, the app folder deleted and the data folder kept; `release_form` upgrade tests: databases of 1 to 8 steps reach step 9.
+
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle
 
