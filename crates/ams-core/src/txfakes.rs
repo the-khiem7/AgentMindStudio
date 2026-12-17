@@ -16,12 +16,13 @@ use ams_adapter_api::model::{
 use ams_adapter_api::tokens::EnvSnapshot;
 use sha2::{Digest, Sha256};
 
+use crate::folderports::{TreeSnapshotInfo, TreeSnapshotRequest};
 use crate::ops::{FileFp, OpState, OperationId, SnapshotId, TargetPath};
 use crate::retention::plan_prune;
 use crate::txports::{
     AuditRecord, ClockIds, DiscoverPort, DiscoveredFile, Discovery, FileRead, JournalError,
     JournalPort, OperationRecord, PathProgress, PortFailure, PrunePlan, RetentionPolicy,
-    SnapshotError, SnapshotInfo, SnapshotPort, SnapshotRequest, WriteError, WritePort,
+    SnapshotError, SnapshotInfo, SnapshotPort, SnapshotRequest, TreeRecord, WriteError, WritePort,
     WriteRequest, WriteStage,
 };
 
@@ -145,6 +146,18 @@ impl FakeDisk {
     }
     pub fn get(&self, path: &str) -> Option<Vec<u8>> {
         lock(&self.files).get(&TargetPath(path.to_owned())).cloned()
+    }
+    pub fn remove(&self, path: &str) -> Option<Vec<u8>> {
+        lock(&self.files).remove(&TargetPath(path.to_owned()))
+    }
+    /// Every file below `folder` (a path with `\` separators), in path order.
+    pub fn files_under(&self, folder: &str) -> Vec<(TargetPath, Vec<u8>)> {
+        let prefix = format!("{}\\", folder.trim_end_matches('\\')).to_lowercase();
+        lock(&self.files)
+            .iter()
+            .filter(|(p, _)| p.0.to_lowercase().starts_with(&prefix))
+            .map(|(p, b)| (p.clone(), b.clone()))
+            .collect()
     }
     pub fn set_read_only(&self, path: &str) {
         lock(&self.read_only).insert(TargetPath(path.to_owned()));
@@ -360,6 +373,7 @@ impl WritePort for FakeWrite {
 struct StoredSnapshot {
     info: SnapshotInfo,
     entries: BTreeMap<TargetPath, (Vec<u8>, [u8; 32])>,
+    tree: Option<TreeSnapshotInfo>,
 }
 
 #[derive(Debug)]
@@ -404,7 +418,14 @@ impl FakeSnapshots {
                 )
             })
             .collect();
-        lock(&self.store).insert(info.id, StoredSnapshot { info, entries });
+        lock(&self.store).insert(
+            info.id,
+            StoredSnapshot {
+                info,
+                entries,
+                tree: None,
+            },
+        );
     }
     /// Alters the stored copy so `verify` fails (integrity test).
     pub fn corrupt(&self, id: SnapshotId) {
@@ -449,9 +470,64 @@ impl SnapshotPort for FakeSnapshots {
             StoredSnapshot {
                 info: info.clone(),
                 entries,
+                tree: None,
             },
         );
         Ok(info)
+    }
+
+    fn create_tree(&self, req: &TreeSnapshotRequest) -> Result<SnapshotInfo, SnapshotError> {
+        if self.spy.hit("snapshot.create_tree").is_some() {
+            return Err(SnapshotError::Io(5));
+        }
+        let folder = req.target.folder();
+        let mut entries = BTreeMap::new();
+        let mut tree = crate::tree::TreeFp::new();
+        let mut rels = Vec::new();
+        let mut bytes = self.size_bias.load(Ordering::SeqCst);
+        for (p, b) in self.disk.files_under(&folder.0) {
+            let Some(rel) = req.target.rel_of(&p) else {
+                continue;
+            };
+            bytes += b.len() as u64;
+            tree.insert(rel.clone(), FileFp::of(&b));
+            rels.push(rel);
+            let d: [u8; 32] = Sha256::digest(&b).into();
+            entries.insert(p, (b, d));
+        }
+        let id = SnapshotId(self.clock.next_id());
+        let info = SnapshotInfo {
+            id,
+            operation: req.operation,
+            created: self.clock.now(),
+            targets: entries.keys().cloned().collect(),
+            bytes,
+            known_good: false,
+        };
+        lock(&self.store).insert(
+            id,
+            StoredSnapshot {
+                info: info.clone(),
+                entries,
+                tree: Some(TreeSnapshotInfo {
+                    folder,
+                    digest: tree.digest(),
+                    files: tree.len() as u64,
+                    bytes,
+                    links: Vec::new(),
+                    rels,
+                }),
+            },
+        );
+        Ok(info)
+    }
+
+    fn tree_of(&self, id: SnapshotId) -> Result<Option<TreeSnapshotInfo>, SnapshotError> {
+        Ok(lock(&self.store)
+            .get(&id)
+            .ok_or(SnapshotError::NotFound)?
+            .tree
+            .clone())
     }
 
     fn verify(&self, id: SnapshotId) -> Result<(), SnapshotError> {
@@ -531,6 +607,7 @@ impl FakeSnapshots {
 pub struct FakeJournal {
     ops: Mutex<BTreeMap<OperationId, OperationRecord>>,
     audits: Mutex<Vec<AuditRecord>>,
+    trees: Mutex<BTreeMap<OperationId, TreeRecord>>,
     pub spy: Option<Arc<Spy>>,
 }
 
@@ -539,6 +616,7 @@ impl FakeJournal {
         Self {
             ops: Mutex::new(BTreeMap::new()),
             audits: Mutex::new(Vec::new()),
+            trees: Mutex::new(BTreeMap::new()),
             spy: Some(spy),
         }
     }
@@ -615,6 +693,19 @@ impl JournalPort for FakeJournal {
             .ok_or(JournalError::Unknown)?
             .progress = progress;
         Ok(())
+    }
+
+    fn set_tree(&self, op: OperationId, tree: TreeRecord) -> Result<(), JournalError> {
+        self.hit("journal.tree")?;
+        if !lock(&self.ops).contains_key(&op) {
+            return Err(JournalError::Unknown);
+        }
+        lock(&self.trees).insert(op, tree);
+        Ok(())
+    }
+
+    fn tree(&self, op: OperationId) -> Result<Option<TreeRecord>, JournalError> {
+        Ok(lock(&self.trees).get(&op).cloned())
     }
 
     fn load(&self, op: OperationId) -> Result<OperationRecord, JournalError> {

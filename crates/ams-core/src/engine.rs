@@ -32,6 +32,7 @@ use crate::conflict::{AddResolution, CarryNote, ConflictAction, resolve_add};
 use crate::diff::{raw_diff, semantic};
 use crate::envelope;
 use crate::error::{ApplyError, CODE_INTERRUPTED, EngineError, Recovery};
+use crate::folderports::FolderPort;
 use crate::mode::WriteAuthority;
 use crate::ops::{
     ConfirmToken, FileFp, OpState, Operation, OperationId, PlanId, PlanKind, SnapshotId, TargetPath,
@@ -43,6 +44,7 @@ use crate::plan::{
 use crate::process::CancelToken;
 use crate::redact::Redactor;
 use crate::retention::plan_prune;
+use crate::tree::TreeCaps;
 use crate::txports::{
     AuditPath, AuditRecord, AuditResult, ClockIds, DiscoverPort, Discovery, JournalPort,
     OperationRecord, PathProgress, PathRecord, SnapshotPort, SnapshotRequest, WriteError,
@@ -94,11 +96,15 @@ struct Entry {
 }
 
 pub struct Engine {
-    registry: Arc<Registry>,
-    ports: Ports,
+    pub(crate) registry: Arc<Registry>,
+    pub(crate) ports: Ports,
     observer: Option<Arc<dyn StageObserver>>,
     redactor: Redactor,
     plans: Mutex<BTreeMap<PlanId, Entry>>,
+    /// The folder port and its plans: skill folder writes (AMS-D82 extended).
+    pub(crate) folders: Option<Arc<dyn FolderPort>>,
+    pub(crate) folder_plans: Mutex<BTreeMap<PlanId, crate::folder::FolderEntry>>,
+    pub(crate) tree_caps: TreeCaps,
 }
 
 impl std::fmt::Debug for Engine {
@@ -107,7 +113,7 @@ impl std::fmt::Debug for Engine {
     }
 }
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     match m.lock() {
         Ok(g) => g,
         Err(p) => p.into_inner(),
@@ -147,7 +153,7 @@ fn instruction_refs(r: &ReadOutput) -> Vec<(String, String)> {
 }
 
 /// A snapshot store failure as the engine reports it: a read-only mode keeps its own error.
-fn snapshot_failure(e: crate::txports::SnapshotError) -> EngineError {
+pub(crate) fn snapshot_failure(e: crate::txports::SnapshotError) -> EngineError {
     match e {
         crate::txports::SnapshotError::ReadOnly => EngineError::ReadOnly,
         _ => EngineError::SnapshotFailed,
@@ -167,7 +173,25 @@ impl Engine {
             observer: None,
             redactor: Redactor::new(),
             plans: Mutex::new(BTreeMap::new()),
+            folders: None,
+            folder_plans: Mutex::new(BTreeMap::new()),
+            tree_caps: TreeCaps::D58,
         }
+    }
+
+    /// Adds the folder port: the engine then plans and applies skill folder writes
+    /// (`create_folder_plan`). Without it every folder request is refused as unsupported.
+    #[must_use]
+    pub fn with_folders(mut self, folders: Arc<dyn FolderPort>) -> Self {
+        self.folders = Some(folders);
+        self
+    }
+
+    /// Other package caps than AMS-D58, for the tests.
+    #[must_use]
+    pub fn with_tree_caps(mut self, caps: TreeCaps) -> Self {
+        self.tree_caps = caps;
+        self
     }
 
     /// A spy for the tests (and a progress feed): called as each stage starts.
@@ -177,7 +201,7 @@ impl Engine {
         self
     }
 
-    fn stage(&self, s: Stage) {
+    pub(crate) fn stage(&self, s: Stage) {
         if let Some(o) = &self.observer {
             o.stage(s);
         }
@@ -185,7 +209,7 @@ impl Engine {
 
     // ------------------------------------------------------------------ capability gate (INV-7, INV-8)
 
-    fn entry(&self, adapter: &AdapterId) -> Result<&AdapterEntry, EngineError> {
+    pub(crate) fn entry(&self, adapter: &AdapterId) -> Result<&AdapterEntry, EngineError> {
         self.registry
             .adapter(adapter)
             .ok_or(EngineError::TargetNotFound)
@@ -219,7 +243,7 @@ impl Engine {
     }
 
     /// Checks that the row's write declaration is verified and names `op` (INV-7).
-    fn gate(
+    pub(crate) fn gate(
         &self,
         desc: &AdapterDescriptor,
         row: &CapabilityRow,
@@ -1454,6 +1478,10 @@ impl Engine {
             return Err(EngineError::NotRecoverable);
         }
         self.stage(Stage::Recover);
+        // a folder operation carries a tree record: its recovery restores the whole tree
+        if self.ports.journal.tree(op)?.is_some() {
+            return self.run_folder_recovery(op, None);
+        }
         self.run_recovery(op, None)
     }
 
@@ -1611,7 +1639,7 @@ enum RestoreOutcome {
     Failed,
 }
 
-fn lock_snapshot(ports: &Ports, op: OperationId) -> Option<SnapshotId> {
+pub(crate) fn lock_snapshot(ports: &Ports, op: OperationId) -> Option<SnapshotId> {
     ports.journal.load(op).ok().and_then(|r| r.snapshot)
 }
 

@@ -12,6 +12,7 @@ pub use ams_adapter_api::model::{AdapterId, SourceId};
 use ams_adapter_api::model::{ObservationSet, ScopeKind, SurfaceId};
 use thiserror::Error;
 
+use crate::folderports::{TreeSnapshotInfo, TreeSnapshotRequest};
 use crate::ops::{FileFp, OpState, OperationId, PlanId, PlanKind, SnapshotId, TargetPath};
 
 // ------------------------------------------------------------------------------------ clock, ids
@@ -250,7 +251,23 @@ pub trait SnapshotPort: Send + Sync {
     fn policy(&self) -> RetentionPolicy {
         RetentionPolicy::default()
     }
+
+    /// Snapshot of one skill folder: every file is one entry named by its full path (so
+    /// `open_entry` reads it back), a link inside is recorded and never followed, the manifest is
+    /// written last and carries the tree fingerprint. A store without folder support refuses with
+    /// `SnapshotError::Io(50)` (not supported).
+    fn create_tree(&self, _req: &TreeSnapshotRequest) -> Result<SnapshotInfo, SnapshotError> {
+        Err(SnapshotError::Io(ERROR_NOT_SUPPORTED))
+    }
+
+    /// The tree facts of a snapshot made by `create_tree`; `None` for a file snapshot.
+    fn tree_of(&self, _id: SnapshotId) -> Result<Option<TreeSnapshotInfo>, SnapshotError> {
+        Ok(None)
+    }
 }
+
+/// The Win32 code `ERROR_NOT_SUPPORTED`, reported by a port that lacks a folder method.
+pub const ERROR_NOT_SUPPORTED: i32 = 50;
 
 // ---------------------------------------------------------------------------------------- journal
 
@@ -274,6 +291,24 @@ pub struct PathRecord {
     pub before: FileFp,
     pub after: FileFp,
     pub progress: PathProgress,
+}
+
+/// The tree fingerprints of a folder operation: one record per operation, next to one path row per
+/// file. Hashes and counts only: no file name beyond the folder path, no content.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TreeRecord {
+    /// The folder, as `FolderTarget::folder` names it.
+    pub folder: TargetPath,
+    /// The folder name below the skill root.
+    pub name: String,
+    pub adapter: AdapterId,
+    pub source: SourceId,
+    /// Tree fingerprint before; `None` when the folder did not exist.
+    pub before: Option<[u8; 32]>,
+    /// Tree fingerprint planned; `None` when the plan removes the folder.
+    pub after: Option<[u8; 32]>,
+    pub before_files: u64,
+    pub after_files: u64,
 }
 
 /// One operation as the journal holds it. Hashes, states and codes only: no file content, no
@@ -360,6 +395,29 @@ pub trait JournalPort: Send + Sync {
         progress: PathProgress,
     ) -> Result<(), JournalError>;
     fn load(&self, op: OperationId) -> Result<OperationRecord, JournalError>;
+
+    /// Records the tree fingerprints of a folder operation next to its per-file path rows. A
+    /// journal without folder support refuses with `JournalError::Io(50)`, so no folder operation
+    /// runs without its tree record.
+    fn set_tree(&self, _op: OperationId, _tree: TreeRecord) -> Result<(), JournalError> {
+        Err(JournalError::Io(ERROR_NOT_SUPPORTED))
+    }
+    /// The tree record of a folder operation; `None` for a file operation.
+    fn tree(&self, _op: OperationId) -> Result<Option<TreeRecord>, JournalError> {
+        Ok(None)
+    }
+    /// Sets the progress of every path of the operation, in order.
+    fn set_progress_all(
+        &self,
+        op: OperationId,
+        progress: PathProgress,
+    ) -> Result<(), JournalError> {
+        let n = self.load(op)?.paths.len();
+        for i in 0..n {
+            self.set_progress(op, i, progress)?;
+        }
+        Ok(())
+    }
     /// Operations that are not in a terminal state.
     fn open_operations(&self) -> Result<Vec<OperationRecord>, JournalError>;
     fn audit(&self, record: AuditRecord) -> Result<(), JournalError>;
