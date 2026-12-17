@@ -48,6 +48,7 @@ pub mod sandbox;
 pub mod scan;
 #[allow(unsafe_code)] // Win32 calls and process environment access
 pub mod single_instance;
+pub mod skills;
 pub mod snapshot;
 pub mod treefs;
 pub mod txfs;
