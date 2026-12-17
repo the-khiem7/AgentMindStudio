@@ -216,7 +216,7 @@ fn build_release(root: &Path) -> Result<(), String> {
 /// binaries (for example `--ignored perf_` for the large-inventory measurement).
 pub fn release_tests(extra: &[String]) -> Result<(), String> {
     let root = workspace_root()?;
-    let steps: [&[&str]; 2] = [
+    let steps: [&[&str]; 3] = [
         &[
             "-p",
             PKG,
@@ -234,9 +234,11 @@ pub fn release_tests(extra: &[String]) -> Result<(), String> {
             "release_form",
         ],
         &["-p", "ams-ui", "--lib"],
+        // TST-60 at the platform layer: the version order, the ignored release shapes, the page address
+        &["-p", "ams-platform", "--lib", "update::"],
     ];
     for s in steps {
-        if !extra.is_empty() && s.contains(&"ams-ui") {
+        if !extra.is_empty() && !s.contains(&PKG) {
             continue;
         }
         println!(
