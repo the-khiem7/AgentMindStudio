@@ -116,6 +116,11 @@ pub fn run(spec: &RunSpec, cancel: &CancelToken) -> std::io::Result<Outcome> {
             break;
         }
     }
+    // a reader that hit the cap closes its pipe, so the child can end by itself before the loop looked at
+    // the flag: that is still the output limit, not a normal exit with cut output
+    if stop == Stop::Exited && limit_hit.load(Ordering::SeqCst) {
+        stop = Stop::OutputLimit;
+    }
     let kill_latency = kill_at.map(|t| t.elapsed());
     let _ = waiter.join();
     let stdout = out_h.join().unwrap_or_default();
