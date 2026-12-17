@@ -1,0 +1,62 @@
+// Phase 3 panels: the changes the Coverage matrix offers (or the reason it offers none), the portable
+// structure of an item shown apart from per-client credential overrides with the compatibility of each
+// client, and the restart or reload guidance after an apply. Each takes its data from `Store`; none of
+// them writes anything. A change goes through Plan, Compare and the apply sheet like every other.
+import { Tokens } from "tokens.slint";
+import { Nav } from "state.slint";
+import { Store, Actions } from "store.slint";
+import { AmsButton, Callout, Label, KV, Panel } from "parts.slint";
+
+// ---- Coverage: one entry per missing binding, and per present binding that can be changed ----------------------
+export component CoverageActions inherits Panel {
+    preferred-height: col.preferred-height;
+    col := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+        Label { text: "CHANGES YOU CAN MAKE"; wrap: word-wrap; }
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap;
+            text: "Each action builds a plan and shows it first. Nothing is written until you review the plan and apply it."; }
+        if Nav.read-only: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap;
+            text: "Read-only mode: switch to Standard mode in Settings to plan a change."; }
+        if Store.cov-actions.length == 0: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap;
+            text: "No binding is missing and none can be changed."; }
+        for a[i] in Store.cov-actions: VerticalLayout { spacing: Tokens.s1;
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: a.item + " in " + a.client + ": " + a.state; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+            if a.can-add || a.can-enable || a.can-disable || a.can-remove: HorizontalLayout { spacing: Tokens.s3; alignment: start;
+                if a.can-add: AmsButton { text: "Add " + a.item + " to " + a.client; enabled: !Nav.read-only; return-key: "cov-act-" + i + "-0";
+                    hint: Nav.read-only ? "Read-only mode. Switch to Standard mode in Settings to plan a change." : ""; clicked => { Actions.coverage-act(i, 0); } }
+                if a.can-enable: AmsButton { text: "Enable " + a.item + " in " + a.client; enabled: !Nav.read-only; return-key: "cov-act-" + i + "-1";
+                    hint: Nav.read-only ? "Read-only mode. Switch to Standard mode in Settings to plan a change." : ""; clicked => { Actions.coverage-act(i, 1); } }
+                if a.can-disable: AmsButton { text: "Disable " + a.item + " in " + a.client; enabled: !Nav.read-only; return-key: "cov-act-" + i + "-2";
+                    hint: Nav.read-only ? "Read-only mode. Switch to Standard mode in Settings to plan a change." : ""; clicked => { Actions.coverage-act(i, 2); } }
+                if a.can-remove: AmsButton { text: "Remove " + a.item + " from " + a.client; enabled: !Nav.read-only; return-key: "cov-act-" + i + "-3";
+                    hint: Nav.read-only ? "Read-only mode. Switch to Standard mode in Settings to plan a change." : ""; clicked => { Actions.coverage-act(i, 3); } }
+            }
+            if a.reason != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: a.reason + ". No change is offered."; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+        }
+    }
+}
+
+// ---- Compare and Plan: portable structure, credential overrides, compatibility ---------------------------------
+export component StructurePanel inherits Panel {
+    preferred-height: col.preferred-height;
+    col := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3;
+        Label { text: "PORTABLE STRUCTURE (MOVES BETWEEN CLIENTS)"; wrap: word-wrap; }
+        for f in Store.cmp-portable: KV { k: f.k; v: f.v; mono: f.mono; }
+        Label { text: "CREDENTIAL OVERRIDES (STAY WITH EACH CLIENT, VALUES REDACTED)"; wrap: word-wrap; }
+        if Store.cmp-overrides.length == 0: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap;
+            text: "No client holds a credential binding for this item."; }
+        for o in Store.cmp-overrides: KV { k: o.client + ", " + o.name; v: o.note; mono: true; }
+        Label { text: "COMPATIBILITY WITH EACH CLIENT"; wrap: word-wrap; }
+        for c in Store.cmp-compat: VerticalLayout { spacing: Tokens.s1;
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: c.client + ": " + c.word; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: c.text; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+            for l in c.lossy: Callout { kind: "warn"; title: "Not carried over to " + c.client; body: l; }
+        }
+    }
+}
+
+// ---- the apply sheet, after a change: what to do in each client so it reads the file --------------------------
+export component ReloadGuidance inherits VerticalLayout {
+    spacing: Tokens.s2;
+    Label { text: "RESTART OR RELOAD, PER CLIENT"; wrap: word-wrap; }
+    for r in Store.apply-reload: KV { k: r.client; v: r.action + ". " + r.text; }
+}

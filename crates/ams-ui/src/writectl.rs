@@ -10,13 +10,15 @@
 
 use crate::controller::{Controller, Reply};
 use crate::convert as cv;
+use crate::convert_p3 as c3;
 use crate::convert_write as cw;
 use crate::generated::{Actions, AppWindow, ApplyPhase, Nav, PageState, Route, SheetKind, Store};
 use ams_service_api::{CancelToken, ServiceError, WriteService};
 use ams_view::{
-    ApplyEvent, ApplyOutcome, ApplyResultView, BindingEdit, ClientId, ConflictChoice, DiffKind,
-    HistoryView, ItemKey, OpId, PathProgressView, PlanReview, ReviewKind, SafeText, StageView,
-    WarningKind, WritePlanRequest,
+    ApplyEvent, ApplyOutcome, ApplyResultView, ArtifactKind, BindingEdit, ClientId, CompareView,
+    ConflictChoice, CoverageActionsView, DiffKind, HistoryView, ItemKey, OpId, PathProgressView,
+    PlanReview, ReloadGuidanceView, ReviewKind, RowOp, SafeText, StageView, WarningKind,
+    WritePlanRequest,
 };
 use slint::{ComponentHandle, Model, SharedString, Weak};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -46,6 +48,10 @@ struct WState {
     history_ids: Vec<OpId>,
     history_names: Vec<String>,
     history_seq: u64,
+    act_targets: Vec<c3::ActTarget>,
+    act_seq: u64,
+    compare_seq: u64,
+    reload_seq: u64,
     recover_op: Option<OpId>,
     cancel: Option<CancelToken>,
     applying: bool,
@@ -174,6 +180,10 @@ impl WriteController {
             let c = k();
             move || c.reload_restore()
         });
+        a.on_coverage_act({
+            let c = k();
+            move |i, op| c.coverage_act(i, op)
+        });
         a.on_write_navigated({
             let c = k();
             move |route| c.navigated(route)
@@ -217,9 +227,198 @@ impl WriteController {
     }
 
     fn navigated(self: &Arc<Self>, route: Route) {
-        if route == Route::Activity {
-            self.load_history();
+        match route {
+            Route::Activity => self.load_history(),
+            Route::Coverage => self.load_coverage_actions(),
+            _ => {}
         }
+    }
+
+    // ---- Coverage actions ------------------------------------------------------------------------
+
+    /// Asks the service what the MCP matrix may offer. A service without the answer (the default
+    /// `AMS-SVC-010`) leaves the panel hidden: the matrix itself needs nothing from it.
+    fn load_coverage_actions(self: &Arc<Self>) {
+        let seq = {
+            let mut st = self.lock();
+            st.act_seq += 1;
+            st.act_seq
+        };
+        let svc = Arc::clone(&self.write);
+        self.spawn(
+            move || svc.coverage_actions(ArtifactKind::Mcp),
+            move |me, r| me.on_coverage_actions(seq, r),
+        );
+    }
+
+    fn on_coverage_actions(
+        self: &Arc<Self>,
+        seq: u64,
+        r: Result<CoverageActionsView, ServiceError>,
+    ) {
+        if self.lock().act_seq != seq {
+            return;
+        }
+        let (rows, targets) = match &r {
+            Ok(view) => c3::act_rows(view),
+            Err(_) => (Vec::new(), Vec::new()),
+        };
+        self.lock().act_targets = targets;
+        let shown = r.is_ok();
+        self.with_ui(|ui| {
+            let store = ui.global::<Store>();
+            store.set_cov_actions(cw::model(rows));
+            store.set_cov_actions_shown(shown);
+        });
+    }
+
+    /// A button of the Coverage actions: builds the plan for that cell and opens Plan. The row says
+    /// what it offered, and the operation is checked against it again here (INV-7).
+    fn coverage_act(self: &Arc<Self>, index: i32, op: i32) {
+        let target = usize::try_from(index)
+            .ok()
+            .and_then(|i| self.lock().act_targets.get(i).cloned());
+        let Some(target) = target else { return };
+        let offered = self.read_ui(|ui| {
+            usize::try_from(index)
+                .ok()
+                .and_then(|i| ui.global::<Store>().get_cov_actions().row_data(i))
+        });
+        let Some(offered) = offered else { return };
+        let (row_op, allowed) = match op {
+            0 => (RowOp::Add, offered.can_add),
+            1 => (RowOp::Enable, offered.can_enable),
+            2 => (RowOp::Disable, offered.can_disable),
+            _ => (RowOp::Remove, offered.can_remove),
+        };
+        if !allowed || !self.writable() {
+            return;
+        }
+        let acts_on = match row_op {
+            RowOp::Add => Some(target.item),
+            _ => target.binding,
+        };
+        let Some(acts_on) = acts_on else { return };
+        let request = match row_op {
+            RowOp::Add => WritePlanRequest::AddBinding {
+                from: target.item,
+                to: target.client,
+                on_conflict: ConflictChoice::MergeSupportedFields,
+            },
+            RowOp::Enable => WritePlanRequest::UpdateBinding {
+                item: acts_on,
+                edit: BindingEdit {
+                    enabled: Some(true),
+                    endpoint: None,
+                },
+            },
+            RowOp::Disable => WritePlanRequest::DisableBinding { item: acts_on },
+            RowOp::Remove => WritePlanRequest::RemoveBinding { item: acts_on },
+        };
+        self.drop_review();
+        self.lock().plan_item = Some(acts_on);
+        let plan_op = match row_op {
+            RowOp::Add => 0,
+            RowOp::Enable => 1,
+            RowOp::Disable => 2,
+            RowOp::Remove => 3,
+        };
+        let client_index = i32::try_from(target.client.index()).unwrap_or(0);
+        self.with_ui(|ui| {
+            let store = ui.global::<Store>();
+            store.set_plan_subject(target.label.clone().into());
+            store.set_plan_op(plan_op);
+            store.set_plan_client(client_index);
+            store.set_compare_state(PageState::Empty);
+            ui.global::<Nav>().set_route(Route::Plan);
+        });
+        if row_op == RowOp::Remove {
+            // a removal is confirmed first, with what it will list (AMS-D5)
+            self.lock().pending = Some(request);
+            self.with_ui(|ui| {
+                let store = ui.global::<Store>();
+                store.set_plan_confirm_text(
+                    "This builds a plan that removes the item from this client only. Nothing is written until you review the plan and apply it."
+                        .into(),
+                );
+                store.set_plan_state(PageState::Confirm);
+            });
+        } else {
+            self.run_plan(request, Origin::Plan);
+        }
+    }
+
+    // ---- structure, compatibility and reload guidance ---------------------------------------------
+
+    /// Loads the portable structure and the compatibility of the item the plan is about. A service
+    /// without the answer leaves the panel hidden.
+    fn load_compare(self: &Arc<Self>) {
+        let Some(item) = self.lock().plan_item else {
+            return;
+        };
+        let seq = {
+            let mut st = self.lock();
+            st.compare_seq += 1;
+            st.compare_seq
+        };
+        let svc = Arc::clone(&self.write);
+        self.spawn(
+            move || svc.compare_view(item),
+            move |me, r| me.on_compare(seq, r),
+        );
+    }
+
+    fn on_compare(self: &Arc<Self>, seq: u64, r: Result<CompareView, ServiceError>) {
+        if self.lock().compare_seq != seq {
+            return;
+        }
+        self.with_ui(|ui| {
+            let store = ui.global::<Store>();
+            match &r {
+                Ok(view) => {
+                    store.set_cmp_title(view.title.as_str().into());
+                    store.set_cmp_portable(c3::kv_rows(&view.portable));
+                    store.set_cmp_overrides(c3::override_rows(&view.overrides));
+                    store.set_cmp_compat(c3::compat_rows(&view.compat));
+                    store.set_cmp_shown(true);
+                }
+                Err(_) => store.set_cmp_shown(false),
+            }
+        });
+    }
+
+    fn clear_compare(&self) {
+        self.lock().compare_seq += 1;
+        self.with_ui(|ui| {
+            let store = ui.global::<Store>();
+            store.set_cmp_shown(false);
+            store.set_cmp_portable(cw::model(Vec::new()));
+            store.set_cmp_overrides(cw::model(Vec::new()));
+            store.set_cmp_compat(cw::model(Vec::new()));
+        });
+    }
+
+    fn load_reload(self: &Arc<Self>, operation: OpId) {
+        let seq = {
+            let mut st = self.lock();
+            st.reload_seq += 1;
+            st.reload_seq
+        };
+        let svc = Arc::clone(&self.write);
+        self.spawn(
+            move || svc.reload_guidance(operation),
+            move |me, r| me.on_reload(seq, r),
+        );
+    }
+
+    fn on_reload(self: &Arc<Self>, seq: u64, r: Result<ReloadGuidanceView, ServiceError>) {
+        if self.lock().reload_seq != seq {
+            return;
+        }
+        let rows = r
+            .map(|g| c3::reload_rows(&g.clients))
+            .unwrap_or_else(|_| cw::model(Vec::new()));
+        self.with_ui(|ui| ui.global::<Store>().set_apply_reload(rows));
     }
 
     // ---- Plan ------------------------------------------------------------------------------------
@@ -339,7 +538,12 @@ impl WriteController {
             return;
         }
         match r {
-            Ok(review) => self.show_review(review, origin),
+            Ok(review) => {
+                self.show_review(review, origin);
+                if origin == Origin::Plan {
+                    self.load_compare();
+                }
+            }
             Err(e) => self.on_plan_error(origin, &e),
         }
     }
@@ -778,7 +982,16 @@ impl WriteController {
             )
         };
         match r {
-            Ok(outcome) => self.on_outcome(&outcome, restore, n_steps),
+            Ok(outcome) => {
+                self.on_outcome(&outcome, restore, n_steps);
+                if matches!(
+                    outcome.result,
+                    ApplyResultView::Applied | ApplyResultView::NoChange
+                ) {
+                    self.load_reload(outcome.operation);
+                    self.load_coverage_actions();
+                }
+            }
             Err(e) => {
                 let conflict = e.code == cw::CODE_EXTERNAL_CHANGE;
                 self.with_ui(|ui| {
@@ -923,7 +1136,9 @@ impl WriteController {
             store.set_review_steps(cw::step_rows(&[], &[]));
             store.set_diff_lines(cw::diff_rows(&[]));
             store.set_cap_warning(SharedString::default());
+            store.set_apply_reload(cw::model(Vec::new()));
         });
+        self.clear_compare();
         if let Some(r) = old {
             // a plan that was applied is gone already; a refusal here changes nothing
             let svc = Arc::clone(&self.write);

@@ -1,6 +1,6 @@
 // Data the screens show (filled by the Rust controller from the service) and the intents they raise.
 // Every property holds redacted text only. Tests and the controller write the page states directly.
-import { PageState, ClientRow, DiagRow, InvNode, KvRow, CredRow, CoverageRow, FolderRow, ErrorInfo, CellState, Route, ApplyPhase, DiffLineRow, ChangeLineRow, PreservedRow, TargetRow, WarnRow, StepRow, PathRow, OpRow } from "data.slint";
+import { PageState, ClientRow, DiagRow, InvNode, KvRow, CredRow, CoverageRow, FolderRow, ErrorInfo, CellState, Route, ApplyPhase, DiffLineRow, ChangeLineRow, PreservedRow, TargetRow, WarnRow, StepRow, PathRow, OpRow, ActRow, OverrideRow, CompatRow, ReloadRow } from "data.slint";
 
 export global Store {
     // ---- Overview and Clients -------------------------------------------------------------
@@ -42,6 +42,10 @@ export global Store {
     in-out property <[CoverageRow]> coverage-rows: [];
     in-out property <int> coverage-view: 0;     // 0 matrix, 1 list
     in-out property <ErrorInfo> coverage-error;
+
+    // Phase 3: what the matrix offers on each missing or present binding, and why a row offers nothing
+    in-out property <bool> cov-actions-shown: false;
+    in-out property <[ActRow]> cov-actions: [];
 
     // ---- Raw view (read only) -----------------------------------------------------------------------
     in-out property <PageState> raw-state: PageState.empty;
@@ -95,6 +99,14 @@ export global Store {
     in-out property <int> diff-tab: 0;                  // 0 semantic, 1 raw
     in-out property <int> diff-layout: 0;               // 0 side by side, 1 unified
     in-out property <string> diff-summary: "";
+    // Phase 3: the portable structure apart from the credential overrides, and the compatibility with each client
+    in-out property <bool> cmp-shown: false;
+    in-out property <string> cmp-title: "";
+    in-out property <[KvRow]> cmp-portable: [];
+    in-out property <[OverrideRow]> cmp-overrides: [];
+    in-out property <[CompatRow]> cmp-compat: [];
+    // restart or reload guidance per client, shown on the sheet after an apply
+    in-out property <[ReloadRow]> apply-reload: [];
     // the apply sheet
     in-out property <ApplyPhase> apply-phase: ApplyPhase.review;
     in-out property <bool> ack-targets: false;
@@ -182,4 +194,6 @@ export global Actions {
     callback build-raw-plan(string);
     callback reload-rawedit();
     callback reload-restore();
+    // Phase 3: a Coverage action. Arguments: index in Store.cov-actions, operation 0 add, 1 enable, 2 disable, 3 remove.
+    callback coverage-act(int, int);
 }

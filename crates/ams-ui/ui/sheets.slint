@@ -11,6 +11,7 @@ import { ButtonKind, SheetKind, ApplyPhase } from "data.slint";
 import { AmsButton, GuardedButton, Callout, Label, Mono, KV, Panel, Glyph } from "parts.slint";
 import { AmsCheckBox, AmsCombo, AmsProgress } from "controls.slint";
 import { RawDiff } from "diff.slint";
+import { ReloadGuidance } from "phase3.slint";
 import { ScrollView, AboutSlint } from "std-widgets.slint";
 
 export component SheetFrame inherits Rectangle {
@@ -183,6 +184,7 @@ export component ApplySheet inherits SheetFrame {
             spacing: Tokens.s4;
             if root.running: Callout { kind: "info"; title: "Applying"; body: "Each file is written atomically, then read back. Cancel works until the first file is written; after that the run finishes or restores itself."; }
             if root.done: Callout { kind: "ok"; title: Store.apply-title; body: Store.apply-body; }
+            if root.done && Store.apply-reload.length > 0: ReloadGuidance { }
             if root.conflict: Callout { kind: "danger"; assertive: true; title: "A file changed after this plan was made";
                 body: "Nothing was written. Rescan the target and review a new plan."; }
             if root.failed: Callout { kind: "danger"; assertive: true; title: Store.apply-error.title;

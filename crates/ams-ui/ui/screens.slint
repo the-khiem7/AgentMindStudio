@@ -9,6 +9,7 @@ import { PageState, Route, SheetKind, ButtonKind, CellState, Health } from "data
 import { AmsButton, GuardedButton, Callout, Chip, Label, Mono, KV, Panel, PageHeading, StateBadge, StateWords } from "parts.slint";
 import { SurfaceCard, LayerStack, TreeInventory, DiagLine } from "layers.slint";
 import { CoverageGrid, PlainTable, Legend } from "grid.slint";
+import { CoverageActions } from "phase3.slint";
 import { Segmented, AmsCheckBox, AmsCombo, AmsSwitch } from "controls.slint";
 import { StateFrame } from "frames.slint";
 import { LineEdit, TextEdit } from "std-widgets.slint";
@@ -207,6 +208,7 @@ export component CoverageScreen inherits VerticalLayout {
         if Store.coverage-view == 0 && !Nav.narrow && !Tokens.stack-columns: CoverageGrid { min-height: 2 * Tokens.row-h + 6 * Tokens.cell-h; rows: Store.coverage-rows; columns: Store.columns; open-cell(r, c) => { Actions.open-cell(r, c); } }
         if Store.coverage-view == 1 || Nav.narrow || Tokens.stack-columns: PlainTable { min-height: 2 * (40px * Tokens.kh + Tokens.s3 + 5 * Tokens.row-h); rows: Store.coverage-rows; columns: Store.columns; open-row(r) => { Actions.open-cell(r, 0); } }
     }
+    if Store.cov-actions-shown && Store.coverage-kind == 0: CoverageActions { }
 }
 
 // ---- SCR-11 Settings ---------------------------------------------------------------------------

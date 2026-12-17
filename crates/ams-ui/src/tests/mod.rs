@@ -9,6 +9,7 @@ mod fakewrite;
 mod harness;
 mod host;
 mod keyboard;
+mod phase3;
 mod screenshots;
 mod states;
 mod wrig;

@@ -40,6 +40,8 @@ pub(crate) struct WBehavior {
     /// The restore preview carries a "file changed since" warning.
     pub restore_changed: bool,
     pub history_error: bool,
+    /// The Phase 3 methods answer `AMS-SVC-010`, as a service that does not provide them does.
+    pub no_p3: bool,
 }
 
 impl Default for WBehavior {
@@ -58,6 +60,7 @@ impl Default for WBehavior {
             long_names: false,
             restore_changed: false,
             history_error: false,
+            no_p3: false,
         }
     }
 }
@@ -70,6 +73,8 @@ pub(crate) struct FakeWrite {
     pub acknowledged: Mutex<Vec<WarningKind>>,
     /// The request of the last `create_plan`.
     pub last_request: Mutex<Option<WritePlanRequest>>,
+    /// Replaces the coverage actions the fake would answer (a service that mis-states a capability).
+    pub actions_override: Mutex<Option<CoverageActionsView>>,
     recovered: Mutex<bool>,
     confirmed: Mutex<bool>,
 }
@@ -124,6 +129,7 @@ impl FakeWrite {
             calls: Mutex::new(vec![]),
             acknowledged: Mutex::new(vec![]),
             last_request: Mutex::new(None),
+            actions_override: Mutex::new(None),
             recovered: Mutex::new(false),
             confirmed: Mutex::new(false),
         }
@@ -612,5 +618,164 @@ impl WriteService for FakeWrite {
             *r = true;
         }
         Ok(self.outcome(ApplyResultView::Recovered))
+    }
+
+    fn coverage_actions(&self, kind: ArtifactKind) -> Result<CoverageActionsView, ServiceError> {
+        self.note("coverage_actions");
+        if self.b().no_p3 {
+            return Err(ams_service_api::not_available());
+        }
+        if let Some(v) = self.actions_override.lock().ok().and_then(|o| o.clone()) {
+            return Ok(v);
+        }
+        Ok(sample_actions(kind))
+    }
+
+    fn compare_view(&self, item: ItemKey) -> Result<CompareView, ServiceError> {
+        self.note("compare_view");
+        if self.b().no_p3 {
+            return Err(ams_service_api::not_available());
+        }
+        Ok(sample_compare(item))
+    }
+
+    fn reload_guidance(&self, operation: OpId) -> Result<ReloadGuidanceView, ServiceError> {
+        self.note("reload_guidance");
+        if self.b().no_p3 {
+            return Err(ams_service_api::not_available());
+        }
+        let c = |client, action: ReloadAction, text: &str| ClientReloadView {
+            client,
+            action,
+            text: t(text),
+        };
+        Ok(ReloadGuidanceView {
+            operation,
+            clients: vec![
+                c(
+                    ClientId::Codex,
+                    ReloadAction::NewSession,
+                    "Codex reads its config when a session starts. Start a new session to use the change.",
+                ),
+                c(
+                    ClientId::Kiro,
+                    ReloadAction::RestartClient,
+                    "Kiro reads its MCP file at start. Quit Kiro and start it again.",
+                ),
+                c(
+                    ClientId::Kilo,
+                    ReloadAction::ReloadWindow,
+                    "Kilo runs in VS Code. Run Developer: Reload Window to use the change.",
+                ),
+            ],
+        })
+    }
+}
+
+fn act_cell(state: CoverageState, binding: Option<u64>, enabled: Option<bool>) -> CellActionView {
+    CellActionView {
+        state,
+        binding: binding.map(ItemKey),
+        enabled,
+    }
+}
+
+/// The matrix of the fake: Copilot CLI and Copilot in VS Code are unverified, Codex and Kiro are
+/// writable, Kilo is read only. `primary-alias` is missing in three clients, `local-tool` is present
+/// in four with each enabled state.
+pub(crate) fn sample_actions(kind: ArtifactKind) -> CoverageActionsView {
+    use CoverageState::{Missing, Present};
+    let all = vec![RowOp::Add, RowOp::Enable, RowOp::Disable, RowOp::Remove];
+    CoverageActionsView {
+        generation: 1,
+        kind,
+        capabilities: [
+            ClientCapabilityView::closed(ClientId::CopilotCli, RowWrite::Unverified),
+            ClientCapabilityView::closed(ClientId::CopilotVsCode, RowWrite::Unverified),
+            ClientCapabilityView::writable(ClientId::Codex, all.clone()),
+            ClientCapabilityView::writable(ClientId::Kiro, all),
+            ClientCapabilityView::closed(ClientId::Kilo, RowWrite::ReadOnly),
+        ],
+        rows: vec![
+            CoverageActionRow {
+                key: ItemKey(1),
+                label: t("primary-alias"),
+                cells: [
+                    act_cell(Present, Some(11), Some(true)),
+                    act_cell(Missing, None, None),
+                    act_cell(Present, Some(13), Some(true)),
+                    act_cell(Missing, None, None),
+                    act_cell(Missing, None, None),
+                ],
+            },
+            CoverageActionRow {
+                key: ItemKey(2),
+                label: t("local-tool"),
+                cells: [
+                    act_cell(Missing, None, None),
+                    act_cell(Present, Some(22), Some(true)),
+                    act_cell(Present, Some(23), Some(false)),
+                    act_cell(Present, Some(24), Some(true)),
+                    act_cell(Present, Some(25), Some(true)),
+                ],
+            },
+        ],
+    }
+}
+
+/// Compare of the fake: the portable structure, the overrides of two clients and one compatibility
+/// class of each kind. The planted secret is in the service's own text and goes through the redactor.
+pub(crate) fn sample_compare(_item: ItemKey) -> CompareView {
+    let field = |name: &str, value: &str, mono: bool| DetailField {
+        name: t(name),
+        value: t(&redact_line(value)),
+        mono,
+    };
+    let binding = |name: &str, client| CredentialBinding {
+        name: t(name),
+        client: Some(client),
+        value: RedactedValue::hidden(),
+        differs: false,
+    };
+    let compat = |client, class: CompatView, lossy: &[&str]| ClientCompatView {
+        client,
+        class,
+        text: t(class.plain_text()),
+        lossy: lossy.iter().map(|l| t(l)).collect(),
+    };
+    CompareView {
+        item: ItemKey(1),
+        title: t("primary-alias"),
+        portable: vec![
+            field("Transport", "Remote, streamable HTTP", false),
+            field("Endpoint", "https://shared.example.invalid/mcp", true),
+            field("Enabled", "Yes", false),
+            field(
+                "Authorization header",
+                &format!("Authorization: Bearer {PLANTED}"),
+                true,
+            ),
+        ],
+        overrides: vec![
+            ClientOverrideView {
+                client: ClientId::Codex,
+                bindings: vec![binding("bearer_token_env_var", ClientId::Codex)],
+            },
+            ClientOverrideView {
+                client: ClientId::Kiro,
+                bindings: vec![binding("AMS_FAKE_TOKEN_ONE", ClientId::Kiro)],
+            },
+        ],
+        compat: vec![
+            compat(ClientId::Codex, CompatView::Exact, &[]),
+            compat(ClientId::Kiro, CompatView::Convertible, &[]),
+            compat(
+                ClientId::Kilo,
+                CompatView::Partial,
+                &["The tool policy has no Kilo equivalent and is not carried over."],
+            ),
+            compat(ClientId::CopilotVsCode, CompatView::Unsupported, &[]),
+            compat(ClientId::CopilotCli, CompatView::Blocked, &[]),
+        ],
     }
 }

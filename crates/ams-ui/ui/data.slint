@@ -172,3 +172,38 @@ export struct OpRow {
     can-recover: bool,
     attempts: string,
 }
+// ---- Phase 3: coverage actions, structure and compatibility, reload guidance ------------------------------------
+// One cell of the Coverage matrix that offers a change or says why it offers none. `can-*` come from the
+// capability of the client row; a read-only or unverified row has all four off and a reason.
+export struct ActRow {
+    item: string,
+    client: string,
+    state: string,
+    can-add: bool,
+    can-enable: bool,
+    can-disable: bool,
+    can-remove: bool,
+    reason: string,
+}
+
+// A credential override of one client for an item: the binding's name and the words "Redacted value". The value has no field.
+export struct OverrideRow {
+    client: string,
+    name: string,
+    note: string,
+}
+
+// Compatibility of an item with one client: the class word, its plain-language text and what a conversion loses.
+export struct CompatRow {
+    client: string,
+    word: string,
+    text: string,
+    lossy: [string],
+}
+
+// What to do in one client so it reads an applied change.
+export struct ReloadRow {
+    client: string,
+    action: string,
+    text: string,
+}

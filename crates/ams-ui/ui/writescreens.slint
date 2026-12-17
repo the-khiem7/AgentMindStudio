@@ -11,6 +11,7 @@ import { AmsCombo } from "controls.slint";
 import { StateFrame } from "frames.slint";
 import { DiffView } from "diff.slint";
 import { TextEdit } from "std-widgets.slint";
+import { StructurePanel } from "phase3.slint";
 
 component ReadOnlyNote inherits Text {
     letter-spacing: Tokens.letter;
@@ -41,6 +42,7 @@ export component CompareScreen inherits VerticalLayout {
         VerticalLayout {
             spacing: Tokens.s4;
             for w in Store.review-warnings: Callout { kind: w.kept ? "info" : "warn"; title: w.word; body: w.text; }
+            if Store.cmp-shown: StructurePanel { }
             DiffView { target-names: Store.review-target-names; vertical-stretch: 1; pick-target(i) => { Actions.pick-diff-target(i); } }
             HorizontalLayout { alignment: end; spacing: Tokens.s3;
                 // the only forward action is Review plan, never Apply (FLOW-5, FLOW-6)
@@ -118,6 +120,7 @@ export component PlanScreen inherits VerticalLayout {
                     }
                 }
             }
+            if Store.has-review && Store.cmp-shown: StructurePanel { }
             if Nav.read-only: ReadOnlyNote { }
         }
     }

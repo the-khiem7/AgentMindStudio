@@ -24,6 +24,8 @@ fn visible_boxes(ui: &crate::AppWindow, sheet_only: bool) -> Vec<B> {
                     || l == "Current file"
                     || l == "After write"
                     || l.starts_with("Semantic changes.")
+                    || l.starts_with("Coverage as a list.")
+                    || l.starts_with("Coverage matrix.")
             })
         })
         .map(|e| {
@@ -116,6 +118,8 @@ fn collisions(
 
 #[derive(Clone, Copy, Debug)]
 enum Page {
+    /// Phase 3: the Coverage matrix with its actions and the reasons of the closed rows.
+    Coverage,
     Compare,
     CompareRaw,
     Plan,
@@ -127,7 +131,8 @@ enum Page {
     SheetDone,
 }
 
-const PAGES: [Page; 9] = [
+const PAGES: [Page; 10] = [
+    Page::Coverage,
     Page::Compare,
     Page::CompareRaw,
     Page::Plan,
@@ -151,6 +156,7 @@ fn prepare(r: &WRig, page: Page) {
             r.build_default_plan();
             r.go(Route::Plan);
         }
+        Page::Coverage => r.go(Route::Coverage),
         Page::Activity => r.go(Route::Activity),
         Page::Restore => {
             r.go(Route::Activity);
@@ -251,7 +257,17 @@ fn the_design_values_add_no_collision_to_the_write_screens() {
             page,
             Page::SheetReview | Page::SheetRawDiff | Page::SheetDone
         );
-        let (pairs, clip, n) = collisions(&r.ui, sheet_only);
+        let (mut pairs, clip, n) = collisions(&r.ui, sheet_only);
+        if matches!(page, Page::Coverage) {
+            // the matrix has two overlaps of its own at the design values (rows of its clipped list
+            // against the sub text of the next row); the actions panel must add none to them
+            r.store().set_cov_actions_shown(false);
+            h::settle();
+            let (without, _, _) = collisions(&r.ui, sheet_only);
+            r.store().set_cov_actions_shown(true);
+            h::settle();
+            pairs = pairs.difference(&without).cloned().collect();
+        }
         println!(
             "design values, {page:?}: {n} boxes, {} collisions, {} wider than the window",
             pairs.len(),

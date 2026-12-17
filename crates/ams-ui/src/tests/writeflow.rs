@@ -180,8 +180,22 @@ fn apply_is_inert_until_every_warning_and_the_files_are_acknowledged() {
     h::press(&r.ui, "I reviewed: Fields not carried over");
     assert_eq!(enabled(&r, apply), Some(true));
     h::press(&r.ui, apply);
+    // the read-only Phase 3 lookups (structure, guidance, matrix) are not part of the write order
+    let writes: Vec<String> =
+        r.w.calls
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|c| {
+                !matches!(
+                    c.as_str(),
+                    "compare_view" | "reload_guidance" | "coverage_actions"
+                )
+            })
+            .cloned()
+            .collect();
     assert_eq!(
-        r.w.calls.lock().unwrap().clone(),
+        writes,
         vec!["create_plan", "confirm", "apply", "history"],
         "the order is create, confirm, apply"
     );

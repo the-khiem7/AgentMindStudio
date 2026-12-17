@@ -12,6 +12,7 @@
 
 mod controller;
 mod convert;
+mod convert_p3;
 mod convert_write;
 #[cfg(feature = "headless")]
 pub mod headless;
