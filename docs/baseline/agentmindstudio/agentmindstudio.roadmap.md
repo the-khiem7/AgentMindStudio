@@ -9,7 +9,7 @@ code_ref: "8dce38c"
 
 # AgentMindStudio (AMS) - Roadmap and gates
 
-Milestones from research to MVP release and beyond. Status: Phase 0 is done (2026-12-17); Phase 1 (read-only foundation) is built and its exit criteria that run on the reference host pass, with the owner-run checks listed in the Phase 1 exit status below; Phase 2 (safe mutation engine) is done and Phase 3 (writable adapters) is in progress: its sandbox exit criteria pass and the owner-run checks are listed in the Phase 3 exit status below; Phases 4 to 8 are planned. The product workspace sits at the repository root; the Phase 0 proof workspaces stay under `spikes/`. The MVP is Phases 0 to 5. Phases 6 to 8 are post-MVP. Reasons for choices live in `agentmindstudio.hallucination.md`; requirements live in `agentmindstudio.introduction.md`.
+Milestones from research to MVP release and beyond. Status: Phase 0 is done (2026-12-17); Phase 1 (read-only foundation) is built and its exit criteria that run on the reference host pass, with the owner-run checks listed in the Phase 1 exit status below; Phase 2 (safe mutation engine) is done and Phase 3 (writable adapters) is done, with the Kiro real-client check deferred (Phase 3 exit status below); Phases 4 to 8 are planned. The product workspace sits at the repository root; the Phase 0 proof workspaces stay under `spikes/`. The MVP is Phases 0 to 5. Phases 6 to 8 are post-MVP. Reasons for choices live in `agentmindstudio.hallucination.md`; requirements live in `agentmindstudio.introduction.md`.
 
 ## Conventions
 
@@ -287,7 +287,7 @@ Phase 2 exit: done on 2026-12-17 by the product owner's decision. GT-06 is passe
 
 ## Phase 3 - MVP writable adapters
 
-Status: in progress (started 2026-12-17; the integration and the sandbox exit criteria are closed, the owner-run checks and the exit decision are open, see the Phase 3 exit status). Depends on: Phase 2. Goal: end-to-end inventory and manual MCP/skill sync across the five surfaces with read-only instruction intelligence.
+Status: done (started and closed 2026-12-17 by the product owner's exit decision; the Kiro real-client check is deferred until no Kiro agent runs on the reference host and runs only with the product owner's yes). Depends on: Phase 2. Goal: end-to-end inventory and manual MCP/skill sync across the five surfaces with read-only instruction intelligence.
 
 Deliverables: global MCP write for both Copilot surfaces and the three other harnesses; user-scope skill write per surface capability; preserved read-only instruction views; coverage matrix of missing MCP, skill and instruction bindings; portable MCP structure separated from per-client credential overrides in comparison and plans; enable/disable where supported; source-target compatibility matrix with plain-language conversion text; restart/reload guidance per client; fixtures for formatting, comments, unknown-field preservation and precedence. The Copilot rows stay `unverified` until an install exists (AMS-D27).
 
@@ -353,7 +353,7 @@ The verified client range of a row is the exact version read on the reference ho
 | Full `cargo xtask check` at the code state | pass |
 | A real client loads what AMS writes | Codex: pass (2026-12-17); Kiro: deferred while Kiro agents run on the reference host |
 | A real profile write by the release build | needs-owner-yes |
-| Phase 3 exit decision | needs-owner-yes |
+| Phase 3 exit decision | done (2026-12-17, product owner) |
 
 - FR-SYNC-12: `fr_sync_12_a_portable_mcp_moves_between_every_pair_of_writable_clients` runs the 6 ordered pairs of Codex, Kiro and Kilo: the coverage cell is Missing and offers Add, the plan is not blocked, the target keeps every line it held, the source file is untouched, and a restore returns the exact bytes. `fr_sync_12_a_portable_skill_moves_between_the_two_verified_skill_roots` runs 2 combinations (Codex root to Kiro root and back): install (2 files), update, rollback to the exact tree, remove; 8 tree records and 8 succeeded audit records in the real store, 0 resolved paths in the journal. Journey B, second test, shows a target that already holds the name with its own credential binding keeping that binding while the structure follows the source.
 - INV-7, TST-41 and TST-42: `every_write_capable_row_of_the_shipped_registry_is_verified_per_inv_7` checks the 3 rows (non-empty range, verified schema, explicit operations, preservation of unknown fields and credential bindings, proof test TST-41, registry validator clean); TST-41 runs in the full check as `tst41_*_fixtures` and `tst41_*_random_edits` for each row (6 tests) and TST-42 as the 9 tests of `compat_matrix.rs`; the plan-time version gate has 8 tests (inside, outside and unknown for each row, the skill rows, Raw Config).
@@ -535,9 +535,9 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 ## Next action
 
-Phase 2 is done (2026-12-17, product owner exit decision; GT-06 passed for Phase 2). The Phase 2 build is internal and not released. Phase 3 is in progress (started 2026-12-17): three MCP rows and two skill rows are verified on a sandbox, each for one client version, and its exit criteria pass on a sandbox profile.
+Phase 3 is done (2026-12-17, product owner exit decision): three MCP rows and two skill rows are verified, each for one client version, and the Codex real-client check passed. The build is internal and not released. Phase 4 starts on a separate go from the product owner.
 
 1. Open in Phase 2, not blocking an exit criterion: storing alias links and intentional differences and the diff-screen conflict actions on a screen; the pinned checksum of step 0008.
-2. Phase 3: the Codex load check and the read-only write-rows check passed on the real profile; the Kiro load check runs only when no Kiro agent runs on the reference host. Then the product owner takes the exit decision. AMS-D88 to AMS-D96 are accepted, and AMS-D97 closes AMS-Q77 (each new client version re-runs the write proof).
+2. Deferred from Phase 3: the Kiro real-client load check (`kiro_loads_an_ams_planned_config`) runs only when no Kiro agent runs on the reference host, after a profile backup, and only with the product owner's yes.
 3. Answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) when their phase needs them.
 4. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).
