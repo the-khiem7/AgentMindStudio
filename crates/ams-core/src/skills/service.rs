@@ -11,7 +11,7 @@ use ams_adapter_api::capability::Reload;
 use ams_adapter_api::model::ArtifactKind;
 use ams_service_api::{CancelToken as UiCancel, ServiceError, SkillsService};
 use ams_view::{
-    ConfirmToken as ViewToken, OpId, InstallModeView, InstalledSkillView, InstalledSkillsView,
+    ConfirmToken as ViewToken, InstallModeView, InstalledSkillView, InstalledSkillsView, OpId,
     PlanId as ViewPlanId, RunPreviewView, RunnerStateView, RunnerStatusView, SafeText,
     SkillApplyView, SkillChangeKind, SkillChangeRow, SkillFileView, SkillFindView,
     SkillFindingView, SkillHitView, SkillHookView, SkillInitView, SkillOperationKind,
