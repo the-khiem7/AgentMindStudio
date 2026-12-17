@@ -578,7 +578,7 @@ Status: built and proved at file level; the client-load checks (owner-run) and t
 
 ### Phase 6 build and exit status
 
-Decisions: `AMS-D115` to `AMS-D120` (surfaces, layers, the Claude Code file rule, Cline older locations, state outside files, file-level proof) and `AMS-D121` to `AMS-D129` (what the build settled). Facts and rows per client: introduction section 5.11.
+Decisions: `AMS-D115` to `AMS-D120` (surfaces, layers, the Claude Code file rule, Cline older locations, state outside files, file-level proof) and `AMS-D121` to `AMS-D130` (what the build settled). Facts and rows per client: introduction section 5.11.
 
 | Deliverable | Status | Evidence |
 |---|---|---|
@@ -589,13 +589,13 @@ Decisions: `AMS-D115` to `AMS-D120` (surfaces, layers, the Claude Code file rule
 | Documented global-scope coverage per adapter | done | introduction 5.8 to 5.11, use guide 5c and 5d |
 | A journey per new client (detect, read, plan, apply, verify, roll back) | done | `crates/ams-bin/tests/phase6_journeys.rs`, 7 tests |
 | Client-load check per client | open | three ignored owner-run tests, one per client (`AMS-D120`) |
-| The three clients on the Clients, Inventory and Coverage screens | open | `AMS-D129` |
+| The three clients on the Clients, Inventory and Coverage screens | done | `AMS-D129`, `AMS-D130`; `crates/ams-bin/tests/p6_screens.rs` (15 tests and the ignored `evidence` render), `crates/ams-ui/src/tests/p6.rs` (10 tests) |
 
 | Exit criterion | Status |
 |---|---|
 | Each write-capable adapter passes the full transaction and round-trip suite | met: TST-41 79 tests (26, 27 and 26), plus the journeys that apply, verify and restore on a sandbox profile |
-| Unsupported features stay visible and do not disappear during unrelated writes | met at file level: unknown members, the other layers and the rest of the Claude Code state file are byte identical after a write; the not-readable state is listed, not hidden (screens: `AMS-D129`) |
-| The core domain and transaction model are unchanged | met: the engine, the journal and `ClientId` are untouched; only three descriptors gained `restore_snapshot` (`AMS-D128`) |
+| Unsupported features stay visible and do not disappear during unrelated writes | met at file level: unknown members, the other layers and the rest of the Claude Code state file are byte identical after a write; the not-readable state is listed on the Clients screen and in the Coverage footnote (`AMS-D129`) |
+| The core domain and transaction model are unchanged | met: the engine and the journal are untouched; three descriptors gained `restore_snapshot` (`AMS-D128`); the view layer gained three `ClientId` variants and additive fields (`AMS-D129`); a source declaration gained three optional display facts (`AMS-D130`) |
 
 - Full check on the reference host, 2026-12-18: `cargo xtask check` exit 0, 1295 tests run and passed, 26 skipped (ignored owner-run), doctests 1 passed, 3 slow (two of them in the snapshot store, one random-edit run of Cline), 314.0 s in total; TST-42: 27 tests (9 per client) beside the 9 of the shared matrix.
 - No client program was started and no real client file was read or written in Phase 6.

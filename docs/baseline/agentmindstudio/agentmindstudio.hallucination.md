@@ -143,7 +143,8 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D126 | The Cursor skill row is verified on layout proof only | closed | AMS-D115, AMS-D119 |
 | AMS-D127 | Cline path variables other than CLINE_DIR are not expressible by single-token templates | closed | AMS-D118 |
 | AMS-D128 | The three MCP write rows declare restore_snapshot | closed | AMS-D88, AMS-D117 |
-| AMS-D129 | The three new clients are not yet shown on the Clients, Inventory and Coverage screens | closed | AMS-D115, AMS-D128 |
+| AMS-D129 | The three new clients on the Clients, Inventory and Coverage screens | closed | AMS-D115, AMS-D118, AMS-D119, AMS-D125, AMS-D130 |
+| AMS-D130 | Display facts of a source declared in the adapter descriptor | closed | AMS-D116, AMS-D118, AMS-D129 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -1184,13 +1185,23 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Rejected: no restore operation with an inverse edit as the rollback, because the product restore is the audited path. [agent]
 - Evidence: the three journeys in `phase6_journeys.rs` restore the exact earlier bytes; `claude_code_rows.rs`, `cursor_rows.rs`, `cline_rows.rs` list the operations.
 
-### AMS-D129: The three new clients are not yet shown on the Clients, Inventory and Coverage screens
+### AMS-D129: The three new clients on the Clients, Inventory and Coverage screens
 
-- Decision: the three clients are not yet shown on the Clients, Inventory and Coverage screens, because the screens are built on the closed list of five clients and the core domain stays unchanged in Phase 6; the journeys run at the read-service and engine level.
+- Decision: the three clients are shown on the Clients, Inventory and Coverage screens as drawn in the approved sketch, with nine display choices: (1) the client tab strip wraps to a second row at large text (four tabs per row when the page reflows); (2) a version outside the verified range shows the chip "Version unverified. Writes blocked" in the warning colour and the layer turns read-only; (3) a cell of a read-only layer keeps the state Present and adds a sub-note such as "local layer, read-only", so coverage gains no state; (4) a binding in a deprecated location shares the Name collision warning colour and shape, and the legend entry reads "Name collision, deprecated location" with no new state; (5) Sync and the Coverage actions list a read-only or deprecated binding greyed with the reason ("this binding is shown and never written or moved"); (6) an older-location binding counts in the binding totals of Inventory; (7) the coverage matrix keeps a column at least 100 px wide (times the text factor) and scrolls sideways when the eight columns do not fit; (8) Cursor has a single layer and gets no extra block; (9) the Skills and Instructions tabs of Coverage use the same eight columns, version lines and footnote, with no separate drawing.
 - Decided: 2026-12-18, product decision.
-- Why: a new client column changes the view contract, the coverage matrix and every screen test. [agent]
-- What breaks if ignored: a reader of the use guide expects a column for a client that has none.
-- Evidence: `phase6_journeys.rs`; `ClientId` in `ams-view`.
+- Why: `ClientId` gains `ClaudeCode`, `Cursor` and `Cline` (eight columns, `ClientId::COUNT`); every new field of the view models is additive and empty for the five earlier clients, so their screens keep their layers, rows and cells; the strings are built from the registry rows, write ranges, detections and the scan, never from stored samples. [agent]
+- What breaks if ignored: a write row for a client without a column cannot be seen or reviewed, and a deprecated or read-only binding would read as writable.
+- Rejected: keep the three clients off the screens and run their journeys only at the read-service and engine level, because a write row that no screen shows cannot be reviewed before it is applied. [agent]
+- Evidence: `crates/ams-bin/src/app/phase6.rs`; `crates/ams-bin/tests/p6_screens.rs` (15 tests); `crates/ams-ui/src/tests/p6.rs` (10 tests); `crates/ams-view/src/read.rs` (`ClientId`, `LayerView`, `ClientView`, `CoverageCell`, `CoverageColumn`).
+
+### AMS-D130: Display facts of a source declared in the adapter descriptor
+
+- Decision: a source declaration carries three optional display facts, all with serde defaults: `label` (the layer name, such as `Local layer` or `Older location: Documents`), `deprecated` (a location the client replaced: read-only, never written or moved) and `inside` (the part of the file the declaration reads, such as `mcpServers`); Claude Code and Cline set them, and a descriptor without them parses as before.
+- Decided: 2026-12-18, product decision.
+- Why: the Clients screen names the local, project and older-location layers from the descriptor instead of from code that knows each adapter, and the read core keeps one scope per file (AMS-D125). [agent]
+- What breaks if ignored: a screen that hard-codes source ids of one client drifts from the descriptor when a source is added.
+- Rejected: hard-code the facts in the application service by adapter source id, because the descriptor already owns every other fact of a source. [agent]
+- Evidence: `crates/ams-adapter-api/src/model.rs` (`descriptor_new_fields_default_so_old_descriptors_still_parse`, `source_display_facts_parse_when_given`); the existing contract tests pass unchanged.
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle
 
