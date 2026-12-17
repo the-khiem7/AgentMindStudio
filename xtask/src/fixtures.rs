@@ -25,8 +25,17 @@ use serde_json::Value;
 
 use crate::secrets;
 
-/// The five client rows of the surface matrix and the artefacts each is read for.
-pub const CLIENTS: [&str; 5] = ["codex", "kiro", "kilo", "copilot-cli", "copilot-vscode"];
+/// The client rows of the surface matrix and the artefacts each is read for.
+pub const CLIENTS: [&str; 8] = [
+    "codex",
+    "kiro",
+    "kilo",
+    "copilot-cli",
+    "copilot-vscode",
+    "claude-code",
+    "cursor",
+    "cline",
+];
 pub const ARTEFACTS: [&str; 3] = ["mcp", "skill", "instruction"];
 /// Artefact folders that exist beside the matrix rows (no scenario table applies).
 pub const EXTRA_ARTEFACTS: [&str; 1] = ["profile-resolution"];
@@ -114,6 +123,9 @@ fn required_tags(client: &str, artefact: &str, supports_comments: bool) -> Vec<S
             "copilot-cli" => vec![22, 23],
             "copilot-vscode" => vec![24, 25],
             "kilo" => vec![26, 27],
+            // the three clients of Phase 6 have no scenario table of their own: every instruction
+            // fixture of theirs reads rules and skills the way TST-18 states it
+            "claude-code" | "cursor" | "cline" => vec![18],
             _ => vec![],
         },
         _ => vec![],
@@ -710,7 +722,7 @@ mod tests {
         let t = good_tree()?;
         let r = verify(t.path());
         assert_eq!(r.findings, vec![], "{}", r.render());
-        assert_eq!(r.manifests, 15);
+        assert_eq!(r.manifests, 24);
         Ok(())
     }
 

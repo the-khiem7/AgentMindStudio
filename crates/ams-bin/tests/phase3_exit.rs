@@ -223,6 +223,7 @@ fn every_write_capable_row_of_the_shipped_registry_is_verified_per_inv_7() {
         mcp_rows,
         [
             "claude-code/claude-code-vscode 2.1.341..2.1.341",
+            "cline/cline-vscode 4.1.30..4.1.30",
             "codex/codex-cli 0.125.0..0.125.0",
             "cursor/cursor-editor 3.34.23..3.34.23",
             "kilo/kilo-vscode 7.8.40..7.8.40",

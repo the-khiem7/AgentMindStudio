@@ -34,7 +34,7 @@ enum Item {
 
 /// Everything AMS reads from a client profile (the `template` of each source and each install
 /// probe in the adapter descriptors, one entry for each distinct place).
-const ITEMS: [Item; 22] = [
+const ITEMS: [Item; 43] = [
     Item::Path("$CODEX_HOME/config.toml"),
     Item::Path("$CODEX_HOME/AGENTS.md"),
     Item::Path("$CODEX_HOME/AGENTS.override.md"),
@@ -57,12 +57,47 @@ const ITEMS: [Item; 22] = [
     Item::Path("$APPDATA/Code/User/globalStorage/storage.json"),
     Item::Path("$APPDATA/Code/User/prompts"),
     Item::Path("$APPDATA/npm/node_modules/@openai/codex/package.json"),
+    // Claude Code: the user file in its two homes, the project file of the profile folder, the
+    // managed policy file (read only), and the folders below the configuration folder
+    Item::Path("$HOME/.claude.json"),
+    Item::Path("$CLAUDE_CONFIG_DIR/.claude.json"),
+    Item::Path("$HOME/.mcp.json"),
+    Item::Path("$PROGRAMFILES/ClaudeCode/managed-mcp.json"),
+    Item::Path("$CLAUDE_CONFIG_DIR/skills"),
+    Item::Path("$CLAUDE_CONFIG_DIR/commands"),
+    Item::Path("$CLAUDE_CONFIG_DIR/CLAUDE.md"),
+    Item::Path("$CLAUDE_CONFIG_DIR/rules"),
+    // Cursor: the user file, the skill roots it reads and the rules folder; the package manifest
+    // of the editor install gives its version
+    Item::Path("$HOME/.cursor/mcp.json"),
+    Item::Path("$HOME/.cursor/skills"),
+    Item::Path("$HOME/.codex/skills"),
+    Item::Path("$HOME/.cursor/rules"),
+    Item::Path("$HOME/AppData/Local/Programs/cursor/resources/app/package.json"),
+    // Cline: the current settings file and the two older ones, the skill and rules folders and the
+    // cross-tool instruction file
+    Item::Path("$CLINE_DIR/data/settings/cline_mcp_settings.json"),
+    Item::Path(
+        "$APPDATA/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json",
+    ),
+    Item::Path("$HOME/Documents/Cline/MCP/cline_mcp_settings.json"),
+    Item::Path("$CLINE_DIR/skills"),
+    Item::Path("$CLINE_DIR/rules"),
+    Item::Path("$HOME/Documents/Cline/Rules"),
+    Item::Path("$HOME/Cline/Rules"),
+    Item::Path("$HOME/.agents/AGENTS.md"),
 ];
 
 /// Folders whose entry names carry a client version.
 const NAME_ITEMS: [Item; 1] = [Item::Names(
     "$HOME/.vscode/extensions",
-    &["kilocode.kilo-code-", "openai.chatgpt-", "github.copilot"],
+    &[
+        "kilocode.kilo-code-",
+        "openai.chatgpt-",
+        "github.copilot",
+        "anthropic.claude-code-",
+        "saoudrizwan.claude-dev-",
+    ],
 )];
 
 /// Largest single file copied. A larger one is listed as skipped.
@@ -76,6 +111,9 @@ pub struct Env {
     pub codex_home: PathBuf,
     pub kiro_home: PathBuf,
     pub copilot_home: PathBuf,
+    pub claude_config_dir: PathBuf,
+    pub cline_dir: PathBuf,
+    pub program_files: PathBuf,
 }
 
 impl Env {
@@ -97,6 +135,9 @@ impl Env {
             codex_home: var("CODEX_HOME").unwrap_or_else(|| home.join(".codex")),
             kiro_home: var("KIRO_HOME").unwrap_or_else(|| home.join(".kiro")),
             copilot_home: var("COPILOT_HOME").unwrap_or_else(|| home.join(".copilot")),
+            claude_config_dir: var("CLAUDE_CONFIG_DIR").unwrap_or_else(|| home.join(".claude")),
+            cline_dir: var("CLINE_DIR").unwrap_or_else(|| home.join(".cline")),
+            program_files: var("ProgramFiles").unwrap_or_else(|| home.join("Program Files")),
             home,
             appdata,
         })
@@ -108,6 +149,12 @@ impl Env {
             (&self.kiro_home, r)
         } else if let Some(r) = token.strip_prefix("$COPILOT_HOME") {
             (&self.copilot_home, r)
+        } else if let Some(r) = token.strip_prefix("$CLAUDE_CONFIG_DIR") {
+            (&self.claude_config_dir, r)
+        } else if let Some(r) = token.strip_prefix("$CLINE_DIR") {
+            (&self.cline_dir, r)
+        } else if let Some(r) = token.strip_prefix("$PROGRAMFILES") {
+            (&self.program_files, r)
         } else if let Some(r) = token.strip_prefix("$APPDATA") {
             (&self.appdata, r)
         } else if let Some(r) = token.strip_prefix("$HOME") {
@@ -625,6 +672,9 @@ mod tests {
             codex_home: home.join(".codex"),
             kiro_home: home.join(".kiro"),
             copilot_home: home.join(".copilot"),
+            claude_config_dir: home.join(".claude"),
+            cline_dir: home.join(".cline"),
+            program_files: home.join("Program Files"),
             home,
         }
     }

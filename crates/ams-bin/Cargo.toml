@@ -23,6 +23,7 @@ ams-adapter-api.workspace = true
 ams-adapter-claude-code.workspace = true
 ams-adapter-codex.workspace = true
 ams-adapter-cursor.workspace = true
+ams-adapter-cline.workspace = true
 ams-adapter-copilot-cli.workspace = true
 ams-adapter-copilot-vscode.workspace = true
 ams-adapter-kilo.workspace = true

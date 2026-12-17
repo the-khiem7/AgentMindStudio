@@ -97,6 +97,11 @@ fn agent_of(surface: &str) -> RunnerAgent {
         // for any shared-root reader (AMS-D52); the runner has no variant of its own for it, so the
         // shared-root reader is the stand-in that produces the canonical copy
         RunnerAgent::GithubCopilot
+    } else if surface.starts_with("cline") {
+        // Cline reads the shared root; the runner has no variant of its own for it, so the
+        // shared-root reader is the stand-in that produces the canonical copy. No Cline skill
+        // row is verified, so the copy is never written (AMS-D115).
+        RunnerAgent::GithubCopilot
     } else {
         RunnerAgent::GithubCopilot
     }

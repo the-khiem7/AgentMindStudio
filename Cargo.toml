@@ -37,6 +37,7 @@ ams-adapter-codex        = { path = "crates/ams-adapter-codex" }
 ams-adapter-kilo         = { path = "crates/ams-adapter-kilo" }
 ams-adapter-claude-code = { path = "crates/ams-adapter-claude-code" }
 ams-adapter-cursor      = { path = "crates/ams-adapter-cursor" }
+ams-adapter-cline       = { path = "crates/ams-adapter-cline" }
 ams-adapter-kiro         = { path = "crates/ams-adapter-kiro" }
 ams-adapter-copilot-cli  = { path = "crates/ams-adapter-copilot-cli" }
 ams-adapter-copilot-vscode = { path = "crates/ams-adapter-copilot-vscode" }

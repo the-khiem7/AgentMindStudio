@@ -2,7 +2,7 @@
 source: xtask/src/fixtures.rs
 expression: verify(t.path()).render()
 ---
-fixtures: 14 manifests, 28 cases, 28 case files, 14 parsed, 45 scanned, 3 findings
+fixtures: 23 manifests, 46 cases, 46 case files, 23 parsed, 72 scanned, 3 findings
   [dir-unlisted] codex/mcp/extra: case directory is not listed in the manifest
   [matrix-missing] kilo/skill: read-supported row has no manifest.json
   [scenario-missing] kilo/instruction: no case carries scenario TST-27

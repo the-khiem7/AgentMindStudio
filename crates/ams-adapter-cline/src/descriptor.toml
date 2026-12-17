@@ -1,0 +1,247 @@
+# Cline: the VS Code extension `saoudrizwan.claude-dev` and the surfaces that share its configuration
+# folder (SPK-13 section 5.3). Only the extension 4.1.30 has an install on the reference host
+# (AMS-D115), so only that surface carries a verified row; the command-line client is an
+# unverified sibling of the same files and stays read-only (AMS-D27).
+#
+# MCP file: `%USERPROFILE%\.cline\data\settings\cline_mcp_settings.json` (the folder `.cline` is
+# replaced by `CLINE_DIR`). Each server holds a `transport` object and an optional `disabled`
+# flag. The file is the one written.
+#
+# Older locations (AMS-D118): the extension copies settings from two older files into the current
+# one when it starts. AMS reads both as read-only deprecated sources and shows a warning for each
+# that exists; it never writes or moves them. No row names them, so no plan can target them.
+#
+# `cline.mcp.state` is the same current file seen as client state. It has a read-only row, so no
+# plan can name it, and it lets a Raw Config edit be checked: a change outside the text of
+# `mcpServers` shows up as a difference between the two observations and is refused as an
+# unsupported schema (AMS-D117 rule, applied to this file).
+#
+# State kept outside files is not read and no source names it (AMS-D119): the per-rule and
+# per-skill switches, the flag that records the copy from the older locations, and the provider and
+# secret files that sit beside the settings file (never opened).
+id = "cline"
+harness = "Cline"
+contract = { major = 1, minor = 0 }
+surfaces = ["cline-vscode", "cline-cli"]
+
+[[sources]]
+id = "cline.mcp"
+template = "$CLINE_DIR/data/settings/cline_mcp_settings.json"
+format = "json"
+consumers = ["cline-vscode", "cline-cli"]
+scope = "user"
+
+[[sources]]
+id = "cline.mcp.state"
+template = "$CLINE_DIR/data/settings/cline_mcp_settings.json"
+format = "json"
+consumers = ["cline-vscode", "cline-cli"]
+scope = "runtime_state"
+
+# Deprecated, read-only: the VS Code storage file of the extension.
+[[sources]]
+id = "cline.mcp.older.vscode"
+template = "$APPDATA/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json"
+format = "json"
+consumers = ["cline-vscode"]
+scope = "user"
+
+# Deprecated, read-only: the file below the Documents folder.
+[[sources]]
+id = "cline.mcp.older.documents"
+template = "$HOME/Documents/Cline/MCP/cline_mcp_settings.json"
+format = "json"
+consumers = ["cline-vscode", "cline-cli"]
+scope = "user"
+
+# `%USERPROFILE%\.cline\skills`, the documented global root; the shared root is also read.
+[[sources]]
+id = "cline.skills"
+template = "$CLINE_DIR/skills"
+format = "markdown_front_matter"
+consumers = ["cline-vscode", "cline-cli"]
+scope = "user"
+shape = "skill_root"
+
+[[sources]]
+id = "cline.skills.agents"
+template = "$HOME/.agents/skills"
+format = "markdown_front_matter"
+consumers = ["cline-vscode", "cline-cli"]
+scope = "user"
+shape = "skill_root"
+
+# Rules: the primary global folder and the two compatibility folders of the vendor page. The
+# per-rule switch is client state and not readable. A `.clinerules` file directly under the profile
+# folder is the rule file of a project rooted at the profile, not a global source, so no source
+# names it.
+[[sources]]
+id = "cline.rules"
+template = "$CLINE_DIR/rules"
+format = "markdown"
+consumers = ["cline-vscode", "cline-cli"]
+scope = "user"
+shape = "markdown_dir"
+suffix = ".md"
+
+[[sources]]
+id = "cline.rules.documents"
+template = "$HOME/Documents/Cline/Rules"
+format = "markdown"
+consumers = ["cline-vscode", "cline-cli"]
+scope = "user"
+shape = "markdown_dir"
+suffix = ".md"
+
+[[sources]]
+id = "cline.rules.home"
+template = "$HOME/Cline/Rules"
+format = "markdown"
+consumers = ["cline-vscode", "cline-cli"]
+scope = "user"
+shape = "markdown_dir"
+suffix = ".md"
+
+# The cross-tool global instruction file named by the vendor page.
+[[sources]]
+id = "cline.agents"
+template = "$HOME/.agents/AGENTS.md"
+format = "markdown"
+consumers = ["cline-vscode", "cline-cli"]
+scope = "user"
+
+# ---- cline-vscode (4.1.30, the one version read on the reference host) -------------------------
+
+[[rows]]
+surface = "cline-vscode"
+artifact = "mcp_server"
+scope = "user"
+source = "cline.mcp"
+read = "supported"
+read_confidence = "verified"
+maturity = "verified"
+reload = "new_session"
+evidence = ["fixtures/clients/cline/mcp"]
+[rows.write]
+# The entry has a `disabled` flag, so disable is an operation; no restore_snapshot: a whole-file
+# restore would undo the client's own changes.
+operations = ["add_binding", "update_binding", "remove_binding", "disable_binding"]
+verified_client_range = { min = "4.1.30", max = "4.1.30" }   # the one version read on the reference host (SPK-13)
+schema_confidence = "verified"
+preservation = { unknown_fields = true, credential_bindings = true, comments = true }
+proof_tests = ["TST-41"]
+
+[[rows]]
+surface = "cline-vscode"
+artifact = "mcp_server"
+scope = "runtime_state"
+source = "cline.mcp.state"
+read = "read_only"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/cline/mcp"]
+
+# The skill row stays unverified: the host has no skills root to observe (AMS-D115, AMS-D90).
+[[rows]]
+surface = "cline-vscode"
+artifact = "skill"
+scope = "user"
+source = "cline.skills"
+read = "supported"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/cline/skill"]
+
+# Read-only (INV-8). No rules folder exists on the reference host, so the read stays unverified.
+[[rows]]
+surface = "cline-vscode"
+artifact = "instruction"
+scope = "user"
+source = "cline.rules"
+read = "read_only"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/cline/instruction"]
+
+# ---- sibling surface: same files, no install on the reference host (AMS-D27, AMS-D115) ---------
+
+[[rows]]
+surface = "cline-cli"
+artifact = "mcp_server"
+scope = "user"
+source = "cline.mcp"
+read = "supported"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/cline/mcp"]
+
+[[rows]]
+surface = "cline-cli"
+artifact = "skill"
+scope = "user"
+source = "cline.skills"
+read = "supported"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/cline/skill"]
+
+[[rows]]
+surface = "cline-cli"
+artifact = "instruction"
+scope = "user"
+source = "cline.rules"
+read = "read_only"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/cline/instruction"]
+
+# Metadata-only detection (AMS-Q18): no client process is started. The extension folder name
+# carries the version (4.1.30 on the reference host).
+[[detect]]
+surface = "cline-vscode"
+user_data = ["$CLINE_DIR", "$APPDATA/Code/User/globalStorage/saoudrizwan.claude-dev"]
+install = [{ kind = "extension_folder", parent = "$HOME/.vscode/extensions", prefix = "saoudrizwan.claude-dev-" }]
+
+[[detect]]
+surface = "cline-cli"
+user_data = ["$CLINE_DIR"]
+install = [{ kind = "executable_on_path", name = "cline" }]
+
+# How Cline spells an MCP entry (input of the compatibility matrix, TST-42). The transport is a
+# nested object that always names its type; the on/off flag is `disabled`, inverted.
+[mcp_facts]
+local = true
+remote = true
+enabled = "disabled"
+command = "string_and_args"
+type_member = true
+env = true
+headers = true
+inputs = false
+
+# The skill folder is not written: the row is unverified and declares no verified write (AMS-D115).
+[[skill_writes]]
+surface = "cline-vscode"
+source = "cline.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = false
+proof_tests = []
+unverified_reason = "the host has no skills root to observe, so the folder layout of version 4.1.30 is not proven"
+
+[[skill_writes]]
+surface = "cline-cli"
+source = "cline.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = false
+proof_tests = []
+unverified_reason = "the layout is the same as the extension of this client, but the command-line client is not installed on the reference host, so no version of this surface was read"
