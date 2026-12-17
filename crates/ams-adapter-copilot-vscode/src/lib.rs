@@ -48,6 +48,8 @@ pub fn register() -> AdapterEntry {
             sources: vec![],
             rows: vec![],
             detect: vec![],
+            skill_writes: vec![],
+            mcp_facts: None,
         },
     };
     AdapterEntry {

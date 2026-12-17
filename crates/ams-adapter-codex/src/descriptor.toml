@@ -38,7 +38,7 @@ consumers = ["codex-desktop", "codex-cli", "codex-ide"]
 scope = "user"
 
 # One row per (surface, artifact, scope). Three surfaces share each source, so three rows each.
-# Rows deliberately have no [rows.write] table: MVP write needs write-preservation fixtures first.
+# Only the codex-cli MCP row declares a write table: Codex CLI 0.125.0 is the one version read on the reference host (SPK-7). The sibling surfaces read the same file and stay read-only until their own version is read.
 [[rows]]
 surface = "codex-cli"
 artifact = "mcp_server"
@@ -46,9 +46,15 @@ scope = "user"
 source = "codex.config"
 read = "supported"
 read_confidence = "verified"
-maturity = "implemented"
+maturity = "verified"
 reload = "new_session"
 evidence = ["fixtures/clients/codex/mcp"]
+[rows.write]
+operations = ["add_binding", "update_binding", "disable_binding", "remove_binding", "restore_snapshot"]
+verified_client_range = { min = "0.125.0", max = "0.125.0" }   # the one version read on the reference host (SPK-7)
+schema_confidence = "verified"
+preservation = { unknown_fields = true, credential_bindings = true, comments = true }
+proof_tests = ["TST-41"]
 
 [[rows]]
 surface = "codex-desktop"
@@ -155,3 +161,44 @@ user_data = ["$CODEX_HOME"]
 surface = "codex-ide"
 user_data = ["$CODEX_HOME"]
 install = [{ kind = "extension_folder", parent = "$HOME/.vscode/extensions", prefix = "openai.chatgpt-" }]
+
+# How Codex spells an MCP entry (input of the compatibility matrix, TST-42).
+[mcp_facts]
+local = true
+remote = true
+enabled = "enabled"
+command = "string_and_args"
+type_member = false
+env = true
+headers = true
+inputs = false
+[[skill_writes]]
+surface = "codex-cli"
+source = "codex.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = true
+verified_client_range = { min = "0.125.0", max = "0.125.0" }
+proof_tests = ["TST-41"]
+
+[[skill_writes]]
+surface = "codex-desktop"
+source = "codex.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = false
+proof_tests = []
+unverified_reason = "the layout is the same as the verified surface of this client, but no version of this surface was read on the reference host"
+
+[[skill_writes]]
+surface = "codex-ide"
+source = "codex.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = false
+proof_tests = []
+unverified_reason = "the layout is the same as the verified surface of this client, but no version of this surface was read on the reference host"
+

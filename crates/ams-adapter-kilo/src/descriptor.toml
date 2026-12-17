@@ -1,3 +1,4 @@
+# Only the kilo-vscode MCP row declares a write table (extension 7.8.40 is the one version read on the reference host); instructions stay read-only.
 # Kilo Code: CLI, VS Code extension and JetBrains plugin share one core config. Surface ids are
 # illustrative of the three consumers; only the VS Code extension 7.8.40 was observed (SPK-7).
 # The instruction row is not verifiable on the reference host (AMS-D27), so it reports "unknown"
@@ -74,9 +75,15 @@ scope = "user"
 source = "kilo.config"
 read = "supported"
 read_confidence = "verified"
-maturity = "implemented"
+maturity = "verified"
 reload = "unknown"
 evidence = ["fixtures/clients/kilo/mcp"]
+[rows.write]
+operations = ["add_binding", "update_binding", "disable_binding", "remove_binding", "restore_snapshot"]
+verified_client_range = { min = "7.8.40", max = "7.8.40" }   # the one version read on the reference host (SPK-7)
+schema_confidence = "verified"
+preservation = { unknown_fields = true, credential_bindings = true, comments = true }
+proof_tests = ["TST-41"]
 
 [[rows]]
 surface = "kilo-jetbrains"
@@ -180,3 +187,44 @@ install = [{ kind = "executable_on_path", name = "kilo" }]
 [[detect]]
 surface = "kilo-jetbrains"
 user_data = ["$HOME/.config/kilo"]
+
+# How Kilo spells an MCP entry (input of the compatibility matrix, TST-42).
+[mcp_facts]
+local = true
+remote = true
+enabled = "enabled"
+command = "array"
+type_member = true
+env = true
+headers = true
+inputs = false
+[[skill_writes]]
+surface = "kilo-vscode"
+source = "kilo.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = false
+proof_tests = []
+unverified_reason = "the documented primary root .kilo/skills is absent on the reference host and the older .kilocode/skills root is the observed one, so the root of version 7.8.40 is not proven"
+
+[[skill_writes]]
+surface = "kilo-cli"
+source = "kilo.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = false
+proof_tests = []
+unverified_reason = "the layout is the same as the verified surface of this client, but no version of this surface was read on the reference host"
+
+[[skill_writes]]
+surface = "kilo-jetbrains"
+source = "kilo.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = false
+proof_tests = []
+unverified_reason = "the layout is the same as the verified surface of this client, but no version of this surface was read on the reference host"
+

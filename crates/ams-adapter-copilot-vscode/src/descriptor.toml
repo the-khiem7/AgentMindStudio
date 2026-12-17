@@ -94,3 +94,24 @@ evidence = ["fixtures/clients/copilot-vscode/instruction"]
 surface = "copilot-vscode"
 user_data = ["$APPDATA/Code/User"]
 install = [{ kind = "extension_folder", parent = "$HOME/.vscode/extensions", prefix = "github.copilot-chat-" }]
+
+# How Copilot in VS Code spells an MCP entry (input of the compatibility matrix, TST-42).
+[mcp_facts]
+local = true
+remote = true
+enabled = "none"
+command = "string_and_args"
+type_member = true
+env = true
+headers = true
+inputs = true
+[[skill_writes]]
+surface = "copilot-vscode"
+source = "copilot-vscode.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = false
+proof_tests = []
+unverified_reason = "no Copilot client is installed on the reference host (AMS-D27), so no skill write is proven"
+
