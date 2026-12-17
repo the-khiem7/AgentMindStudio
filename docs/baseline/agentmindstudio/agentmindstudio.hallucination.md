@@ -102,15 +102,16 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D85 | Raw Config text that starts from the redacted view | closed | AMS-D77, AMS-D37 |
 | AMS-D86 | Sweep of stray AMS temporary files next to a target | closed | AMS-D35 |
 | AMS-D87 | Stored codes of the audit history and the start-up classification | closed | AMS-D43, AMS-D84 |
-| AMS-D88 | The verified range of a write row is the exact observed version; the plan-time version gate | proposed | AMS-D10, AMS-D11, AMS-Q77 |
-| AMS-D89 | The sibling surfaces of a shared source stay read-only and are named in the plan | proposed | AMS-D11, AMS-D88 |
-| AMS-D90 | The Copilot rows, the Kilo skill rows and the other sibling surfaces declare no write | proposed | AMS-D27, AMS-D88 |
-| AMS-D91 | Folder targets are observed by the folder port | proposed | AMS-D82, AMS-D38, AMS-D58 |
-| AMS-D92 | A missing skill root is created one level deep by an install | proposed | AMS-D91 |
-| AMS-D93 | Empty sub-folders are not part of a skill tree | proposed | AMS-D91 |
-| AMS-D94 | A skill whose folder name differs from its manifest name is refused | proposed | AMS-D91, AMS-D58 |
-| AMS-D95 | A partial recovery never overwrites a third state | proposed | AMS-D81, AMS-D91 |
-| AMS-D96 | Disable is offered only where the row declares it, and a skill is never disabled | proposed | AMS-D80, AMS-D88 |
+| AMS-D88 | The verified range of a write row is the exact observed version; the plan-time version gate | closed | AMS-D10, AMS-D11, AMS-Q77 |
+| AMS-D89 | The sibling surfaces of a shared source stay read-only and are named in the plan | closed | AMS-D11, AMS-D88 |
+| AMS-D90 | The Copilot rows, the Kilo skill rows and the other sibling surfaces declare no write | closed | AMS-D27, AMS-D88 |
+| AMS-D91 | Folder targets are observed by the folder port | closed | AMS-D82, AMS-D38, AMS-D58 |
+| AMS-D92 | A missing skill root is created one level deep by an install | closed | AMS-D91 |
+| AMS-D93 | Empty sub-folders are not part of a skill tree | closed | AMS-D91 |
+| AMS-D94 | A skill whose folder name differs from its manifest name is refused | closed | AMS-D91, AMS-D58 |
+| AMS-D95 | A partial recovery never overwrites a third state | closed | AMS-D81, AMS-D91 |
+| AMS-D96 | Disable is offered only where the row declares it, and a skill is never disabled | closed | AMS-D80, AMS-D88 |
+| AMS-D97 | A client update re-runs the write proof before its version becomes writable | closed | AMS-Q77, AMS-D88 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -139,8 +140,8 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q73 | Automatic proxy detection (WPAD) and a run behind a real proxy | open | AMS-D71 |
 | AMS-Q74 | How unknown top-level keys of a Kiro `mcp.json` are reported | open | - |
 | AMS-Q75 | Following a Windows appearance change while AMS runs | open | AMS-Q17, AMS-D66 |
+| AMS-Q78 | How profile-backup records a symbolic link | open | AMS-D38 |
 | AMS-Q76 | Which folders a custom scan folder may name | open | AMS-Q36, AMS-D3 |
-| AMS-Q77 | How a verified client range widens when a client updates | open | AMS-D88, AMS-D27 |
 
 ## Closed decisions
 
@@ -815,7 +816,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D88: The verified range of a write row is the exact observed version, and a write is planned only for a detected version inside it
 
 - Decision: the verified client range of each write row is the one version read on the reference host and proved by TST-41, with min equal to max: Codex CLI 0.125.0, Kiro CLI 3.10.3, Kilo in VS Code 7.8.40; the two skill declarations use the Codex CLI and Kiro CLI ranges. After the range-presence check, `Engine::gate` compares the version the last scan detected for the target surface with the range (`ams_registry::range::client_range_status`); a version outside the range, no detected version, or a version text without a number is refused with `EngineError::VersionUnverified` (`AMS-ADP-002`, review warning kind unverified version). The same gate guards Raw Config, restore and the skill folder declarations (`range_status`), and `offered_operations` offers nothing when it fails. The version comes from the scan (an npm package manifest, an extension folder name or the file version of an executable found on `PATH`), never from user input. This refines AMS-D10 for writes: reads still warn and allow, and Raw Config is refused outside the range too, which narrows what AMS-D10 allowed for it; the Phase 2 state of AMS-D11 (shipped descriptors declare no write table) ends here.
-- Decided: 2026-12-17, product decision (Phase 3 step B, awaiting the product owner's review).
+- Decided: 2026-12-17, product decision (accepted by the product owner on 2026-12-17).
 - Why: a proof covers the files of one version, and the next client release can change a key or a default AMS has no evidence for; INV-7 asks for a non-empty verified client range. [agent]
 - What breaks if ignored: a client update turns a proved write into an unproved one on the user's real file with no sign.
 - Evidence: `crates/ams-core/src/engine.rs` `gate`; `crates/ams-core/src/versions.rs`; `crates/ams-contract-tests/tests/engine_version_gate.rs` (8 tests: inside, outside and unknown for each of the three rows and the two skill rows, Raw Config, the offered operations, and the version of a sibling surface does not unlock the target); `crates/ams-bin/tests/phase3_exit.rs` `a_copilot_target_and_every_sibling_surface_show_the_unverified_reason_and_offer_no_write` (Codex 0.126.0 against 0.125.0 is refused with `AMS-ADP-002` and both numbers in the reason).
@@ -823,7 +824,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D89: The sibling surfaces of a shared source stay read-only and are named in the plan
 
 - Decision: a file that several surfaces of one client read (`config.toml` for `codex-desktop`, `codex-cli` and `codex-ide`; `mcp.json` for `kiro-ide` and `kiro-cli`; the Kilo config for `kilo-cli`, `kilo-vscode` and `kilo-jetbrains`) is written through the one surface that holds the verified row, and the application resolves the target to that surface. The other surfaces keep read-only rows. Every plan for such a file carries the warning `AMS-WRN-009` (shared source) with the sentence of `ams_registry::compat::shared_source_note`, which names the siblings and says the change reaches them too; it needs no acknowledgement.
-- Decided: 2026-12-17, product decision (Phase 3 step B, awaiting the product owner's review).
+- Decided: 2026-12-17, product decision (accepted by the product owner on 2026-12-17).
 - Why: the bytes are the same for every surface, the proof covers the version of one of them, and the user should know who else reads what they change. [agent]
 - What breaks if ignored: a write through a sibling surface rests on a version nobody read, or the user changes a file for a client they did not pick without being told.
 - Evidence: `crates/ams-contract-tests/tests/engine_shared_source.rs`; `crates/ams-bin/src/app/writeside.rs` (`has_write_row` in the resolver); `crates/ams-bin/tests/phase3_exit.rs` `journey_b_a_portable_mcp_reaches_kilo_with_its_own_credential_binding_untouched`.
@@ -831,7 +832,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D90: The Copilot rows, the Kilo skill rows and the other sibling surfaces declare no write
 
 - Decision: the rows of Copilot CLI and Copilot in VS Code declare no write table and no verified skill declaration; the Kilo skill declarations stay unverified with their reason (the documented root `.kilo/skills` is absent on the reference host and the older `.kilocode/skills` root is the observed one); the sibling surfaces of a verified source (`codex-desktop`, `codex-ide`, `kiro-ide`, `kilo-cli`, `kilo-jetbrains`) and the skill declarations of the surfaces whose version was not read are unverified too. The Coverage matrix shows their cells with the reason "not verified on this computer" and offers no write; a request for such a target is refused by the engine with `AMS-ENG-006`.
-- Decided: 2026-12-17, product decision (Phase 3 step B, awaiting the product owner's review).
+- Decided: 2026-12-17, product decision (accepted by the product owner on 2026-12-17).
 - Why: no install of the Copilot clients exists to observe (AMS-D27), and a row for a surface whose version was not read cannot name a verified range. [agent]
 - What breaks if ignored: a write row rests on vendor documentation only, which INV-7 and AMS-D27 forbid.
 - Evidence: `crates/ams-contract-tests/tests/write_rows.rs` `instruction_rows_never_write_and_copilot_rows_stay_read_only_and_unverified` and `the_sibling_surfaces_of_a_shared_source_stay_read_only`; `crates/ams-bin/tests/phase3_exit.rs` `a_copilot_target_and_every_sibling_surface_show_the_unverified_reason_and_offer_no_write` (7 MCP rows without a write table, none offers an operation or accepts a Raw Config plan).
@@ -839,7 +840,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D91: Folder targets are observed by the folder port, amending AMS-D82
 
 - Decision: a skill folder is observed and written through the folder port (`FolderPort::resolve_root`, `observe`, `write`, `settle`), not through the file discovery of AMS-D82, which stays plain-file only. The port observes one skill folder as a tree of files with length and SHA-256 each and one tree fingerprint, records a link in or above the folder and never follows it (AMS-D38), and applies the caps of AMS-D58 while it reads. A plan lists every file to add, change or remove and is valid only for the tree fingerprint it holds (INV-26). The write is one staged rename per folder: the new tree is built next to the skill root, read back, the old folder is renamed aside, the staged folder is renamed into place, read back again, and the old folder is removed last; a failure puts the old folder back. Journal and snapshot hold one path row per file plus a tree record (step 0009).
-- Decided: 2026-12-17, product decision (Phase 3 step B, awaiting the product owner's review). Amends AMS-D82: folder sources carry a write target where an adapter declares a verified skill write.
+- Decided: 2026-12-17, product decision (accepted by the product owner on 2026-12-17). Amends AMS-D82: folder sources carry a write target where an adapter declares a verified skill write.
 - Why: a folder is not one file, so the fingerprint, the recheck and the snapshot are per tree, and observing it through file discovery would hide the files a client reads. [agent]
 - What breaks if ignored: a plan made from a partial read of the folder overwrites files it never listed.
 - Evidence: `crates/ams-platform/src/folderwrite.rs`; `crates/ams-platform/tests/folder_write.rs` (20 tests, a crash at every step settles to the exact old or new tree); `crates/ams-platform/tests/folder_engine_real.rs` (17 tests, 1 owner-run); `crates/ams-core/tests/folder_engine.rs` (28 tests); `crates/ams-bin/tests/phase3_exit.rs` `fr_sync_12_a_portable_skill_moves_between_the_two_verified_skill_roots`.
@@ -847,7 +848,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D92: A missing skill root is created one level deep by an install
 
 - Decision: when the declared skill root of a verified skill row does not exist, an install may create that one folder, only when its parent exists and neither is a link; an update or a removal never does, and two missing levels are refused (`root-missing`). The plan shows the new folder (`FolderPlan::new_root`, shown as "<root> (new folder)") and the journal keeps a row for the root itself. A failed write removes the root it created; a rollback or a recovery removes it when the install is undone and the root is empty, and leaves a root that holds anything else.
-- Decided: 2026-12-17, product decision (Phase 3 step B, awaiting the product owner's review).
+- Decided: 2026-12-17, product decision (accepted by the product owner on 2026-12-17).
 - Why: the first skill of a user has no root yet, and refusing it would make the install unusable exactly when it is first needed; one level keeps AMS from building a path of folders in a profile it does not own. [agent]
 - What breaks if ignored: an empty folder AMS made stays behind after a rollback, or a root the user filled in is removed with the skill.
 - Evidence: `crates/ams-core/tests/folder_engine.rs` (5 tests on the fake port); `crates/ams-platform/tests/folder_engine_real.rs` `an_install_creates_the_missing_root_one_level_and_a_restore_removes_it_again`, `a_root_two_levels_deep_is_not_created`, `a_failed_write_and_a_crash_leave_no_root_behind`, `a_root_somebody_filled_in_stays_when_the_install_is_rolled_back`; `crates/ams-bin/tests/phase3_exit.rs` `a_skill_into_a_missing_root_creates_that_one_folder_and_the_rollback_removes_it`.
@@ -855,7 +856,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D93: Empty sub-folders are not part of a skill tree
 
 - Decision: a skill tree is its files. An empty sub-folder has no fingerprint, is not listed in a plan, and an update that replaces the folder does not carry it over; the manifest file named by the declaration must be in the tree.
-- Decided: 2026-12-17, product decision (Phase 3 step B, awaiting the product owner's review).
+- Decided: 2026-12-17, product decision (accepted by the product owner on 2026-12-17).
 - Why: the fingerprint, the snapshot and the candidate hold files, and a folder with no file has no content a client reads. [agent]
 - What breaks if ignored: a tree that looks equal differs in an invisible folder, and a plan could never be empty.
 - Evidence: `crates/ams-platform/tests/folder_engine_real.rs` `an_empty_sub_folder_is_not_part_of_a_tree_and_an_update_does_not_keep_it`.
@@ -863,7 +864,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D94: A skill whose folder name differs from the name in its manifest is refused
 
 - Decision: an install or an update is refused at planning (`name-mismatch`) when the `name` in the front matter of the manifest differs from the folder name, and a folder name that breaks the name rules (`bad-name`), a package past a cap (AMS-D58), a file outside the paths the declaration lists (`path-not-declared`) or a tree without its manifest (`no-skill-file`) is refused with its reason before any journal row, snapshot or write exists.
-- Decided: 2026-12-17, product decision (Phase 3 step B, awaiting the product owner's review).
+- Decided: 2026-12-17, product decision (accepted by the product owner on 2026-12-17).
 - Why: the clients read the folder name and the manifest name as the skill's identity, and a mismatch is a skill they may load under a different name or skip. [agent]
 - What breaks if ignored: AMS installs a skill the client does not list under the name the user chose.
 - Evidence: `crates/ams-core/tests/folder_engine.rs` `names_paths_and_undeclared_files_are_refused_at_planning`.
@@ -871,7 +872,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D95: A partial recovery never overwrites a third state
 
 - Decision: recovery of a folder operation restores only a folder that still holds the tree the operation planned or the tree it replaced; a folder that holds neither (someone edited it, or a write stopped half way) is left as it is, the operation ends as partial recovery and Activity says which path was not restored.
-- Decided: 2026-12-17, product decision (Phase 3 step B, awaiting the product owner's review).
+- Decided: 2026-12-17, product decision (accepted by the product owner on 2026-12-17).
 - Why: the same rule as AMS-D81 for files: the recheck is the only guard against another writer, and a restore is a write. [agent]
 - What breaks if ignored: a recovery after a crash destroys an edit the user made while AMS was not running.
 - Evidence: `crates/ams-core/tests/folder_engine.rs` `a_recovery_never_overwrites_a_folder_someone_else_changed`.
@@ -879,10 +880,19 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D96: Disable is offered only where the row declares it, and a skill is never disabled
 
 - Decision: enable and disable are offered only for a row whose write table lists the operation and only for an entry whose file states the flag; a skill folder has no disabled field, so no skill target offers it, and a client whose row does not declare it is never given a removal in its place. A target without an off switch is classified partial for a disabled entry and not written switched on by default.
-- Decided: 2026-12-17, product decision (Phase 3 step B, awaiting the product owner's review).
+- Decided: 2026-12-17, product decision (accepted by the product owner on 2026-12-17).
 - Why: a removal is not a disable, and a flag AMS invents is a field the client may not read. [agent]
 - What breaks if ignored: a "disabled" skill or entry is still read by the client, or an entry is lost where the user asked for a switch.
 - Evidence: `crates/ams-core/tests/folder_engine.rs` `disabling_is_offered_only_where_the_row_declares_it_and_never_for_a_skill`; `crates/ams-contract-tests/tests/compat_matrix.rs` `partial_a_target_without_an_off_switch_is_not_written_switched_on_by_default`.
+
+### AMS-D97: A client update re-runs the write proof before its version becomes writable
+
+- Decision: when a client of a verified write row updates, its new version is not writable until TST-41 has run on that exact version and an AMS release widens the row's range to it. Patch releases are not accepted automatically. Until then the plan-time version gate (AMS-D88) refuses writes with `AMS-ADP-002` and shows the detected and the proved version. Closes AMS-Q77.
+- Decided: 2026-12-17, product decision.
+- Why: each row has one observed version, and no vendor states what a patch release may change in the configuration files; re-running the proof takes about 10 s per row. [user]
+- What breaks if ignored: a patch release that changes the file shape is written with the older rules and damages a hand-maintained config.
+- Rejected: accepting the patch releases of a proved minor version; accepting the whole minor line with a warning on the first write. [user]
+- Evidence: AMS-D88 and its version-gate tests (`crates/ams-contract-tests/tests/engine_version_gate.rs`); the TST-41 suites per row in `crates/ams-contract-tests/tests/write_rows.rs`.
 
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle
@@ -1077,9 +1087,9 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Evidence so far: SPK-8 `results.md` fourth pass items 1, 3 and 5; the runner offers no selection step for `--discover`, `--prune` cannot remove anything in global scope, and the junction link mode needs no privilege but silently becomes a copy when links fail.
 - Missing: the Phase 4 gateway design decides it.
 
-### AMS-Q77: How a verified client range widens when a client updates
+### AMS-Q78: How profile-backup records a symbolic link
 
-- Options: re-run TST-41 on each new client version and widen the range to that exact version in an AMS release; accept the patch releases of a proved minor version (a range such as 0.125.0 to 0.125.99) and re-run the proof only when the minor or major number changes; accept the whole minor line and warn on the first write after an update.
-- Recommendation: keep the exact range until a second observed version of one client shows how its releases change the files, then accept patch releases for the clients whose release notes follow semantic versions and keep the exact range for the others.
-- Evidence so far: each verified row has one observed version (SPK-7, AMS-D27); an older Kilo extension folder (7.8.14) sits beside 7.8.40 on the reference host, so the range check must read the newest folder; `ams_registry::range::in_range` compares dotted numbers and ignores a suffix after them.
-- Missing: a second observed version of Codex CLI, Kiro CLI or Kilo, and the vendors' statements on what a patch release may change in the configuration files.
+- Options: record a link as a link entry with its target text and compare that in `profile-diff`; copy the link target; skip links and say so in the report.
+- Recommendation: record a link entry with its target and never suggest deleting a link that the backup did not copy.
+- Evidence so far: on 2026-12-17 `profile-diff` listed `/AGENTS.md` as new after two owner-run checks, because the backup records that symbolic link as absent; a full listing of the folder showed no change, and its rollback hint would have deleted the link.
+- Missing: the fix in `xtask/src/profile.rs` and a test with a link fixture.
