@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use ams_adapter_api::model::{AdapterId, SurfaceId};
 use ams_core::folderports::FolderPort;
 use ams_core::plan::TargetRef;
+use ams_core::redact::Redactor as CentralRedactor;
 use ams_core::skills::command::{PIN, RunnerAgent};
 use ams_core::skills::failure::SkillsFailure;
 use ams_core::skills::port::SkillsState;
@@ -46,6 +47,9 @@ pub struct SkillsOptions {
 
 struct Built {
     engine: SkillsEngine,
+    /// The central redactor: the gateway turns paths into tokens, and the text of a package (a hook, a
+    /// description, a finding) also passes the secret rules before a screen sees it (INV-17, INV-18).
+    redactor: CentralRedactor,
 }
 
 /// The skills service of the application. One instance serves the whole UI.
@@ -95,6 +99,40 @@ fn agent_of(surface: &str) -> RunnerAgent {
 
 fn text(s: impl Into<String>) -> SafeText {
     SafeText::__from_redactor(s.into())
+}
+
+/// A text that came from a package, passed through the secret rules.
+fn scrub(r: &CentralRedactor, t: &SafeText) -> SafeText {
+    text(r.redact_text(t.as_str()).as_str().to_owned())
+}
+
+fn scrub_preview(r: &CentralRedactor, mut v: SkillPreviewView) -> SkillPreviewView {
+    for p in &mut v.skills {
+        p.name = scrub(r, &p.name);
+        p.description = scrub(r, &p.description);
+        for f in &mut p.files {
+            f.path = scrub(r, &f.path);
+        }
+        for h in &mut p.hooks {
+            h.file = scrub(r, &h.file);
+            h.content = scrub(r, &h.content);
+        }
+    }
+    for f in &mut v.findings {
+        f.text = scrub(r, &f.text);
+    }
+    v
+}
+
+fn scrub_plan(r: &CentralRedactor, mut p: SkillPlanView) -> SkillPlanView {
+    p.skill = scrub(r, &p.skill);
+    for c in &mut p.changes {
+        c.path = scrub(r, &c.path);
+    }
+    for w in &mut p.warnings {
+        *w = scrub(r, w);
+    }
+    p
 }
 
 impl SkillsSide {
@@ -204,6 +242,7 @@ impl SkillsSide {
                 state,
                 targets,
             ),
+            redactor: CentralRedactor::new(),
         });
         *slot = Some(Arc::clone(&built));
         Ok(built)
@@ -294,11 +333,18 @@ impl SkillsService for SkillsSide {
         cancel: &CancelToken,
         progress: &mut dyn FnMut(SkillProgressEvent),
     ) -> Result<SkillPreviewView, ServiceError> {
-        self.built()?.engine.preview(request, cancel, progress)
+        let b = self.built()?;
+        let v = b.engine.preview(request, cancel, progress)?;
+        Ok(scrub_preview(&b.redactor, v))
     }
 
     fn plan_install(&self, preview: SkillPreviewId) -> Result<Vec<SkillPlanView>, ServiceError> {
-        self.built()?.engine.plan_install(preview)
+        let b = self.built()?;
+        let plans = b.engine.plan_install(preview)?;
+        Ok(plans
+            .into_iter()
+            .map(|p| scrub_plan(&b.redactor, p))
+            .collect())
     }
 
     fn plan_update(
@@ -307,11 +353,15 @@ impl SkillsService for SkillsSide {
         cancel: &CancelToken,
         progress: &mut dyn FnMut(SkillProgressEvent),
     ) -> Result<(SkillPreviewView, SkillPlanView), ServiceError> {
-        self.built()?.engine.plan_update(skill, cancel, progress)
+        let b = self.built()?;
+        let (v, p) = b.engine.plan_update(skill, cancel, progress)?;
+        Ok((scrub_preview(&b.redactor, v), scrub_plan(&b.redactor, p)))
     }
 
     fn plan_remove(&self, skill: &SkillRef) -> Result<SkillPlanView, ServiceError> {
-        self.built()?.engine.plan_remove(skill)
+        let b = self.built()?;
+        let p = b.engine.plan_remove(skill)?;
+        Ok(scrub_plan(&b.redactor, p))
     }
 
     fn init(
@@ -321,7 +371,11 @@ impl SkillsService for SkillsSide {
         cancel: &CancelToken,
         progress: &mut dyn FnMut(SkillProgressEvent),
     ) -> Result<SkillInitView, ServiceError> {
-        self.built()?.engine.init(name, targets, cancel, progress)
+        let b = self.built()?;
+        let v = b.engine.init(name, targets, cancel, progress)?;
+        Ok(SkillInitView {
+            preview: scrub_preview(&b.redactor, v.preview),
+        })
     }
 
     fn confirm_skill_plan(
