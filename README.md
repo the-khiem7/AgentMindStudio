@@ -30,8 +30,8 @@ A client is writable only where AMS proved the write on that client's own files 
 
 | Skill root | Client version | What the engine can write |
 |---|---|---|
-| `%USERPROFILE%\.agents\skills` (Codex CLI) | 0.125.0 | install, update and remove one skill folder, restore it |
-| `%USERPROFILE%\.kiro\skills` (Kiro CLI) | 3.10.3 | install, update and remove one skill folder, restore it |
+| `%USERPROFILE%\.agents\skills` (Codex CLI) | 0.125.0 | install, update and remove one skill folder; the engine restores it, and the Activity screen does not offer that restore for a skill folder yet |
+| `%USERPROFILE%\.kiro\skills` (Kiro CLI) | 3.10.3 | install, update and remove one skill folder; the engine restores it, and the Activity screen does not offer that restore for a skill folder yet |
 
 - A skill folder is written as a whole: every file is listed in the plan, the new folder is built next to the skill root and renamed into place, and the old folder is kept until the new one is read back. If the skill root does not exist yet, an install creates that one folder when its parent exists, shows it in the plan, and a rollback removes it again when it is empty. The Skills screen drives these writes.
 - A file that several surfaces of one client read (for example the Codex configuration is read by the desktop app, the CLI and the IDE extension) is written through the surface that holds the verified row. The plan names the other surfaces and says the change reaches them too; they stay read-only.
@@ -132,9 +132,9 @@ Environment switches for tests and scripts:
 | `AMS_DATA_DIR` | Uses this folder for the database and the logs instead of `%LOCALAPPDATA%\AgentMindStudio`. |
 | `AMS_INSTANCE_KEY` | Uses a separate instance name, so a second copy runs beside the first. |
 
-`cargo xtask check` runs these steps in order and stops at the first failure: `cargo fmt --check`, clippy with `-D warnings`, nextest, doc tests, the pinned skills runner contract and gate tests in `spikes/skills-runner/`, `cargo deny check`, the fixtures verifier with its secret scan over `fixtures/`, and the layering, purity, UI-dependency and clippy-copy checks. Each of them also runs alone: `cargo xtask layering`, `purity`, `ui-deps`, `clippy-copies`, `skills` and `fixtures [--root <dir>]`. Two more commands, `profile-backup <dest>` and `profile-diff <backup>`, are described under "What this release can write".
+`cargo xtask check` runs these steps in order and stops at the first failure: `cargo fmt --check`, clippy with `-D warnings`, nextest, doc tests, the skills runner contract, gate and service tests (the runner is installed offline into a sandbox under `%TEMP%` and every source is a fake on the loopback address), `cargo deny check`, the fixtures verifier with its secret scan over `fixtures/`, and the layering, purity, UI-dependency and clippy-copy checks. Each of them also runs alone: `cargo xtask layering`, `purity`, `ui-deps`, `clippy-copies`, `skills` and `fixtures [--root <dir>]`. `cargo xtask skills` also runs the Skills screen tests of the application (`skills_wiring`, `skills_e2e`, `skills_exit`); the full check runs them in its nextest step. Two more commands, `profile-backup <dest>` and `profile-diff <backup>`, are described under "What this release can write".
 
-The tests never open a window: the screens are tested on the Slint testing backend. The checks that start a real client, read the real user profile or open a real window are ignored by default and run only by the person who owns the machine (`crates/ams-bin/tests/owner_checks.rs`, `crates/ams-contract-tests/tests/owner_run.rs`, `crates/ams-platform/tests/folder_engine_real.rs`).
+The tests never open a window: the screens are tested on the Slint testing backend. The checks that start a real client, read the real user profile or open a real window are ignored by default and run only by the person who owns the machine (`crates/ams-bin/tests/owner_checks.rs`, `crates/ams-contract-tests/tests/owner_run.rs`, `crates/ams-platform/tests/folder_engine_real.rs`, and `real_install` in `crates/ams-bin/tests/skills_e2e.rs`, which installs one harmless test skill into `%USERPROFILE%\.agents\skills` through the application and removes it again, under a name from `AMS_OWNER_SKILL_NAME` that no existing skill uses).
 
 Debug builds reserve a larger stack (`-C link-arg=/STACK:8000000` in `.cargo/config.toml`), as the Slint guide for Windows recommends.
 

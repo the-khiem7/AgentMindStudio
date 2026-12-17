@@ -4,12 +4,12 @@ pack: "agentmindstudio"
 document: "useguide"
 status: "active"
 updated: "2026-12-17"
-code_ref: "8dce38c"
+code_ref: "38865c9"
 ---
 
 # AgentMindStudio (AMS) - User contract: flows, screens, diff behaviour and accessibility
 
-The behaviour a user of the desktop application can rely on. Status: the read screens of Phase 1 and the write flow of Phase 2 (Compare, Plan, the apply review, Activity, Restore, Raw Config) are built; the Phase 3 write rows are built: three client configurations (Codex CLI 0.125.0, Kiro CLI 3.10.3, Kilo in VS Code 7.8.40) and two skill roots (Codex CLI, Kiro CLI) can be written, each only for the exact client version it was proved on (INV-7, `AMS-D88`), and the write flow refuses every other plan on a real client with a stable code. Skill folder writes have no screen yet; the engine does them and the screens come with Phase 4. This document fixes flows, screens and their purpose, diff and preview behaviour, wording rules and accessibility criteria. The visual design direction is Patchbay (`AMS-D26`), designed natively in Slint; screens and accessibility are accepted at the design gate in section 8, and the apply-review placement is open (`AMS-Q58`).
+The behaviour a user of the desktop application can rely on. Status: the read screens of Phase 1 and the write flow of Phase 2 (Compare, Plan, the apply review, Activity, Restore, Raw Config) are built; the Phase 3 write rows are built: three client configurations (Codex CLI 0.125.0, Kiro CLI 3.10.3, Kilo in VS Code 7.8.40) and two skill roots (Codex CLI, Kiro CLI) can be written, each only for the exact client version it was proved on (INV-7, `AMS-D88`), and the write flow refuses every other plan on a real client with a stable code. The Skills screen of Phase 4 finds, previews, installs, updates, removes and creates skill folders for the two verified skill roots, through the official `skills` runner in a staging folder and the same reviewed plan, snapshot and rollback as every other change. This document fixes flows, screens and their purpose, diff and preview behaviour, wording rules and accessibility criteria. The visual design direction is Patchbay (`AMS-D26`), designed natively in Slint; screens and accessibility are accepted at the design gate in section 8, and the apply-review placement is open (`AMS-Q58`).
 
 ## 1. Information architecture
 
@@ -175,8 +175,8 @@ Every mutating feature runs the same pipeline: a snapshot is created and verifie
 | Remove everywhere | Automatic restore of each written file | Activity, Restore (all files) |
 | Raw Config | Automatic restore | Activity, Restore |
 | Restore snapshot | Automatic restore of the restore | Restore the restore |
-| Skill folder install, update, remove | Automatic restore of the exact old tree; a root the install created is removed again | Restore the operation (the engine; no screen before Phase 4) |
-| Uninstall content | Refused until Phase 4 | not applicable |
+| Skill folder install, update, remove | Automatic restore of the exact old tree; a root the install created is removed again | Restore the operation (through the skills service; the Restore button of Activity does not route a skill folder yet, `AMS-D108`) |
+| Uninstall content | Refused until a content-reference store exists (`AMS-Q55`) | not applicable |
 
 - During the run: when a write or the check after it fails, AMS restores every file it wrote from the snapshot, verifies the bytes and reports "Recovered"; a file someone else changed in the meantime is never overwritten and is reported as "Partial recovery" with the path.
 - Afterwards: Activity lists every operation; "Restore" previews the diff from the current files to the snapshot and runs as its own audited operation with its own snapshot, so a restore can be restored too. An operation that ended in partial recovery offers Restore as well.

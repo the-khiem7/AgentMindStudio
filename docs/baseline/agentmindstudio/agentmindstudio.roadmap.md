@@ -4,12 +4,12 @@ pack: "agentmindstudio"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "8dce38c"
+code_ref: "38865c9"
 ---
 
 # AgentMindStudio (AMS) - Roadmap and gates
 
-Milestones from research to MVP release and beyond. Status: Phase 0 is done (2026-12-17); Phase 1 (read-only foundation) is built and its exit criteria that run on the reference host pass, with the owner-run checks listed in the Phase 1 exit status below; Phase 2 (safe mutation engine) is done and Phase 3 (writable adapters) is done, with the Kiro real-client check deferred (Phase 3 exit status below); Phases 4 to 8 are planned. The product workspace sits at the repository root; the Phase 0 proof workspaces stay under `spikes/`. The MVP is Phases 0 to 5. Phases 6 to 8 are post-MVP. Reasons for choices live in `agentmindstudio.hallucination.md`; requirements live in `agentmindstudio.introduction.md`.
+Milestones from research to MVP release and beyond. Status: Phase 0 is done (2026-12-17); Phase 1 (read-only foundation) is built and its exit criteria that run on the reference host pass, with the owner-run checks listed in the Phase 1 exit status below; Phase 2 (safe mutation engine) is done and Phase 3 (writable adapters) is done, with the Kiro real-client check deferred (Phase 3 exit status below); Phase 4 (skills command center) is built and its exit criteria that run on sandboxes pass, with the owner-run checks and the exit decision pending (Phase 4 exit status below); Phases 5 to 8 are planned. The product workspace sits at the repository root; the Phase 0 proof workspaces stay under `spikes/`. The MVP is Phases 0 to 5. Phases 6 to 8 are post-MVP. Reasons for choices live in `agentmindstudio.hallucination.md`; requirements live in `agentmindstudio.introduction.md`.
 
 ## Conventions
 
@@ -256,7 +256,7 @@ Code state 67891ff, reference host, rustc 1.100.1, Slint 1.19.1. Full `cargo xta
 
 - Identity, aliases, collisions: drift classification with the seven types, alias links and intentional differences runs in `ams-core` (`engine_drift.rs`, 8 tests) and a plan review names the drift it fixes (`a_plan_review_names_the_drift_it_fixes`); alias links and intentional differences are not stored in the database yet and no screen offers "link as one" or "mark intentional".
 - Conflict actions, loss warnings: the five sync conflict actions are offered on the Plan screen and the kept-comment, fields-not-carried and credentials-not-copied warnings need their acknowledgement; the diff-screen actions (keep both, rename, use left or right endpoint, link, keep separate) exist as `conflict::diff_outcome` in `ams-core` without a screen.
-- The seven operations: six run end to end; uninstall content is refused with `AMS-ENG-014` until the content-reference store of Phase 4.
+- The seven operations: six run end to end; uninstall content is refused with `AMS-ENG-014` until a content-reference store exists (AMS-Q55; Phase 4 removes a skill through a reviewed folder plan, AMS-D104).
 - Write side in the service: `ams_app::app::WriteSide` over `FileDiscover`, `FileWrite`, `FileSnapshots`, `SqliteJournal` and `SystemClockIds`, with the `ItemResolver`, path tokens in the journal and the snapshot index, and the read-only gates; the product entry passes it to the window (`run_writable`).
 - DR-7: the focusable raw diff pane in the production Compare screen: Up and Down by line, Page Up and Page Down by viewport, Home and End, side-by-side panes in sync, a focus ring, no trap; on a 5,000-row diff a key takes 0.20 ms median (`crates/ams-ui/src/tests/writekeys.rs`: `raw_pane_keys_scroll_the_side_by_side_panes_in_sync`, `raw_pane_keys_scroll_the_unified_pane`, `raw_pane_keys_hold_on_a_5000_line_diff_and_are_timed`, `the_focused_pane_draws_the_focus_ring_and_loses_it_with_focus`, `every_new_route_walks_by_tab_without_a_trap_and_names_its_controls`).
 - Contract fixes: a read-only error of the snapshot store (`AMS-SNP-006`) and the engine (`AMS-ENG-027`) with its user text; the drift types on the plan review; the stray temporary file sweep (AMS-D86); acknowledged warnings stored as stable codes (AMS-D87).
@@ -369,7 +369,7 @@ The verified client range of a row is the exact version read on the reference ho
 
 ## Phase 4 - Skills command center
 
-Status: planned. Depends on: Phase 2 and GT-08. Goal: expose the skills command family without a terminal. Decisions: copy mode only and the runner flag allowlist (AMS-D99), telemetry off with the choice shown first (AMS-D100), private, SSH and Notion sources deferred (AMS-D101), the first real install Codex only after the owner's yes per run (AMS-D102).
+Status: in progress (built and verified on sandboxes at code state 38865c9; not closed: the owner-run real install, the real-client load check and the product owner's exit decision are pending, see the exit status below). Depends on: Phase 2 and GT-08. Goal: expose the skills command family without a terminal. Decisions: copy mode only and the runner flag allowlist (AMS-D99), telemetry off with the choice shown first (AMS-D100), private, SSH and Notion sources deferred (AMS-D101), the first real install is one harmless test skill in the shared agents folder after the owner's yes per run (AMS-D102).
 
 Deliverables: per FR-MKT-1 to FR-MKT-13 plus: prerequisite (Node 22.20 or later) and exact runner identity detection; gateway with timeouts and failure taxonomy; staged mutation converted to a reviewed target plan; find, list, add/use preview, staging fetch, inspection (files, manifest, symlinks, executable content), target and scope selection, exact command and telemetry display, sanitized streamed progress and cancellation, contract-change detection even on a zero exit, re-scan and validate after install, rollback of incomplete installs, update, remove and init.
 
@@ -383,6 +383,63 @@ Exit criteria:
 - A failure leaves no untracked partial target directory.
 - TST-S3 (malicious package suite) and Journey E (TST-33) pass.
 
+### Phase 4 deliverables status
+
+Code state 38865c9, reference host, rustc 1.100.1, Slint 1.19.1, Node 22 and the pinned runner `skills` 1.11.0 installed offline into a sandbox. Full `cargo xtask check` exit 0 (`agentmindstudio.sourcecode.md` section 7.2 holds the step times). Every Phase 4 test runs on a sandbox profile and a sandbox AMS data folder under `%TEMP%`, the runner is installed from the local package cache with `--offline`, every source is a fake on 127.0.0.1 that the test starts and stops (a git server, an archive and well-known server, a search endpoint), no client program started, and the real profile and the real skill roots were not written.
+
+| Deliverable | State | Evidence |
+|---|---|---|
+| Prerequisite and exact runner identity (Node 22.20 or later, `skills` 1.11.0) | done | `skills_contract`, `skills_wiring` |
+| Gateway with timeouts and the failure taxonomy | done | `skills_gateway`, `failure.rs` (`AMS-SKL-001` to `AMS-SKL-025`) |
+| Staged mutation converted to a reviewed target plan | done | AMS-D51, `skills_flow` |
+| Find, list, add, preview, staging fetch, inspection | done | `skills_exit` flow test |
+| Target and scope selection | partial | user scope and the two verified roots only |
+| Exact command and telemetry display | done | AMS-D100, `skills_e2e` |
+| Sanitized progress and cancellation | done | AMS-D105 (shown after the run), `skills_flow` cancel test |
+| Contract-change detection on a zero exit | done | `skills_engine`, `skills_flow` |
+| Re-scan and validate after install | done | folder write verify, Installed view reads the folders live |
+| Rollback of incomplete installs | done | `skills_exit` failure injection |
+| Update, remove, init | done | AMS-D103, AMS-D104 |
+| Use (one-time) | done | AMS-D107 |
+| Restore of a skill snapshot | partial | AMS-D108 |
+| DR-8 Skills screen controls and warning text | done | `skillscollisions`, `skillsstates` in `ams-ui` |
+| Redaction of package text in the core | done | AMS-D106 |
+
+- Target and scope selection: the screen offers the user scope and the targets whose row is verified (Codex CLI, Kiro CLI); the project scope and every other surface are listed with their reason and offer no write (AMS-D90, AMS-D99).
+- Restore of a skill snapshot: the skills service restores an install, update or remove from the Activity list byte for byte (`a_skill_snapshot_is_restored_from_activity_byte_for_byte`: the update undone, 3 files byte-exact, and a removed folder restored); the Restore button of the Activity screen still routes only file operations and answers a skill folder operation with `AMS-ENG-006`, so the screen routing is deferred to Phase 5 with the recovery guide.
+- Re-scan and validate: the folder write re-reads and verifies the installed tree before it reports success; the Installed view reads the folders on every open, and the inventory of the main scan shows the skill after Scan now (the application does not rescan by itself).
+- DR-8: the Discover, Installed and Initialize control is sized to its content and the cards show the whole warning text; the collision checks run at the WCAG 1.4.12 values and at text sizes 1.5 and 2.25, and the contrast checks run in the three colour sets.
+- Activity wording: the audit rows of a skill folder operation read "Add binding", "Update binding" and "Remove binding" (the operation names of the engine); a skill wording for these rows is open work of Phase 5.
+
+### Phase 4 exit status
+
+Code state 38865c9. The table is the single owner of the Phase 4 exit result; Phase 4 is not marked done.
+
+| Exit criterion | Result |
+|---|---|
+| FR-MKT-13: find, inspect, install, list, use, update, remove, initialize without a terminal; no skill script runs | pass (headless flow, process spy) |
+| A failure leaves no untracked partial target folder | pass (injection at fetch, staging, gate, plan, write and verify) |
+| TST-S3 malicious package suite | pass |
+| Journey E (TST-33) | pass |
+| GT-08 missing list | pass for Phase 4; deferred items classified below |
+| Redaction of package text in view, log and database | pass |
+| Restore of a skill snapshot from Activity | pass on the service; screen routing deferred to Phase 5 |
+| Full `cargo xtask check` at the code state | pass |
+| First real install into the shared agents folder (AMS-D102) | needs-owner-yes |
+| A real client loads an AMS-installed skill | needs-owner-yes |
+| Runner installed into the real AMS data folder, or any real network source | needs-owner-yes |
+| Phase 4 exit decision | pending (product owner) |
+
+- FR-MKT-13: `fr_mkt_13_the_headless_flow_runs_no_process_but_the_runner_and_git_and_no_skill_script` drives the Skills screen on the real engine: the runner install after its exact command, a search against the fake endpoint (1 hit), the inspection of a package with a script hook and two script files (shown with the hook text redacted, then discarded, which is the one-time use of AMS-D107), an install, the Installed list, an update after an upstream change, the hook package with its own confirmation, the creation of a new skill, and the removal of the three skills; the skill root and the staging area end as they began. A node preload (`NODE_OPTIONS`) wraps the whole `child_process` family and logged 24 records: only `node <runner>\node_modules\skills\bin\cli.mjs` starts (6 runs: find, 4 add, init) and `git` as the child of the 4 git fetches (3 git calls each, 12 in all); the telemetry variables read 1 and 1 on all 6 runs; no `.ps1`, `.js` script, `powershell`, `pwsh`, `cmd` or `npm` start; the sentinel file that the planted scripts would write does not exist.
+- A failure leaves no untracked partial target folder: `a_failure_at_every_step_leaves_no_partial_target_folder_and_no_staging` injects 18 failure steps: the fetch (a closed port and a missing repository), the staging (the scratch location is a file), the gate (a traversal name from a git source), the plan (the target name is a file), the write (after the lock, after the first staged file, after the staged tree is built, before the move, after the move), the verify (the staged copy and the installed copy), and for an update the 7 points that include the move aside. After each, the skill root is byte-identical (hash of every file), holds no `.ams-` work folder, no skill is listed or recorded, and the staging folder is empty.
+- TST-S3: `tst_s3_the_malicious_package_suite_is_blocked_or_confirmed_as_decided`: S3-1 (5 name forms from local sources and a traversal name from a git source), S3-2 (a junction, a directory symlink and a file symlink to a decoy folder; the decoy is unchanged), S3-3 (a 9 MiB file and a 512 MiB file), S3-4 (20,000 files and a tree 14 levels deep), S3-5 (a hook: confirmed on its own, refused without it with `AMS-SKL-017`, the script installed as a file and never run), the review threshold (301 files: confirmed on its own), S3-6 (two skills of one name in one source, a name already installed, `Twin` against `twin` in the source and against the installed set). Every blocked case has no plan (`AMS-SKL-017`), the finding sentences carry none of the raw names, and the skill root, the decoy folder and `%TEMP%` hold nothing new. Takes 12 s alone.
+- Journey E: the flow above is TST-33: the telemetry setting is asked before the first run, the source and target are chosen, the exact command is confirmed, the skill is staged, installed through the reviewed plan, verified, and is in the skill inventory after Scan now, with no terminal. `skills_e2e` runs the same screens on the planted profile of the fixtures.
+- Redaction: `package_text_is_scrubbed_by_the_central_redactor_in_the_core` and `a_secret_planted_in_a_hook_reaches_no_view_log_database_or_manifest` plant a token, a bearer header, a private key block and a user path in a hook; none is in any view model (preview, plans, installed list, history), progress line, log file, database file, state file or snapshot manifest (the log is small: 289 bytes; the database, 2 manifests and 7 AMS files were scanned). The installed `SKILL.md` keeps the text, since it is the package content the user reviewed (AMS-D106).
+- Full check: `cargo xtask check` without `--fast` exit 0 in 146.5 s on a warm build (the run before it, after a code change in the engine, took 285.8 s: clippy 39.4 s, nextest 198.0 s; fmt 1.8 s, clippy 5.4 s, nextest 104.2 s with 1107 tests and 17 skipped, doc tests 8.9 s, skills runner 23.5 s, deny 1.5 s with 19 duplicate-crate warnings and no error, fixtures 0 findings, layering ok for 17 crates for the warm run) with `cargo-nextest` 0.9.154 and `cargo-deny` 0.22.3 installed prebuilt. The first run of the step found one failure, a race in the fake HTTP server of the platform tests (a socket accepted from a non-blocking listener stayed non-blocking, so a request that was not in yet was dropped and the search returned no hit under load); the server now reads on a blocking socket. A later run found a second race, in the process runner: a reader that reaches its cap closes its pipe, a child that writes more can then end by itself before the run loop looks at the flag, and the run was reported as a normal exit with cut output (a contract change) instead of the output limit; the runner now reports the output limit in that case. `cargo xtask skills` also runs `skills_wiring`, `skills_e2e` and `skills_exit`; the full check runs them in its nextest step (the 12 tests are listed by `cargo nextest list --workspace`), so a failure fails the check.
+- GT-08 missing list at Phase 4 (`gt_08_source_rules_deferred_sources_copy_only_and_a_skill_deleted_upstream` and the gateway tests): the gate in the product gateway, the staging promotion through the reviewed plan, the diff preview and the review UI, the confirmed script-hook flag (AMS-D59): pass. The `https` default and the confirmation for `http` and private addresses (AMS-D62): pass (4 forms refused without the confirmation). The allowlist and the copy-only mode (AMS-D99): pass (link mode refused with `AMS-SKL-006`, no `--discover`, `--prune`, `--symlink`, `--all`, `--bypass-audit` or `--no-lockfile` in the shown command). Archive and well-known sources: pass in `skills_gateway`. The contract test and the gate in `cargo xtask check` (AMS-D60): pass. Deferred by AMS-D101 to the day a credential flow can be proved against a fake: the Git Credential Manager sign-in path, SSH sources and keys, a token header and a private GitHub repository with a real credential (7 source forms refused). A GitHub `--prune` of a skill deleted upstream: deferred to Phase 5; today the update of such a skill fails with `AMS-SKL-019` and leaves the folder, and the removal is its own reviewed plan. Blocked, needs an account: Notion against the real service (AMS-D101). Deferred, VM (AMS-D63): symlink mode as a standard user without Developer Mode (no link install exists, AMS-D99).
+- Owner-run checks of Phase 4 (each ignored by default, none run):
+  - The one real install (AMS-D102): `$env:AMS_OWNER_SKILL_NAME = '<unique name>'; cargo test -p agentmindstudio --test skills_e2e -- --ignored --nocapture real_install`. Run after `cargo xtask profile-backup <dest>` and the owner's yes right before the run; check with `cargo xtask profile-diff <dest>`. It changes only `%USERPROFILE%\.agents\skills\<name>\SKILL.md` (a name, a one-line description, a short body: no script, no hook, no executable file) while it exists, removes it through the application, and prints the plan, the file list and the removal result. Kiro agents that read the shared folder through junctions can see the folder until it is removed. The runner, the data folder and the package source are a sandbox under `%TEMP%`, the runner runs with telemetry off and a staged home, and nothing uses the network. It refuses a name that exists in the three skill folders, as a junction target name, inside a folder a junction points to, or as a Kiro agent file name (`the_owner_run_name_check_refuses_every_taken_name_and_follows_no_junction` runs on a fake profile). Rollback: delete that one folder, then run the profile diff.
+  - The earlier check of a real client with a sandbox home (`a_real_client_lists_the_installed_skill`, Phase 3) stays as it was and needs its own yes.
 ## Phase 5 - MVP hardening and release
 
 Status: planned. Depends on: Phases 3 and 4. Goal: a release-form build the developer can use daily and publish.
@@ -430,7 +487,7 @@ Each gate has an owner, what it blocks, dependencies, evidence, a pass condition
 | GT-05 Metadata schema and operation journal | passed | Phase 1 persistence | SPK-4 |
 | GT-06 Security entry suites | passed for Phase 2 | read foundation, first write, snapshots, skills, exports | GT-01 |
 | GT-07 UI design and flow acceptance (open design gate) | passed for Phase 0 | production screens | SPK-1, SPK-10 |
-| GT-08 Skills runner compatibility evidence | passed for Phase 0 | Phase 4 | SPK-8 |
+| GT-08 Skills runner compatibility evidence | passed for Phase 4 on sandboxes | Phase 4 exit | SPK-8 |
 | GT-09 Accessibility verification | planned | Phase 5 exit | GT-07 |
 | GT-10 Release-form build verification | planned | Phase 5 exit | Phase 3 |
 
@@ -473,6 +530,7 @@ Each gate lists its pass condition, then what holds and what is missing.
     - deferred to Phase 1 (TST-S7 blocks Phase 1; its exit criterion is that GT-06 passes): the same TST-S7 run in the product workspace once its crates exist; one job that runs the `ModeGate` runtime half and the compile-fail half of read-only purity; the TST-S5 accessibility-tree check on the product's redacted views, because the first screens with real data are built there.
     - deferred to Phase 2 (TST-S1, TST-S2 and TST-S6 are its exit criteria): TST-S1 injection of a stale fingerprint and of an external change; TST-S6 failure injection; TST-S2 permissions in a product and the retention numbers for large skill folders (AMS-D30, SPK-4 H8), asked of the developer before the snapshot work starts.
     - deferred to Phase 4 (TST-S3 is its exit criterion): TST-S3 code in the product, including the gate blocking `ScriptHook` unless the confirmed flag of AMS-D59 is set.
+    - Phase 4: TST-S3 passes in the product through the real service (see the Phase 4 exit status).
     - deferred to Phase 5 (only if AMS-Q38 puts MCP connection testing in the MVP): TST-S4, the MCP test gateway.
     - deferred to GT-09 (needs a UI check): whether Windows clipboard history actually skips an item carrying the history exclusion format; reading history needs the WinRT `Clipboard.GetHistoryItemsAsync` API or the Win+V panel. The formats are written (AMS-D67); the effect stays unconfirmed.
     - still Phase 0: none.
@@ -498,6 +556,7 @@ Each gate lists its pass condition, then what holds and what is missing.
     - deferred to Phase 1 (application scaffold): the contract test and the gate called from `cargo xtask check` in the product workspace (AMS-D60); re-checked at GT-08.
     - still Phase 0: none. The full `cargo xtask check` without `--fast` passed (SPK-2 section 15, exit 0, 192.1 s cold).
   - Phase 0 status: passed for Phase 0, because only deferred and blocked items remain. They are re-checked at GT-08 in the named phase.
+  - Phase 4 status: passed for Phase 4 on sandboxes. Every item of the missing list above is pass or classified in the Phase 4 exit status (private, SSH and Notion sources by AMS-D101, the GitHub prune of a deleted skill to Phase 5, the standard-user symlink check to the VM); the owner-run real install and the real-client load check wait for the owner's yes.
 - GT-09: pass condition is TST-53 to TST-59 on the release-form build. Not started; SPK-1 and SPK-10 accessibility evidence feeds it.
 - GT-10: pass condition is TST-49 on the release-form build plus TST-29 to TST-35 and TST-60. Not started; the portable zip runs from a path with a space with exit 0 and no files outside its folder (SPK-11 P1); the clean-VM run and the hash test of client fixtures are missing.
 
@@ -535,9 +594,11 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 ## Next action
 
-Phase 3 is done (2026-12-17, product owner exit decision): three MCP rows and two skill rows are verified, each for one client version, and the Codex real-client check passed. The build is internal and not released. Phase 4 starts on a separate go from the product owner.
+Phase 4 is built and verified on sandboxes (Phase 4 exit status): FR-MKT-13, the failure criterion, TST-S3, Journey E and the GT-08 missing list pass, and the full check passes. The build is internal and not released. Phase 4 is not marked done; the product owner decides its exit.
 
-1. Open in Phase 2, not blocking an exit criterion: storing alias links and intentional differences and the diff-screen conflict actions on a screen; the pinned checksum of step 0008.
-2. Deferred from Phase 3: the Kiro real-client load check (`kiro_loads_an_ams_planned_config`) runs only when no Kiro agent runs on the reference host, after a profile backup, and only with the product owner's yes.
-3. Answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) when their phase needs them.
-4. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).
+1. Needs the owner's yes: the one real install (AMS-D102) with `real_install_one_harmless_skill_through_the_app_and_remove_it_again` after a profile backup, and the real-client load check of an installed skill.
+2. Open in Phase 2, not blocking an exit criterion: storing alias links and intentional differences and the diff-screen conflict actions on a screen; the pinned checksum of step 0008.
+3. Deferred from Phase 3: the Kiro real-client load check (`kiro_loads_an_ams_planned_config`) runs only when no Kiro agent runs on the reference host, after a profile backup, and only with the product owner's yes.
+4. Deferred to Phase 5: the Restore button of the Activity screen for a skill folder operation (AMS-D108), skill wording of the Activity rows, the GitHub `--prune` of a skill deleted upstream.
+5. Answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) when their phase needs them.
+6. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).

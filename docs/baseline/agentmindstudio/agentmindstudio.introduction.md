@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "introduction"
 status: "active"
 updated: "2026-12-17"
-code_ref: "67891ff"
+code_ref: "38865c9"
 ---
 
 # AgentMindStudio (AMS) - Introduction
@@ -218,7 +218,7 @@ Name (native alias), source layer, transport (remote HTTP-style or local stdio-s
 | RestoreSnapshot | Restore bytes from a known operation snapshot and verify parsing. | Erase the audit record being restored from. |
 
 - Conflict actions when planning a sync: keep target; overwrite target; create renamed copy; merge supported fields; skip. In diff screens: keep both; rename one binding; use left endpoint in right; use right endpoint in left; link as one logical MCP; keep separate; rename target alias.
-- User-level actions named by the product map onto the seven operations (`AMS-D80`): create and duplicate are AddBinding; edit and enable are UpdateBinding; disable and remove are DisableBinding and RemoveBinding; skill install, update and uninstall wait for the content-reference store of Phase 4 (UninstallContent is refused with a stable code until then); export is deferred. Raw Config is a separate plan kind that runs the same pipeline and is not an operation.
+- User-level actions named by the product map onto the seven operations (`AMS-D80`): create and duplicate are AddBinding; edit and enable are UpdateBinding; disable and remove are DisableBinding and RemoveBinding; skill install, update and remove are folder plans of the Skills screen (Phase 4, `AMS-D103`, `AMS-D104`), and UninstallContent is refused with a stable code until a content-reference store exists (`AMS-Q55`); export is deferred. Raw Config is a separate plan kind that runs the same pipeline and is not an operation.
 
 ### 3.7 Operation state machine and recovery
 
