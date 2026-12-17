@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod capability;
+pub mod compat;
 pub mod error;
 pub mod frontmatter;
 pub mod markdown;

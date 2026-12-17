@@ -108,3 +108,37 @@ pub enum Lookup<'r> {
     Known(&'r CapabilityRow),
     Unknown,
 }
+
+/// Folder layout of one skill under a skill root.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkillLayout {
+    /// `<root>/<name>/SKILL.md` plus optional files below `<root>/<name>/`; the folder name
+    /// equals the `name` in the manifest front matter.
+    FolderWithManifest,
+}
+
+/// What a skill write is on one surface, as data for the folder writer. It names where a skill
+/// goes and which files the write may create; it does not carry a mutation of its own. The
+/// declaration is `verified` only when the folder layout is proven on the fixtures of that surface
+/// (TST-41) for the client version in `verified_client_range`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkillWriteDecl {
+    pub surface: SurfaceId,
+    /// The skill root source the write targets (a `skill_root` source of the descriptor).
+    pub source: SourceId,
+    pub layout: SkillLayout,
+    /// File name of the manifest inside a skill folder.
+    pub manifest: String,
+    /// Files a write may create, relative to the skill root; `<name>` stands for the skill folder.
+    /// Nothing outside these patterns is created. Existing links are never followed (AMS-D38).
+    pub may_create: Vec<String>,
+    pub verified: bool,
+    pub verified_client_range: Option<VersionRange>,
+    /// Ids such as `TST-41` that prove the layout on the fixtures. Empty when not proven.
+    pub proof_tests: Vec<String>,
+    /// Why the declaration is not verified, for the surfaces where it is not.
+    #[serde(default)]
+    pub unverified_reason: Option<String>,
+}

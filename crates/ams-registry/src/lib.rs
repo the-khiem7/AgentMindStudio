@@ -2,8 +2,10 @@
 //! No client is named here (INV-10). Machine-checks INV-7, INV-8 and "missing row means unknown".
 #![forbid(unsafe_code)]
 
+pub mod compat;
 pub mod custom;
 pub mod detect;
+pub mod range;
 
 use ams_adapter_api::capability::{
     CapabilityRow, Confidence, Lookup, Maturity, Operation, Support,
@@ -37,6 +39,11 @@ pub enum Rule {
     V18MarkdownDirNeedsSuffix,
     V19DetectSurfaceNotDeclared,
     V20DuplicateSourceId,
+    V21SkillWriteSurfaceOrSourceNotDeclared,
+    V22VerifiedSkillWriteNeedsRangeAndProof,
+    V23VerifiedSkillWriteNeedsVerifiedRead,
+    V24DuplicateSkillWrite,
+    V25SkillWriteNeedsSkillRootSource,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -131,6 +138,8 @@ pub fn validate(e: &AdapterEntry) -> Vec<Finding> {
         }
     }
 
+    check_skill_writes(d, &mut push);
+
     let mut seen: BTreeSet<(&SurfaceId, ArtifactKind, ScopeKind)> = BTreeSet::new();
     for (i, r) in d.rows.iter().enumerate() {
         let i = Some(i);
@@ -149,6 +158,37 @@ pub fn validate(e: &AdapterEntry) -> Vec<Finding> {
         check_write(e, r, i, &mut push, d);
     }
     out
+}
+
+/// Skill write declarations are data for the folder writer. A verified one needs the same
+/// evidence as a write row: a client range, proof tests, and a read row verified for the surface.
+fn check_skill_writes(d: &AdapterDescriptor, push: &mut impl FnMut(Rule, Option<usize>)) {
+    let mut seen = BTreeSet::new();
+    for (i, w) in d.skill_writes.iter().enumerate() {
+        let i = Some(i);
+        let source = d.sources.iter().find(|s| s.id == w.source);
+        if !d.surfaces.contains(&w.surface) || source.is_none() {
+            push(Rule::V21SkillWriteSurfaceOrSourceNotDeclared, i);
+        }
+        if source.is_some_and(|s| s.shape != SourceShape::SkillRoot) {
+            push(Rule::V25SkillWriteNeedsSkillRootSource, i);
+        }
+        if !seen.insert((&w.surface, &w.source)) {
+            push(Rule::V24DuplicateSkillWrite, i);
+        }
+        if w.verified && (w.verified_client_range.is_none() || w.proof_tests.is_empty()) {
+            push(Rule::V22VerifiedSkillWriteNeedsRangeAndProof, i);
+        }
+        let read_verified = d.rows.iter().any(|r| {
+            r.surface == w.surface
+                && r.artifact == ArtifactKind::Skill
+                && r.source == w.source
+                && r.read_confidence == Confidence::Verified
+        });
+        if w.verified && !read_verified {
+            push(Rule::V23VerifiedSkillWriteNeedsVerifiedRead, i);
+        }
+    }
 }
 
 fn check_write(

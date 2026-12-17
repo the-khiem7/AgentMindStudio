@@ -58,6 +58,13 @@ pub struct AdapterDescriptor {
     /// Metadata-only detection facts per surface (AMS-Q18). Empty means "cannot detect".
     #[serde(default)]
     pub detect: Vec<SurfaceDetect>,
+    /// What a skill write is per surface (target root, folder layout, files it may create). Data
+    /// for the folder writer; empty means no skill write is declared.
+    #[serde(default)]
+    pub skill_writes: Vec<crate::capability::SkillWriteDecl>,
+    /// How the client spells a portable MCP entry; input of the compatibility matrix (TST-42).
+    #[serde(default)]
+    pub mcp_facts: Option<crate::compat::McpFacts>,
 }
 
 /// How a source maps onto the file system.
