@@ -113,6 +113,10 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D96 | Disable is offered only where the row declares it, and a skill is never disabled | closed | AMS-D80, AMS-D88 |
 | AMS-D97 | A client update re-runs the write proof before its version becomes writable | closed | AMS-Q77, AMS-D88 |
 | AMS-D98 | The profile backup records every link as a link and never suggests deleting one | closed | AMS-Q78, AMS-D38 |
+| AMS-D99 | Skills install mode is copy only, a symlink install is refused, and the runner flag allowlist | closed | AMS-Q72, AMS-D68, AMS-D42 |
+| AMS-D100 | The skills runner telemetry is off by default and the choice is shown before the first run | closed | AMS-D51, AMS-D99 |
+| AMS-D101 | Private, SSH and Notion skill sources are deferred | closed | AMS-D61, AMS-D62, AMS-D68 |
+| AMS-D102 | The first real skill install targets Codex only, after the owner's yes per run | closed | AMS-D52, AMS-D99, AMS-D91 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -137,7 +141,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q62 | C runtime linkage of the release build | open | AMS-D41 |
 | AMS-Q63 | Log queue policy | open | AMS-D44 |
 | AMS-Q68 | Snapshots at display scale other than 1.0 | open | AMS-D50 |
-| AMS-Q72 | Which skills runner flags and install mode the gateway allowlist includes | open | AMS-D68, AMS-D42 |
 | AMS-Q73 | Automatic proxy detection (WPAD) and a run behind a real proxy | open | AMS-D71 |
 | AMS-Q74 | How unknown top-level keys of a Kiro `mcp.json` are reported | open | - |
 | AMS-Q75 | Following a Windows appearance change while AMS runs | open | AMS-Q17, AMS-D66 |
@@ -618,7 +621,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided: 2026-12-16, product decision.
 - Why: on a local HTTPS repository behind basic authentication with a synthetic user and password (5 cases, 1.11.0, `--copy --agent codex`): without credentials the add fails with `SKILLS_GIT_AUTH_FAILED` in 365 to 404 ms and installs nothing; with a credential in the URL it installs (594 to 596 ms) but the raw JSON `source` field holds `http://<user>:<password>@...`, and a wrong password in the URL appears in 4 places of the raw output (JSON `error`, two stderr lines); with a `store` credential helper in the staged `.gitconfig` and a plain URL it installs (682 to 688 ms) and the raw output holds no credential; a wrong password through the helper fails and leaks nothing. After redaction (the `url_userinfo` pass) 0 occurrences of the user or password remained in any case, and none in the lock file or the server log (which records only `none`, `bad` and `ok`). A password in the process arguments is visible to other processes of the same user (not measured). [user]
 - What breaks if ignored: the runner echoes a URL credential into its error text and JSON `source`, so a credential reaches the UI, a log or a diagnostics export.
-- Evidence: SPK-8 `results.md` section 4 (third pass) in `docs/spikes/spk-08-skills-runner/`; code `spikes/skills-runner/` (`tools/authgit.mjs`, `src/redact.rs` `url_userinfo` and `add_secret`, `src/bin/gt08b.rs private`). Limits: in 1.11.0 a plain git URL install writes no lock file (a lock is required per source kind, AMS-D51). The system `credential.helper` of the reference host is `manager` (Git Credential Manager) and can open a window; the staged runs set `GIT_CONFIG_NOSYSTEM=1` and `GCM_INTERACTIVE=never`, so until the Git Credential Manager sign-in path is run, a private repository that only the user's own helper can serve fails with `SKILLS_GIT_AUTH_FAILED`. Not covered: SSH sources and keys, a token header (`http.extraHeader`), GitHub private repositories (no real credential was used), archive credentials.
+- Evidence: SPK-8 `results.md` section 4 (third pass) in `docs/spikes/spk-08-skills-runner/`; code `spikes/skills-runner/` (`tools/authgit.mjs`, `src/redact.rs` `url_userinfo` and `add_secret`, `src/bin/gt08b.rs private`). Limits: in 1.11.0 a plain git URL install writes no lock file (a lock is required per source kind, AMS-D51). The system `credential.helper` of the reference host is `manager` (Git Credential Manager) and can open a window; the staged runs set `GIT_CONFIG_NOSYSTEM=1` and `GCM_INTERACTIVE=never`, so until the Git Credential Manager sign-in path is run, a private repository that only the user's own helper can serve fails with `SKILLS_GIT_AUTH_FAILED`. Not covered: SSH sources and keys, a token header (`http.extraHeader`), GitHub private repositories (no real credential was used), archive credentials. Deferred by AMS-D101: private-repository and SSH sources are not offered in Phase 4, and the add dialog refuses a source URL that names a user.
 
 ### AMS-D62: Archive and well-known sources: what the runner accepts and what the gate adds
 
@@ -675,7 +678,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided: 2026-12-17, product decision.
 - Why: D3 installed 8 new skills (593 files) in one `--discover` run; B1 and B2 showed a prune refuses an edited copy and exits 0; D4 and D8 showed forged lock entries are refused; case C of the link probe produced a full copy with JSON `mode` `symlink` and no warning; N7b and N7c showed `check` exits 1 for a changed Notion page and `update -g -y` reinstalls it. [user]
 - What breaks if ignored: unreviewed skills land in client folders; a failed prune looks like success; a copy is mistaken for a link and drifts on update; a Notion update replaces a skill unseen.
-- Evidence: `docs/spikes/spk-08-skills-runner/results.md`, fourth pass (commits b52feb5, d5ded75, 0c314ba); code `spikes/skills-runner/` (`tests/gate_update.rs` 5 tests, `tools/pass4-*.ps1`, `notionmock.mjs`, `symlink-shim.cjs`) and `spikes/toolchain-skeleton/xtask`. `cargo xtask check --fast` passes in 20 s warm (283 s cold). Limits: the Notion flow after `ntn` ran against a loopback mock, not the real service (blocked: needs an account); symlink behaviour was emulated with a preload that fails `fs.symlink` with EPERM, because the reference host has Developer Mode on and creates both file links and junctions (a standard user without Developer Mode is deferred, AMS-D63); the non-fast check needs `cargo-deny`; a GitHub `--prune` of a really deleted skill was not run (only a forged entry, which is refused; deferred to Phase 4). The runner links agent folders with junctions only, so symlink mode needs no link privilege. Proposals not yet decided are in AMS-Q72.
+- Evidence: `docs/spikes/spk-08-skills-runner/results.md`, fourth pass (commits b52feb5, d5ded75, 0c314ba); code `spikes/skills-runner/` (`tests/gate_update.rs` 5 tests, `tools/pass4-*.ps1`, `notionmock.mjs`, `symlink-shim.cjs`) and `spikes/toolchain-skeleton/xtask`. `cargo xtask check --fast` passes in 20 s warm (283 s cold). Limits: the Notion flow after `ntn` ran against a loopback mock, not the real service (blocked: needs an account); symlink behaviour was emulated with a preload that fails `fs.symlink` with EPERM, because the reference host has Developer Mode on and creates both file links and junctions (a standard user without Developer Mode is deferred, AMS-D63); the non-fast check needs `cargo-deny`; a GitHub `--prune` of a really deleted skill was not run (only a forged entry, which is refused; deferred to Phase 4). The runner links agent folders with junctions only, so symlink mode needs no link privilege. The allowlist and the install mode are settled by AMS-D99. A Notion source is deferred by AMS-D101: the gateway offers no Notion source in Phase 4, and the rule of this decision applies when it returns.
 
 ### AMS-D69: Single instance by named mutex and named pipe; the debug stack reserve stays
 
@@ -902,6 +905,40 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - What breaks if ignored: a rollback by the printed hint deletes a link the user keeps, or a copy of a link target puts the contents of another folder into the backup.
 - Rejected: copying the link target into the backup; skipping links and saying so in the report. [agent]
 - Evidence: `xtask/src/profile.rs` tests `links::an_unchanged_link_is_recorded_with_kind_and_target_and_not_reported`, `a_changed_target_is_reported_as_a_link_with_old_and_new_target`, `a_removed_link_and_an_added_link_are_reported_as_links`, `a_dangling_link_is_still_a_link_entry`, `a_junction_target_folder_is_neither_listed_nor_copied`, `the_hint_never_suggests_deleting_or_overwriting_a_link` and `a_path_the_tool_cannot_classify_gets_no_delete_hint`, each on a sandbox under `%TEMP%` with a fake profile (`HOME`, `APPDATA`, `CODEX_HOME`, `KIRO_HOME`, `COPILOT_HOME`), with the junction and file-symlink variants of each case run on the reference host (Developer Mode on).
+
+### AMS-D99: Skills install mode is copy only, a symlink install is refused, and the runner flag allowlist
+
+- Decision: the gateway installs every skill in copy mode. It passes `--copy` on every `add`, never passes `--symlink`, and refuses a request that asks for a link install. After every install the app checks the installed form with `lstat` (AMS-D68) and any link in the staged result is refused by the package gate. The gateway passes only these runner arguments, as an argument array: commands `add`, `use`, `update`, `remove`, `list`, `find`, `check`, `init` and `--version`; flags `-g`, `-y`, `--json`, `--copy`, `--agent`, `--skill`, `--list`, `--no-telemetry`, `--no-config`, `--no-gitignore`, `-q` and `--source`. It never passes `--discover`, `--prune`, `--symlink`, `--all`, `--rename`, `--metadata`, `--subagent`, `--full-depth`, `--no-lockfile` or `--bypass-audit`. New skills of a tracked source are found with `add <source> --list` and installed one by one through the normal gated path; a skill deleted upstream is shown as a review item with the local-change warning first and removed with `remove -g <name>` after a confirmation. Closes AMS-Q72.
+- Decided: 2026-12-17, product decision.
+- Why: link mode makes an installed skill depend on a folder the runner owns (the shared `.agents/skills` folder), so a client that reads through a junction sees every later write to it; a copy is a folder the engine can plan, snapshot and roll back byte for byte (AMS-D91 to AMS-D96). With 1.11.0 the runner copies silently while its JSON still says `symlink` when a link cannot be created (AMS-D68), so the install form can only be trusted from disk. `--discover` installs every new skill of a tracked source with no selection step (8 skills and 590 files in one run), and `--prune` cannot remove anything in global scope (SPK-8 fourth pass); `--no-config` and `--no-gitignore` keep the runner from reading or writing outside the staged profile, and `--no-lockfile` would hide the lock entry the gate requires. [user]
+- What breaks if ignored: a link install exposes the shared folder to every reader that follows a junction and cannot be rolled back byte for byte; `--discover` lands unreviewed skills in client folders.
+- Rejected: allowing `update --discover` and `update --prune` behind the gate; leaving the runner's default link mode. [user]
+- Evidence: SPK-8 `results.md` fourth pass items 1, 3 and 5 in `docs/spikes/spk-08-skills-runner/`; AMS-D68; the allowlist is code in `crates/ams-core/src/skills/command.rs` with its tests.
+
+### AMS-D100: The skills runner telemetry is off by default and the choice is shown before the first run
+
+- Decision: the gateway runs the runner with telemetry off. It sets `DISABLE_TELEMETRY=1` and `DO_NOT_TRACK=1` in the cleared child environment (the two variables the 1.11.0 source reads) and passes `--no-telemetry` where the command accepts it. Before the first runner run the app shows the telemetry state and the exact command, and the user chooses; turning telemetry on is a setting the user sets, never a default. A test fails when a telemetry variable is missing from the child environment.
+- Decided: 2026-12-17, product decision.
+- Why: INV-16 makes the telemetry choice visible before it takes effect, and a runner that reports installs to a third party by default breaks the rule that the user sees what leaves the machine. [user]
+- What breaks if ignored: the runner reports each install to a remote service without the user having seen a choice.
+- Evidence: the 1.11.0 source reads `DISABLE_TELEMETRY` and `DO_NOT_TRACK` (also `SKILLS_API_URL` and `SKILLS_DOWNLOAD_URL`, which the tests point at 127.0.0.1); tests in `crates/ams-platform/tests/skills_gateway.rs`.
+
+### AMS-D101: Private, SSH and Notion skill sources are deferred
+
+- Decision: Phase 4 offers local folder, public git (HTTP or HTTPS), archive and well-known sources. Private-repository sources, SSH sources and Notion sources are deferred: the add dialog does not offer them, a source URL with user info or an SSH form is refused, and the credential rules of AMS-D61 and the Notion rule of AMS-D68 apply when they return.
+- Decided: 2026-12-17, product decision.
+- Why: each of the three needs a credential flow (a credential helper that can open a window, SSH keys, a signed-in Notion CLI) that cannot be proved against fake sources on the loopback address, and no real credential or account is used in this phase. [user]
+- What breaks if ignored: a half-proved credential path ships and a credential reaches a command line or a log.
+- Evidence: AMS-D61, AMS-D62 and AMS-D68 list what was and was not proved; `docs/spikes/spk-08-skills-runner/results.md`.
+
+### AMS-D102: The first real skill install targets Codex only, after the owner's yes per run
+
+- Decision: the first install into a real profile targets the Codex CLI skill root (`%USERPROFILE%\.agents\skills`) only, and only after the owner's yes for that run, with a profile backup before and `profile-diff` after. The Kiro CLI root and the shared `.agents/skills` folder wait: Kiro reads its skill folder through junctions into the shared folder, so a write there is seen at once by Kiro agents that run. Every other check writes a sandbox under `%TEMP%`.
+- Decided: 2026-12-17, product decision.
+- Why: on the reference host several `%USERPROFILE%\.kiro\skills` entries are junctions into `%USERPROFILE%\.agents\skills`, and a write to the shared folder changes what running Kiro agents load. [user]
+- What breaks if ignored: a test install changes the skills of a running Kiro agent.
+- Evidence: AMS-D52 (agent-to-folder table), AMS-D98 (backup records links), the profile backup tool in `xtask/src/profile.rs`.
+
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle
 
@@ -1088,10 +1125,3 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Options: only folders below the profile or the roaming data folder (today, stored as `$HOME/...` or `$APPDATA/...`); any absolute folder on a local drive, stored as a new path token form; any folder including network shares.
 - Recommendation: decide together with AMS-Q36; keep the profile-only rule for Phase 1.
 - Evidence so far: `add_custom_folder` refuses a folder outside the profile with `AMS-APP-006`, a relative path, `..`, a reserved name and a duplicate; the store's path tokens cannot hold a drive letter (`custom_folder.path_token` CHECK).
-### AMS-Q72: Which skills runner flags and install mode the gateway allowlist includes
-
-- Options: allow `update --discover` and `update --prune` behind the gate; exclude both, find new skills with `add <source> --list` and install the chosen ones with `add --skill <name>` through the normal gated path, and remove a deleted-upstream skill with `remove -g <name>` after a confirmation; pass `--copy` on every add or leave the runner's default link mode
-- Recommendation: exclude both flags, show "deleted upstream" (parsed from the `appear to have been deleted upstream` block of `update` and `check`) as a review item with the local-change warning first, and pass `--copy` on every add with the post-install `lstat` of AMS-D68.
-- Evidence so far: SPK-8 `results.md` fourth pass items 1, 3 and 5; the runner offers no selection step for `--discover`, `--prune` cannot remove anything in global scope, and the junction link mode needs no privilege but silently becomes a copy when links fail.
-- Missing: the Phase 4 gateway design decides it.
-
