@@ -207,7 +207,7 @@ impl Profile {
     /// probe (`Counts::fake_kiro_cli`). Nothing here starts a client.
     pub fn install_client_versions(&self, codex: &str, kilo: &str) {
         self.write(
-            &format!("AppData/Roaming/npm/node_modules/@openai/codex/package.json"),
+            "AppData/Roaming/npm/node_modules/@openai/codex/package.json",
             format!("{{\"name\":\"@openai/codex\",\"version\":\"{codex}\"}}").as_bytes(),
         );
         self.write(

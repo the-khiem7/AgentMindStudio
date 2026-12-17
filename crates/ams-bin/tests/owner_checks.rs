@@ -88,6 +88,48 @@ fn real_profile_detects_the_five_surfaces_in_metadata_only_mode() {
     );
 }
 
+/// Phase 3: which of the three write rows the installed clients of the reference host fall
+/// inside, from the versions a scan reads (an npm manifest, an extension folder name, the version
+/// resource of an executable on `PATH`). It plans nothing and writes nothing; the database of the
+/// run lives in a scratch folder under `%TEMP%`. It prints one line for each client.
+///
+/// Run once, by the product owner, on the reference host:
+/// `cargo test -p agentmindstudio --test owner_checks -- --ignored --nocapture real_write_rows`
+#[test]
+#[ignore = "reads the real user profile; run once on the reference host"]
+fn real_write_rows_show_which_installed_versions_are_verified() {
+    let registry = ams_app::build_registry().unwrap();
+    let names: Vec<&str> = registry
+        .entries()
+        .iter()
+        .flat_map(|e| e.tokens.iter().map(|t| t.env_var))
+        .collect();
+    let host = HostEnv::capture(&names).unwrap();
+    let scratch = Sandbox::new("real-write-rows");
+    let cfg = AppConfig {
+        version: env!("CARGO_PKG_VERSION").into(),
+        db_path: scratch.p("ams.db"),
+        home: host.home,
+        appdata: host.appdata,
+        vars: host.vars,
+    };
+    let svc = AppService::open(registry, cfg, real_ports()).unwrap();
+    svc.scan(&CancelToken::default()).unwrap();
+    let write = svc.write_service();
+    let view = ams_service_api::WriteService::coverage_actions(&*write, ArtifactKind::Mcp).unwrap();
+    for c in ClientId::ALL {
+        let cap = view.capability(c);
+        println!(
+            "{:<16} {:?}, {} operation(s). {}",
+            c.label(),
+            cap.write,
+            cap.ops.len(),
+            cap.reason_text().as_str()
+        );
+    }
+    assert_eq!(svc.settings().unwrap().mode, ams_view::Mode::ReadOnly);
+}
+
 /// The window with the real service: opens it, waits, closes it, and checks that the geometry
 /// was saved and is restored at the next start, and that a second start brings the first window
 /// to the front. It shows a window and takes the foreground, so it needs the product owner's yes

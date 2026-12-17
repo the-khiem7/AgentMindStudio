@@ -800,7 +800,7 @@ fn journey_c_an_instruction_is_compared_and_offers_no_write_or_sync() {
     }
     for k in codex.iter().chain(&kiro) {
         for req in every_request(*k) {
-            let e = w.write.create_plan(req).err().expect("refused");
+            let e = w.write.create_plan(req).expect_err("refused");
             assert!(
                 matches!(e.code, "AMS-ENG-007" | "AMS-ENG-017"),
                 "{}",
@@ -1146,8 +1146,7 @@ fn journey_g_a_gap_shows_the_missing_copilot_binding_and_a_manual_sync_changes_n
             to: ClientId::CopilotCli,
             on_conflict: ConflictChoice::KeepTarget,
         })
-        .err()
-        .expect("refused");
+        .expect_err("refused");
     assert!(
         matches!(e.code, "AMS-ENG-006" | "AMS-ENG-017"),
         "{}",
@@ -1361,7 +1360,6 @@ fn a_copilot_target_and_every_sibling_surface_show_the_unverified_reason_and_off
         .create_plan(WritePlanRequest::DisableBinding {
             item: w2.binding(ClientId::Codex, "local-tool"),
         })
-        .err()
-        .expect("refused");
+        .expect_err("refused");
     assert_eq!(e.code, "AMS-ADP-002");
 }
