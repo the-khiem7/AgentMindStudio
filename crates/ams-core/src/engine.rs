@@ -411,11 +411,14 @@ impl Engine {
                     .map(|(t, name)| (t, Item::Remove { name }))
                     .collect();
                 let (t, mut w, c) = self.plan_items(kind, items)?;
-                w.push(PlanWarning {
-                    kind: WarningKind::MultiTarget,
-                    needs_ack: true,
-                    subject: String::new(),
-                });
+                // `plan_items` already warns when the plan has several targets: one warning, one box
+                if !w.iter().any(|x| x.kind == WarningKind::MultiTarget) {
+                    w.push(PlanWarning {
+                        kind: WarningKind::MultiTarget,
+                        needs_ack: true,
+                        subject: String::new(),
+                    });
+                }
                 (t, w, c, None)
             }
         };

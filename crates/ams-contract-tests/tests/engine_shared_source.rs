@@ -62,3 +62,24 @@ fn a_plan_for_a_shared_source_names_the_sibling_surfaces_and_needs_no_acknowledg
         .expect("in the review");
     assert!(shown.text.as_str().contains("codex-desktop"));
 }
+
+#[test]
+fn removing_everywhere_asks_for_one_acknowledgement_about_several_files() {
+    let w = World::new();
+    w.put(CODEX_PATH, CODEX_SAMPLE.as_bytes());
+    w.put(KILO_PATH, KILO_SAMPLE.as_bytes());
+    let r = w.review(Request::RemoveEverywhere {
+        targets: vec![
+            (codex_target(), "docs".into()),
+            (kilo_target(), "docs".into()),
+        ],
+    });
+    let several = r
+        .plan
+        .warnings
+        .iter()
+        .filter(|x| x.kind == WarningKind::MultiTarget)
+        .count();
+    assert_eq!(several, 1, "one warning, so one box in the review");
+    assert!(r.plan.required_acks().contains(&WarningKind::MultiTarget));
+}
