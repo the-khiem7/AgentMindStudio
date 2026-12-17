@@ -1,0 +1,20 @@
+# exit: Exit(0)
+# --- stdout ---
+Checking for skill updates…
+
+Fetching 1 source…
+Checking skills from source: vercel-labs/agent-skills
+  8 new skills available from vercel-labs/agent-skills: composition-patterns, deploy-to-vercel, react-best-practices, react-native-skills, react-view-transitions, and 3 more
+    Tip: To install new skills, run npx skills update -g --discover
+Found 1 global update(s)
+
+[?25l|
+•  Downloading 1 source…[1G[Jo  Downloaded 1 source
+[?25hUpdating web-design-guidelines…
+  ✓ Updated web-design-guidelines
+
+✓ Updated 1 skill(s)
+
+
+# --- stderr ---
+

@@ -1,0 +1,149 @@
+--- D1: add one skill of a GitHub repository (project scope): exit 0, 2236 ms
+[
+  {
+    "name": "web-design-guidelines",
+    "status": "installed",
+    "source": "vercel-labs/agent-skills",
+    "ref": null,
+    "hash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+    "path": "%SANDBOX%\\work\\proj\\.agents\\skills\\web-design-guidelines",
+    "scope": "project",
+    "agents": [
+      "Codex"
+    ],
+    "mode": "copy",
+    "security": null
+  }
+]
+[stderr]
+
+T   skills
+|
+|  Tip: use the --yes (-y) and --global (-g) flags to install without prompts.
+|
+ΓÇó  Selected 1 skill: web-design-guidelines
+
+|
+o  Installation Summary -------------------+
+|                                          |
+|  .\.agents\skills\web-design-guidelines  |
+|    universal: Codex                      |
+|                                          |
++------------------------------------------+
+D1 lock:
+{
+  "skills": {
+    "web-design-guidelines": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+      "installMode": "copy",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
+
+--- D2: update -p -y (new skills exist upstream): exit 0, 961 ms
+Checking for skill updatesΓÇª
+
+Updating for: Universal, Claude Code
+Checking 1 skill(s)ΓÇª
+
+Γ£ô All project skills are up to date
+--- D3: update -p -y --discover: exit 0, 5048 ms
+Checking for skill updatesΓÇª
+
+Updating for: Universal, Claude Code
+Checking 1 skill(s)ΓÇª
+
+Fetching 1 sourceΓÇª
+  Γ£ô Installed new skill vercel-composition-patterns
+  Γ£ô Installed new skill deploy-to-vercel
+  Γ£ô Installed new skill vercel-react-best-practices
+  Γ£ô Installed new skill vercel-react-native-skills
+  Γ£ô Installed new skill vercel-react-view-transitions
+  Γ£ô Installed new skill vercel-cli-with-tokens
+  Γ£ô Installed new skill vercel-optimize
+  Γ£ô Installed new skill writing-guidelines
+Γ£ô All project skills are up to date
+
+Γ£ô Updated 8 skill(s)
+D3 files before 3, after 593; folders [.agents\skills\deploy-to-vercel; .agents\skills\vercel-cli-with-tokens; .agents\skills\vercel-composition-patterns; .agents\skills\vercel-optimize; .agents\skills\vercel-react-best-practices; .agents\skills\vercel-react-native-skills; .agents\skills\vercel-react-view-transitions; .agents\skills\web-design-guidelines; .agents\skills\writing-guidelines; .claude\skills\deploy-to-vercel; .claude\skills\vercel-cli-with-tokens; .claude\skills\vercel-composition-patterns; .claude\skills\vercel-optimize; .claude\skills\vercel-react-best-practices; .claude\skills\vercel-react-native-skills; .claude\skills\vercel-react-view-transitions; .claude\skills\writing-guidelines]; lock [deploy-to-vercel, vercel-cli-with-tokens, vercel-composition-patterns, vercel-optimize, vercel-react-best-practices, vercel-react-native-skills, vercel-react-view-transitions, web-design-guidelines, writing-guidelines]
+--- D4: update --prune with a ghost-skill lock entry (path absent upstream, hash not verifiable): exit 0, 5309 ms
+Checking for skill updatesΓÇª
+
+Updating for: Universal, Claude Code
+Checking 10 skill(s)ΓÇª
+
+Fetching 1 sourceΓÇª
+
+Warning: The following skills from vercel-labs/agent-skills appear to have been deleted upstream:
+  ΓÇó ghost-skill
+
+9 project skill(s) already up to date
+[stderr]
+[SKILLS_SKILL_SKIPPED] ΓÜá Skipped ghost-skill ΓÇö cannot prune: the installed or original contents cannot be inspected
+D4 result: folders [.agents\skills\deploy-to-vercel; .agents\skills\ghost-skill; .agents\skills\vercel-cli-with-tokens; .agents\skills\vercel-composition-patterns; .agents\skills\vercel-optimize; .agents\skills\vercel-react-best-practices; .agents\skills\vercel-react-native-skills; .agents\skills\vercel-react-view-transitions; .agents\skills\web-design-guidelines; .agents\skills\writing-guidelines; .claude\skills\deploy-to-vercel; .claude\skills\vercel-cli-with-tokens; .claude\skills\vercel-composition-patterns; .claude\skills\vercel-optimize; .claude\skills\vercel-react-best-practices; .claude\skills\vercel-react-native-skills; .claude\skills\vercel-react-view-transitions; .claude\skills\writing-guidelines]; lock [deploy-to-vercel, vercel-cli-with-tokens, vercel-composition-patterns, vercel-optimize, vercel-react-best-practices, vercel-react-native-skills, vercel-react-view-transitions, web-design-guidelines, writing-guidelines, ghost-skill]
+--- D5: update -g --discover with no global skills: exit 0, 170 ms
+Checking for skill updatesΓÇª
+
+No global skills tracked in lock file.
+Install skills with npx skills add <package> -g
+D6 global lock after add:
+{
+  "dismissed": {},
+  "skills": {
+    "web-design-guidelines": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "installMode": "copy",
+      "installedAt": "2026-12-16T04:33:47.229Z",
+      "skillFolderHash": "8ff770c9b25b9fdb5a97503fc98d86b723813031",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/vercel-labs/agent-skills.git",
+      "updatedAt": "2026-12-16T04:33:47.229Z"
+    }
+  },
+  "version": 3
+}
+
+--- D7: update -g -y --discover: exit 0, 8271 ms
+Checking for skill updatesΓÇª
+
+Fetching 1 sourceΓÇª
+Checking skills from source: vercel-labs/agent-skills
+|
+ΓÇó  Skipping Eve, PromptScript: no global skills directory
+  Γ£ô Installed new skill vercel-composition-patterns
+  Γ£ô Installed new skill deploy-to-vercel
+  Γ£ô Installed new skill vercel-react-best-practices
+  Γ£ô Installed new skill vercel-react-native-skills
+  Γ£ô Installed new skill vercel-react-view-transitions
+  Γ£ô Installed new skill vercel-cli-with-tokens
+  Γ£ô Installed new skill vercel-optimize
+  Γ£ô Installed new skill writing-guidelines
+Γ£ô All global skills are up to date
+
+Γ£ô Updated 8 skill(s)
+D7 result: folders [skills\deploy-to-vercel; skills\vercel-cli-with-tokens; skills\vercel-composition-patterns; skills\vercel-optimize; skills\vercel-react-best-practices; skills\vercel-react-native-skills; skills\vercel-react-view-transitions; skills\web-design-guidelines; skills\writing-guidelines]; lock [deploy-to-vercel, vercel-cli-with-tokens, vercel-composition-patterns, vercel-optimize, vercel-react-best-practices, vercel-react-native-skills, vercel-react-view-transitions, web-design-guidelines, writing-guidelines]
+--- D8: update -g -y --prune with a ghost-skill entry: exit 0, 2051 ms
+Checking for skill updatesΓÇª
+
+Fetching 1 sourceΓÇª
+Checking skills from source: vercel-labs/agent-skills
+  Skill paths changed; resolving via Git clone
+
+Warning: The following skills from vercel-labs/agent-skills appear to have been deleted upstream:
+  ΓÇó ghost-skill
+Γ£ô All global skills are up to date
+[stderr]
+[SKILLS_SKILL_SKIPPED] ΓÜá Skipped ghost-skill ΓÇö cannot prune: the global lock does not contain a portable installed-content hash
+D8 result: folders [skills\deploy-to-vercel; skills\ghost-skill; skills\vercel-cli-with-tokens; skills\vercel-composition-patterns; skills\vercel-optimize; skills\vercel-react-best-practices; skills\vercel-react-native-skills; skills\vercel-react-view-transitions; skills\web-design-guidelines; skills\writing-guidelines]; lock [deploy-to-vercel, vercel-cli-with-tokens, vercel-composition-patterns, vercel-optimize, vercel-react-best-practices, vercel-react-native-skills, vercel-react-view-transitions, web-design-guidelines, writing-guidelines, ghost-skill]
+--- hosts contacted (all of D1 to D8)
+CONNECT api.github.com:443 x5
+CONNECT github.com:443 x7
+CONNECT raw.githubusercontent.com:443 x18
+CONNECT skills.sh:443 x18

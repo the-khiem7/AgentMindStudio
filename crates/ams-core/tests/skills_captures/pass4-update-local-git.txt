@@ -1,0 +1,256 @@
+--- add (project, local git url): exit 0, 502 ms
+[
+  {
+    "name": "alpha",
+    "status": "installed",
+    "source": "file:///%SANDBOX%/src/up",
+    "ref": null,
+    "hash": "7fca87c81d429e292682e4d306fffa8cfeb17e2a884df8e8400f2c17b975cb5f",
+    "path": "%SANDBOX%\\work\\proj\\.agents\\skills\\alpha",
+    "scope": "project",
+    "agents": [
+      "Codex"
+    ],
+    "mode": "copy",
+    "security": null
+  },
+  {
+    "name": "beta",
+    "status": "installed",
+    "source": "file:///%SANDBOX%/src/up",
+    "ref": null,
+    "hash": "0a44242c2d3f8be50d31e0925dee59f001edf50c21ef16ce7735cfef44a341f7",
+    "path": "%SANDBOX%\\work\\proj\\.agents\\skills\\beta",
+    "scope": "project",
+    "agents": [
+      "Codex"
+    ],
+    "mode": "copy",
+    "security": null
+  }
+]
+[stderr]
+
+T   skills
+|
+|  Tip: use the --yes (-y) and --global (-g) flags to install without prompts.
+|
+ΓÇó  Selected 2 skills: alpha, beta
+
+|
+o  Installation Summary ---+
+|                          |
+|  .\.agents\skills\alpha  |
+|    universal: Codex      |
+|                          |
+|  .\.agents\skills\beta   |
+|    universal: Codex      |
+|                          |
++--------------------------+
+=== tree after add (project)
+.agents [dir]
+.agents\skills [dir]
+.agents\skills\alpha [dir]
+.agents\skills\alpha\SKILL.md [file 91]
+.agents\skills\beta [dir]
+.agents\skills\beta\SKILL.md [file 89]
+skills-lock.json [file 955]
+--- skills-lock.json
+{
+  "skills": {
+    "alpha": {
+      "commit": "19880f9dd8f889d9565f1b640bcd2fe75321031d",
+      "computedHash": "7fca87c81d429e292682e4d306fffa8cfeb17e2a884df8e8400f2c17b975cb5f",
+      "installMode": "copy",
+      "skillPath": "skills/alpha/SKILL.md",
+      "source": "file:///%SANDBOX%/src/up",
+      "sourceType": "git",
+      "sourceUrl": "file:///%SANDBOX%/src/up"
+    },
+    "beta": {
+      "commit": "19880f9dd8f889d9565f1b640bcd2fe75321031d",
+      "computedHash": "0a44242c2d3f8be50d31e0925dee59f001edf50c21ef16ce7735cfef44a341f7",
+      "installMode": "copy",
+      "skillPath": "skills/beta/SKILL.md",
+      "source": "file:///%SANDBOX%/src/up",
+      "sourceType": "git",
+      "sourceUrl": "file:///%SANDBOX%/src/up"
+    }
+  },
+  "version": 2
+}
+
+--- update -p -y (plain, beta deleted upstream, gamma new): exit 0, 491 ms
+Checking for skill updatesΓÇª
+
+Updating for: Universal, Claude Code
+Checking 2 skill(s)ΓÇª
+
+Fetching 1 sourceΓÇª
+
+Warning: The following skills from file:///%SANDBOX%/src/up appear to have been deleted upstream:
+  ΓÇó beta
+Skipping deletion in non-interactive mode.
+  Tip: To remove verified deleted skills, run npx skills update -p --prune
+
+1 new skill available from file:///%SANDBOX%/src/up: gamma
+  Tip: To install new skills, run npx skills update -p --discover
+
+1 project skill(s) already up to date
+=== tree after plain update (project)
+.agents [dir]
+.agents\skills [dir]
+.agents\skills\alpha [dir]
+.agents\skills\alpha\SKILL.md [file 91]
+.agents\skills\beta [dir]
+.agents\skills\beta\SKILL.md [file 89]
+skills-lock.json [file 955]
+--- skills-lock.json
+{
+  "skills": {
+    "alpha": {
+      "commit": "19880f9dd8f889d9565f1b640bcd2fe75321031d",
+      "computedHash": "7fca87c81d429e292682e4d306fffa8cfeb17e2a884df8e8400f2c17b975cb5f",
+      "installMode": "copy",
+      "skillPath": "skills/alpha/SKILL.md",
+      "source": "file:///%SANDBOX%/src/up",
+      "sourceType": "git",
+      "sourceUrl": "file:///%SANDBOX%/src/up"
+    },
+    "beta": {
+      "commit": "19880f9dd8f889d9565f1b640bcd2fe75321031d",
+      "computedHash": "0a44242c2d3f8be50d31e0925dee59f001edf50c21ef16ce7735cfef44a341f7",
+      "installMode": "copy",
+      "skillPath": "skills/beta/SKILL.md",
+      "source": "file:///%SANDBOX%/src/up",
+      "sourceType": "git",
+      "sourceUrl": "file:///%SANDBOX%/src/up"
+    }
+  },
+  "version": 2
+}
+
+--- update -p -y --discover: exit 0, 534 ms
+Checking for skill updatesΓÇª
+
+Updating for: Universal, Claude Code
+Checking 2 skill(s)ΓÇª
+
+Fetching 1 sourceΓÇª
+
+Warning: The following skills from file:///%SANDBOX%/src/up appear to have been deleted upstream:
+  ΓÇó beta
+Skipping deletion in non-interactive mode.
+  Tip: To remove verified deleted skills, run npx skills update -p --prune
+  Γ£ô Installed new skill gamma
+
+1 project skill(s) already up to date
+
+Γ£ô Updated 1 skill(s)
+=== tree after discover (project)
+.agents [dir]
+.agents\skills [dir]
+.agents\skills\alpha [dir]
+.agents\skills\alpha\SKILL.md [file 91]
+.agents\skills\beta [dir]
+.agents\skills\beta\SKILL.md [file 89]
+.agents\skills\gamma [dir]
+.agents\skills\gamma\SKILL.md [file 91]
+.claude [dir]
+.claude\skills [dir]
+.claude\skills\gamma [dir]
+.claude\skills\gamma\SKILL.md [file 91]
+skills-lock.json [file 1415]
+--- skills-lock.json
+{
+  "skills": {
+    "alpha": {
+      "commit": "19880f9dd8f889d9565f1b640bcd2fe75321031d",
+      "computedHash": "7fca87c81d429e292682e4d306fffa8cfeb17e2a884df8e8400f2c17b975cb5f",
+      "installMode": "copy",
+      "skillPath": "skills/alpha/SKILL.md",
+      "source": "file:///%SANDBOX%/src/up",
+      "sourceType": "git",
+      "sourceUrl": "file:///%SANDBOX%/src/up"
+    },
+    "beta": {
+      "commit": "19880f9dd8f889d9565f1b640bcd2fe75321031d",
+      "computedHash": "0a44242c2d3f8be50d31e0925dee59f001edf50c21ef16ce7735cfef44a341f7",
+      "installMode": "copy",
+      "skillPath": "skills/beta/SKILL.md",
+      "source": "file:///%SANDBOX%/src/up",
+      "sourceType": "git",
+      "sourceUrl": "file:///%SANDBOX%/src/up"
+    },
+    "gamma": {
+      "commit": "89585aa050f12cbdf4d6046f50475dbdd47420cb",
+      "computedHash": "57516ea442106da89f1fec7b239be13f7415b73c2f11a12e96450a2367370597",
+      "installMode": "copy",
+      "skillPath": "skills/gamma/SKILL.md",
+      "source": "file:///%SANDBOX%/src/up",
+      "sourceType": "git",
+      "sourceUrl": "file:///%SANDBOX%/src/up"
+    }
+  },
+  "version": 2
+}
+
+--- update -p -y --prune: exit 0, 958 ms
+Checking for skill updatesΓÇª
+
+Updating for: Universal, Claude Code
+Checking 3 skill(s)ΓÇª
+
+Fetching 1 sourceΓÇª
+
+Warning: The following skills from file:///%SANDBOX%/src/up appear to have been deleted upstream:
+  ΓÇó beta
+Removing betaΓÇª
+|
+o  Found 3 unique installed skill(s)
+|
+o  Removal process complete
+|
+*  Successfully removed 1 skill(s)
+
+|
+ΓÇö  Done!
+
+
+2 project skill(s) already up to date
+=== tree after prune (project)
+.agents [dir]
+.agents\skills [dir]
+.agents\skills\alpha [dir]
+.agents\skills\alpha\SKILL.md [file 91]
+.agents\skills\gamma [dir]
+.agents\skills\gamma\SKILL.md [file 91]
+.claude [dir]
+.claude\skills [dir]
+.claude\skills\gamma [dir]
+.claude\skills\gamma\SKILL.md [file 91]
+skills-lock.json [file 957]
+--- skills-lock.json
+{
+  "skills": {
+    "alpha": {
+      "commit": "19880f9dd8f889d9565f1b640bcd2fe75321031d",
+      "computedHash": "7fca87c81d429e292682e4d306fffa8cfeb17e2a884df8e8400f2c17b975cb5f",
+      "installMode": "copy",
+      "skillPath": "skills/alpha/SKILL.md",
+      "source": "file:///%SANDBOX%/src/up",
+      "sourceType": "git",
+      "sourceUrl": "file:///%SANDBOX%/src/up"
+    },
+    "gamma": {
+      "commit": "89585aa050f12cbdf4d6046f50475dbdd47420cb",
+      "computedHash": "57516ea442106da89f1fec7b239be13f7415b73c2f11a12e96450a2367370597",
+      "installMode": "copy",
+      "skillPath": "skills/gamma/SKILL.md",
+      "source": "file:///%SANDBOX%/src/up",
+      "sourceType": "git",
+      "sourceUrl": "file:///%SANDBOX%/src/up"
+    }
+  },
+  "version": 2
+}

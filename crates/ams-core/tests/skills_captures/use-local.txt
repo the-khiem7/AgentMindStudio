@@ -1,0 +1,17 @@
+# exit: Exit(0)
+# --- stdout ---
+You are being given a Skill to execute for the user's next request.
+
+Use the following SKILL.md as your instructions:
+
+<SKILL.md>
+---
+name: demo-skill
+description: Synthetic skill for runner checks.
+---
+Do nothing.
+
+</SKILL.md>
+
+# --- stderr ---
+

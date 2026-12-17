@@ -1,0 +1,10 @@
+# exit: Exit(0)
+# --- stdout ---
+[?25l|
+o  Found 0 unique installed skill(s)
+[?25h|
+—  No skills found to remove.
+
+
+# --- stderr ---
+

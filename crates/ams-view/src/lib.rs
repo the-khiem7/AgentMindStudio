@@ -5,9 +5,11 @@
 
 mod phase3;
 mod read;
+mod skills;
 mod write;
 pub use phase3::*;
 pub use read::*;
+pub use skills::*;
 pub use write::*;
 
 /// Opaque handles. The UI echoes them back; it cannot build or interpret them.

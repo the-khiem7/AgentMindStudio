@@ -1,0 +1,11 @@
+# exit: Exit(0)
+# --- stdout ---
+Checking for skill updates…
+
+No global skills tracked in lock file.
+Install skills with npx skills add <package> -g
+
+
+
+# --- stderr ---
+
