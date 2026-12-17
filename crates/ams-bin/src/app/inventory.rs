@@ -355,7 +355,7 @@ fn activation_word(a: &Activation) -> String {
     }
 }
 
-fn field(t: &Text, name: &str, value: &str, mono: bool) -> DetailField {
+pub(crate) fn field(t: &Text, name: &str, value: &str, mono: bool) -> DetailField {
     DetailField {
         name: t.s(name),
         value: t.s(value),

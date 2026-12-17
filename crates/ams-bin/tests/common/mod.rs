@@ -202,6 +202,20 @@ impl Profile {
         );
     }
 
+    /// The installs of the verified clients, as a scan reads their versions: the npm package of
+    /// the Codex CLI and the extension folder of Kilo in VS Code. The Kiro CLI is pretended by the
+    /// probe (`Counts::fake_kiro_cli`). Nothing here starts a client.
+    pub fn install_client_versions(&self, codex: &str, kilo: &str) {
+        self.write(
+            &format!("AppData/Roaming/npm/node_modules/@openai/codex/package.json"),
+            format!("{{\"name\":\"@openai/codex\",\"version\":\"{codex}\"}}").as_bytes(),
+        );
+        self.write(
+            &format!(".vscode/extensions/kilocode.kilo-code-{kilo}-win32-x64/package.json"),
+            format!("{{\"name\":\"kilo-code\",\"version\":\"{kilo}\"}}").as_bytes(),
+        );
+    }
+
     pub fn config(&self) -> AppConfig {
         AppConfig {
             version: "0.1.0".into(),
@@ -225,6 +239,8 @@ pub struct Counts {
     pub runs: AtomicU32,
     pub nets: AtomicU32,
     pub opens: AtomicU32,
+    /// The probe pretends a Kiro CLI of the verified version is on the path (no file is read).
+    pub fake_kiro_cli: std::sync::atomic::AtomicBool,
 }
 
 impl Counts {
@@ -279,6 +295,9 @@ impl LinkPort for SpyFs {
     }
 }
 
+/// The path the pretended Kiro CLI has; nothing exists there.
+const FAKE_KIRO_CLI: &str = r"X:\ams-test-only\kiro-cli.exe";
+
 struct SpyProbe {
     inner: RealProbe,
     counts: Arc<Counts>,
@@ -299,10 +318,16 @@ impl MetadataProbe for SpyProbe {
     }
     fn find_executable(&self, name: &str) -> Option<String> {
         self.counts.probe_calls.fetch_add(1, Ordering::SeqCst);
+        if name == "kiro-cli" && self.counts.fake_kiro_cli.load(Ordering::SeqCst) {
+            return Some(FAKE_KIRO_CLI.to_owned());
+        }
         self.inner.find_executable(name)
     }
     fn file_version(&self, abs: &str) -> Option<String> {
         self.counts.probe_calls.fetch_add(1, Ordering::SeqCst);
+        if abs == FAKE_KIRO_CLI && self.counts.fake_kiro_cli.load(Ordering::SeqCst) {
+            return Some("3.10.3".to_owned());
+        }
         self.inner.file_version(abs)
     }
 }

@@ -94,6 +94,12 @@ impl<R: ItemResolver> WriteApp<R> {
         }
     }
 
+    /// The engine behind the service, for the writes that have no request on the service yet
+    /// (skill folders, until the skills screens of a later phase).
+    pub fn engine(&self) -> &Arc<Engine> {
+        &self.engine
+    }
+
     fn stale(&self) -> ServiceError {
         present::user_facing(&EngineError::TargetNotFound, Recovery::NotNeeded)
     }

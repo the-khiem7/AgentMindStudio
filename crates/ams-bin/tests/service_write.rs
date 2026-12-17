@@ -151,7 +151,7 @@ fn switching_back_to_read_only_stops_a_plan_that_was_already_confirmed() {
 }
 
 #[test]
-fn the_shipped_descriptors_write_nothing_in_this_release() {
+fn the_shipped_descriptors_write_only_through_a_verified_row_and_a_detected_version() {
     let p = Profile::new("ws-shipped");
     p.five_surfaces();
     let counts = Arc::new(Counts::default());
@@ -201,9 +201,14 @@ fn the_shipped_descriptors_write_nothing_in_this_release() {
                 on_conflict: ConflictChoice::Skip,
             },
         ] {
+            // a profile with no detected client version: the three verified rows refuse as
+            // `version unverified`, every other row has no verified write at all
             let e = write.create_plan(request).unwrap_err();
             assert!(
-                matches!(e.code, "AMS-ENG-006" | "AMS-ENG-009" | "AMS-ENG-017"),
+                matches!(
+                    e.code,
+                    "AMS-ENG-006" | "AMS-ENG-009" | "AMS-ENG-017" | "AMS-ADP-002"
+                ),
                 "{client:?}: {}",
                 e.code
             );

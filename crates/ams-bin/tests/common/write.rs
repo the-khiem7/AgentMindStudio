@@ -47,11 +47,11 @@ pub fn write_table() -> WriteDecl {
 }
 
 fn make_writable(d: &mut AdapterDescriptor) {
-    for r in d
-        .rows
-        .iter_mut()
-        .filter(|r| r.artifact == AdapterKind::McpServer)
-    {
+    // the surfaces the sandbox gives a detected version: the Codex CLI, Kilo in VS Code and the Kiro CLI
+    for r in d.rows.iter_mut().filter(|r| {
+        r.artifact == AdapterKind::McpServer
+            && ["codex-cli", "kilo-vscode", "kiro-cli"].contains(&r.surface.0.as_str())
+    }) {
         r.write = Some(write_table());
         r.maturity = Maturity::Verified;
     }
@@ -109,10 +109,38 @@ impl World {
         Self::over(p, hooks)
     }
 
+    /// The same sandbox over the registry the product ships: three write rows, each only for the
+    /// client version its table lists. The installs of those versions are in the sandbox.
+    pub fn shipped(tag: &str, hooks: WriteHooks) -> Self {
+        let p = Profile::new(tag);
+        p.five_surfaces();
+        Self::over_with(
+            p,
+            hooks,
+            ams_app::build_registry().expect("shipped registry"),
+        )
+    }
+
     pub fn over(p: Profile, hooks: WriteHooks) -> Self {
+        Self::over_with(p, hooks, test_registry())
+    }
+
+    pub fn over_with(p: Profile, hooks: WriteHooks, registry: Registry) -> Self {
         let counts = Arc::new(Counts::default());
+        // the clients the write rows are verified for, at a version inside the test ranges
+        // (a test that planted its own versions keeps them)
+        if !p
+            .home
+            .join("AppData/Roaming/npm/node_modules/@openai/codex/package.json")
+            .exists()
+        {
+            p.install_client_versions("0.125.0", "7.8.40");
+        }
+        counts
+            .fake_kiro_cli
+            .store(true, std::sync::atomic::Ordering::SeqCst);
         let svc = Arc::new(
-            AppService::open_with(test_registry(), p.config(), spy_ports(&counts), hooks).unwrap(),
+            AppService::open_with(registry, p.config(), spy_ports(&counts), hooks).unwrap(),
         );
         svc.scan(&CancelToken::default()).unwrap();
         let write = svc.write_service();

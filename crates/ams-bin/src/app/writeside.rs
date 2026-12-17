@@ -14,6 +14,10 @@ use ams_adapter_api::tokens::EnvSnapshot;
 use ams_core::conflict::CarryNote;
 use ams_core::engine::{Engine, Ports as EnginePorts};
 use ams_core::error::{EngineError, Recovery};
+use ams_core::folderports::{
+    FolderObservation, FolderPort, FolderStage, FolderTarget, FolderWriteError, FolderWriteRequest,
+    ResolvedRoot, Settled, TreeSnapshotInfo, TreeSnapshotRequest,
+};
 use ams_core::inventory::{ItemId, ItemKind};
 use ams_core::mode::ModeSwitch;
 use ams_core::ops::{OperationId, SnapshotId, TargetPath};
@@ -22,24 +26,28 @@ use ams_core::ports::ModeGate;
 use ams_core::present;
 use ams_core::redact::Redactor;
 use ams_core::service::{ItemResolver, ResolvedItem, WriteApp};
+use ams_core::tree::{TreeCaps, TreeState};
 use ams_core::txports::{
     AuditRecord, ClockIds, DiscoverPort, Discovery, JournalError, JournalPort, OperationRecord,
     PathProgress, PortFailure, PrunePlan, RetentionPolicy, SnapshotError, SnapshotInfo,
-    SnapshotPort, SnapshotRequest,
+    SnapshotPort, SnapshotRequest, TreeRecord,
 };
+use ams_core::versions::DetectedVersions;
 use ams_platform::clockids::SystemClockIds;
 use ams_platform::filediscover::FileDiscover;
 use ams_platform::filesnap::{FileSnapshots, SnapHook};
 use ams_platform::filewrite::{FileWrite, GatedWrite, WriteHook};
+use ams_platform::folderwrite::{FolderAccess, GatedFolders};
 use ams_registry::Registry;
 use ams_service_api::{CancelToken, ServiceError, WriteService};
 use ams_store::journal::SqliteJournal;
 use ams_view::{
-    ApplyEvent, ApplyOutcome, ClientId, HistoryView, ItemKey, OpId, PlanId, PlanReview,
-    WarningKind, WritePlanRequest,
+    ApplyEvent, ApplyOutcome, ArtifactKind, ClientId, CompareView, CoverageActionsView,
+    HistoryView, ItemKey, OpId, PlanId, PlanReview, ReloadGuidanceView, WarningKind,
+    WritePlanRequest,
 };
 
-use super::model::{Key, adapter_of_client, decode_key};
+use super::model::{Key, Text, adapter_of_client, decode_key};
 use super::tokens::Tokenizer;
 use super::{Inner, lock};
 
@@ -94,8 +102,101 @@ impl DiscoverPort for LiveDiscover {
     }
 }
 
-// ----------------------------------------------------------------------------- journal
+/// The detected client versions of the last scan, for the plan-time gate (INV-7): the version a
+/// scan read from the install of each surface, never a version typed in or remembered.
+struct ScanVersions {
+    inner: Arc<Mutex<Inner>>,
+}
 
+impl DetectedVersions for ScanVersions {
+    fn version(
+        &self,
+        adapter: &AdapterId,
+        surface: &ams_adapter_api::model::SurfaceId,
+    ) -> Option<String> {
+        let sc = lock(&self.inner).last.clone()?;
+        super::phase3::version_of(&sc.detections, adapter, surface).map(str::to_owned)
+    }
+}
+
+// ----------------------------------------------------------------------------- folders
+
+/// The folder port over the host environment of the last scan, behind the mode gate. The real port
+/// is built again when a scan finishes, so a changed environment variable is honoured; a write that
+/// is running keeps the port it started with.
+struct LiveFolders {
+    registry: Arc<Registry>,
+    lock_dir: PathBuf,
+    gate: ModeGate,
+    current: Mutex<Arc<GatedFolders<FolderAccess>>>,
+}
+
+impl LiveFolders {
+    fn new(registry: Arc<Registry>, env: EnvSnapshot, lock_dir: PathBuf, gate: ModeGate) -> Self {
+        let current = Self::make(&registry, env, &lock_dir, &gate);
+        Self {
+            registry,
+            lock_dir,
+            gate,
+            current: Mutex::new(current),
+        }
+    }
+
+    fn make(
+        registry: &Arc<Registry>,
+        env: EnvSnapshot,
+        lock_dir: &Path,
+        gate: &ModeGate,
+    ) -> Arc<GatedFolders<FolderAccess>> {
+        Arc::new(GatedFolders::new(
+            FolderAccess::new(Arc::clone(registry), env, lock_dir),
+            gate.clone(),
+        ))
+    }
+
+    fn set_env(&self, env: EnvSnapshot) {
+        *lock(&self.current) = Self::make(&self.registry, env, &self.lock_dir, &self.gate);
+    }
+
+    fn port(&self) -> Arc<GatedFolders<FolderAccess>> {
+        Arc::clone(&lock(&self.current))
+    }
+}
+
+impl FolderPort for LiveFolders {
+    fn resolve_root(
+        &self,
+        adapter: &AdapterId,
+        source: &ams_adapter_api::model::SourceId,
+    ) -> Result<ResolvedRoot, PortFailure> {
+        self.port().resolve_root(adapter, source)
+    }
+    fn observe(
+        &self,
+        target: &FolderTarget,
+        caps: &TreeCaps,
+    ) -> Result<FolderObservation, PortFailure> {
+        self.port().observe(target, caps)
+    }
+    fn write(
+        &self,
+        req: &FolderWriteRequest<'_>,
+        stage: &mut dyn FnMut(FolderStage),
+    ) -> Result<TreeState, FolderWriteError> {
+        self.port().write(req, stage)
+    }
+    fn settle(&self, target: &FolderTarget) -> Result<Settled, PortFailure> {
+        self.port().settle(target)
+    }
+    fn root_parent_exists(&self, root: &TargetPath) -> bool {
+        self.port().root_parent_exists(root)
+    }
+    fn remove_empty_root(&self, root: &TargetPath) -> Result<bool, PortFailure> {
+        self.port().remove_empty_root(root)
+    }
+}
+
+// ----------------------------------------------------------------------------- journal
 /// The journal with path tokens: the engine passes and receives resolved paths, the database
 /// stores token paths.
 struct TokenJournal {
@@ -160,6 +261,23 @@ impl JournalPort for TokenJournal {
     }
     fn load(&self, op: OperationId) -> Result<OperationRecord, JournalError> {
         self.inner.load(op).map(|r| self.record_out(r))
+    }
+    fn set_tree(&self, op: OperationId, mut tree: TreeRecord) -> Result<(), JournalError> {
+        tree.folder = self.to_token(&tree.folder);
+        self.inner.set_tree(op, tree)
+    }
+    fn tree(&self, op: OperationId) -> Result<Option<TreeRecord>, JournalError> {
+        Ok(self.inner.tree(op)?.map(|mut t| {
+            t.folder = self.to_path(&t.folder);
+            t
+        }))
+    }
+    fn set_progress_all(
+        &self,
+        op: OperationId,
+        progress: PathProgress,
+    ) -> Result<(), JournalError> {
+        self.inner.set_progress_all(op, progress)
     }
     fn open_operations(&self) -> Result<Vec<OperationRecord>, JournalError> {
         Ok(self
@@ -227,6 +345,36 @@ impl SnapshotPort for IndexedSnapshots {
         }
         Ok(info)
     }
+    fn create_tree(&self, req: &TreeSnapshotRequest) -> Result<SnapshotInfo, SnapshotError> {
+        self.check()?;
+        let info = self.files.create_tree(req)?;
+        let index = self.files.entries(info.id).and_then(|mut entries| {
+            for e in &mut entries {
+                e.token = self.tok.token(&e.token);
+            }
+            let mut tree = self
+                .files
+                .tree_of(info.id)?
+                .ok_or(SnapshotError::Incomplete)?;
+            tree.folder = TargetPath(self.tok.token(&tree.folder.0));
+            self.journal
+                .record_snapshot_tree(req.operation, info.id, &entries, &tree)
+                .map_err(|_| SnapshotError::Incomplete)
+        });
+        if let Err(e) = index {
+            // a copy that is not indexed is not a restore point: take it away again
+            let undo = PrunePlan {
+                by_age: vec![info.id],
+                ..PrunePlan::default()
+            };
+            let _ = self.files.prune(&undo);
+            return Err(e);
+        }
+        Ok(info)
+    }
+    fn tree_of(&self, id: SnapshotId) -> Result<Option<TreeSnapshotInfo>, SnapshotError> {
+        self.files.tree_of(id)
+    }
     fn verify(&self, id: SnapshotId) -> Result<(), SnapshotError> {
         self.files.verify(id)
     }
@@ -290,6 +438,17 @@ impl ServiceResolver {
         }
     }
 
+    fn has_write_row(&self, c: &ams_core::inventory::Consumer) -> bool {
+        self.registry.adapter(&c.adapter).is_some_and(|e| {
+            e.descriptor.rows.iter().any(|r| {
+                r.surface == c.surface
+                    && r.source == c.decl
+                    && r.artifact == AdapterKind::McpServer
+                    && r.write.is_some()
+            })
+        })
+    }
+
     fn build(&self, id: ItemId, client: Option<ClientId>) -> Option<ResolvedItem> {
         let sc = lock(&self.inner).last.clone()?;
         let item = sc.item(id)?;
@@ -298,11 +457,17 @@ impl ServiceResolver {
         }
         let source = sc.inv.sources.get(item.source)?;
         let wanted = client.map(adapter_of_client);
+        let mine = |c: &&ams_core::inventory::Consumer| {
+            item.adapters.contains(&c.adapter) && wanted.is_none_or(|w| c.adapter.0 == w)
+        };
+        // the surface that holds the verified write row is the target; the other surfaces that
+        // read the same file stay read only and are named in the plan
         let consumer = source
             .consumers
             .iter()
-            .filter(|c| item.adapters.contains(&c.adapter))
-            .find(|c| wanted.is_none_or(|w| c.adapter.0 == w))?;
+            .filter(mine)
+            .find(|c| self.has_write_row(c))
+            .or_else(|| source.consumers.iter().find(mine))?;
         let disc = self.discover.discover(&consumer.adapter).ok()?;
         let reader = self.registry.adapter(&consumer.adapter)?.reader.as_ref()?;
         let read = reader.read(&disc.obs).ok()?;
@@ -384,6 +549,7 @@ pub struct WriteSide {
     journal: Arc<SqliteJournal>,
     tok: Arc<Tokenizer>,
     discover: Arc<LiveDiscover>,
+    folders: Arc<LiveFolders>,
     parts: WriteParts,
     clock: Arc<dyn ClockIds>,
     app: Mutex<Option<Arc<WriteApp<ServiceResolver>>>>,
@@ -419,11 +585,19 @@ impl WriteSide {
             Arc::clone(&parts.registry),
             parts.env.clone(),
         ));
+        let gate = ModeGate::new_read_only();
+        let folders = Arc::new(LiveFolders::new(
+            Arc::clone(&parts.registry),
+            parts.env.clone(),
+            parts.data_dir.join("locks"),
+            gate.clone(),
+        ));
         Ok(Self {
-            gate: ModeGate::new_read_only(),
+            gate,
             journal,
             tok: Arc::new(parts.tokenizer.clone()),
             discover,
+            folders,
             parts,
             clock,
             app: Mutex::new(None),
@@ -443,6 +617,7 @@ impl WriteSide {
 
     /// The scan that just finished has this environment: later plans resolve sources with it.
     pub(crate) fn scan_finished(&self, env: EnvSnapshot) {
+        self.folders.set_env(env.clone());
         self.discover.set_env(env);
     }
 
@@ -509,6 +684,17 @@ impl WriteSide {
             ports,
             &ModeSwitch::grant_write_after_confirmation(),
         )
+        .with_versions(Arc::new(ScanVersions {
+            inner: Arc::clone(&self.parts.inner),
+        }))
+        .with_folders(Arc::clone(&self.folders) as Arc<dyn FolderPort>)
+    }
+
+    /// The engine behind the service, when Standard mode was switched on at least once. It is the
+    /// one engine of the product: the skill folder writes use it until a later phase gives them a
+    /// request on the service. Every port in it is behind the same mode gate.
+    pub fn engine(&self) -> Result<Arc<Engine>, ServiceError> {
+        Ok(Arc::clone(self.app()?.engine()))
     }
 
     /// The write application, when Standard mode is on.
@@ -619,5 +805,44 @@ impl WriteService for WriteSide {
 
     fn recover(&self, operation: OpId) -> Result<ApplyOutcome, ServiceError> {
         self.app()?.recover(operation)
+    }
+
+    /// What each cell of the Coverage matrix may offer. It answers in read-only mode too: the
+    /// capability of a client does not depend on the mode, the mode only keeps the action inert.
+    fn coverage_actions(&self, kind: ArtifactKind) -> Result<CoverageActionsView, ServiceError> {
+        let sc = lock(&self.parts.inner).last.clone();
+        let t = Text::default();
+        Ok(match sc {
+            Some(sc) => super::phase3::coverage_actions(&t, &self.parts.registry, &sc, kind),
+            None => CoverageActionsView {
+                generation: 0,
+                kind,
+                capabilities: super::phase3::capabilities(&t, &self.parts.registry, &[]),
+                rows: Vec::new(),
+            },
+        })
+    }
+
+    fn compare_view(&self, item: ItemKey) -> Result<CompareView, ServiceError> {
+        let stale = || present::user_facing(&EngineError::TargetNotFound, Recovery::NotNeeded);
+        let (generation, key) = decode_key(item).ok_or_else(stale)?;
+        let sc = lock(&self.parts.inner).last.clone().ok_or_else(stale)?;
+        if sc.generation & 0xFFFF != generation {
+            return Err(stale());
+        }
+        super::phase3::compare_view(&Text::default(), &self.parts.registry, &sc, item, key)
+            .ok_or_else(stale)
+    }
+
+    fn reload_guidance(&self, operation: OpId) -> Result<ReloadGuidanceView, ServiceError> {
+        let record = self
+            .journal
+            .load(OperationId(operation.0))
+            .map_err(|_| present::user_facing(&EngineError::TargetNotFound, Recovery::NotNeeded))?;
+        Ok(super::phase3::reload_guidance(
+            &Text::default(),
+            &self.parts.registry,
+            &record,
+        ))
     }
 }
