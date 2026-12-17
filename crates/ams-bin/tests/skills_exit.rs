@@ -27,7 +27,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use ams_platform::folderwrite::FolderPoint;
-use ams_service_api::{CancelToken, SkillsService};
+use ams_service_api::{CancelToken, Service, SkillsService};
 use ams_ui::Appearance;
 use ams_ui::headless::{Headless, Page};
 use ams_view::SkillRef;
@@ -209,6 +209,10 @@ fn flow(lab: &Lab, work: &Path, url: &str, hook_url: &str, sentinel: &Path) {
     // find
     ui.skills_ask_search("notes");
     assert_eq!(ui.skills_confirm_kind(), 2);
+    assert!(
+        has(&ui, "Choose the telemetry setting before the first run"),
+        "the telemetry preference is asked before the first run"
+    );
     ui.skills_confirm_run();
     assert_eq!(ui.skills_counts().0, 1, "one hit from the fake endpoint");
 
@@ -240,6 +244,28 @@ fn flow(lab: &Lab, work: &Path, url: &str, hook_url: &str, sentinel: &Path) {
     acknowledge_and_apply(&ui, &["Warnings"]);
     assert!(root.join("git-skill/SKILL.md").is_file());
     assert!(ui.press("Close"));
+    // Journey E (TST-33): the installed skill is validated (the folder write verifies it) and, after the
+    // user presses Scan now, it is in the inventory; the Installed view already reads the folders live
+    ui.scan();
+    let inventory = w
+        .svc
+        .inventory(
+            ams_view::ArtifactKind::Skill,
+            &ams_view::InventoryQuery::default(),
+        )
+        .unwrap();
+    assert!(
+        inventory
+            .nodes
+            .iter()
+            .any(|n| n.label.as_str() == "git-skill"),
+        "the new skill is in the skill inventory: {:?}",
+        inventory
+            .nodes
+            .iter()
+            .map(|n| n.label.as_str().to_owned())
+            .collect::<Vec<_>>()
+    );
 
     // list
     ui.skills_view(1);
