@@ -30,3 +30,13 @@ slow-timeout = { period = "10s", terminate-after = 3 }
 [[profile.ci.overrides]]
 filter = 'binary(p18_single_instance)'
 slow-timeout = { period = "10s", terminate-after = 3 }
+
+# The Skills screen exit tests install the pinned runner into a sandbox and start git and node servers; under
+# the load of a full run the slowest takes about 50 s, so they get a longer limit (4 x 60 s).
+[[profile.default.overrides]]
+filter = 'binary(skills_exit) | binary(skills_e2e)'
+slow-timeout = { period = "60s", terminate-after = 4 }
+
+[[profile.ci.overrides]]
+filter = 'binary(skills_exit) | binary(skills_e2e)'
+slow-timeout = { period = "60s", terminate-after = 4 }
