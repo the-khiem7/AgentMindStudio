@@ -3,8 +3,10 @@
 //! or domain entities. Nothing here derives `Serialize` for client-derived text; see `SafeText`.
 #![forbid(unsafe_code)]
 
+mod phase3;
 mod read;
 mod write;
+pub use phase3::*;
 pub use read::*;
 pub use write::*;
 

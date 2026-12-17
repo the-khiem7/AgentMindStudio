@@ -3,7 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod write;
-pub use write::WriteService;
+pub use write::{CODE_NOT_AVAILABLE, WriteService, not_available};
 
 use ams_view::{
     AboutView, ArtifactKind, ClientsView, ConfirmToken, CoverageView, InventoryQuery,
