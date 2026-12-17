@@ -272,8 +272,10 @@ pub enum SkillCommand {
         skills: Vec<String>,
         agents: Vec<RunnerAgent>,
     },
+    /// `use <source> --skill <name>`: the prompt of one skill without installing it.
     Use {
-        reference: String,
+        source: String,
+        skill: String,
     },
     Update {
         names: Vec<String>,
@@ -351,13 +353,18 @@ impl SkillCommand {
                 skills,
                 agents,
             } => {
-                classify_source(source, true)?;
+                let kind = classify_source(source, true)?;
                 if agents.is_empty() {
                     return Err(SkillsFailure::ArgumentRefused);
                 }
                 push(&mut a, &["add"]);
                 a.push(source.trim().to_owned());
-                push(&mut a, &["-g", "-y", "--json", "--copy"]);
+                push(&mut a, &["-g", "-y"]);
+                // the runner refuses `--json` for a well-known source (AMS-D62)
+                if kind != SourceKind::WellKnown {
+                    push(&mut a, &["--json"]);
+                }
+                push(&mut a, &["--copy"]);
                 push(&mut a, &["--agent"]);
                 let mut ids: Vec<&str> = agents.iter().map(|g| g.id()).collect();
                 ids.dedup();
@@ -373,14 +380,15 @@ impl SkillCommand {
                 }
                 push(&mut a, &["--no-telemetry", "--no-config", "--no-gitignore"]);
             }
-            Self::Use { reference } => {
-                classify_source(reference.split('@').next().unwrap_or(""), true)?;
-                if !name_ok(reference) {
+            Self::Use { source, skill } => {
+                classify_source(source, true)?;
+                if !name_ok(skill) {
                     return Err(SkillsFailure::ArgumentRefused);
                 }
                 push(&mut a, &["use"]);
-                a.push(reference.clone());
-                push(&mut a, &["-g"]);
+                a.push(source.trim().to_owned());
+                push(&mut a, &["--skill"]);
+                a.push(skill.clone());
             }
             Self::Update { names } => {
                 push(&mut a, &["update"]);

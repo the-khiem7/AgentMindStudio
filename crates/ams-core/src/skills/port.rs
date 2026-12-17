@@ -83,6 +83,10 @@ pub trait SkillsRunnerPort: Send + Sync {
         lock_required: bool,
     ) -> Result<StagedProfile, SkillsFailure>;
 
+    /// The tree of a local source folder, for the gate before the runner is called. `None` when the source
+    /// is not a readable folder here (the runner then reports it).
+    fn read_source(&self, source: &str) -> Result<Option<PackageTree>, SkillsFailure>;
+
     /// The tree of the staging work folder (the result of `init`).
     fn work_tree(&self, stage: StageId) -> Result<PackageTree, SkillsFailure>;
 
@@ -153,6 +157,7 @@ pub struct FakeRunner {
     pub outputs: Mutex<VecDeque<RunOutput>>,
     pub profile: Mutex<Option<StagedProfile>>,
     pub work: Mutex<PackageTree>,
+    pub source: Mutex<Option<PackageTree>>,
     pub commands: Mutex<Vec<Vec<String>>>,
     pub begun: Mutex<Vec<(String, Telemetry)>>,
     pub ended: Mutex<Vec<StageId>>,
@@ -232,6 +237,9 @@ impl SkillsRunnerPort for FakeRunner {
         lock(&self.profile)
             .clone()
             .ok_or(SkillsFailure::StagingFailed)
+    }
+    fn read_source(&self, _source: &str) -> Result<Option<PackageTree>, SkillsFailure> {
+        Ok(lock(&self.source).clone())
     }
     fn work_tree(&self, _stage: StageId) -> Result<PackageTree, SkillsFailure> {
         Ok(lock(&self.work).clone())

@@ -321,6 +321,51 @@ impl SkillsEngine {
         }
     }
 
+    /// A preview whose package the gate blocked before any run: the findings are shown and no plan exists.
+    fn register_blocked(
+        &self,
+        report: &super::gate::Report,
+        source: &str,
+        kind: SourceKind,
+        replacing: Option<&str>,
+        command: String,
+    ) -> SkillPreviewView {
+        let id = self.next.fetch_add(1, Ordering::SeqCst);
+        lock(&self.inner).previews.insert(
+            id,
+            Preview {
+                stage: None,
+                kind,
+                source: source.trim().to_owned(),
+                items: Vec::new(),
+                blocked: true,
+                replacing: replacing.map(str::to_owned),
+                open_plans: 0,
+            },
+        );
+        let mut findings: Vec<SkillFindingView> = report
+            .findings
+            .iter()
+            .map(|f| SkillFindingView {
+                text: text(f.ui_text()),
+                blocking: f.severity() == super::gate::Severity::Block,
+            })
+            .collect();
+        findings.sort_by_key(|f| !f.blocking);
+        SkillPreviewView {
+            id: SkillPreviewId(id),
+            command: text(command),
+            telemetry: state_view(self.telemetry().0),
+            skills: Vec::new(),
+            findings,
+            caps: text(caps_text(&self.caps)),
+            file_count: 0,
+            total_bytes: 0,
+            needs_package_confirmation: false,
+            needs_hook_confirmation: false,
+            blocked: true,
+        }
+    }
     /// Fetches a package into a staged profile, inspects it and registers the preview.
     #[allow(clippy::too_many_arguments)]
     fn stage_preview(
@@ -344,6 +389,24 @@ impl SkillsEngine {
                 return Err(fail(SkillsFailure::TargetUnavailable));
             }
             resolved.push(t);
+        }
+        // a local folder is gated before the runner is called (AMS-D51)
+        if kind == SourceKind::Local
+            && let Some(tree) = self.runner.read_source(source).map_err(fail)?
+        {
+            let pre = check_package(&tree, &self.installed_set(replacing), &self.caps);
+            if pre.report.blocked() {
+                return Ok(self.register_blocked(
+                    &pre.report,
+                    source,
+                    kind,
+                    replacing,
+                    self.display_command(&SkillCommand::AddList {
+                        source: source.trim().to_owned(),
+                    })
+                    .unwrap_or_default(),
+                ));
+            }
         }
         let mut agents: Vec<RunnerAgent> = resolved.iter().map(|t| t.agent).collect();
         agents.sort();
@@ -398,28 +461,34 @@ impl SkillsEngine {
             return Err(self.run_failure(out));
         }
         let exit = out.exit().unwrap_or(-1);
-        let parsed = parse_add_json(&out.out);
-        let entries = match (&parsed, exit) {
-            (Ok(e), _) => e.clone(),
-            (Err(_), 0) => return Err(fail(SkillsFailure::ContractChange)),
-            (Err(_), _) => return Err(self.run_failure(out)),
-        };
-        if exit != 0 {
-            if entries.iter().any(|e| e.status == "installed") {
-                // exit 1 while the JSON says `installed`: a failed mutation, the staging is rolled back
-                return Err(fail(SkillsFailure::UntrackedInstall));
+        let json = kind != SourceKind::WellKnown;
+        if json {
+            let parsed = parse_add_json(&out.out);
+            let entries = match (&parsed, exit) {
+                (Ok(e), _) => e.clone(),
+                (Err(_), 0) => return Err(fail(SkillsFailure::ContractChange)),
+                (Err(_), _) => return Err(self.run_failure(out)),
+            };
+            if exit != 0 {
+                if entries.iter().any(|e| e.status == "installed") {
+                    // exit 1 while the JSON says `installed`: a failed mutation, the staging is rolled back
+                    return Err(fail(SkillsFailure::UntrackedInstall));
+                }
+                return Err(self.run_failure(out));
             }
+            if entries.iter().any(|e| e.status == "failed") {
+                return Err(self.run_failure(out));
+            }
+            if entries.iter().any(|e| e.mode != "copy") {
+                // `--copy` was passed: a different mode is a changed contract (AMS-D99)
+                return Err(fail(SkillsFailure::ContractChange));
+            }
+            if entries.is_empty() {
+                return Err(fail(SkillsFailure::NothingInstalled));
+            }
+        } else if exit != 0 {
+            // a well-known source has no JSON mode (AMS-D62): the exit code and the staged result decide
             return Err(self.run_failure(out));
-        }
-        if entries.iter().any(|e| e.status == "failed") {
-            return Err(self.run_failure(out));
-        }
-        if entries.iter().any(|e| e.mode != "copy") {
-            // `--copy` was passed: a different mode is a changed contract (AMS-D99)
-            return Err(fail(SkillsFailure::ContractChange));
-        }
-        if entries.is_empty() {
-            return Err(fail(SkillsFailure::NothingInstalled));
         }
         // 2. the staged profile and the gate
         progress(SkillProgressEvent::Stage(SkillStageView::Inspect));
@@ -440,6 +509,9 @@ impl SkillsEngine {
             .collect();
         findings.sort_by_key(|f| !f.blocking);
         let blocked = checked.blocked();
+        if !blocked && checked.roots.iter().all(|(_, p)| p.skills.is_empty()) {
+            return Err(fail(SkillsFailure::NothingInstalled));
+        }
         let mut items = Vec::new();
         let mut skills_view: Vec<SkillPackageView> = Vec::new();
         let mut total_bytes = 0u64;

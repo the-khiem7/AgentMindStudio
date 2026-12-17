@@ -809,3 +809,33 @@ fn an_unknown_target_or_preview_is_refused_and_find_parses_the_runner_text() {
     assert_eq!(PIN, "1.11.0");
     let _ = WarningKind::SnapshotCap;
 }
+
+#[test]
+fn a_local_folder_with_a_link_is_blocked_before_the_runner_runs() {
+    let f = fx();
+    confirmed(&f);
+    *f.runner.source.lock().unwrap() = Some(
+        PackageTree::from_files(vec![("SKILL.md".to_owned(), skill_md("linky", ""))])
+            .with_link("lnkzq1"),
+    );
+    let view = f
+        .svc
+        .preview(
+            &request(r"C:\src\pkg"),
+            &CancelToken::default(),
+            &mut |_| {},
+        )
+        .unwrap();
+    assert!(view.blocked && view.findings.iter().any(|x| x.blocking));
+    assert!(
+        view.findings
+            .iter()
+            .all(|x| !x.text.as_str().contains("lnkzq1"))
+    );
+    assert!(
+        f.runner.begun.lock().unwrap().is_empty(),
+        "the runner was not started"
+    );
+    assert!(f.runner.commands().is_empty());
+    assert_eq!(f.svc.plan_install(view.id).unwrap_err().code, "AMS-SKL-017");
+}

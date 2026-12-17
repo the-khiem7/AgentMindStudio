@@ -11,3 +11,8 @@ pub mod parse;
 pub mod port;
 pub mod redact;
 pub mod service;
+
+/// The service contract and the view models of the skills command center, re-exported so the platform tests and the
+/// application wiring reach them through the core without another layer edge.
+pub use ams_service_api as service_api;
+pub use ams_view as view;
