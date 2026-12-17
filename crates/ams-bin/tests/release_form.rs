@@ -133,7 +133,7 @@ fn release(tag: &str, url: &str, draft: bool, pre: bool) -> Reply {
     )
 }
 
-/// A service whose update port answers from one saved response and counts its requests.
+/// A service whose `check_update` answers from one saved response and counts its requests.
 fn update_service(p: &Profile, counts: &Arc<Counts>, reply: Reply) -> AppService {
     let mut ports = spy_ports(counts);
     let c = Arc::clone(counts);
@@ -266,7 +266,7 @@ fn tst_60_a_foreign_page_address_is_rebuilt_from_the_tag() {
     assert_eq!(Counts::get(&counts.opens), 1);
 }
 
-/// TST-60 code search: the only way to the update port is the user's press. The port is called in
+/// TST-60 code search: the only way to `check_update` is the user's press. It is called in
 /// one place, that place is the service method, and the one caller of the method in the screens is
 /// the handler of the press.
 #[test]
