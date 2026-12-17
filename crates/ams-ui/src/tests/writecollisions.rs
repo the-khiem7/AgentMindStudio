@@ -14,7 +14,7 @@ use slint::ComponentHandle;
 /// a list pane (a row that starts inside the pane and ends below it is cut at the pane edge) and the
 /// sheet's scroll area (it ends where the acknowledgements and buttons begin). Everything else is
 /// measured as it is.
-fn visible_boxes(ui: &crate::AppWindow, sheet_only: bool) -> Vec<B> {
+pub(super) fn visible_boxes(ui: &crate::AppWindow, sheet_only: bool) -> Vec<B> {
     let panes: Vec<(f32, f32, f32, f32)> = h::all(ui)
         .iter()
         .filter(|e| h::role_of(e) == "List")
@@ -85,7 +85,7 @@ fn visible_boxes(ui: &crate::AppWindow, sheet_only: bool) -> Vec<B> {
 }
 
 /// Partly overlapping pairs and boxes wider than the window, over the visible boxes.
-fn collisions(
+pub(super) fn collisions(
     ui: &crate::AppWindow,
     sheet_only: bool,
 ) -> (
