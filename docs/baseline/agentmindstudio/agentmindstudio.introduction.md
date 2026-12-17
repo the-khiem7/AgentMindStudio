@@ -284,7 +284,7 @@ Each row is a user-visible behaviour with acceptance criteria. "MVP" means the f
 | FR-MCP-1 | List MCP servers with the fields of section 3.4. |
 | FR-MCP-2 | Create, edit, enable, disable, duplicate, remove supported user-scope MCP definitions, all through the mutation pipeline. |
 | FR-MCP-3 | Validate schema and executable/URL prerequisites before write. |
-| FR-MCP-4 | Optional "Test connection": first show the exact command, working directory, network target and required environment-variable names; require a separate explicit confirmation; show sanitized connection and tool-discovery results. Never implied by saving or syncing. Unavailable until its security tests pass (INV-27). Whether it is in MVP is `AMS-Q38`. |
+| FR-MCP-4 | Optional "Test connection": first show the exact command, working directory, network target and required environment-variable names; require a separate explicit confirmation; show sanitized connection and tool-discovery results. Never implied by saving or syncing. Unavailable until its security tests pass (INV-27). It is deferred to Phase 6 (`AMS-D110`). |
 | FR-MCP-5 | Convert common MCP fields across clients, surfacing every lossy or unsupported field. |
 | FR-MCP-6 | Never display, log, export or copy a resolved secret by default. |
 | FR-MCP-7 | Structure and credential binding are separate comparison dimensions; per-client environment values, headers, token references and credential profiles are preserved unless the user explicitly replaces them. |

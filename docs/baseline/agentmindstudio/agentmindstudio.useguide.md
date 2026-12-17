@@ -104,7 +104,7 @@ Select a client; see the global layer stack separating user-owned from managed, 
 
 ### FLOW-10 Inspect an MCP server
 
-Inventory, MCP; filter by client or scope; the detail shows transport, command/URL, arguments, environment dependency names, enabled state, layer and target compatibility; an optional Raw source with redaction; identity behaviour per the introduction (section 3.2); optional Test connection (`AMS-Q38`).
+Inventory, MCP; filter by client or scope; the detail shows transport, command/URL, arguments, environment dependency names, enabled state, layer and target compatibility; an optional Raw source with redaction; identity behaviour per the introduction (section 3.2); Test connection is deferred to Phase 6 (`AMS-D110`).
 
 ### FLOW-11 Sync an MCP to another client
 

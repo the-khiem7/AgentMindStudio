@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "38865c9"
+code_ref: "abd3b33"
 ---
 
 # AgentMindStudio (AMS) - Decisions, open questions and rejected options
@@ -123,6 +123,10 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D106 | Package text is scrubbed by the central redactor inside the core | closed | AMS-D51, AMS-D105 |
 | AMS-D107 | `use` of a skill is a preview that is discarded | closed | AMS-D51, AMS-D59 |
 | AMS-D108 | A skill folder is restored from the Activity list through a reviewed skill plan | closed | AMS-D82, AMS-D91, AMS-D95 |
+| AMS-D109 | Phase 5 closes with the virtual-machine rows of GT-09 and GT-10 deferred | closed | AMS-D63, AMS-Q60, AMS-Q62 |
+| AMS-D110 | MCP connection testing is deferred to Phase 6 | closed | AMS-Q38, AMS-Q39 |
+| AMS-D111 | The release window of TST-49 is opened once, in a remote session | closed | AMS-D109 |
+| AMS-D112 | Pushing and publishing wait for a separate go and a leak audit | closed | AMS-D24, AMS-D41 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -133,7 +137,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q26 | UI platform helpers (clipboard, open in explorer, file dialogs, notifications) | open | AMS-D67 |
 | AMS-Q27 | Localization | open | - |
 | AMS-Q36 | Which roots Raw Config and custom paths may open | open | - |
-| AMS-Q38 | Is MCP connection testing in MVP | open | AMS-Q39 |
 | AMS-Q40 | File watching versus recheck-only drift detection | open | - |
 | AMS-Q45 | Client and surface status vocabulary | open | - |
 | AMS-Q46 | Is an empty file a distinct parse state or a warning | open | - |
@@ -993,6 +996,39 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: the file restore of the write service refuses a folder operation with `AMS-ENG-006`, and a folder restore needs the skill plan review (hooks, package size) that the apply sheet already shows. [agent]
 - What breaks if ignored: a user restores a skill snapshot and gets a refusal.
 - Evidence: `a_skill_snapshot_is_restored_from_activity_byte_for_byte` (update undone, 3 files byte-exact; a removed folder restored).
+
+### AMS-D109: Phase 5 closes with the virtual-machine rows of GT-09 and GT-10 deferred
+
+- Decision: Phase 5 may close with the rows of GT-09 and GT-10 that need a virtual machine left deferred, each with its reason: no hypervisor is enabled on the reference host, enabling one needs administrator rights and a reboot, and the free disk is below what a Windows 11 virtual machine needs (AMS-D63). Every other row of GT-09 and GT-10 is run on the release-form build. The deferred rows keep their unblock steps and are listed in the known limitations of the release notes. Extends AMS-D63.
+- Decided: 2026-12-17, product decision.
+- Why: no deferred row can change the storage or transaction model, and the rows cannot run on the reference host. [agent]
+- What breaks if ignored: Phase 5 waits on hardware and setup that the reference host cannot provide.
+- Evidence: AMS-D63 and the blocked-by-host table of the roadmap.
+
+### AMS-D110: MCP connection testing is deferred to Phase 6
+
+- Decision: the optional MCP "Test connection" (FR-MCP-4) is not built in the MVP; it is deferred to Phase 6. It stays unavailable, and when built it sits behind a separate explicit confirmation (INV-27). Closes AMS-Q38.
+- Decided: 2026-12-17, product decision.
+- Why: it needs the process layer plus a dedicated MCP client with an explicit preview of the command, working directory, network target and environment-variable names, and no MVP flow depends on it. [agent]
+- What breaks if ignored: a connection test that starts a configured server ships without the preview and confirmation that INV-27 requires.
+- Rejected: building the process layer plus a dedicated MCP client with explicit preview in the MVP; allowing it only after TST-S4. [agent]
+- Evidence: FR-MCP-4 in the introduction; the Phase 5 deliverable "decision on AMS-Q38" of the roadmap.
+
+### AMS-D111: The release window of TST-49 is opened once, in a remote session
+
+- Decision: the windowed release-form check (TST-49) opens the release window once, in a remote desktop session, for at most 10 s with sandbox data, and closes it. It is prepared as an ignored test with its exact command; no automated run opens it, and every other check runs without a window.
+- Decided: 2026-12-17, product decision.
+- Why: a visible window takes the foreground of the person using the host, and a remote session shows it without that. [agent]
+- What breaks if ignored: a test raises a window over the user's work, or GT-10 is passed without the windowed run.
+- Evidence: the owner-run test `tst_49_release_window` of the `agentmindstudio` package.
+
+### AMS-D112: Pushing and publishing wait for a separate go and a leak audit
+
+- Decision: the repository is not pushed and no release is published until a separate go; before that go a leak audit of the tree, the history and the zip is run (secrets, personal paths, names). Phase 5 builds the package and does not publish it. Applies to AMS-D24 and AMS-D41.
+- Decided: 2026-12-17, product decision.
+- Why: a public repository and a release cannot be recalled once copied, so what they contain is checked first. [agent]
+- What breaks if ignored: a personal path or a credential reaches a public history.
+- Evidence: the Phase 5 deliverables of the roadmap.
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle
 
@@ -1061,11 +1097,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 - Options: Adapter-declared roots only; adapter roots plus user-approved custom roots recorded in settings; an explicit allow-list per surface
 - Recommendation: Recommendation: adapter-declared roots plus custom roots the user approves once and AMS records; confirm with the owner.
-
-### AMS-Q38: Is MCP connection testing in MVP
-
-- Options: Out of MVP; process layer plus a dedicated MCP client with explicit preview; allowed only after TST-S4
-- Recommendation: Product question. Recommendation: defer until after the other MVP capabilities unless the owner asks for it; it stays gated either way (INV-27).
 
 ### AMS-Q40: File watching versus recheck-only drift detection
 

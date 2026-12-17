@@ -33,7 +33,7 @@ Spike status words: done (every procedure ran and passed), partial (some procedu
 | SPK-5 Adapter contract, errors, UI boundary | done | AMS-Q7, AMS-Q10, AMS-Q11, AMS-Q12, AMS-Q13, AMS-Q14 | none |
 | SPK-6 Parsers, fingerprint, path tokens | done | AMS-Q20, AMS-Q21, AMS-Q22 | none |
 | SPK-7 Client probes | partial | AMS-Q56 | AMS-D78, AMS-Q19 |
-| SPK-8 Skills runner | partial | AMS-Q35, AMS-Q37, AMS-Q39, AMS-Q69 (fourth pass: AMS-D68) | AMS-Q38 (AMS-Q72 closed by AMS-D99) |
+| SPK-8 Skills runner | partial | AMS-Q35, AMS-Q37, AMS-Q39, AMS-Q69 (fourth pass: AMS-D68) | - (AMS-Q38 closed by AMS-D110, AMS-Q72 closed by AMS-D99) |
 | SPK-9 Secrets, logging, accessibility in Slint | partial | AMS-Q30, AMS-Q50 | AMS-Q17, AMS-Q63 |
 | SPK-10 Slint design exploration | partial | AMS-Q15 (direction only), AMS-Q24, AMS-Q65 and AMS-Q66 (AMS-D66), AMS-Q67 (AMS-D65, proven by RK1 to RK7) | AMS-Q58, AMS-Q64, AMS-Q68 |
 | SPK-11 Packaging, signing, update | partial | AMS-Q52, AMS-Q53, AMS-Q54 | AMS-Q55, AMS-Q62 |
@@ -444,7 +444,7 @@ Code state 38865c9. The table is the single owner of the Phase 4 exit result. Ph
 
 Status: planned. Depends on: Phases 3 and 4. Goal: a release-form build the developer can use daily and publish.
 
-Deliverables: accessibility verification of every flow (GT-09); performance test with large skill inventories and a cold-start measurement; release-form build verification including clean exit and no elevation (GT-10); recovery guide for every mutating feature; supported-client and version matrix with known limitations; the About dialog with the `AboutSlint` widget, the AMS licence and third-party notices; the portable zip built by `cargo xtask package` with the Slint Royalty-free licence text and no checksum file (AMS-D41, AMS-D24); the notify-only update check (FLOW-18, FR-UPD-1 to FR-UPD-3, AMS-D25) with its acceptance test TST-60; release notes that state the build is unsigned; pilot measurement of MET-1 to MET-6 where feasible; decision on AMS-Q38 (MCP connection test) executed or deferred.
+Deliverables: accessibility verification of every flow (GT-09); performance test with large skill inventories and a cold-start measurement; release-form build verification including clean exit and no elevation (GT-10); recovery guide for every mutating feature; supported-client and version matrix with known limitations; the About dialog with the `AboutSlint` widget, the AMS licence and third-party notices; the portable zip built by `cargo xtask package` with the Slint Royalty-free licence text and no checksum file (AMS-D41, AMS-D24); the notify-only update check (FLOW-18, FR-UPD-1 to FR-UPD-3, AMS-D25) with its acceptance test TST-60; release notes that state the build is unsigned; pilot measurement of MET-1 to MET-6 where feasible; MCP connection test deferred to Phase 6 (AMS-D110). Phase 5 may close with the virtual-machine rows of GT-09 and GT-10 deferred (AMS-D109); the release window of TST-49 is opened once in a remote session (AMS-D111); pushing and publishing wait for a separate go and a leak audit (AMS-D112).
 
 Exit criteria:
 
@@ -531,7 +531,7 @@ Each gate lists its pass condition, then what holds and what is missing.
     - deferred to Phase 2 (TST-S1, TST-S2 and TST-S6 are its exit criteria): TST-S1 injection of a stale fingerprint and of an external change; TST-S6 failure injection; TST-S2 permissions in a product and the retention numbers for large skill folders (AMS-D30, SPK-4 H8), asked of the developer before the snapshot work starts.
     - deferred to Phase 4 (TST-S3 is its exit criterion): TST-S3 code in the product, including the gate blocking `ScriptHook` unless the confirmed flag of AMS-D59 is set.
     - Phase 4: TST-S3 passes in the product through the real service (see the Phase 4 exit status).
-    - deferred to Phase 5 (only if AMS-Q38 puts MCP connection testing in the MVP): TST-S4, the MCP test gateway.
+    - deferred to Phase 6 (MCP connection testing, AMS-D110): TST-S4, the MCP test gateway.
     - deferred to GT-09 (needs a UI check): whether Windows clipboard history actually skips an item carrying the history exclusion format; reading history needs the WinRT `Clipboard.GetHistoryItemsAsync` API or the Win+V panel. The formats are written (AMS-D67); the effect stays unconfirmed.
     - still Phase 0: none.
   - Phase 0 status: passed for Phase 0, because only deferred items remain. Deferred items are re-checked at GT-06 in the named phase.
