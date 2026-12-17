@@ -949,7 +949,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D103: An update of an installed skill is its stored source added again, for every source kind
 
 - Decision: the update of an installed skill fetches the source AMS recorded at install time with `add` into a staging profile, for every source kind (a local folder, a git address, an archive, a well-known address), gates the result, and shows a diff against the installed folder with the local-edit warning before a reviewed update plan replaces the folder. The runner's own `update` command is never called. An update of a skill that its source no longer holds fails with `AMS-SKL-019` and leaves the installed folder and the record as they were; a skill AMS did not install has no record and offers no update. This applies AMS-D68 to every source kind.
-- Decided: 2026-12-17, implementation decision of Phase 4.
+- Decided: 2026-12-17, implementation decision of Phase 4, accepted by the product owner on 2026-12-17.
 - Why: `update` works only for GitHub-tracked skills and needs a lock file with a source hash that AMS never writes into a real root (SPK-8 fourth pass), while an add of the stored source behaves the same for every kind and goes through the same gate. [agent]
 - What breaks if ignored: an update of a local or archive skill has no path, and a runner `update` writes a lock file next to a client folder.
 - Evidence: `an_update_is_an_add_again_with_a_diff_and_a_local_edit_warning` in `crates/ams-core/tests/skills_engine.rs`; `skills_exit` (`fr_mkt_13_*`, `gt_08_*`).
@@ -957,7 +957,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D104: A skill removal is a reviewed folder plan, never a runner call
 
 - Decision: removing an installed skill plans a remove of its folder through the folder engine (a diff of every file that goes, a snapshot first, an audit record, the install record dropped after the verified write). The runner's `remove` command is not called for an installed skill, and the plan is the same reviewed plan an install uses.
-- Decided: 2026-12-17, implementation decision of Phase 4.
+- Decided: 2026-12-17, implementation decision of Phase 4, accepted by the product owner on 2026-12-17.
 - Why: a runner `remove` works on its own lock and on the folders it knows, so it cannot give a reviewed plan, a snapshot or a restore. [agent]
 - What breaks if ignored: a removal with no snapshot cannot be restored from the Activity list (AMS-D108).
 - Evidence: `a_remove_is_a_reviewed_folder_plan_that_drops_the_record` in `skills_engine.rs`; the flow test `fr_mkt_13_*` removes three skills this way.
@@ -965,7 +965,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D105: The runner output is shown after the run, line by line, through the redactor
 
 - Decision: the gateway collects the runner's stdout and stderr with a cap, and the service emits them as progress lines after the process has ended, at most 200 lines, each through the path and secret redactors. Nothing is streamed from the live process.
-- Decided: 2026-12-17, implementation decision of Phase 4.
+- Decided: 2026-12-17, implementation decision of Phase 4, accepted by the product owner on 2026-12-17.
 - Why: the redactor works on whole lines and on a registered set of roots, so a half line from a running child could carry a path or a token that the rules cannot yet match. [agent]
 - What breaks if ignored: a streamed partial line reaches the screen before the redactor can see the whole value.
 - Evidence: `staged_run` in `crates/ams-core/src/skills/service.rs`; `package_text_is_scrubbed_by_the_central_redactor_in_the_core` in `skills_engine.rs` plants a token and a user path in the runner output.
@@ -973,7 +973,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D106: Package text is scrubbed by the central redactor inside the core
 
 - Decision: every text that comes from a package or from the runner (hook content, a description, file names, findings, plan rows, the source and command shown, streamed lines) passes the gateway's path redactor and then the central secret redactor inside the skills engine of `ams-core`, before it becomes a view model. The application shell holds no scrub of its own.
-- Decided: 2026-12-17, implementation decision of Phase 4.
+- Decided: 2026-12-17, implementation decision of Phase 4, accepted by the product owner on 2026-12-17.
 - Why: INV-18 asks for one central redactor, and a scrub kept in the shell would leave every other shell and test harness to remember it. [agent]
 - What breaks if ignored: a token, a bearer header, a private key block or a user path inside a hook reaches a screen, a log line or a database row.
 - Evidence: `package_text_is_scrubbed_by_the_central_redactor_in_the_core` (view model, plans and lines) and `a_secret_planted_in_a_hook_reaches_no_view_log_database_or_manifest` (log files, database, state file and snapshot manifests).
@@ -981,7 +981,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D107: `use` of a skill is a preview that is discarded
 
 - Decision: the one-time use of FR-MKT-2 is the preview of a staged package that the user discards: the package is fetched into staging, its files, manifest, hooks and flags are shown, and discarding removes the staging folder and writes nothing to a client folder. There is no runner `use` call.
-- Decided: 2026-12-17, implementation decision of Phase 4.
+- Decided: 2026-12-17, implementation decision of Phase 4, accepted by the product owner on 2026-12-17.
 - Why: a preview already shows everything a one-time look needs and writes nothing, and the runner `use` command stays in the gateway allowlist (AMS-D99) without a screen that calls it. [agent]
 - What breaks if ignored: a one-time use writes a client folder or leaves a staging folder.
 - Evidence: `fr_mkt_13_*` previews a package with a hook and two scripts, discards it, finds no staging and no client folder, and the script sentinel absent. Answers the `use` part of AMS-Q48 for the Skills screen; the other gaps of AMS-Q48 stay open.
@@ -989,7 +989,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D108: A skill folder is restored from the Activity list through a reviewed skill plan
 
 - Decision: the skills service offers `plan_restore(operation)`, which turns an earlier install, update or remove of the Activity list into a reviewed skill plan that the folder engine restores byte for byte; after it the installed record follows the restored folder. The Restore button of the Activity screen still routes only file operations, so a skill folder operation is restored through the service until the screen routes it; this is deferred to Phase 5 with the recovery guide of every mutating feature.
-- Decided: 2026-12-17, implementation decision of Phase 4.
+- Decided: 2026-12-17, implementation decision of Phase 4, accepted by the product owner on 2026-12-17.
 - Why: the file restore of the write service refuses a folder operation with `AMS-ENG-006`, and a folder restore needs the skill plan review (hooks, package size) that the apply sheet already shows. [agent]
 - What breaks if ignored: a user restores a skill snapshot and gets a refusal.
 - Evidence: `a_skill_snapshot_is_restored_from_activity_byte_for_byte` (update undone, 3 files byte-exact; a removed folder restored).

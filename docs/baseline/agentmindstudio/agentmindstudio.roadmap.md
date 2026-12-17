@@ -369,7 +369,7 @@ The verified client range of a row is the exact version read on the reference ho
 
 ## Phase 4 - Skills command center
 
-Status: in progress (built and verified on sandboxes at code state 38865c9; not closed: the owner-run real install, the real-client load check and the product owner's exit decision are pending, see the exit status below). Depends on: Phase 2 and GT-08. Goal: expose the skills command family without a terminal. Decisions: copy mode only and the runner flag allowlist (AMS-D99), telemetry off with the choice shown first (AMS-D100), private, SSH and Notion sources deferred (AMS-D101), the first real install is one harmless test skill in the shared agents folder after the owner's yes per run (AMS-D102).
+Status: done (closed 2026-12-17 by the product owner's exit decision; built and verified on sandboxes, and the one real install into the shared agents folder passed). Depends on: Phase 2 and GT-08. Goal: expose the skills command family without a terminal. Decisions: copy mode only and the runner flag allowlist (AMS-D99), telemetry off with the choice shown first (AMS-D100), private, SSH and Notion sources deferred (AMS-D101), the first real install is one harmless test skill in the shared agents folder after the owner's yes per run (AMS-D102).
 
 Deliverables: per FR-MKT-1 to FR-MKT-13 plus: prerequisite (Node 22.20 or later) and exact runner identity detection; gateway with timeouts and failure taxonomy; staged mutation converted to a reviewed target plan; find, list, add/use preview, staging fetch, inspection (files, manifest, symlinks, executable content), target and scope selection, exact command and telemetry display, sanitized streamed progress and cancellation, contract-change detection even on a zero exit, re-scan and validate after install, rollback of incomplete installs, update, remove and init.
 
@@ -413,7 +413,7 @@ Code state 38865c9, reference host, rustc 1.100.1, Slint 1.19.1, Node 22 and the
 
 ### Phase 4 exit status
 
-Code state 38865c9. The table is the single owner of the Phase 4 exit result; Phase 4 is not marked done.
+Code state 38865c9. The table is the single owner of the Phase 4 exit result. Phase 4 is done (2026-12-17, product owner exit decision).
 
 | Exit criterion | Result |
 |---|---|
@@ -425,10 +425,10 @@ Code state 38865c9. The table is the single owner of the Phase 4 exit result; Ph
 | Redaction of package text in view, log and database | pass |
 | Restore of a skill snapshot from Activity | pass on the service; screen routing deferred to Phase 5 |
 | Full `cargo xtask check` at the code state | pass |
-| First real install into the shared agents folder (AMS-D102) | needs-owner-yes |
-| A real client loads an AMS-installed skill | needs-owner-yes |
-| Runner installed into the real AMS data folder, or any real network source | needs-owner-yes |
-| Phase 4 exit decision | pending (product owner) |
+| First real install into the shared agents folder (AMS-D102) | pass (2026-12-17): `ams-owner-check-skill` installed and removed through the application; profile diff showed only `$HOME/.agents/skills/ams-owner-check-skill/SKILL.md` while it existed and no change after the removal |
+| A real client loads an AMS-installed skill | deferred (runs only with the product owner's yes; Kiro waits until no Kiro agent runs) |
+| Runner installed into the real AMS data folder, or any real network source | deferred (each run needs the product owner's yes) |
+| Phase 4 exit decision | done (2026-12-17, product owner) |
 
 - FR-MKT-13: `fr_mkt_13_the_headless_flow_runs_no_process_but_the_runner_and_git_and_no_skill_script` drives the Skills screen on the real engine: the runner install after its exact command, a search against the fake endpoint (1 hit), the inspection of a package with a script hook and two script files (shown with the hook text redacted, then discarded, which is the one-time use of AMS-D107), an install, the Installed list, an update after an upstream change, the hook package with its own confirmation, the creation of a new skill, and the removal of the three skills; the skill root and the staging area end as they began. A node preload (`NODE_OPTIONS`) wraps the whole `child_process` family and logged 24 records: only `node <runner>\node_modules\skills\bin\cli.mjs` starts (6 runs: find, 4 add, init) and `git` as the child of the 4 git fetches (3 git calls each, 12 in all); the telemetry variables read 1 and 1 on all 6 runs; no `.ps1`, `.js` script, `powershell`, `pwsh`, `cmd` or `npm` start; the sentinel file that the planted scripts would write does not exist.
 - A failure leaves no untracked partial target folder: `a_failure_at_every_step_leaves_no_partial_target_folder_and_no_staging` injects 18 failure steps: the fetch (a closed port and a missing repository), the staging (the scratch location is a file), the gate (a traversal name from a git source), the plan (the target name is a file), the write (after the lock, after the first staged file, after the staged tree is built, before the move, after the move), the verify (the staged copy and the installed copy), and for an update the 7 points that include the move aside. After each, the skill root is byte-identical (hash of every file), holds no `.ams-` work folder, no skill is listed or recorded, and the staging folder is empty.
@@ -594,9 +594,9 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 ## Next action
 
-Phase 4 is built and verified on sandboxes (Phase 4 exit status): FR-MKT-13, the failure criterion, TST-S3, Journey E and the GT-08 missing list pass, and the full check passes. The build is internal and not released. Phase 4 is not marked done; the product owner decides its exit.
+Phase 4 is done (2026-12-17, product owner exit decision): FR-MKT-13, the failure criterion, TST-S3, Journey E and the GT-08 missing list pass on sandboxes, the full check passes, and the one real install into the shared agents folder passed with a clean profile diff. The build is internal and not released. Phase 5 starts on a separate go from the product owner.
 
-1. Needs the owner's yes: the one real install (AMS-D102) with `real_install_one_harmless_skill_through_the_app_and_remove_it_again` after a profile backup, and the real-client load check of an installed skill.
+1. Needs the owner's yes per run: the real-client load check of an installed skill, a runner install into the real AMS data folder and any real network source.
 2. Open in Phase 2, not blocking an exit criterion: storing alias links and intentional differences and the diff-screen conflict actions on a screen; the pinned checksum of step 0008.
 3. Deferred from Phase 3: the Kiro real-client load check (`kiro_loads_an_ams_planned_config`) runs only when no Kiro agent runs on the reference host, after a profile backup, and only with the product owner's yes.
 4. Deferred to Phase 5: the Restore button of the Activity screen for a skill folder operation (AMS-D108), skill wording of the Activity rows, the GitHub `--prune` of a skill deleted upstream.
