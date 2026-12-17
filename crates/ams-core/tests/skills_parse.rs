@@ -70,7 +70,7 @@ const ALL: &[&str] = &[
 ];
 
 fn load(name: &str) -> Cap {
-    let t = capture_text(name);
+    let t = &capture_text(name).replace("\r\n", "\n");
     let first = t.lines().next().unwrap();
     let exit = first
         .trim_start_matches("# exit: Exit(")
