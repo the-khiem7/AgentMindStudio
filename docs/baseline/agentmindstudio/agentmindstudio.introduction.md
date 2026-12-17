@@ -3,7 +3,7 @@ baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "introduction"
 status: "active"
-updated: "2026-12-17"
+updated: "2026-12-18"
 code_ref: "38865c9"
 ---
 
@@ -413,7 +413,7 @@ Acceptance test TST-60 is in `agentmindstudio.sourcecode.md` section 5.8.
 
 ## 5. Client surfaces (assumptions to verify)
 
-Every fact in this section is a user/global-scope assumption taken from vendor documentation and a metadata-only look at one Windows 11 host, and is unverified for this product until GT-03 passes: probe each client on the reference host, record version evidence, and build fresh fixtures. Clients change paths, formats and precedence quickly. Reading is the first target for every row; MCP and skill writes are product targets for MVP but each needs adapter-specific write-preservation fixtures (comments, unknown fields, credential bindings) first. Instruction rows are read-only throughout MVP. Which clients are installed on the reference host is recorded in `AMS-D27`; a missing client is a fact about the host, not an unsupported surface, and a surface with no real install is verified from official examples only and stays `unverified`. Section 5.7 lists what the probes found.
+Every fact in this section is a user/global-scope assumption taken from vendor documentation and a metadata-only look at one Windows 11 host, and is unverified for this product until GT-03 passes: probe each client on the reference host, record version evidence, and build fresh fixtures. Clients change paths, formats and precedence quickly. Reading is the first target for every row; MCP and skill writes are product targets for MVP but each needs adapter-specific write-preservation fixtures (comments, unknown fields, credential bindings) first. Instruction rows are read-only throughout MVP. Which clients are installed on the reference host is recorded in `AMS-D27`; a missing client is a fact about the host, not an unsupported surface, and a surface with no real install is verified from official examples only and stays `unverified`. Section 5.7 lists what the probes found; sections 5.8 to 5.10 hold the three later clients (SPK-13).
 
 Path tokens: `$HOME` is the user profile directory; `$APPDATA` is the roaming application-data directory; `$CODEX_HOME`, `$KIRO_HOME` and `$COPILOT_HOME` are per-client environment overrides.
 
@@ -463,7 +463,7 @@ Path tokens: `$HOME` is the user profile directory; `$APPDATA` is the roaming ap
 - Fifteen read rows (five surfaces by three artifacts) are the read target; none is authorized for writing until its write-preservation fixtures pass.
 - Unknowns that stay unknown in the UI and capability data until probed; never guess: file-level schema version anywhere; Codex user-versus-project same-key semantics; VS Code workspace-versus-profile same-name MCP and same-name skill precedence; Kilo additional-skill-path tie order; Kilo `.json` versus `.jsonc` preference; Kiro steering order within one scope; Copilot behaviour on a real install; IDE-agent layers for Kiro.
 - Documentation sources to re-check during probing: developers.openai.com/codex (mcp, skills, guides/agents-md, config-basic); kiro.dev/docs (mcp/configuration, cli/mcp/configuration, skills, cli/skills, steering, cli/steering, cli/reference/settings); kilo.ai/docs (getting-started/settings, automate/mcp/using-in-kilo-code, customize/skills, customize/custom-rules); docs.github.com Copilot CLI config-dir reference, command reference and custom instructions; code.visualstudio.com/docs/agent-customization (mcp-servers, agent-skills, custom-instructions); skills.sh/docs/cli.
-- Other clients for the later adapter phase (informational, to probe then): Claude Code (hierarchical settings, a user-level JSON settings file, project `.mcp.json`, `CLAUDE.md`, personal/project skills); Cursor (a user-level `mcp.json` global, a project-level one, distinct global/project rule semantics); Cline (a data/settings folder separate from global rules, skills and compatibility paths; also a `Documents/Cline` folder).
+- Other clients for the later adapter phase: Claude Code, Cursor and Cline are probed in sections 5.8 to 5.10 (SPK-13); their documentation pages are code.claude.com/docs (mcp, settings, claude-directory, managed-settings), docs.grok.com/build/agents-window (mcp, customize-cursor, rules, skills) where the Cursor editor documentation now lives, and docs.cline.bot (getting-started/config, mcp/configuring-mcp-servers, customization/cline-rules, customization/skills).
 - Reload guidance AMS shows after a change: Codex MCP restart/new session, skills automatic (restart fallback), instructions per run; Kiro MCP watched/reconnect, skills new chat for CLI, steering immediate in IDE; Kilo skills `/reload`, instructions next interaction; Copilot CLI `/mcp reload`, skill and instruction per session; Copilot VS Code MCP restarts affected servers, instructions next request.
 - Adapter declaration rule: an adapter declares supported surfaces; resolved global sources per surface; precedence and ownership of each layer; readable and writable capabilities; format version evidence; lossy fields and round-trip guarantees. Model Harness, Surface and its list of sources, and verify each mapping; a shared source is never a universal invariant.
 - A client or schema version outside the verified range raises a warning, not a block, unless safe parse/preserve/validate/round-trip cannot be demonstrated (`AMS-D10`).
@@ -484,6 +484,35 @@ Evidence: `docs/spikes/spk-07-client-probes/README.md`. Of the fifteen read rows
 - Vendor documentation moved: the Codex pages now redirect to `learn.chatgpt.com` and the VS Code pages are restructured around customizations and harnesses; the documentation list above needs refreshed URLs at the next probe.
 - Still unknown after probing: file-level schema version anywhere; Codex user-versus-project same-key semantics; VS Code workspace-versus-profile same-name precedence; Kilo additional-skill-path tie order and key-level `.json` versus `.jsonc` precedence; Kiro steering order within one scope; Copilot behaviour on a real install; IDE-agent layers for Kiro; reload behaviour per client (not exercised).
 
+### 5.8 Claude Code (surfaces: terminal CLI, VS Code extension, JetBrains plugin, desktop app; one shared set of files; from SPK-13)
+
+Version evidence on the reference host: VS Code extension 2.1.341 (extension list, package manifest, file version of the bundled `claude.exe`); no standalone CLI installed, so the CLI surface has no verified version. Evidence: `docs/spikes/spk-13-new-clients/README.md`.
+
+| Artifact | Facts |
+|---|---|
+| MCP | `$HOME/.claude.json` (JSON, no comments documented, no schema version; `CLAUDE_CONFIG_DIR` replaces the home folder including this file). Top-level `mcpServers` is the user scope; `projects.<path>.mcpServers` of the same file is the local scope; `.mcp.json` in a project is the project scope. Precedence local, then project, then user, then plugin servers and claude.ai connectors; the whole entry of the winner is used, never merged; a managed `managed-mcp.json` in `%ProgramFiles%\ClaudeCode\` ranks above. Entry fields: `type` (`stdio`, `http`, `sse`, alias `streamable-http`), `command`, `args`, `env`, `url`, `headers`; references `${VAR}` and `${VAR:-default}`. The file is also app state (account object, caches, trust decisions, per-project on/off lists) that the client overwrites; on the reference host it is 61,783 B with 28 top-level keys. Reload: read at session start; hot reload of MCP is not documented. |
+| Skill | `$HOME/.claude/skills/<name>/SKILL.md` (directory plus YAML front matter, documented fields include `when_to_use`, `disable-model-invocation`, `allowed-tools`, `paths`); `$HOME/.claude/commands/<name>.md` is the same mechanism as one file. 23 of 26 entries of the root are reparse points on the reference host. |
+| Instruction | `$HOME/.claude/CLAUDE.md` and `$HOME/.claude/rules/*.md` (front matter key `paths` gates a rule to matching files; no key means loaded at session start). Read-only. Loaded at session start. |
+
+### 5.9 Cursor (surfaces: editor, older CLI `cursor-agent`; a separate terminal client `grok` also reads some Cursor files; from SPK-13)
+
+Version evidence on the reference host: Cursor 3.34.23 (file version of `Cursor.exe`, product manifest), installed for the spike in user scope and never launched; the older CLI is not installed. Evidence: `docs/spikes/spk-13-new-clients/README.md`.
+
+| Artifact | Facts |
+|---|---|
+| MCP | `$HOME/.cursor/mcp.json` (global) and `.cursor/mcp.json` in a project. JSON with top-level `mcpServers`; comment tolerance not documented. Stdio: `type`, `command`, `args`, `env`, `envFile`; remote: `url`, `headers`, optional `auth` object (`CLIENT_ID`, `CLIENT_SECRET`, `scopes`). References `${env:NAME}`, `${userHome}`, `${workspaceFolder}`. Same-name precedence between the two files and reload are not stated; no home override found. |
+| Skill | User roots `$HOME/.cursor/skills` and `$HOME/.agents/skills`, compatibility roots `$HOME/.claude/skills` and `$HOME/.codex/skills`; the root is walked recursively. "Sync Skills for Cloud Agents" moves the content of `$HOME/.cursor/skills` into synced storage. Absent on the reference host. |
+| Instruction | No user-wide file in the editor: User Rules live in application state (`%APPDATA%\Cursor\User\globalStorage\state.vscdb`, binary, never opened). Project rules are `.cursor/rules/*.mdc` (keys `description`, `globs`, `alwaysApply`; a plain `.md` is ignored by the editor); `$HOME/.cursor/rules/*.mdc` is read by self-hosted workers only. Read-only. |
+
+### 5.10 Cline (surfaces: VS Code extension, CLI, desktop app, SDK; one shared configuration folder; from SPK-13)
+
+Version evidence on the reference host: extension `saoudrizwan.claude-dev` 4.1.30 (extension list, package manifest), installed for the spike and never activated; the CLI is not installed. Evidence: `docs/spikes/spk-13-new-clients/README.md`.
+
+| Artifact | Facts |
+|---|---|
+| MCP | `$HOME/.cline/data/settings/cline_mcp_settings.json` (JSON, top-level `mcpServers`; observed entry shape: a `transport` object with `type`, `command`, `args`, `env`, plus an optional `disabled` flag). Overrides `CLINE_MCP_SETTINGS_PATH` (file), `CLINE_DATA_DIR`, `CLINE_DIR` (replaces `.cline`). The extension also knows two older locations (`%APPDATA%\Code\User\globalStorage\saoudrizwan.claude-dev\settings\` and `$HOME/Documents/Cline/MCP/`) and copies from them into the new file; the client writes through `*.tmp.*` siblings. Credential files sit in the same data folder and are never opened. No project-level MCP file documented. Reload not exercised. |
+| Skill | `$HOME/.cline/skills/<name>/SKILL.md` and the shared `$HOME/.agents/skills`; `name` must equal the directory name; a global skill wins over a project one of the same name. Both roots absent or empty on the reference host (valid empty state). |
+| Instruction | Global rules in `$HOME/.cline/rules`, also `$HOME/Documents/Cline/Rules`, `$HOME/Cline/Rules` and the OneDrive `Documents\Cline\Rules` folders; cross-tool `$HOME/.agents/AGENTS.md`. Workspace rules win. Per-rule toggles are client state. A `.clinerules` file under the profile folder is a project file, not a global source. Read-only. |
 ## 6. Constraints
 
 - Language and UI toolkit: Rust and Slint (`AMS-D14`), Slint under the Royalty-free License 2.0 (`AMS-D22`). Windows is the only supported OS for MVP.

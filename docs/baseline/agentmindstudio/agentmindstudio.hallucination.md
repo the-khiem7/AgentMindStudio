@@ -155,6 +155,12 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q74 | How unknown top-level keys of a Kiro `mcp.json` are reported | open | - |
 | AMS-Q75 | Following a Windows appearance change while AMS runs | open | AMS-Q17, AMS-D66 |
 | AMS-Q76 | Which folders a custom scan folder may name | open | AMS-Q36, AMS-D3 |
+| AMS-Q79 | Which surfaces the three new clients declare, and whether the CLI surfaces get an install | open | AMS-D27, AMS-D88, AMS-D89 |
+| AMS-Q80 | How a layer inside one file is named: Claude Code local scope and the managed file | open | AMS-D3, AMS-D38 |
+| AMS-Q81 | Write unit of `~/.claude.json`, a file the client also overwrites | open | AMS-D88, AMS-Q80 |
+| AMS-Q82 | Cline MCP file shapes and the two older locations | open | AMS-Q21, AMS-D10 |
+| AMS-Q83 | Client state that lives outside files: Cursor User Rules, skill sync, per-rule and per-skill toggles | open | AMS-D3 |
+| AMS-Q84 | Which client-load checks run for the new clients and who runs them | open | AMS-D97, AMS-Q79 |
 
 ## Closed decisions
 
@@ -1224,3 +1230,39 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Options: only folders below the profile or the roaming data folder (today, stored as `$HOME/...` or `$APPDATA/...`); any absolute folder on a local drive, stored as a new path token form; any folder including network shares.
 - Recommendation: decide together with AMS-Q36; keep the profile-only rule for Phase 1.
 - Evidence so far: `add_custom_folder` refuses a folder outside the profile with `AMS-APP-006`, a relative path, `..`, a reserved name and a duplicate; the store's path tokens cannot hold a drive letter (`custom_folder.path_token` CHECK).
+
+### AMS-Q79: Which surfaces the three new clients declare, and whether the CLI surfaces get an install
+
+- Options: declare only the surface that has a real install (`claude-code-vscode` 2.1.341, `cursor-editor` 3.34.23, `cline-vscode` 4.1.30) and keep the CLI, JetBrains, desktop and older-CLI surfaces as unverified siblings; install the CLIs (Claude Code, Cline, `cursor-agent`) to read their versions; add the separate Cursor terminal client (`grok`, reads `~/.grok/config.toml`, also `~/.claude.json` and `.cursor/mcp.json`) as a fourth client.
+- Recommendation: the first option; install a CLI only when a write row needs its version (AMS-D88); decide on the terminal client when the Phase 6 scope is fixed.
+- Evidence so far: SPK-13 sections 3 and 5.2. The Cursor documentation moved to another host and product name since SPK-7 while the files keep their `.cursor` names.
+
+### AMS-Q80: How a layer inside one file is named: Claude Code local scope and the managed file
+
+- Options: show each `projects.<path>.mcpServers` of `~/.claude.json` as a read-only per-project layer named by the project path token, and the managed file `managed-mcp.json` as a read-only organization layer; hide both; show them and allow writes to the user scope only.
+- Recommendation: show both read-only, write the user scope only. The data sits in a global file, so AMS-D3 does not exclude it; no repository is scanned.
+- Evidence so far: fixtures `claude-code/mcp` `valid-layers`, `local-scope-only`, `managed-layer`; the vendor orders local, then project, then user, and the winner's whole entry is used.
+
+### AMS-Q81: Write unit of `~/.claude.json`, a file the client also overwrites
+
+- Options: edit only the text of the `mcpServers` object with a file-hash precondition and refuse when the file changed since the scan; also refuse while a Claude Code process runs; keep the file read-only and offer no write row.
+- Recommendation: the first option plus a plan warning that the client overwrites the file, proved on a copy under TST-41 before any row is declared.
+- Evidence so far: 61,783 B and 28 top-level keys on the reference host (an account object, feature-flag and usage caches, trust state); the vendor says the client writes back on `/config` changes and trust decisions, and copies an unparsable file to a backup folder.
+
+### AMS-Q82: Cline MCP file shapes and the two older locations
+
+- Options: read and write only the `transport` shape of extension 4.1.30; also read the two older locations (VS Code storage, `Documents\Cline\MCP`) as read-only deprecated sources; ignore the older locations.
+- Recommendation: the second option, with a warning and no write or move of an older file. The older flat shape (`command`, `args`, `alwaysAllow`) is not observed and stays a recalled fixture until a real older file or a vendor page confirms it.
+- Evidence so far: the settings file on the reference host uses `transport` objects; the installed extension copies from both older locations into the new file when it starts and writes through `*.tmp.*` siblings (four leftovers on the host). SPK-13 sections 5.3 and 6.3.
+
+### AMS-Q83: Client state that lives outside files: Cursor User Rules, skill sync, per-rule and per-skill toggles
+
+- Options: report each as "state not readable" and never open the store; read the Cursor state database read-only; ignore.
+- Recommendation: the first option. The Cursor editor keeps User Rules in `state.vscdb` (800 KB, binary); "Sync Skills for Cloud Agents" moves the content of `~/.cursor/skills/` into synced storage; Cline and Claude Code keep on/off toggles in client state or per-project lists.
+- Evidence so far: SPK-13 sections 5.2, 5.3 and 6.2; fixtures `cursor/instruction` `user-rules-not-files`, `cline/instruction` `toggle-state-not-a-file`, `claude-code/mcp` `disabled-toggle`.
+
+### AMS-Q84: Which client-load checks run for the new clients and who runs them
+
+- Options: file-level TST-41 only in Phase 6; add a client-load check per client with the product owner's yes (Claude Code loads the real signed-in profile; Cursor and Cline need a window and an account or key); skip load checks.
+- Recommendation: file-level proofs first; load checks only with a yes per run, as for the Kiro check (AMS-D97 re-run rule applies per exact version).
+- Evidence so far: nothing was launched in SPK-13; Cursor 3.34.23 and the Cline extension 4.1.30 stay installed for the local stdio-server connection test.
