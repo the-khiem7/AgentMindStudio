@@ -11,10 +11,12 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use ams_core::folderports::{TreeSnapshotInfo, TreeSnapshotRequest};
 use ams_core::ops::{FileFp, OperationId, SnapshotId, TargetPath};
 use ams_core::ports::ModeGate;
 use ams_core::retention::plan_prune;
 use ams_core::snapshot::{Entry, EntryKind, hex};
+use ams_core::tree::{TreeFp, folder_name_ok};
 use ams_core::txports::{
     ClockIds, PortFailure, PrunePlan, RetentionPolicy, SnapshotError, SnapshotInfo, SnapshotPort,
     SnapshotRequest, WriteError, WritePort, WriteRequest,
@@ -25,6 +27,7 @@ use thiserror::Error;
 
 use crate::fsx::verbatim;
 use crate::replace::move_file_ex_noclobber;
+use crate::treefs::scan_tree;
 use crate::txfs::{
     BLOCK, ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, Kind, clean, hash_reader, open_read, os_code,
     probe,
@@ -33,6 +36,8 @@ use crate::txfs::{
 const MANIFEST: &str = "manifest.json";
 const MANIFEST_TMP: &str = "manifest.json.tmp";
 const KNOWN_GOOD: &str = "known-good";
+/// The Win32 code `ERROR_FILE_TOO_LARGE`, reported when a folder passes the package caps.
+const ERROR_FILE_TOO_LARGE: i32 = 223;
 
 /// A point of `create` where a test can inject a failure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +57,8 @@ struct Manifest {
     operation: OperationId,
     created: i64,
     entries: Vec<Entry>,
+    /// The tree facts of a snapshot made by `create_tree`.
+    tree: Option<TreeSnapshotInfo>,
 }
 
 impl Manifest {
@@ -190,11 +197,32 @@ impl FileSnapshots {
         }
         // restore order is the ordinal, never the key text (AMS-D54)
         entries.sort_by_key(|e| e.ordinal);
+        let tree = match v.get("tree") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(t) => {
+                let strings = |k: &str| -> Result<Vec<String>, SnapshotError> {
+                    t[k].as_array()
+                        .ok_or_else(bad)?
+                        .iter()
+                        .map(|s| s.as_str().map(str::to_owned).ok_or_else(bad))
+                        .collect()
+                };
+                Some(TreeSnapshotInfo {
+                    folder: TargetPath(t["folder"].as_str().ok_or_else(bad)?.to_owned()),
+                    digest: parse_digest(t["digest"].as_str().ok_or_else(bad)?).ok_or_else(bad)?,
+                    files: t["files"].as_u64().ok_or_else(bad)?,
+                    bytes: t["bytes"].as_u64().ok_or_else(bad)?,
+                    links: strings("links")?,
+                    rels: strings("rels")?,
+                })
+            }
+        };
         Ok(Manifest {
             id,
             operation: OperationId(v["operation"].as_u64().ok_or_else(bad)?),
             created: v["created"].as_i64().ok_or_else(bad)?,
             entries,
+            tree,
         })
     }
 
@@ -353,12 +381,26 @@ impl FileSnapshots {
             entries.push(self.copy_target(t, &key, ordinal, dir)?);
             self.at(SnapPoint::AfterEntry(ordinal))?;
         }
+        self.finish(id, dir, req.operation, now, entries, None)
+    }
+
+    /// Writes the manifest last and whole: a folder without it is an orphan.
+    fn finish(
+        &self,
+        id: SnapshotId,
+        dir: &Path,
+        operation: OperationId,
+        now: i64,
+        entries: Vec<Entry>,
+        tree: Option<TreeSnapshotInfo>,
+    ) -> Result<Manifest, SnapshotError> {
         self.at(SnapPoint::BeforeManifest)?;
         let m = Manifest {
             id,
-            operation: req.operation,
+            operation,
             created: now,
             entries,
+            tree,
         };
         let rows: Vec<_> = m
             .entries
@@ -370,10 +412,16 @@ impl FileSnapshots {
                 })
             })
             .collect();
-        let doc = json!({
-            "version": 1, "snapshot": id.0, "operation": req.operation.0, "created": now,
+        let mut doc = json!({
+            "version": 1, "snapshot": id.0, "operation": operation.0, "created": now,
             "entries": rows
         });
+        if let Some(t) = &m.tree {
+            doc["tree"] = json!({
+                "folder": t.folder.0, "digest": hex(&t.digest), "files": t.files,
+                "bytes": t.bytes, "links": t.links, "rels": t.rels
+            });
+        }
         let text = serde_json::to_string(&doc).map_err(|_| SnapshotError::Corrupt)?;
         let tmp = dir.join(MANIFEST_TMP);
         let mut f = std::fs::File::create(verbatim(&tmp)).map_err(|e| io_err(&e))?;
@@ -385,6 +433,82 @@ impl FileSnapshots {
             .map_err(|e| io_err(&e))?;
         set_read_only(&dir.join(MANIFEST), true).map_err(|e| io_err(&e))?;
         Ok(m)
+    }
+
+    /// The snapshot of one skill folder: every file one entry named by its full path, every link
+    /// recorded and not followed, the manifest last with the tree fingerprint of the copies.
+    fn create_tree_inner(
+        &self,
+        id: SnapshotId,
+        dir: &Path,
+        req: &TreeSnapshotRequest,
+        now: i64,
+    ) -> Result<Manifest, SnapshotError> {
+        std::fs::create_dir_all(verbatim(dir)).map_err(|e| io_err(&e))?;
+        if !folder_name_ok(&req.target.name) {
+            return Err(SnapshotError::WrongTarget);
+        }
+        let folder = clean(&req.target.root)
+            .map_err(|e| io_err(&e))?
+            .join(&req.target.name);
+        let p = probe(&folder).map_err(|e| io_err(&e))?;
+        match p.kind {
+            Kind::Missing => return Err(SnapshotError::NotFound),
+            Kind::File => return Err(SnapshotError::WrongTarget),
+            Kind::Dir => {}
+        }
+        if p.linked {
+            // a linked folder is never a source of a snapshot: it is read-only (AMS-D38)
+            return Err(SnapshotError::WrongTarget);
+        }
+        let scan = scan_tree(&folder, &req.caps).map_err(|e| io_err(&e))?;
+        if scan.cap.is_some() {
+            return Err(SnapshotError::Io(ERROR_FILE_TOO_LARGE));
+        }
+        let mut entries = Vec::new();
+        let mut tree = TreeFp::new();
+        let mut rels = Vec::new();
+        let mut bytes = 0u64;
+        for (rel, _) in scan.tree.iter() {
+            let ordinal = entries.len() as u64 + 1;
+            let key = format!("e{ordinal:04}");
+            let e = self.copy_target(&req.target.file(rel), &key, ordinal, dir)?;
+            if e.kind == EntryKind::File {
+                tree.insert(
+                    rel.clone(),
+                    FileFp::Present {
+                        len: e.len,
+                        sha256: e.digest,
+                    },
+                );
+                bytes += e.len;
+                rels.push(rel.clone());
+            }
+            entries.push(e);
+            self.at(SnapPoint::AfterEntry(ordinal))?;
+        }
+        let mut links = scan.links.clone();
+        links.sort();
+        for rel in &links {
+            let ordinal = entries.len() as u64 + 1;
+            entries.push(Entry {
+                key: format!("e{ordinal:04}"),
+                ordinal,
+                token: req.target.file(rel).0,
+                kind: EntryKind::Link,
+                len: 0,
+                digest: Sha256::digest(b"").into(),
+            });
+        }
+        let info = TreeSnapshotInfo {
+            folder: req.target.folder(),
+            digest: tree.digest(),
+            files: tree.len() as u64,
+            bytes,
+            links,
+            rels,
+        };
+        self.finish(id, dir, req.operation, now, entries, Some(info))
     }
 
     /// Hashes one entry's copy and compares it with the manifest.
@@ -567,7 +691,54 @@ impl SnapshotPort for FileSnapshots {
         for e in m.entries.iter().filter(|e| e.kind == EntryKind::File) {
             self.check_entry(id, e)?;
         }
+        // a tree snapshot also holds the fingerprint of its files: it must match the copies
+        if let Some(t) = &m.tree {
+            let mut fp = TreeFp::new();
+            let prefix = format!("{}\\", t.folder.0);
+            for e in m.entries.iter().filter(|e| e.kind == EntryKind::File) {
+                let rel = e
+                    .token
+                    .get(prefix.len()..)
+                    .filter(|_| e.token.to_lowercase().starts_with(&prefix.to_lowercase()))
+                    .ok_or(SnapshotError::Corrupt)?;
+                fp.insert(
+                    rel.replace('\\', "/"),
+                    FileFp::Present {
+                        len: e.len,
+                        sha256: e.digest,
+                    },
+                );
+            }
+            if fp.digest() != t.digest || fp.len() as u64 != t.files {
+                return Err(SnapshotError::Corrupt);
+            }
+        }
         Ok(())
+    }
+
+    fn create_tree(&self, req: &TreeSnapshotRequest) -> Result<SnapshotInfo, SnapshotError> {
+        std::fs::create_dir_all(verbatim(&self.root)).map_err(|e| io_err(&e))?;
+        let id = SnapshotId(self.clock.next_id());
+        let dir = self.dir_of(id);
+        lock(&self.in_progress).insert(id);
+        let res = self.create_tree_inner(id, &dir, req, self.clock.now());
+        lock(&self.in_progress).remove(&id);
+        match res {
+            Ok(m) => {
+                let info = self.info_of(&m);
+                *lock(&self.cache) = Some(Arc::new(m));
+                Ok(info)
+            }
+            Err(e) => {
+                // a failed copy leaves no folder behind
+                let _ = remove_snapshot_dir(&dir);
+                Err(e)
+            }
+        }
+    }
+
+    fn tree_of(&self, id: SnapshotId) -> Result<Option<TreeSnapshotInfo>, SnapshotError> {
+        Ok(self.manifest(id)?.tree.clone())
     }
 
     fn open_entry(&self, id: SnapshotId, target: &TargetPath) -> Result<Vec<u8>, SnapshotError> {
@@ -688,6 +859,13 @@ impl<P: SnapshotPort> SnapshotPort for GatedSnapshots<P> {
     }
     fn verify(&self, id: SnapshotId) -> Result<(), SnapshotError> {
         self.inner.verify(id)
+    }
+    fn create_tree(&self, req: &TreeSnapshotRequest) -> Result<SnapshotInfo, SnapshotError> {
+        self.check()?;
+        self.inner.create_tree(req)
+    }
+    fn tree_of(&self, id: SnapshotId) -> Result<Option<TreeSnapshotInfo>, SnapshotError> {
+        self.inner.tree_of(id)
     }
     fn open_entry(&self, id: SnapshotId, target: &TargetPath) -> Result<Vec<u8>, SnapshotError> {
         self.check()?;

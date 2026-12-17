@@ -18,6 +18,7 @@ pub mod diag;
 pub mod filediscover;
 pub mod filesnap;
 pub mod filewrite;
+pub mod folderwrite;
 #[allow(unsafe_code)] // Win32 calls and process environment access
 pub mod fsx;
 pub mod hostenv;
@@ -48,6 +49,7 @@ pub mod scan;
 #[allow(unsafe_code)] // Win32 calls and process environment access
 pub mod single_instance;
 pub mod snapshot;
+pub mod treefs;
 pub mod txfs;
 pub mod update;
 #[allow(unsafe_code)] // Win32 window and shell calls
