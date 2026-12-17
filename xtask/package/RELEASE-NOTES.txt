@@ -5,7 +5,23 @@ This build
 ----------
 - The build is NOT code-signed. Windows shows an "Unknown publisher" prompt
   the first time you start ams.exe (AMS-D24). No checksum file is published.
+- Windows SmartScreen may show "Windows protected your PC" for an unsigned
+  download. To check what you start: right-click the zip, choose Properties,
+  and look at the Digital Signatures tab (there is none) and at the note
+  "This file came from another computer". Download only from the project's
+  GitHub Releases page. If you trust the file, tick Unblock in Properties
+  before you unzip it, or choose More info and Run anyway in SmartScreen.
+- The exe holds no folder path of the build host.
 - It is a portable zip: no installer, no registry entry, no service.
+- To upgrade, close AMS and unzip the new version over the old folder. The
+  data folder %LOCALAPPDATA%\AgentMindStudio (history, snapshots, log) is
+  kept, and the database gets the new schema steps at the first start.
+  This release checked that by unzipping the same build twice over a test
+  profile; an upgrade between two different released versions is first
+  checked when a second version is released.
+- To remove AMS, close it and delete its folder. Client configuration files
+  are not touched. The data folder stays until you delete it yourself:
+  restore anything you still want from Activity first.
 - The C runtime is linked statically (AMS-Q62): the zip runs without the
   Visual C++ redistributable. A run on a clean machine that has none has not
   been done yet (see the known limitations).
@@ -48,3 +64,5 @@ Known limitations
   accessibility tree are checked on the Slint testing backend.
 - Only the global (user) scope is read. Project folders are not searched.
 - Windows 11 x64 only.
+- Recovery steps for every change AMS can make are in Activity: Restore,
+  Restore skill and Recover. A failed apply puts every file back by itself.
