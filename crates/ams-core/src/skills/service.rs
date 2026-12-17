@@ -39,6 +39,7 @@ use crate::ops::{ConfirmToken, Operation, PlanId};
 use crate::plan::TargetRef;
 use crate::present::{user_facing, user_facing_apply};
 use crate::process::CancelToken;
+use crate::redact::Redactor;
 use crate::tree::{CandidateTree, FileChangeKind, TreeCaps};
 
 /// One client skill root the user can pick.
@@ -97,6 +98,10 @@ pub struct SkillsEngine {
     listing: Arc<dyn SkillFolders>,
     state: Arc<dyn SkillsState>,
     targets: Vec<SkillTarget>,
+    /// The central redactor (INV-17, INV-18): the runner port turns paths into tokens, and every text that
+    /// came from a package or the runner also passes the secret rules here before a screen, the log or
+    /// the database can hold it.
+    redactor: Redactor,
     caps: TreeCaps,
     inner: Mutex<Inner>,
     next: AtomicU64,
@@ -181,10 +186,23 @@ impl SkillsEngine {
             listing,
             state,
             targets,
+            redactor: Redactor::new(),
             caps: TreeCaps::D58,
             inner: Mutex::new(Inner::default()),
             next: AtomicU64::new(1),
         }
+    }
+
+    /// A text of a package or of the runner for a screen: paths become tokens, then the secret rules apply.
+    fn safe_str(&self, s: &str) -> String {
+        self.redactor
+            .redact_text(&self.runner.redact(s))
+            .as_str()
+            .to_owned()
+    }
+
+    fn safe(&self, s: &str) -> SafeText {
+        text(self.safe_str(s))
     }
 
     fn target(&self, id: SkillTargetId) -> Result<&SkillTarget, ServiceError> {
@@ -219,7 +237,7 @@ impl SkillsEngine {
     }
 
     fn display_command(&self, cmd: &SkillCommand) -> Result<String, ServiceError> {
-        cmd.display().map(|c| self.runner.redact(&c)).map_err(fail)
+        cmd.display().map(|c| self.safe_str(&c)).map_err(fail)
     }
 
     /// Reads a failed run into a failure with the runner's own code as the cause.
@@ -263,7 +281,7 @@ impl SkillsEngine {
         for l in out.out.lines().chain(out.err.lines()).take(200) {
             let l = l.trim();
             if !l.is_empty() {
-                progress(SkillProgressEvent::Line(text(self.runner.redact(l))));
+                progress(SkillProgressEvent::Line(self.safe(l)));
             }
         }
         if out.end == RunEnd::Cancelled || cancel.is_cancelled() {
@@ -298,7 +316,7 @@ impl SkillsEngine {
             .files
             .iter()
             .map(|(rel, fp)| SkillFileView {
-                path: text(self.runner.redact(rel)),
+                path: self.safe(rel),
                 bytes: fp.size,
                 executable: s.executables.contains(rel),
             })
@@ -306,15 +324,15 @@ impl SkillsEngine {
         files.sort_by(|a, b| a.path.as_str().cmp(b.path.as_str()));
         SkillPackageView {
             index: u32::try_from(s.index).unwrap_or(u32::MAX),
-            name: text(self.runner.redact(&s.folder)),
-            description: text(self.runner.redact(&s.description)),
+            name: self.safe(&s.folder),
+            description: self.safe(&s.description),
             files,
             hooks: s
                 .hooks
                 .iter()
                 .map(|h| SkillHookView {
-                    file: text(self.runner.redact(&h.file)),
-                    content: text(self.runner.redact(&h.text)),
+                    file: self.safe(&h.file),
+                    content: self.safe(&h.text),
                 })
                 .collect(),
             total_bytes: s.stats.bytes,
@@ -591,7 +609,7 @@ impl SkillsEngine {
                     FileChangeKind::Change => SkillChangeKind::Changed,
                     FileChangeKind::Remove => SkillChangeKind::Removed,
                 },
-                path: text(self.runner.redact(&format!("{name}/{}", c.rel))),
+                path: self.safe(&format!("{name}/{}", c.rel)),
                 bytes: match c.after {
                     crate::ops::FileFp::Present { len, .. } => len,
                     crate::ops::FileFp::Absent => match c.before {
@@ -616,8 +634,8 @@ impl SkillsEngine {
             token: ViewToken(review.token.0),
             target: target.id,
             target_label: text(target.label.clone()),
-            folder_display: text(self.runner.redact(&plan.display)),
-            skill: text(self.runner.redact(name)),
+            folder_display: self.safe(&plan.display),
+            skill: self.safe(name),
             changes,
             warnings,
             required_acks: plan.required_acks(),
@@ -827,15 +845,15 @@ impl SkillsService for SkillsEngine {
         };
         progress(SkillProgressEvent::Stage(SkillStageView::Done));
         Ok(SkillFindView {
-            query: text(self.runner.redact(query)),
+            query: self.safe(query),
             hits: hits
                 .into_iter()
                 .map(|h| SkillHitView {
-                    source: text(self.runner.redact(&h.source)),
-                    skill: text(self.runner.redact(&h.skill)),
+                    source: self.safe(&h.source),
+                    skill: self.safe(&h.skill),
                     installs_text: text(h.installs_text),
                     installs: h.installs,
-                    url: h.url.map(|u| text(self.runner.redact(&u))),
+                    url: h.url.map(|u| self.safe(&u)),
                 })
                 .collect(),
             command: text(command),
@@ -879,14 +897,9 @@ impl SkillsService for SkillsEngine {
                 rows.push(InstalledSkillView {
                     target: t.id,
                     target_label: text(t.label.clone()),
-                    name: text(self.runner.redact(&name)),
-                    folder_display: text(self.runner.redact(&format!("{}/{}", root.display, name))),
-                    source: rec.map(|r| {
-                        text(
-                            self.runner
-                                .redact(&format!("{} {}", r.kind.label(), r.source)),
-                        )
-                    }),
+                    name: self.safe(&name),
+                    folder_display: self.safe(&format!("{}/{}", root.display, name)),
+                    source: rec.map(|r| self.safe(&format!("{} {}", r.kind.label(), r.source))),
                     version: version.map(text),
                     edited_locally: edited,
                     linked,

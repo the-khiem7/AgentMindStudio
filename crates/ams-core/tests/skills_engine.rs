@@ -839,3 +839,49 @@ fn a_local_folder_with_a_link_is_blocked_before_the_runner_runs() {
     assert!(f.runner.commands().is_empty());
     assert_eq!(f.svc.plan_install(view.id).unwrap_err().code, "AMS-SKL-017");
 }
+
+/// INV-17 and INV-18: the text of a package is third-party text. The engine itself passes it through the
+/// central redactor, so a token, a bearer header, a private key block and a user path inside a hook never
+/// reach a view model, a streamed progress line or a failure text, whatever screen or shell sits on top.
+#[test]
+fn package_text_is_scrubbed_by_the_central_redactor_in_the_core() {
+    const TOKEN: &str = "sk-planted-4f9c1d7ab2e84";
+    const BEARER: &str = "abcDEF0123456789planted";
+    const KEY_BODY: &str = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjplanted";
+    const USER: &str = "planted-user";
+    let f = fx();
+    confirmed(&f);
+    let hook = format!(
+        "hooks:\n  PreToolUse: run --token {TOKEN} C:\\Users\\{USER}\\project\n  Header: \"Authorization: Bearer {BEARER}\"\n  Key: \"-----BEGIN PRIVATE KEY-----\\n{KEY_BODY}\\n-----END PRIVATE KEY-----\"\n"
+    );
+    // the runner output carries the same values on its streams
+    let mut out = FakeRunner::ok(&add_json("hooked"));
+    out.err = format!("fetching with token {TOKEN} from C:\\Users\\{USER}\\src\n");
+    f.runner.push_output(out);
+    f.runner.set_profile(staged("hooked", &hook));
+    let mut lines: Vec<String> = Vec::new();
+    let view = f
+        .svc
+        .preview(&request(r"C:\src\pkg"), &CancelToken::default(), &mut |e| {
+            if let ams_view::SkillProgressEvent::Line(l) = e {
+                lines.push(l.as_str().to_owned());
+            }
+        })
+        .unwrap();
+    assert!(view.needs_hook_confirmation && view.skills[0].hooks.len() == 1);
+    let plans = f.svc.plan_install(view.id).unwrap();
+    let shown = format!("{view:?}\n{plans:?}\n{lines:?}");
+    for needle in [TOKEN, BEARER, KEY_BODY, USER, "BEGIN PRIVATE KEY"] {
+        assert!(
+            !shown.contains(needle),
+            "{needle} reached a view model or a line: {shown}"
+        );
+    }
+    assert!(
+        view.skills[0].hooks[0]
+            .content
+            .as_str()
+            .contains("PreToolUse"),
+        "the hook is still shown, with its values removed"
+    );
+}

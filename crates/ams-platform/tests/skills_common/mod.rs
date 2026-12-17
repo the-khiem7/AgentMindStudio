@@ -190,6 +190,9 @@ impl Drop for FakeHttp {
 }
 
 fn serve(mut c: TcpStream, h: &Handler, stop: &AtomicBool, count: &AtomicUsize) {
+    // a socket accepted from a non-blocking listener can be non-blocking too on Windows: a request that
+    // is not in yet would be read as an error and the connection dropped
+    let _ = c.set_nonblocking(false);
     let _ = c.set_read_timeout(Some(Duration::from_secs(5)));
     let mut buf = Vec::new();
     let mut chunk = [0u8; 2048];
