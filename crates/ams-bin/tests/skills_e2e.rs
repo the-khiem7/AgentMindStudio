@@ -565,7 +565,7 @@ impl Drop for RollbackNote {
 /// Before: `cargo xtask profile-backup <dest>`. After: `cargo xtask profile-diff <dest>`; it must show only the
 /// new folder while the skill exists and nothing once the skill is removed.
 ///
-/// Run, from `RustSlint\`, in PowerShell (the name is the owner's choice, unique among skills and Kiro agents):
+/// Run, from `RustSlint\`, in PowerShell (the name is chosen by the person who runs it and is unique among skills and Kiro agents):
 ///
 /// ```text
 /// $env:AMS_OWNER_SKILL_NAME = 'ams-owner-check-7f3a9c'
