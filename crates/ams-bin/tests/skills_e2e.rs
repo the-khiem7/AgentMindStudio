@@ -16,225 +16,19 @@
 //! profile is touched and nothing here uses the network.
 mod common;
 
-use std::collections::BTreeMap;
-use std::io::{Read, Write};
-use std::net::TcpListener;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
 
 use ams_app::app::{SkillsOptions, WriteHooks};
-use ams_platform::skills::runner;
 use ams_ui::Appearance;
 use ams_ui::headless::{Headless, Page};
 use common::Profile;
+use common::skills::{Search, make_bare_repo, on_disk, start_git_server, write};
 use common::write::World;
-use sha2::{Digest, Sha256};
 
 const SECRET: &str = "sk-planted-4f9c1d7ab2e84";
 const USER_PATH: &str = r"C:\Users\planted-user\project";
-
-// ------------------------------------------------------------------------------------------ fakes
-
-struct Guard(Child);
-
-impl Drop for Guard {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-
-/// A search endpoint on 127.0.0.1 that a test starts and stops.
-struct Search {
-    port: u16,
-    stop: Arc<AtomicBool>,
-    th: Option<std::thread::JoinHandle<()>>,
-}
-
-impl Search {
-    fn start() -> Self {
-        let l = TcpListener::bind("127.0.0.1:0").unwrap();
-        l.set_nonblocking(true).unwrap();
-        let port = l.local_addr().unwrap().port();
-        let stop = Arc::new(AtomicBool::new(false));
-        let s2 = stop.clone();
-        let th = std::thread::spawn(move || {
-            while !s2.load(Ordering::SeqCst) {
-                match l.accept() {
-                    Ok((mut c, _)) => {
-                        let _ = c.set_nonblocking(false);
-                        let _ = c.set_read_timeout(Some(Duration::from_secs(5)));
-                        let mut buf = [0u8; 2048];
-                        let _ = c.read(&mut buf);
-                        let body = br#"{"skills":[{"id":"o/r/notes","source":"o/r","skillId":"notes","name":"notes","installs":1500}]}"#;
-                        let head = format!(
-                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                            body.len()
-                        );
-                        let _ = c.write_all(head.as_bytes());
-                        let _ = c.write_all(body);
-                    }
-                    Err(_) => std::thread::sleep(Duration::from_millis(10)),
-                }
-            }
-        });
-        Search {
-            port,
-            stop,
-            th: Some(th),
-        }
-    }
-}
-
-impl Drop for Search {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::SeqCst);
-        if let Some(t) = self.th.take() {
-            let _ = t.join();
-        }
-    }
-}
-
-fn node() -> PathBuf {
-    runner::find_node().expect("node on PATH")
-}
-
-/// The local git server of the platform tests: bare repositories below `repos`, served over HTTP on 127.0.0.1.
-fn start_git_server(repos: &Path, dir: &Path) -> (Guard, u16) {
-    let tool = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .join("ams-platform")
-        .join("tests")
-        .join("tools")
-        .join("gitsrv.mjs");
-    let port_file = dir.join("gitsrv.port");
-    let log = dir.join("gitsrv.log");
-    let child = Command::new(node())
-        .args([
-            tool.display().to_string(),
-            repos.display().to_string(),
-            port_file.display().to_string(),
-            log.display().to_string(),
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("start the git server");
-    let g = Guard(child);
-    let t = Instant::now();
-    while t.elapsed() < Duration::from_secs(30) {
-        if let Ok(s) = std::fs::read_to_string(&port_file)
-            && let Ok(p) = s.trim().parse::<u16>()
-        {
-            return (g, p);
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    panic!("the git server did not start");
-}
-
-/// A git command with a clean environment: no user or system configuration is read.
-fn git(cwd: &Path, home: &Path, args: &[&str]) {
-    let out = Command::new("git")
-        .args([
-            "-c",
-            "user.name=ams-test",
-            "-c",
-            "user.email=ams-test@127.0.0.1",
-            "-c",
-            "init.defaultBranch=main",
-            "-c",
-            "core.autocrlf=false",
-        ])
-        .args(args)
-        .current_dir(cwd)
-        .env_clear()
-        .env("SystemRoot", std::env::var("SystemRoot").unwrap())
-        .env("PATH", std::env::var("PATH").unwrap())
-        .env("HOME", home)
-        .env("USERPROFILE", home)
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_CONFIG_GLOBAL", "NUL")
-        .stdin(Stdio::null())
-        .output()
-        .expect("git");
-    assert!(
-        out.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-}
-
-/// Makes the bare repository `<repos>/<name>.git` from the files of `work`; a second call commits the
-/// changes and replaces the repository.
-fn make_bare_repo(work: &Path, repos: &Path, name: &str) {
-    let home = repos.join("githome");
-    std::fs::create_dir_all(&home).unwrap();
-    git(work, &home, &["init", "-q"]);
-    git(work, &home, &["add", "-A"]);
-    git(
-        work,
-        &home,
-        &["commit", "-q", "--allow-empty", "-m", "change"],
-    );
-    let bare = repos.join(format!("{name}.git"));
-    if bare.exists() {
-        std::fs::remove_dir_all(&bare).unwrap();
-    }
-    git(
-        repos,
-        &home,
-        &[
-            "clone",
-            "-q",
-            "--bare",
-            &work.display().to_string(),
-            &format!("{name}.git"),
-        ],
-    );
-}
-
-fn write(p: &Path, text: &str) {
-    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-    std::fs::write(p, text).unwrap();
-}
-
-/// Relative path to the sha256 of every file below a folder.
-fn on_disk(folder: &Path) -> BTreeMap<String, String> {
-    fn walk(dir: &Path, prefix: &str, out: &mut BTreeMap<String, String>) {
-        let Ok(rd) = std::fs::read_dir(dir) else {
-            return;
-        };
-        for e in rd.flatten() {
-            let n = e.file_name().to_string_lossy().into_owned();
-            let rel = if prefix.is_empty() {
-                n
-            } else {
-                format!("{prefix}/{n}")
-            };
-            if e.file_type().unwrap().is_dir() {
-                out.insert(format!("{rel}/"), String::new());
-                walk(&e.path(), &rel, out);
-            } else {
-                let b = std::fs::read(e.path()).unwrap();
-                let hex: String = Sha256::digest(&b)
-                    .iter()
-                    .map(|x| format!("{x:02x}"))
-                    .collect();
-                out.insert(rel, hex);
-            }
-        }
-    }
-    let mut out = BTreeMap::new();
-    walk(folder, "", &mut out);
-    out
-}
 
 fn has(ui: &Headless, needle: &str) -> bool {
     ui.strings().iter().any(|s| s.contains(needle))
@@ -611,43 +405,231 @@ fn flow(
 
 // ------------------------------------------------------------------------------------------ owner run
 
-/// Installs one throwaway skill into the REAL Codex skill root through the Skills screen and removes it
-/// again. It needs the owner's yes per run: the folder `%USERPROFILE%\.agents\skills\ams-owner-check` is
-/// created for a few seconds, and on a machine where `.kiro\skills` entries are junctions into
-/// `.agents\skills` a running Kiro agent can see it while it exists.
+/// Names of the entries of a folder, lower case, one level, no entry followed.
+fn entry_names(dir: &Path) -> Vec<String> {
+    std::fs::read_dir(dir)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.file_name().to_string_lossy().to_lowercase())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Where the skill name is already taken, for the owner-run check below. It reads the entry names of
+/// `%USERPROFILE%\.agents\skills`, `%USERPROFILE%\.kiro\skills` and `%USERPROFILE%\.codex\skills` and the file
+/// names of `%USERPROFILE%\.kiro\agents`. It follows no junction: for a junction it reads only where it points,
+/// takes the last name of that target and lists the names inside the target folder. No file content is read.
+fn name_is_taken(home: &Path, name: &str) -> Vec<String> {
+    let want = name.to_lowercase();
+    let mut hits = Vec::new();
+    for rel in [".agents/skills", ".kiro/skills", ".codex/skills"] {
+        let root = home.join(rel);
+        let mut folders = vec![root.clone()];
+        // the root itself may be a junction into another folder
+        if let Ok(target) = std::fs::read_link(&root) {
+            folders.push(target);
+        }
+        for dir in folders {
+            let Ok(rd) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for e in rd.flatten() {
+                let entry = e.file_name().to_string_lossy().to_lowercase();
+                if entry == want {
+                    hits.push(format!("{rel}: an entry has this name"));
+                }
+                // a link: read where it points, never open through it
+                if let Ok(target) = std::fs::read_link(e.path()) {
+                    let last = target
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_lowercase())
+                        .unwrap_or_default();
+                    if last == want {
+                        hits.push(format!("{rel}: a link points at a folder with this name"));
+                    }
+                    if entry_names(&target).contains(&want) {
+                        hits.push(format!("{rel}: a folder a link points to holds this name"));
+                    }
+                }
+            }
+        }
+    }
+    let agents = home.join(".kiro").join("agents");
+    for n in entry_names(&agents) {
+        let stem = n.rsplit_once('.').map_or(n.as_str(), |(s, _)| s);
+        if stem == want {
+            hits.push("a Kiro agent has this name".to_owned());
+        }
+    }
+    hits
+}
+
+/// Files below a folder as relative paths with their sizes, for the printout of the owner-run check.
+fn file_list(folder: &Path) -> Vec<String> {
+    fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().into_owned();
+            let rel = if prefix.is_empty() {
+                n
+            } else {
+                format!("{prefix}/{n}")
+            };
+            if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+                walk(&e.path(), &rel, out);
+            } else {
+                let len = e.metadata().map(|m| m.len()).unwrap_or(0);
+                out.push(format!("{rel} ({len} bytes)"));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(folder, "", &mut out);
+    out.sort();
+    out
+}
+
+/// The refusal of the owner-run check is tested on a fake profile: a taken name is found as an entry of each
+/// of the three skill folders, as the target name of a junction, inside a folder a junction points to, and as
+/// a Kiro agent; a free name is not refused. Nothing is followed through a junction.
+#[test]
+fn the_owner_run_name_check_refuses_every_taken_name_and_follows_no_junction() {
+    let sb = ams_platform::sandbox::Sandbox::new("skills-namecheck");
+    let home = sb.p("profile");
+    write(&home.join(".agents/skills/shared-one/SKILL.md"), "x");
+    write(&home.join(".codex/skills/codex-one/SKILL.md"), "x");
+    write(&home.join(".kiro/agents/agent-one.json"), "{}");
+    write(&home.join("elsewhere/inner-name/SKILL.md"), "x");
+    std::fs::create_dir_all(home.join(".kiro/skills")).unwrap();
+    // a junction of the Kiro folder to a folder of the shared one, and one to a folder outside the three
+    let mk = |link: &Path, target: &Path| {
+        let out = std::process::Command::new("cmd")
+            .arg("/C")
+            .arg("mklink")
+            .arg("/J")
+            .arg(link.display().to_string().replace('/', "\\"))
+            .arg(target.display().to_string().replace('/', "\\"))
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stdout)
+        );
+    };
+    mk(
+        &home.join(".kiro/skills/linked-one"),
+        &home.join(".agents/skills/shared-one"),
+    );
+    mk(&home.join(".kiro/skills/outside"), &home.join("elsewhere"));
+    for taken in [
+        "shared-one",
+        "codex-one",
+        "agent-one",
+        "linked-one",
+        "outside",
+        "inner-name",
+        "SHARED-ONE",
+    ] {
+        assert!(
+            !name_is_taken(&home, taken).is_empty(),
+            "{taken} must be refused"
+        );
+    }
+    assert!(name_is_taken(&home, "ams-owner-check-free").is_empty());
+    // the junctions are still there and what they point to is untouched
+    assert!(home.join("elsewhere/inner-name/SKILL.md").is_file());
+}
+/// Prints the rollback when the run stops half way with the folder still there.
+struct RollbackNote(PathBuf);
+
+impl Drop for RollbackNote {
+    fn drop(&mut self) {
+        if self.0.exists() {
+            println!(
+                "ROLLBACK: the run stopped with the folder in place. Delete this one folder and nothing else: {}",
+                self.0.display()
+            );
+        }
+    }
+}
+
+/// The first install into a real profile (AMS-D102): one small harmless test skill goes through the
+/// application's own write path (the skills service, the reviewed folder plan, the snapshot and the audit
+/// record) into the shared `%USERPROFILE%\.agents\skills` folder, is listed, and is removed again through the
+/// same path. It needs the owner's yes per run, right before the run.
 ///
-/// Run: `cargo test -p agentmindstudio --test skills_e2e -- --ignored --nocapture real_install`
+/// Before: `cargo xtask profile-backup <dest>`. After: `cargo xtask profile-diff <dest>`; it must show only the
+/// new folder while the skill exists and nothing once the skill is removed.
 ///
-/// Environment: the real profile for the skill root and the client versions; every other folder (the
-/// runner, the AMS data folder, the snapshots, the package source) is a sandbox under `%TEMP%`. The runner
-/// is installed from the local package cache with `--offline`, the source is the local git server on
-/// 127.0.0.1, and the runner runs with its telemetry off and a staged home. No client program is started.
+/// Run, from `RustSlint\`, in PowerShell (the name is the owner's choice, unique among skills and Kiro agents):
 ///
-/// May change: only `%USERPROFILE%\.agents\skills\ams-owner-check`, created by the install and removed by the
-/// last step. Rollback if the run is interrupted: delete that one folder.
+/// ```text
+/// $env:AMS_OWNER_SKILL_NAME = 'ams-owner-check-7f3a9c'
+/// cargo test -p agentmindstudio --test skills_e2e -- --ignored --nocapture real_install
+/// ```
+///
+/// Environment: the inherited one. `AMS_OWNER_SKILL_NAME` is required. The runner folder, the AgentMindStudio
+/// data folder (database, snapshots, state) and the package source are a sandbox under `%TEMP%` that the test
+/// removes. The runner is installed from the local package cache with `--offline`, runs with its telemetry off
+/// and a staged home, and the source is a local git server on 127.0.0.1. No client program is started and
+/// nothing uses the network.
+///
+/// The test refuses to run, before it writes anything, when the name already exists in
+/// `%USERPROFILE%\.agents\skills`, `%USERPROFILE%\.kiro\skills`, `%USERPROFILE%\.codex\skills`, as the target
+/// name of a junction there, inside a folder a junction there points to, or as a Kiro agent file name.
+///
+/// What it changes: the folder `%USERPROFILE%\.agents\skills\<name>` holding one `SKILL.md` (a name, a
+/// one-line description and a short body: no script, no hook, no executable file). While it exists, Kiro
+/// agents that read the shared folder through junctions can see it. Nothing else under the profile changes.
+/// The test prints the plan, applies it, prints the file list of the new folder, removes the skill through the
+/// application and prints the result.
+///
+/// Rollback if the run is interrupted: delete that one folder, then run the profile diff.
 #[test]
 #[ignore = "needs the owner's yes per run"]
-fn real_install_into_the_codex_root_through_the_skills_screen_and_remove_again() {
+fn real_install_one_harmless_skill_through_the_app_and_remove_it_again() {
     use ams_app::app::{AppConfig, AppService, real_ports};
-    use ams_service_api::Service;
+    use ams_service_api::{CancelToken, Service, SkillsService};
+    use ams_view::{
+        InstallModeView, SkillRef, SkillScopeView, SkillSourceRequest, TelemetryStateView,
+    };
 
+    let name = std::env::var("AMS_OWNER_SKILL_NAME")
+        .expect("AMS_OWNER_SKILL_NAME must hold the name of the test skill");
+    assert!(
+        (8..=48).contains(&name.len())
+            && name.starts_with(|c: char| c.is_ascii_lowercase())
+            && name
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+            && !name.contains("--")
+            && !name.ends_with('-'),
+        "the name is 8 to 48 characters of a-z, 0-9 and single dashes, starting with a letter"
+    );
     let sb = ams_platform::sandbox::Sandbox::new("skills-real");
     let host = ams_platform::hostenv::HostEnv::capture(&[]).expect("the host environment");
-    let root = Path::new(&host.home).join(".agents").join("skills");
-    let folder = root.join("ams-owner-check");
+    let home = PathBuf::from(&host.home);
+    let taken = name_is_taken(&home, &name);
     assert!(
-        !folder.exists(),
-        "the throwaway folder exists already: remove it first"
+        taken.is_empty(),
+        "REFUSED, nothing was written: the name {name} is in use: {taken:?}"
     );
-    let before = std::fs::read_dir(&root)
-        .map(|r| r.flatten().count())
-        .unwrap_or(0);
+    let root = home.join(".agents").join("skills");
+    let folder = root.join(&name);
+    let before = entry_names(&root);
 
+    // the package: one SKILL.md, served by a local git server on 127.0.0.1
     let repos = sb.p("repos");
     let work = sb.p("gitwork");
     write(
         &work.join("SKILL.md"),
-        "---\nname: ams-owner-check\ndescription: Throwaway skill of an owner-run check.\n---\nRemoved again by the same run.\n",
+        &format!(
+            "---\nname: {name}\ndescription: Harmless test skill of an AgentMindStudio owner-run check.\n---\nThis skill does nothing. The same run removes it again.\n"
+        ),
     );
     make_bare_repo(&work, &repos, "repo");
     let (_git, port) = start_git_server(&repos, &sb.root);
@@ -677,48 +659,111 @@ fn real_install_into_the_codex_root_through_the_skills_screen_and_remove_again()
         )
         .expect("the service"),
     );
-    std::thread::scope(|s| {
-        s.spawn(|| {
-            let ui = Headless::open_with_skills(
-                svc.clone(),
-                svc.write_service(),
-                svc.skills_service(),
-                Appearance::default(),
-            );
-            ui.resize(1280.0, 9000.0);
-            ui.scan();
-            ui.go(Page::Settings);
-            ui.set_mode(1);
-            ui.go(Page::Skills);
-            assert!(ui.press("Install the skills runner"));
-            assert!(ui.press("Install runner"));
-            ui.skills_pick("Codex CLI");
-            ui.skills_ask_preview(&url, true);
-            ui.skills_confirm_run();
-            ui.skills_review();
-            if !has(&ui, "Install skill ams-owner-check") {
-                println!("the Codex CLI row is not verified on this host: nothing was written");
-                return;
-            }
-            acknowledge_and_apply(&ui, 1, &["Warnings"]);
-            assert!(
-                folder.join("SKILL.md").is_file(),
-                "installed in the real root"
-            );
-            assert!(ui.press("Close"));
-            ui.skills_view(1);
-            assert!(ui.press("Remove ams-owner-check from Codex CLI"));
-            acknowledge_and_apply(&ui, 1, &["Warnings"]);
-            assert!(!folder.exists(), "removed again");
-            assert!(ui.press("Close"));
-            drop(ui);
-        })
-        .join()
+    svc.scan(&CancelToken::default()).expect("a read-only scan");
+    svc.set_mode(ams_view::Mode::Standard)
+        .expect("Standard mode");
+    let skills = svc.skills_service();
+    skills
+        .install_runner(&mut |_| {})
+        .expect("the offline runner install into the sandbox");
+    skills.confirm_telemetry(TelemetryStateView::Off).unwrap();
+    let target = skills
+        .skill_targets()
+        .unwrap()
+        .into_iter()
+        .find(|t| t.label.as_str() == "Codex CLI")
+        .expect("the Codex CLI target");
+    if !target.writable {
+        println!("the Codex CLI row is not writable on this host: nothing was written");
+        let _ = svc.set_mode(ams_view::Mode::ReadOnly);
+        return;
+    }
+    let request = SkillSourceRequest {
+        source: url,
+        skill: None,
+        targets: vec![target.id],
+        scope: SkillScopeView::User,
+        mode: InstallModeView::Copy,
+        allow_insecure_source: true,
+    };
+    let c = CancelToken::default();
+    let preview = skills.preview(&request, &c, &mut |_| {}).unwrap();
+    assert!(!preview.blocked, "{:?}", preview.findings);
+    assert!(
+        !preview.needs_hook_confirmation && !preview.needs_package_confirmation,
+        "the test skill has no hook and is small"
+    );
+    let plan = skills.plan_install(preview.id).unwrap().remove(0);
+    println!(
+        "PLAN: install skill {} into {}",
+        plan.skill.as_str(),
+        plan.folder_display.as_str()
+    );
+    for ch in &plan.changes {
+        println!("  {:?} {} ({} bytes)", ch.kind, ch.path.as_str(), ch.bytes);
+    }
+    for w in &plan.warnings {
+        println!("  warning: {}", w.as_str());
+    }
+    assert_eq!(plan.changes.len(), 1, "exactly one file: SKILL.md");
+    assert!(plan.changes[0].path.as_str().ends_with("/SKILL.md"));
+    assert!(!plan.needs_hook_confirmation);
+    assert!(
+        !folder.exists(),
+        "the folder appeared between the check and the write"
+    );
+
+    let _note = RollbackNote(folder.clone());
+    skills
+        .confirm_skill_plan(plan.plan, plan.token, &plan.required_acks, false, false)
         .unwrap();
-    });
-    let after = std::fs::read_dir(&root)
-        .map(|r| r.flatten().count())
-        .unwrap_or(0);
-    assert_eq!(after, before, "the real skill root is as it was");
+    let applied = skills.apply_skill_plan(plan.plan, &c).unwrap();
+    println!("APPLIED: {} file(s) verified", applied.files);
+    println!("NEW FOLDER {}:", folder.display());
+    let files = file_list(&folder);
+    for f in &files {
+        println!("  {f}");
+    }
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert!(files[0].starts_with("SKILL.md "));
+
+    // removed through the application
+    let listed = skills.installed().unwrap();
+    assert!(listed.rows.iter().any(|r| r.name.as_str() == name));
+    let sref = SkillRef {
+        target: target.id,
+        name: name.clone(),
+    };
+    let removal = skills.plan_remove(&sref).unwrap();
+    println!(
+        "PLAN: remove skill {} from {}",
+        removal.skill.as_str(),
+        removal.folder_display.as_str()
+    );
+    for ch in &removal.changes {
+        println!("  {:?} {}", ch.kind, ch.path.as_str());
+    }
+    skills
+        .confirm_skill_plan(
+            removal.plan,
+            removal.token,
+            &removal.required_acks,
+            false,
+            false,
+        )
+        .unwrap();
+    let removed = skills.apply_skill_plan(removal.plan, &c).unwrap();
+    println!(
+        "REMOVED: {} file(s) changed; folder exists: {}",
+        removed.files,
+        folder.exists()
+    );
+    assert!(!folder.exists(), "removed again");
+    assert_eq!(
+        entry_names(&root),
+        before,
+        "the shared skills folder is as it was"
+    );
     let _ = svc.set_mode(ams_view::Mode::ReadOnly);
+    println!("DONE: run `cargo xtask profile-diff <dest>`; it must report no change");
 }

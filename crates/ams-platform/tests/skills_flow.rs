@@ -5,7 +5,6 @@
 //! zero exit with a changed output shape is a contract change; an install the runner did not track is a failed
 //! mutation. No real skill root, no real client and no network is used.
 //!
-//! The last test needs a real client and is ignored: it needs the owner's yes per run.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod common;
@@ -132,23 +131,11 @@ struct Fx {
 
 /// A fixture over the pinned runner, or over a fake runner folder when `runner_dir` is given.
 fn fx_with(runner_dir: Option<PathBuf>, extra: &[(&str, &str)], timeout: Option<u64>) -> Fx {
-    fx_full(runner_dir, extra, timeout, None)
-}
-
-/// The real-home argument is the owner-run case only: the skill root is below that folder instead of the sandbox.
-fn fx_full(
-    runner_dir: Option<PathBuf>,
-    extra: &[(&str, &str)],
-    timeout: Option<u64>,
-    real_home: Option<PathBuf>,
-) -> Fx {
     let r = shared_runner();
     DESC.with(|c| *c.borrow_mut() = Some(descriptor()));
     let sb = Sandbox::new("skills-flow");
-    let home = real_home.unwrap_or_else(|| common::win(&sb.p("home")));
-    if home.starts_with(&sb.root) {
-        std::fs::create_dir_all(verbatim(&home.join(".agents"))).unwrap();
-    }
+    let home = common::win(&sb.p("home"));
+    std::fs::create_dir_all(verbatim(&home.join(".agents"))).unwrap();
     std::fs::create_dir_all(verbatim(&sb.p("scratch"))).unwrap();
     let registry = Arc::new(Registry::new(&[entry]).unwrap());
     let env = EnvSnapshot::new(
@@ -252,30 +239,6 @@ impl Fx {
     }
     fn choose_telemetry(&self) {
         self.svc.confirm_telemetry(TelemetryStateView::Off).unwrap();
-    }
-    fn install(&self, source: &Path) -> ams_core::skills::view::SkillApplyView {
-        let v = self
-            .svc
-            .preview(
-                &self.request(&source.display().to_string()),
-                &CancelToken::default(),
-                &mut |_| {},
-            )
-            .unwrap();
-        assert!(!v.blocked, "{:?}", v.findings);
-        let p = self.svc.plan_install(v.id).unwrap().remove(0);
-        self.svc
-            .confirm_skill_plan(
-                p.plan,
-                p.token,
-                &p.required_acks,
-                p.needs_package_confirmation,
-                false,
-            )
-            .unwrap();
-        self.svc
-            .apply_skill_plan(p.plan, &CancelToken::default())
-            .unwrap()
     }
 }
 
@@ -820,45 +783,4 @@ fn a_runner_that_prints_more_than_the_limit_is_stopped_and_a_wrong_pin_is_report
         )
         .unwrap_err();
     assert_eq!(e.code, "AMS-SKL-004");
-}
-
-// ---------------------------------------------------------------------------------------------
-
-/// Installs one skill into the real Codex skill root through the same service and removes it again. It
-/// writes the real profile, so it needs the owner's yes per run (AMS-D102).
-///
-/// Command, from `RustSlint\`, after `cargo xtask profile-backup <dest>`:
-/// `cargo test -p ams-platform --test skills_flow a_real_install_into_the_codex_root -- --ignored --nocapture`
-///
-/// Environment: the inherited one. The runner is installed offline into a sandbox under `%TEMP%` and runs with
-/// a staged home; the folder engine writes the skill root of the Codex CLI row.
-///
-/// What it may change: it creates `%USERPROFILE%\.agents\skills\ams-owner-check` (and the folder
-/// `%USERPROFILE%\.agents\skills` when it is missing, one level), and the snapshot and lock files under a
-/// sandbox. Kiro agents read this folder through junctions: run it while no Kiro agent runs.
-///
-/// Rollback: the test removes the folder again through a reviewed remove plan. If it stops half way, delete
-/// `%USERPROFILE%\.agents\skills\ams-owner-check` and run `cargo xtask profile-diff <dest>`.
-#[test]
-#[ignore = "needs the owner's yes per run"]
-fn a_real_install_into_the_codex_root() {
-    let real = PathBuf::from(std::env::var("USERPROFILE").expect("USERPROFILE"));
-    let f = fx_full(None, &[], None, Some(real));
-    f.choose_telemetry();
-    let src = f.sb.p("pkgs/ams-owner-check");
-    benign(&src, "ams-owner-check");
-    f.install(&src);
-    assert!(f.root().join("ams-owner-check/SKILL.md").is_file());
-    let sref = SkillRef {
-        target: SkillTargetId(1),
-        name: "ams-owner-check".into(),
-    };
-    let plan = f.svc.plan_remove(&sref).unwrap();
-    f.svc
-        .confirm_skill_plan(plan.plan, plan.token, &plan.required_acks, false, false)
-        .unwrap();
-    f.svc
-        .apply_skill_plan(plan.plan, &CancelToken::default())
-        .unwrap();
-    assert!(!f.root().join("ams-owner-check").exists());
 }

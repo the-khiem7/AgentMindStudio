@@ -2,6 +2,7 @@
 //! Shared pieces of the integration tests of the application: a sandbox profile under `%TEMP%`
 //! built from the client fixtures, the real service over it, and spies on every port.
 
+pub mod skills;
 pub mod write;
 
 use std::path::{Path, PathBuf};
