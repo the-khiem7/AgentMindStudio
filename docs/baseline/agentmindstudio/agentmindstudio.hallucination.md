@@ -112,6 +112,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D95 | A partial recovery never overwrites a third state | closed | AMS-D81, AMS-D91 |
 | AMS-D96 | Disable is offered only where the row declares it, and a skill is never disabled | closed | AMS-D80, AMS-D88 |
 | AMS-D97 | A client update re-runs the write proof before its version becomes writable | closed | AMS-Q77, AMS-D88 |
+| AMS-D98 | The profile backup records every link as a link and never suggests deleting one | closed | AMS-Q78, AMS-D38 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -140,7 +141,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q73 | Automatic proxy detection (WPAD) and a run behind a real proxy | open | AMS-D71 |
 | AMS-Q74 | How unknown top-level keys of a Kiro `mcp.json` are reported | open | - |
 | AMS-Q75 | Following a Windows appearance change while AMS runs | open | AMS-Q17, AMS-D66 |
-| AMS-Q78 | How profile-backup records a symbolic link | open | AMS-D38 |
 | AMS-Q76 | Which folders a custom scan folder may name | open | AMS-Q36, AMS-D3 |
 
 ## Closed decisions
@@ -894,6 +894,14 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Rejected: accepting the patch releases of a proved minor version; accepting the whole minor line with a warning on the first write. [user]
 - Evidence: AMS-D88 and its version-gate tests (`crates/ams-contract-tests/tests/engine_version_gate.rs`); the TST-41 suites per row in `crates/ams-contract-tests/tests/write_rows.rs`.
 
+### AMS-D98: The profile backup records every link as a link and never suggests deleting one
+
+- Decision: `cargo xtask profile-backup` records every symbolic link and junction it meets, whether a listed item or an entry inside a backed-up folder, as a link entry with its kind (file symlink, directory symlink, junction) and its target text. It does not follow the link and does not copy the target; a link whose target is missing is still a link entry. `profile-diff` compares link entries by kind and target, reports nothing for an unchanged link, and reports a link that changed, appeared or went away on its own `link` line with the old and the new target text. The rollback hint names no path for deletion unless the backup recorded it as absent and the run created it; for a link it prints the `New-Item -ItemType SymbolicLink` or `Junction` command with the recorded target, and it says nothing destructive for a path the tool cannot classify. Closes AMS-Q78.
+- Decided: 2026-12-17, product decision.
+- Why: the backup must never lead to deleting a user's link. A link recorded as absent made `profile-diff` list an existing link as new, and its hint ("a new file is deleted by hand") would have deleted a link the backup never touched. [agent]
+- What breaks if ignored: a rollback by the printed hint deletes a link the user keeps, or a copy of a link target puts the contents of another folder into the backup.
+- Rejected: copying the link target into the backup; skipping links and saying so in the report. [agent]
+- Evidence: `xtask/src/profile.rs` tests `links::an_unchanged_link_is_recorded_with_kind_and_target_and_not_reported`, `a_changed_target_is_reported_as_a_link_with_old_and_new_target`, `a_removed_link_and_an_added_link_are_reported_as_links`, `a_dangling_link_is_still_a_link_entry`, `a_junction_target_folder_is_neither_listed_nor_copied`, `the_hint_never_suggests_deleting_or_overwriting_a_link` and `a_path_the_tool_cannot_classify_gets_no_delete_hint`, each on a sandbox under `%TEMP%` with a fake profile (`HOME`, `APPDATA`, `CODEX_HOME`, `KIRO_HOME`, `COPILOT_HOME`), with the junction and file-symlink variants of each case run on the reference host (Developer Mode on).
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle
 
@@ -1087,9 +1095,3 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Evidence so far: SPK-8 `results.md` fourth pass items 1, 3 and 5; the runner offers no selection step for `--discover`, `--prune` cannot remove anything in global scope, and the junction link mode needs no privilege but silently becomes a copy when links fail.
 - Missing: the Phase 4 gateway design decides it.
 
-### AMS-Q78: How profile-backup records a symbolic link
-
-- Options: record a link as a link entry with its target text and compare that in `profile-diff`; copy the link target; skip links and say so in the report.
-- Recommendation: record a link entry with its target and never suggest deleting a link that the backup did not copy.
-- Evidence so far: on 2026-12-17 `profile-diff` listed `/AGENTS.md` as new after two owner-run checks, because the backup records that symbolic link as absent; a full listing of the folder showed no change, and its rollback hint would have deleted the link.
-- Missing: the fix in `xtask/src/profile.rs` and a test with a link fixture.
