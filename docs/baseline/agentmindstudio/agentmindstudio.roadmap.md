@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "roadmap"
 status: "active"
 updated: "2026-12-18"
-code_ref: "22c3651"
+code_ref: "uncommitted"
 ---
 
 # AgentMindStudio (AMS) - Roadmap and gates
@@ -564,7 +564,7 @@ Phase 5 exit status:
 
 ## Phase 6 - Additional client adapters (post-MVP)
 
-Status: planned. Depends on: Phase 5. Goal: Claude Code, Cursor and Cline adapters (global config, MCP, instruction/rule, skill), deprecated-path warnings without silent moves, per-version fixtures, documented global-scope coverage per adapter. Exit: each write-capable adapter passes the full transaction and round-trip suite; unsupported features remain visible and do not disappear during unrelated writes; the core domain and transaction model are unchanged.
+Status: built and proved at file level; the client-load checks (owner-run) and the screens for the three clients are open. Depends on: Phase 5. Goal: Claude Code, Cursor and Cline adapters (global config, MCP, instruction/rule, skill), deprecated-path warnings without silent moves, per-version fixtures, documented global-scope coverage per adapter. Exit: each write-capable adapter passes the full transaction and round-trip suite; unsupported features remain visible and do not disappear during unrelated writes; the core domain and transaction model are unchanged.
 
 ### Phase 6 research and spikes
 
@@ -576,6 +576,29 @@ Status: planned. Depends on: Phase 5. Goal: Claude Code, Cursor and Cline adapte
 - Partial because the client-load checks, the reload behaviour, same-name precedence inside Cursor, and the versions of the CLI surfaces are not exercised (README section 9). File-level TST-41 proofs are not blocked.
 - Proposed rows (none writable before its proof, AMS-D88 and AMS-D90): `claude-code-vscode` MCP, `cursor-editor` MCP and `cline-vscode` MCP as write candidates; skills as candidates for Claude Code and Cursor, unverified for Cline (no root on the host); every instruction row read-only.
 
+### Phase 6 build and exit status
+
+Decisions: `AMS-D115` to `AMS-D120` (surfaces, layers, the Claude Code file rule, Cline older locations, state outside files, file-level proof) and `AMS-D121` to `AMS-D129` (what the build settled). Facts and rows per client: introduction section 5.11.
+
+| Deliverable | Status | Evidence |
+|---|---|---|
+| Claude Code adapter (`ams-adapter-claude-code`) | done | rows, read and compat tests below |
+| Cursor adapter (`ams-adapter-cursor`) | done | same |
+| Cline adapter (`ams-adapter-cline`) with deprecated-location warnings and no silent move | done | same; the older file is byte identical after a write |
+| Per-version fixtures, `fixtures/clients/{claude-code,cursor,cline}` | done | 25 manifests, 222 cases, 0 findings in `cargo xtask fixtures` |
+| Documented global-scope coverage per adapter | done | introduction 5.8 to 5.11, use guide 5c and 5d |
+| A journey per new client (detect, read, plan, apply, verify, roll back) | done | `crates/ams-bin/tests/phase6_journeys.rs`, 7 tests |
+| Client-load check per client | open | three ignored owner-run tests, one per client (`AMS-D120`) |
+| The three clients on the Clients, Inventory and Coverage screens | open | `AMS-D129` |
+
+| Exit criterion | Status |
+|---|---|
+| Each write-capable adapter passes the full transaction and round-trip suite | met: TST-41 79 tests (26, 27 and 26), plus the journeys that apply, verify and restore on a sandbox profile |
+| Unsupported features stay visible and do not disappear during unrelated writes | met at file level: unknown members, the other layers and the rest of the Claude Code state file are byte identical after a write; the not-readable state is listed, not hidden (screens: `AMS-D129`) |
+| The core domain and transaction model are unchanged | met: the engine, the journal and `ClientId` are untouched; only three descriptors gained `restore_snapshot` (`AMS-D128`) |
+
+- Full check on the reference host, 2026-12-18: `cargo xtask check` exit 0, 1295 tests run and passed, 26 skipped (ignored owner-run), doctests 1 passed, 3 slow (two of them in the snapshot store, one random-edit run of Cline), 314.0 s in total; TST-42: 27 tests (9 per client) beside the 9 of the shared matrix.
+- No client program was started and no real client file was read or written in Phase 6.
 ## Phase 7 - Optional profiles and portable bundles (post-MVP)
 
 Status: planned. Depends on: Phase 5. Goal: validate the need first (FR-PROF-1), then create, rename, duplicate and delete profiles; versioned manifest, content, checksums, provenance and declared secret dependencies; staged import through a normal plan. Exit: exported bundles contain no detected secret by default; older bundle versions upgrade by an explicit testable path; import never directly overwrites active config. Requires TST-S5.

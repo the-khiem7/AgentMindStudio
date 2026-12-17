@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "introduction"
 status: "active"
 updated: "2026-12-18"
-code_ref: "38865c9"
+code_ref: "uncommitted"
 ---
 
 # AgentMindStudio (AMS) - Introduction
@@ -513,6 +513,28 @@ Version evidence on the reference host: extension `saoudrizwan.claude-dev` 4.1.3
 | MCP | `$HOME/.cline/data/settings/cline_mcp_settings.json` (JSON, top-level `mcpServers`; observed entry shape: a `transport` object with `type`, `command`, `args`, `env`, plus an optional `disabled` flag). Overrides `CLINE_MCP_SETTINGS_PATH` (file), `CLINE_DATA_DIR`, `CLINE_DIR` (replaces `.cline`). The extension also knows two older locations (`%APPDATA%\Code\User\globalStorage\saoudrizwan.claude-dev\settings\` and `$HOME/Documents/Cline/MCP/`) and copies from them into the new file; the client writes through `*.tmp.*` siblings. Credential files sit in the same data folder and are never opened. No project-level MCP file documented. Reload not exercised. |
 | Skill | `$HOME/.cline/skills/<name>/SKILL.md` and the shared `$HOME/.agents/skills`; `name` must equal the directory name; a global skill wins over a project one of the same name. Both roots absent or empty on the reference host (valid empty state). |
 | Instruction | Global rules in `$HOME/.cline/rules`, also `$HOME/Documents/Cline/Rules`, `$HOME/Cline/Rules` and the OneDrive `Documents\Cline\Rules` folders; cross-tool `$HOME/.agents/AGENTS.md`. Workspace rules win. Per-rule toggles are client state. A `.clinerules` file under the profile folder is a project file, not a global source. Read-only. |
+### 5.11 Rows declared for the three clients, with the proof level of each (Phase 6)
+
+One verified surface per client (`AMS-D115`): Claude Code in VS Code 2.1.341, Cursor 3.34.23 and Cline in VS Code 4.1.30. A write row is verified for that exact version only; any other detected version reports the version as unverified and blocks writes (`AMS-D88`). Proof levels: file level means the TST-41 round trip, preservation and random-edit suites run on the fixtures of `fixtures/clients/<client>/` and on generated documents, with no client started; layout means the folder layout is proved on a fixture and a generated skill; read means the files of the fixtures are parsed; none means no source or install backs the row. The client-load check of each client is an ignored owner-run test (`AMS-D120`) and has not run.
+
+| Surface and version | Artifact and scope | Row and proof level |
+|---|---|---|
+| `claude-code-vscode` 2.1.341 | MCP, user scope (`mcpServers` of `.claude.json`) | write: add, update, remove, restore; file level (`AMS-D117`, `AMS-D128`) |
+| `claude-code-vscode` 2.1.341 | MCP, local scope (per-project layer of the same file) and managed file | read-only; local read verified, managed read unverified (vendor page only); shown with layer user and read_only false, writes refused by the row (`AMS-D125`) |
+| `claude-code-vscode` 2.1.341 | Skill (`.claude/skills`, `.claude/commands`) | read verified; write by folder copy, layout proof |
+| `claude-code-vscode` 2.1.341 | Instruction (`CLAUDE.md`, `rules`) | read-only (`INV-8`) |
+| `claude-code-cli`, `-jetbrains`, `-desktop` | MCP, skill, instruction | read, unverified; no install, no write (`AMS-D27`) |
+| `cursor-editor` 3.34.23 | MCP, user file `.cursor/mcp.json` | write: add, update, remove, restore; file level |
+| `cursor-editor` 3.34.23 | Skill (`.cursor/skills`, shared `.agents/skills`, compatibility roots) | read verified; write by folder copy, layout proof only (`AMS-D126`) |
+| `cursor-editor` 3.34.23 | Rules (`.cursor/rules/*.mdc`) | read-only, read unverified (the editor reads project rules; the user folder is read by self-hosted workers only) |
+| `cursor-agent-cli` | MCP, skill, rules | read, unverified; no write |
+| `cline-vscode` 4.1.30 | MCP, current file `.cline/data/settings/cline_mcp_settings.json` | write: add, update, remove, disable, restore; file level |
+| `cline-vscode` 4.1.30 | MCP, two older locations | read-only deprecated sources with a warning, never written or moved (`AMS-D118`, `AMS-D121`) |
+| `cline-vscode` 4.1.30 | Skill, rules | read, unverified (no root on the reference host); no write |
+| `cline-cli` | MCP, skill, rules | read, unverified; no write |
+
+- Reported as "not readable" (`AMS-D119`): Cursor User Rules, the Cursor skill-sync setting, the per-rule and per-skill switches of Cursor, Cline and Claude Code, the per-project on/off choice of a Claude Code server, and the Cline flag that records the copy from the older locations. AMS never opens a client state database.
+- Known limits: folder sources are observed one level deep (`AMS-D123`); Cline path variables other than `CLINE_DIR` are not expressible (`AMS-D127`); Cursor skill and rule paths map to the shared-skills runner label (`AMS-D122`); the three clients are not yet shown on the Clients, Inventory and Coverage screens (`AMS-D129`).
 ## 6. Constraints
 
 - Language and UI toolkit: Rust and Slint (`AMS-D14`), Slint under the Royalty-free License 2.0 (`AMS-D22`). Windows is the only supported OS for MVP.

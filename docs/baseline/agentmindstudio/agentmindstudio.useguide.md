@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "useguide"
 status: "active"
 updated: "2026-12-18"
-code_ref: "22c3651"
+code_ref: "uncommitted"
 ---
 
 # AgentMindStudio (AMS) - User contract: flows, screens, diff behaviour and accessibility
@@ -202,17 +202,34 @@ What this release reads and writes per client surface. "Write" means the row is 
 | Kiro IDE | read-only (1) | read-only (1) | read-only |
 | Kilo in VS Code 7.8.40 | write | read-only (2) | read-only |
 | Kilo CLI, Kilo in JetBrains | read-only (1) | read-only | read-only |
+| Claude Code in VS Code 2.1.341 | write, user scope only (4) | write (`.claude\skills`) | read-only |
+| Claude Code CLI, JetBrains, desktop | read-only (1) | read-only (1) | read-only |
+| Cursor 3.34.23 | write, user file only | write (`.cursor\skills`, layout proof only) (5) | read-only |
+| Cursor agent CLI | read-only (1) | read-only (1) | read-only |
+| Cline in VS Code 4.1.30 | write, current file only (6) | read-only (2) | read-only |
+| Cline CLI | read-only (1) | read-only | read-only |
 | GitHub Copilot CLI | read-only (3) | read-only (3) | read-only |
 | GitHub Copilot in VS Code | read-only (3) | read-only (3) | read-only |
 
 - (1) The surface reads the same file or folder as the verified row of its client; a change made through that row reaches it, and the plan says so. The surface itself has no verified version.
 - (2) The documented skill folder of Kilo 7.8.40 was not found on the reference host, so the row stays unverified.
 - (3) The client was not installed where AMS was proved, so no row of it can be verified (`AMS-D27`). Coverage shows the reason "not verified on this computer" and offers no write.
+- (4) The local scope (per project) and the managed file of Claude Code are listed and never written. The client also rewrites `.claude.json` itself, so every plan carries the warning that the client overwrites this file, the write is refused when the file changed since the scan, and only the text of `mcpServers` is edited.
+- (5) The skill sync setting of Cursor lives in client state and cannot be detected from files.
+- (6) The two older Cline locations are read and never written or moved; each one that exists is reported with a deprecated-location warning. The plan of a write to the current file carries the warning that the client overwrites the file.
 - Instructions and rules are compared and never written, by any path including Raw Config (INV-8).
 - Only the global (user) scope is read; project folders are not searched. Windows 11 x64 only.
 - MCP "Test connection" is not part of this release; it is planned for Phase 6 (`AMS-D110`).
 - Deferred, need a virtual machine (`AMS-D109`): a machine without the Visual C++ redistributable, Windows with long paths turned off, a machine without a GPU or in a remote session without one, Windows contrast themes, a real display scale and text size other than 100 percent, a screen reader (Narrator, NVDA), a time zone with daylight saving, and a standard user without Developer Mode (file links and junctions).
 - The upgrade check of this release unzipped the same build twice over a sandbox profile; an upgrade between two different released versions is first checked when a second version is released.
+## 5d. Claude Code, Cursor and Cline: what the user sees
+
+- The three clients are not yet shown on the Clients, Inventory and Coverage screens (`AMS-D129`); those screens list the five clients of the earlier phases. The rows of section 5c are declared, proved on fixtures and sandboxes, and driven by the engine, and the journeys of `phase6_journeys.rs` walk detect, read, plan, apply, verify and roll back for each client.
+- Deprecated location (Cline): a settings file at `%APPDATA%\Code\User\globalStorage\saoudrizwan.claude-dev\settings\` or `Documents\Cline\MCP\` is read, reported as an info diagnostic with code `AMS-ADP-008` and the subject `deprecated-location`, and never written or moved (`AMS-D118`, `AMS-D121`).
+- Not readable (`AMS-D119`): state a client keeps outside files is named and never read: Cursor User Rules and the skill-sync setting, the per-rule and per-skill switches of Cursor and Cline, the per-project on/off choice of a Claude Code server, and the Cline flag that records the copy from the older locations. A reader must not conclude that such a rule or skill is on or off.
+- Plan warnings: a write to `.claude.json` (Claude Code) or to the Cline settings file says the client overwrites the file; a write to the Cursor file shows no such warning, because no source says Cursor rewrites it (`AMS-D124`). A file that changed after the plan blocks the write and asks for a new scan.
+- Rollback: History restores the snapshot of a write to these clients; when the file changed since AMS wrote it, the restore asks for an acknowledgement before it overwrites the newer edit (`AMS-D128`).
+- Known limits: skills and rules in a nested folder are not observed (`AMS-D123`); the inventory shows the local, managed and project items of Claude Code as user layer and not read-only, and a write to them is refused (`AMS-D125`); Cline path variables other than `CLINE_DIR` are not followed (`AMS-D127`); a client version other than 2.1.341, 3.34.23 or 4.1.30 reports the version as unverified and blocks writes. No client was started to prove any row; the client-load checks are owner-run and have not run.
 ## 6. Accessibility criteria
 
 | Id | Criterion |

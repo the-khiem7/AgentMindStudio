@@ -4,7 +4,7 @@ pack: "agentmindstudio"
 document: "hallucination"
 status: "active"
 updated: "2026-12-18"
-code_ref: "22c3651"
+code_ref: "uncommitted"
 ---
 
 # AgentMindStudio (AMS) - Decisions, open questions and rejected options
@@ -135,6 +135,15 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D118 | Cline older MCP locations are read-only deprecated sources | closed | AMS-D10, AMS-Q21 |
 | AMS-D119 | Client state that lives outside files is reported as not readable | closed | AMS-D3 |
 | AMS-D120 | Phase 6 proves the new clients at file level and runs a client-load check only with a yes per run | closed | AMS-D97, AMS-D115 |
+| AMS-D121 | A deprecated Cline location is reported with WriteUnsupported and the subject `deprecated-location` | closed | AMS-D118 |
+| AMS-D122 | Cursor skill and rule paths map to the shared-skills runner label | closed | AMS-D52, AMS-D115 |
+| AMS-D123 | Folder sources are observed one level deep; nested skills and rules are a known limit | closed | AMS-D91, AMS-D93 |
+| AMS-D124 | The client-overwrites-file warning keeps the FieldsNotCarried kind and is shown for Claude Code and Cline only | closed | AMS-D117 |
+| AMS-D125 | Inventory marks local, managed and project Claude Code items read_only false, layer user; writes stay refused by their rows | closed | AMS-D116 |
+| AMS-D126 | The Cursor skill row is verified on layout proof only | closed | AMS-D115, AMS-D119 |
+| AMS-D127 | Cline path variables other than CLINE_DIR are not expressible by single-token templates | closed | AMS-D118 |
+| AMS-D128 | The three MCP write rows declare restore_snapshot | closed | AMS-D88, AMS-D117 |
+| AMS-D129 | The three new clients are not yet shown on the Clients, Inventory and Coverage screens | closed | AMS-D115, AMS-D128 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -1110,6 +1119,78 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Rejected: the other options listed with AMS-Q84 in the research report. [user]
 - Evidence: SPK-13: nothing was launched; Cursor 3.34.23 and the Cline extension 4.1.30 stay installed for the local stdio connection test. Limits: nothing was written to a real client file in Phase 6 step A.
 
+### AMS-D121: A deprecated Cline location is reported with WriteUnsupported and the subject `deprecated-location`
+
+- Decision: an older Cline MCP file that exists is reported as an info diagnostic with the existing error code `WriteUnsupported` (AMS-ADP-008) and the subject `deprecated-location`; no new error code is added.
+- Decided: 2026-12-18, product decision.
+- Why: the error catalogue already carries a code for a source that is read and never written, and a new code would widen the catalogue for one warning. [agent]
+- What breaks if ignored: a deprecated file is shown without a warning, or a new code has to be kept in every catalogue test.
+- Evidence: `crates/ams-bin/tests/phase6_journeys.rs` (Cline journey), `cline_rows.rs`.
+
+### AMS-D122: Cursor skill and rule paths map to the shared-skills runner label
+
+- Decision: the skill and rule sources of Cursor use the runner label of the shared skills folder; no `RunnerAgent::Cursor` is added in this phase.
+- Decided: 2026-12-18, product decision.
+- Why: Cursor reads the shared folder like the other shared-folder readers (AMS-D52), and a new runner agent changes the pinned runner contract. [agent]
+- What breaks if ignored: the runner contract test (AMS-D60) needs a new variant for a client with no runner of its own.
+- Evidence: `crates/ams-bin/src/app/skills.rs` (`agent_of`).
+
+### AMS-D123: Folder sources are observed one level deep; nested skills and rules are a known limit
+
+- Decision: a folder source of Cursor, Claude Code and Cline lists the entries one level below the root; a skill or rule in a deeper folder is not observed. This is a documented limit for a later phase, and the three `#[ignore]` tests that state the wanted behaviour stay.
+- Decided: 2026-12-18, product decision.
+- Why: the folder port and the skill tree rules (AMS-D91, AMS-D93) are one level deep, and a deeper walk needs its own bounds and proof. [agent]
+- What breaks if ignored: a nested rule is missing from the inventory without a note, so the limit is stated in the use guide.
+- Evidence: fixtures `cursor/skill` `nested-skill-dirs`, `cursor/instruction` `nested-rules`, `claude-code/instruction` `nested-rules`, `cline/instruction` `nested-rules`.
+
+### AMS-D124: The client-overwrites-file warning keeps the FieldsNotCarried kind and is shown for Claude Code and Cline only
+
+- Decision: the plan warning that the client rewrites the file keeps the engine kind `FieldsNotCarried` (AMS-WRN-002); Claude Code and Cline show it, Cursor does not.
+- Decided: 2026-12-18, product decision.
+- Why: no source says Cursor rewrites `mcp.json`, and a new kind changes the warning catalogue and the stored audit codes (AMS-D87). [agent]
+- What breaks if ignored: Cursor plans carry a warning no source supports.
+- Evidence: `claude_code_rows.rs`, `cline_rows.rs`, `cursor_rows.rs`, the journeys in `phase6_journeys.rs`.
+
+### AMS-D125: Inventory marks local, managed and project Claude Code items read_only false, layer user; writes stay refused by their rows
+
+- Decision: the inventory shows `read_only` false and the layer `user` for the local, managed and project items of Claude Code; the write is refused because the row of each of those sources is read-only (AMS-D116). This is a known limit.
+- Decided: 2026-12-18, product decision.
+- Why: the inventory flag follows links and instructions (AMS-D38), not the row, and a per-row flag changes the core domain. [agent]
+- What breaks if ignored: a screen that trusts the flag offers an action the engine then refuses.
+- Evidence: `journey_claude_code_the_other_layers_and_the_unverified_version_offer_no_write`.
+
+### AMS-D126: The Cursor skill row is verified on layout proof only
+
+- Decision: the Cursor skill row is declared verified on the folder layout proof under TST-41; the skill-sync setting of Cursor cannot be detected from files, so a synced skill is not distinguished.
+- Decided: 2026-12-18, product decision.
+- Why: the setting lives in client state AMS does not read (AMS-D119). [agent]
+- What breaks if ignored: a user reads the row as proof that Cursor loaded the skill.
+- Evidence: `cursor_rows.rs` (skill layout test).
+
+### AMS-D127: Cline path variables other than CLINE_DIR are not expressible by single-token templates
+
+- Decision: only `CLINE_DIR` replaces the Cline configuration folder; other variables the client may honour are a known limit.
+- Decided: 2026-12-18, product decision.
+- Why: a source template holds one token and the other variables compose several path parts. [agent]
+- What breaks if ignored: a profile that sets such a variable is read at the default location without a note.
+- Evidence: `cline_read.rs` (`cline-dir-override`).
+
+### AMS-D128: The three MCP write rows declare restore_snapshot
+
+- Decision: `claude-code-vscode`, `cursor-editor` and `cline-vscode` declare `restore_snapshot` beside their other operations; a restore writes the whole snapshot and asks for the changed-since-plan acknowledgement when the file moved on since AMS wrote it.
+- Decided: 2026-12-18, product decision.
+- Why: the engine refuses a restore on a row without the operation, so History could not roll back a write to these clients, and a recovery path must exist for every mutating feature. [agent]
+- What breaks if ignored: a write to these clients has no rollback in the product.
+- Rejected: no restore operation with an inverse edit as the rollback, because the product restore is the audited path. [agent]
+- Evidence: the three journeys in `phase6_journeys.rs` restore the exact earlier bytes; `claude_code_rows.rs`, `cursor_rows.rs`, `cline_rows.rs` list the operations.
+
+### AMS-D129: The three new clients are not yet shown on the Clients, Inventory and Coverage screens
+
+- Decision: the three clients are not yet shown on the Clients, Inventory and Coverage screens, because the screens are built on the closed list of five clients and the core domain stays unchanged in Phase 6; the journeys run at the read-service and engine level.
+- Decided: 2026-12-18, product decision.
+- Why: a new client column changes the view contract, the coverage matrix and every screen test. [agent]
+- What breaks if ignored: a reader of the use guide expects a column for a client that has none.
+- Evidence: `phase6_journeys.rs`; `ClientId` in `ams-view`.
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle
 
