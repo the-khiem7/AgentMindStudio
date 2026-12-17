@@ -1,10 +1,12 @@
 //! Single automation entry: `cargo xtask check [--fast]`, `cargo xtask layering`,
 //! `cargo xtask purity`, `cargo xtask ui-deps`, `cargo xtask clippy-copies`,
-//! `cargo xtask skills` and `cargo xtask fixtures [--root <dir>]`.
+//! `cargo xtask skills`, `cargo xtask fixtures [--root <dir>]`, `cargo xtask profile-backup <dest>` and
+//! `cargo xtask profile-diff <backup>`.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 mod fixtures;
 mod layering;
+mod profile;
 mod secrets;
 
 use std::path::PathBuf;
@@ -23,6 +25,26 @@ fn fixtures_cmd(root: Option<PathBuf>) -> Result<(), String> {
     } else {
         Err(format!("{} fixture findings", report.findings.len()))
     }
+}
+
+/// `profile-backup <dest>` copies what AMS reads of the client profiles; `profile-diff <backup>`
+/// lists what changed since (names only). Neither writes outside the destination.
+fn profile_cmd(arg: Option<&String>, backup: bool) -> Result<(), String> {
+    let path = arg.ok_or(if backup {
+        "usage: cargo xtask profile-backup <dest>"
+    } else {
+        "usage: cargo xtask profile-diff <backup>"
+    })?;
+    let env = profile::Env::from_process()?;
+    let lines = if backup {
+        profile::backup(&env, &PathBuf::from(path))?
+    } else {
+        profile::diff(&env, &PathBuf::from(path))?
+    };
+    for l in lines {
+        println!("{l}");
+    }
+    Ok(())
 }
 
 /// The repository root: the parent of this crate's folder.
@@ -164,7 +186,9 @@ fn main() -> ExitCode {
                 .map(PathBuf::from);
             fixtures_cmd(root).map_err(|e| format!("step 'fixtures' failed: {e}"))
         }
-        _ => Err("usage: cargo xtask check [--fast] | layering | purity | ui-deps | clippy-copies | skills | fixtures [--root <dir>]".into()),
+        Some("profile-backup") => profile_cmd(args.get(1), true),
+        Some("profile-diff") => profile_cmd(args.get(1), false),
+        _ => Err("usage: cargo xtask check [--fast] | layering | purity | ui-deps | clippy-copies | skills | fixtures [--root <dir>] | profile-backup <dest> | profile-diff <backup>".into()),
     };
     match r {
         Ok(()) => {
