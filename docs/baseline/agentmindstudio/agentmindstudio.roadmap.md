@@ -442,7 +442,7 @@ Code state 38865c9. The table is the single owner of the Phase 4 exit result. Ph
   - The earlier check of a real client with a sandbox home (`a_real_client_lists_the_installed_skill`, Phase 3) stays as it was and needs its own yes.
 ## Phase 5 - MVP hardening and release
 
-Status: in progress (step A 2026-12-17, step B 2026-12-18); not done. Depends on: Phases 3 and 4. Goal: a release-form build the developer can use daily and publish.
+Status: done (step A 2026-12-17, step B 2026-12-18, closed 2026-12-18 by the product owner's exit decision). Depends on: Phases 3 and 4. Goal: a release-form build the developer can use daily and publish.
 
 Deliverables: accessibility verification of every flow (GT-09); performance test with large skill inventories and a cold-start measurement; release-form build verification including clean exit and no elevation (GT-10); recovery guide for every mutating feature; supported-client and version matrix with known limitations; the About dialog with the `AboutSlint` widget, the AMS licence and third-party notices; the portable zip built by `cargo xtask package` with the Slint Royalty-free licence text and no checksum file (AMS-D41, AMS-D24); the notify-only update check (FLOW-18, FR-UPD-1 to FR-UPD-3, AMS-D25) with its acceptance test TST-60; release notes that state the build is unsigned; pilot measurement of MET-1 to MET-6 where feasible; MCP connection test deferred to Phase 6 (AMS-D110). Phase 5 may close with the virtual-machine rows of GT-09 and GT-10 deferred (AMS-D109); the release window of TST-49 is opened once in a remote session (AMS-D111); pushing and publishing wait for a separate go and a leak audit (AMS-D112).
 
@@ -476,7 +476,7 @@ Progress of Phase 5 (step B, 2026-12-18; the phase is not done):
 - Upgrade and uninstall on a sandbox profile: `package-verify` unzips the zip as version A into an app folder, starts it without a window with the sandbox as profile and data folder, unzips the same zip over it as version B and starts it again, then deletes the app folder: the 3 client files and the 3 data files (database, snapshot manifest and copy) are byte-identical each time and the data folder stays. `release_form`: databases of 1 to 8 schema steps reach step 9 with their rows kept; a second service over the data folder of a first one that ran a scan and one write keeps 1 history row, 1 snapshot, 29 profile files and 9 steps. B is the same binary as A; an upgrade between two released versions is a Phase 8 item (AMS-D114).
 - Documents: the recovery guide for every mutating feature and the supported-client matrix with its known limitations (`agentmindstudio.useguide.md` sections 5b and 5c), the release notes of the zip (unsigned build, how to check SmartScreen, upgrade and removal, the limitations) and the README.
 - Full `cargo xtask check` without `--fast`: exit 0 in 390.3 s after the debug build was cleared (fmt 1.8 s, clippy 122.5 s, nextest 192.4 s with 1,125 passed and 20 skipped, doc tests 10.0 s, skills runner 60.3 s, deny 2.0 s, fixtures 0 findings, layering ok for 17 crates), with `cargo-nextest` 0.9.154 and `cargo-deny` 0.22.3 installed prebuilt. `cargo xtask package` and `cargo xtask package-verify` exit 0.
-- Owner-run, not run: `real_profile_upgrade_keeps_history_snapshots_and_client_files` (`release_form`), `public_github_call_answers_for_a_real_repository` (`ams-platform` update tests, one real request).
+- Owner-run, not run: `real_profile_upgrade_keeps_history_snapshots_and_client_files` (`release_form`) is skipped by the product owner's decision of 2026-12-18 (the sandbox run covers it); `public_github_call_answers_for_a_real_repository` (`ams-platform` update tests, one real request) waits until the project has a public repository with a release.
 
 GT-09 accessibility, headless on the release-profile UI (`ams-ui` 149 tests):
 
@@ -552,8 +552,8 @@ Phase 5 exit status:
 |---|---|
 | Seven journeys TST-29 to TST-35 on the release-form build | pass |
 | Update check TST-60 | pass |
-| GT-09 passed | needs-owner-yes |
-| GT-10 passed | needs-owner-yes |
+| GT-09 passed | pass (accepted 2026-12-18 by the product owner; screen reader, contrast theme, real scale and text size and clipboard history rows deferred, AMS-D109) |
+| GT-10 passed | pass (accepted 2026-12-18 by the product owner; clean-machine row deferred, AMS-D109) |
 | No unresolved Critical or High security finding | pass |
 | Upgrade and uninstall preserve user-owned configuration | pass |
 | Known limitations published in the supported-client matrix | pass |
@@ -596,8 +596,8 @@ Each gate has an owner, what it blocks, dependencies, evidence, a pass condition
 | GT-06 Security entry suites | passed for Phase 2 | read foundation, first write, snapshots, skills, exports | GT-01 |
 | GT-07 UI design and flow acceptance (open design gate) | passed for Phase 0 | production screens | SPK-1, SPK-10 |
 | GT-08 Skills runner compatibility evidence | passed for Phase 4 on sandboxes | Phase 4 exit | SPK-8 |
-| GT-09 Accessibility verification | headless rows pass; acceptance needs the owner | Phase 5 exit | GT-07 |
-| GT-10 Release-form build verification | rows pass; acceptance needs the owner | Phase 5 exit | Phase 3 |
+| GT-09 Accessibility verification | passed for Phase 5, virtual-machine and Windows-setting rows deferred | Phase 5 exit | GT-07 |
+| GT-10 Release-form build verification | passed for Phase 5, clean-machine row deferred | Phase 5 exit | Phase 3 |
 
 ### Gate details
 
@@ -702,9 +702,9 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 ## Next action
 
-Phase 5 is not done (step B, 2026-12-18): every exit criterion passes on the release-form build except the acceptance of GT-09 and GT-10 with their virtual-machine rows deferred (AMS-D109), which needs the owner's yes. The package is built and not published (AMS-D112). Phase 4 is done (2026-12-17, product owner exit decision): FR-MKT-13, the failure criterion, TST-S3, Journey E and the GT-08 missing list pass on sandboxes, the full check passes, and the one real install into the shared agents folder passed with a clean profile diff. The build is internal and not released.
+Phase 5 is done (2026-12-18, product owner exit decision): every exit criterion passes on the release-form build, and GT-09 and GT-10 are passed with their virtual-machine and Windows-setting rows deferred (AMS-D109). The build is internal and not released. Pushing, publishing and Phase 6 each start on a separate go from the product owner, and a push follows a leak audit.
 
-1. Needs the owner's yes: accepting GT-09 and GT-10 with the deferred rows and closing Phase 5; the real-profile upgrade check `real_profile_upgrade_keeps_history_snapshots_and_client_files`; the pilot measurement of MET-1 to MET-6; per run: the real-client load check of an installed skill, a runner install into the real AMS data folder and any real network source.
+1. Needs the owner's go: pushing the repository and publishing the first release (after a leak audit); then the one real GitHub update check. Needs the owner's yes per run: the pilot measurement of MET-1 to MET-6.
 2. Open in Phase 2, not blocking an exit criterion: storing alias links and intentional differences and the diff-screen conflict actions on a screen; the pinned checksum of step 0008.
 3. Deferred from Phase 3: the Kiro real-client load check (`kiro_loads_an_ams_planned_config`) runs only when no Kiro agent runs on the reference host, after a profile backup, and only with the product owner's yes.
 4. Open from Phase 4: the GitHub `--prune` of a skill deleted upstream (the Activity restore of a skill folder and its wording are done, AMS-D108).
