@@ -36,6 +36,29 @@ impl SafeText {
     pub fn __from_redactor(s: String) -> Self {
         Self(s)
     }
+    /// Composes text out of redacted texts, fixed catalogue words and numbers. The result holds nothing
+    /// that was not already safe, so a screen can build a sentence without a way around the redactor.
+    pub fn compose(parts: &[SafePart<'_>]) -> Self {
+        let mut s = String::new();
+        for p in parts {
+            match p {
+                SafePart::Text(t) => s.push_str(t.as_str()),
+                SafePart::Words(w) => s.push_str(w),
+                SafePart::Number(n) => s.push_str(&n.to_string()),
+            }
+        }
+        Self(s)
+    }
+}
+
+/// One piece of [`SafeText::compose`].
+#[derive(Clone, Copy, Debug)]
+pub enum SafePart<'a> {
+    /// A text that already passed the redactor.
+    Text(&'a SafeText),
+    /// Fixed catalogue words written in the product source.
+    Words(&'static str),
+    Number(u64),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
