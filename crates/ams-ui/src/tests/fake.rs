@@ -784,8 +784,12 @@ impl Service for FakeService {
             version: t("0.1.0"),
             licence: t("Apache-2.0"),
             notices: vec![
-                t("Slint 1.19.1, Slint Royalty-free License 2.0"),
-                t("Other third-party notices ship in LICENSES/"),
+                t(
+                    "Slint 1.19.1, Slint Royalty-free License 2.0. The licence text is in LICENSE-SLINT-ROYALTY-FREE.txt next to the application.",
+                ),
+                t(
+                    "Every other third-party component and its licence is listed in THIRD-PARTY-NOTICES next to the application.",
+                ),
             ],
         }
     }

@@ -362,15 +362,16 @@ fn about_sheet_traps_tab_and_returns_focus_to_each_invoker() {
             seen.iter().all(|l| l == "Close"
                 || l == "Check for updates"
                 || l == "Cancel check"
-                || l == "Open release page"),
+                || l == "Open release page"
+                || l.starts_with("About details")),
             "{invoker}: focus left the sheet: {seen:?}"
         );
         h::shift_tab(&r.ui);
+        let now = h::focus_label(&r.ui);
         assert!(
-            ["Close", "Check for updates", "Cancel check"]
-                .contains(&h::focus_label(&r.ui).as_str()),
-            "{}",
-            h::focus_label(&r.ui)
+            ["Close", "Check for updates", "Cancel check"].contains(&now.as_str())
+                || now.starts_with("About details"),
+            "{now}"
         );
         if closer == "Escape" {
             h::key(&r.ui, Key::Escape);

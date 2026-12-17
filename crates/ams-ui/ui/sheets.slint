@@ -5,7 +5,7 @@
 //  - below 720 px (scaled with the text size) the sheet takes the whole window
 //  - while it is open the page behind it is disabled, not hidden (AMS-D55)
 import { Tokens } from "tokens.slint";
-import { Nav } from "state.slint";
+import { Nav, FocusProbe } from "state.slint";
 import { Store, Actions } from "store.slint";
 import { ButtonKind, SheetKind, ApplyPhase } from "data.slint";
 import { AmsButton, GuardedButton, Callout, Label, Mono, KV, Panel, Glyph } from "parts.slint";
@@ -87,16 +87,35 @@ export component AboutSheet inherits SheetFrame {
     changed open => { if (root.open) { Store.update-confirm = false; a-close.focus-me(); } }
     property <bool> checking: Store.update-state == 1;
     property <bool> available: Store.update-state == 3;
-    // first stop is Check for updates (or the confirmation's Open), last stop is Close
+    // first stop is the scrollable details, last stop is Close
     tab-wrap(back) => {
-        if (!back && a-close.has-focus) { if (Store.update-confirm) { c-open.focus-me(); } else { a-check.focus-me(); } return true; }
-        if (back && (a-check.has-focus || c-open.has-focus)) { a-close.focus-me(); return true; }
+        if (!back && a-close.has-focus) { details.focus(); return true; }
+        if (back && details.has-focus) { a-close.focus-me(); return true; }
         return false;
     }
-    ScrollView {
+    // The details are one focusable region: Up and Down scroll one line, Page Up and Page Down one page,
+    // Home and End go to the start and the end, and Tab leaves it (the same keys as the raw diff, AMS-D65).
+    Rectangle {
+        vertical-stretch: 1;
+        details := FocusScope {
+            width: parent.width; height: parent.height;
+            accessible-role: groupbox;
+            accessible-label: "About details: licence, third-party notices and what the application is built with";
+            accessible-description: "Up and Down scroll one line. Page Up and Page Down scroll one page. Home and End go to the first and last line. Tab leaves the region.";
+            changed has-focus => { if (self.has-focus) { FocusProbe.label = self.accessible-label; } }
+            key-pressed(e) => {
+                if (e.text == Key.DownArrow) { sv.content-y = max(sv.visible-height - sv.content-height, min(0px, sv.content-y - Tokens.diff-row-h)); return accept; }
+                if (e.text == Key.UpArrow) { sv.content-y = max(sv.visible-height - sv.content-height, min(0px, sv.content-y + Tokens.diff-row-h)); return accept; }
+                if (e.text == Key.PageDown) { sv.content-y = max(sv.visible-height - sv.content-height, min(0px, sv.content-y - sv.visible-height)); return accept; }
+                if (e.text == Key.PageUp) { sv.content-y = max(sv.visible-height - sv.content-height, min(0px, sv.content-y + sv.visible-height)); return accept; }
+                if (e.text == Key.Home) { sv.content-y = 0px; return accept; }
+                if (e.text == Key.End) { sv.content-y = min(0px, sv.visible-height - sv.content-height); return accept; }
+                return reject;
+            }
+        sv := ScrollView {
         VerticalLayout {
             spacing: Tokens.s4;
-            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Discovers and compares the global configuration of AI clients on this PC. This version reads only; it changes no file."; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Discovers, compares and changes the global configuration of AI clients on this PC. Every change is reviewed first, is snapshotted and can be restored."; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
             KV { k: "Licence"; v: Store.about-licence; }
             Panel {
                 preferred-height: up.preferred-height;
@@ -139,6 +158,13 @@ export component AboutSheet inherits SheetFrame {
             Label { text: "BUILT WITH"; wrap: word-wrap; }
             HorizontalLayout { alignment: start; AboutSlint { } }
             Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "The Slint user interface toolkit is used under the Slint Royalty-free License 2.0."; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+        }
+        }
+        }
+        // focus ring from the tokens, inside the bounds so the clip does not cut it
+        Rectangle {
+            border-width: Tokens.focus-width; border-color: Tokens.focus; border-radius: Tokens.r-panel;
+            visible: details.has-focus;
         }
     }
     HorizontalLayout { alignment: end;

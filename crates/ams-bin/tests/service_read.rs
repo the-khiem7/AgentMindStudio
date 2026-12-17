@@ -230,7 +230,16 @@ fn tst_48_read_only_mode_changes_nothing_installs_nothing_and_starts_no_process(
     }
     svc.settings().unwrap();
     svc.set_theme(Theme::Dark).unwrap();
-    svc.about();
+    let about = svc.about();
+    assert_eq!(about.licence.as_str(), "Apache-2.0");
+    assert!(!about.version.as_str().is_empty());
+    let notices: Vec<&str> = about.notices.iter().map(|n| n.as_str()).collect();
+    assert!(
+        notices
+            .iter()
+            .any(|n| n.contains("LICENSE-SLINT-ROYALTY-FREE.txt"))
+    );
+    assert!(notices.iter().any(|n| n.contains("THIRD-PARTY-NOTICES")));
     svc.diagnostics_preview().unwrap();
     // the first launch is read-only, and the write side refuses every plan in that mode
     assert_eq!(svc.settings().unwrap().mode, Mode::ReadOnly);
