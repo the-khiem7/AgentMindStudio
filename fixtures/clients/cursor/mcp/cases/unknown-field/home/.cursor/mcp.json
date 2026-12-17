@@ -1,0 +1,9 @@
+{
+  "x_ams_unknown_top_level_object": { "kept": true },
+  "mcpServers": {
+    "with-extras": {
+      "url": "https://one.example.invalid/mcp",
+      "x_ams_unknown_field": "kept"
+    }
+  }
+}

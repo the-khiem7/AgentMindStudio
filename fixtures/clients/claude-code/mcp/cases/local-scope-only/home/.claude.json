@@ -1,0 +1,9 @@
+{
+  "projects": {
+    "C:/Users/test/project": {
+      "mcpServers": {
+        "project-only": { "type": "stdio", "command": "ams-fake-tool", "args": [] }
+      }
+    }
+  }
+}

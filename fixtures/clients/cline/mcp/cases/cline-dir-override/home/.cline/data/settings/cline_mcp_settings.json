@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "from-home": { "transport": { "type": "stdio", "command": "ams-other-tool" } }
+  }
+}

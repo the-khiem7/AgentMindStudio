@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "from-home": { "type": "http", "url": "https://two.example.invalid/mcp" }
+  }
+}

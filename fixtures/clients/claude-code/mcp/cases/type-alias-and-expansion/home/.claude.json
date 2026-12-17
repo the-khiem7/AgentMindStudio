@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "alias-type": {
+      "type": "streamable-http",
+      "url": "${AMS_FAKE_API_BASE:-https://api.example.invalid}/mcp",
+      "headers": { "Authorization": "Bearer ${AMS_FAKE_API_KEY}" }
+    },
+    "events": {
+      "type": "sse",
+      "url": "https://events.example.invalid/sse"
+    },
+    "local-expanded": {
+      "type": "stdio",
+      "command": "${AMS_FAKE_TOOL_DIR:-.}/ams-fake-tool",
+      "args": ["--root", "${AMS_FAKE_ROOT}"],
+      "env": { "AMS_FAKE_LOCAL_TOKEN": "${AMS_FAKE_LOCAL_TOKEN}" }
+    }
+  }
+}

@@ -1,0 +1,268 @@
+{
+  "manifest_version": 1,
+  "client": "cursor",
+  "artefact": "skill",
+  "surfaces": [
+    "cursor-editor",
+    "cursor-agent-cli"
+  ],
+  "format": "markdown with YAML front matter",
+  "supports_comments": false,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-18",
+  "docs_reviewed_on": "2026-12-18",
+  "source_client_version": "Cursor 3.34.23 (installed for this spike with winget in user scope; file version of Cursor.exe and product manifest, never launched). The older cursor-agent CLI was not installed; its version is not verifiable",
+  "docs": [
+    "https://docs.grok.com/build/agents-window/skills",
+    "https://docs.grok.com/build/agents-window/customize-cursor"
+  ],
+  "path_tokens": {
+    "home": "the user profile folder; `.cursor/` and `.agents/` sit directly under it",
+    "project-layer": "stands for a project root (holds `.cursor/` and `.agents/`)"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-13-new-clients/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "valid",
+      "tst": [
+        "TST-13"
+      ],
+      "files": [
+        "home/.cursor/skills/ams-valid-skill/references/note.md",
+        "home/.cursor/skills/ams-valid-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-valid-skill",
+          "parse_state": "valid",
+          "findings": [
+            "unknown front-matter field preserved"
+          ]
+        }
+      ],
+      "notes": "Name, description, license, an extension block and one unknown top-level field."
+    },
+    {
+      "id": "malformed",
+      "tst": [
+        "TST-14",
+        "TST-37"
+      ],
+      "files": [
+        "home/.cursor/skills/Bad Name/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "Bad Name",
+          "parse_state": "malformed",
+          "findings": [
+            "invalid name; description missing; scan continues"
+          ]
+        }
+      ],
+      "notes": "Invalid name and no description."
+    },
+    {
+      "id": "name-dir-mismatch",
+      "tst": [
+        "TST-15"
+      ],
+      "files": [
+        "home/.cursor/skills/ams-dir-name/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-dir-name",
+          "parse_state": "valid",
+          "findings": [
+            "validation state: name differs from directory name (the vendor page requires them to match)"
+          ]
+        }
+      ],
+      "notes": "Directory name differs from the manifest name."
+    },
+    {
+      "id": "duplicate-same-name",
+      "tst": [
+        "TST-16"
+      ],
+      "files": [
+        "home/.agents/skills/ams-dup-skill/SKILL.md",
+        "home/.cursor/skills/ams-dup-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-dup-skill",
+          "parse_state": "valid",
+          "findings": [
+            "both listed; no invented winner; name collision or possible duplicate"
+          ]
+        }
+      ],
+      "notes": "The Cursor root and the shared agents root hold the same skill name; the vendor page does not state which wins."
+    },
+    {
+      "id": "bom-prefixed",
+      "tst": [
+        "TST-17",
+        "ASM-10"
+      ],
+      "files": [
+        "home/.cursor/skills/ams-bom-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-bom-skill",
+          "parse_state": "valid",
+          "findings": [
+            "byte-order mark flagged or tolerated"
+          ]
+        }
+      ],
+      "notes": "Byte-order mark before the opening front-matter delimiter."
+    },
+    {
+      "id": "yaml-invalid-colon",
+      "tst": [
+        "TST-14"
+      ],
+      "files": [
+        "home/.cursor/skills/ams-colon-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-colon-skill",
+          "parse_state": "malformed",
+          "findings": [
+            "strict YAML parse error; lenient clients may still load it"
+          ]
+        }
+      ],
+      "notes": "Unquoted colon inside a description value."
+    },
+    {
+      "id": "no-front-matter",
+      "tst": [
+        "TST-14"
+      ],
+      "files": [
+        "home/.cursor/skills/ams-plain-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-plain-skill",
+          "parse_state": "malformed",
+          "findings": [
+            "no front matter: name and description missing"
+          ]
+        }
+      ],
+      "notes": "Markdown only."
+    },
+    {
+      "id": "empty-root",
+      "tst": [
+        "TST-38"
+      ],
+      "files": [
+        "home/.cursor/skills/.gitkeep"
+      ],
+      "expected": [
+        {
+          "target": "skills root",
+          "parse_state": "empty",
+          "findings": [
+            "valid empty state, no error"
+          ]
+        }
+      ],
+      "notes": "The root exists with no skill folders."
+    },
+    {
+      "id": "agents-root",
+      "tst": [
+        "TST-16"
+      ],
+      "files": [
+        "home/.agents/skills/ams-agents-root-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-agents-root-skill",
+          "parse_state": "valid",
+          "findings": [
+            "read from the shared agents root; source root recorded; not copied to cloud agents"
+          ]
+        }
+      ],
+      "notes": "Documented user roots: ~/.cursor/skills and ~/.agents/skills."
+    },
+    {
+      "id": "compat-roots",
+      "tst": [
+        "TST-16"
+      ],
+      "files": [
+        "home/.claude/skills/ams-claude-root-skill/SKILL.md",
+        "home/.codex/skills/ams-codex-root-skill/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-claude-root-skill",
+          "parse_state": "valid",
+          "findings": [
+            "compatibility root; source root recorded"
+          ]
+        },
+        {
+          "target": "ams-codex-root-skill",
+          "parse_state": "valid",
+          "findings": [
+            "compatibility root; source root recorded"
+          ]
+        }
+      ],
+      "notes": "The vendor page says skills are also loaded from ~/.claude/skills and ~/.codex/skills."
+    },
+    {
+      "id": "nested-skill-dirs",
+      "tst": [
+        "TST-13",
+        "TST-15"
+      ],
+      "files": [
+        "home/.cursor/skills/shipping/land-it/SKILL.md"
+      ],
+      "expected": [
+        {
+          "target": "land-it",
+          "parse_state": "valid",
+          "findings": [
+            "found below a grouping folder; source path recorded; the grouping folder is not a skill"
+          ]
+        }
+      ],
+      "notes": "The vendor page says the skills root is walked recursively and every SKILL.md is picked up."
+    },
+    {
+      "id": "linked-skill-folder",
+      "tst": [
+        "TST-40"
+      ],
+      "files": [],
+      "expected": [
+        {
+          "target": "ams-linked-skill",
+          "parse_state": "valid",
+          "findings": [
+            "reported as a reparse point (junction); not followed outside the root"
+          ]
+        }
+      ],
+      "notes": "A linked skill folder is shown read-only.",
+      "generated_at_run_time": "A junction cannot be stored in version control on Windows. Create the skill folder as a junction to a folder outside the fixture root with the procedure in docs/spikes/spk-07-client-probes/README.md, section Reparse-point fixtures."
+    }
+  ]
+}

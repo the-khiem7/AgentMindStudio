@@ -1,0 +1,6 @@
+---
+globs: ["src/**
+alwaysApply: false
+---
+# Bad front matter
+Body text only.

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "collision": {
+      "type": "http",
+      "url": "https://two.example.invalid/mcp",
+      "headers": { "X-Fake-Header": "${AMS_FAKE_TOKEN_ONE}" }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "dup": { "transport": { "type": "stdio", "command": "ams-fake-tool" } },
+    "dup": { "transport": { "type": "stdio", "command": "ams-other-tool" } }
+  }
+}

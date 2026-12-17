@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "from-cline-dir": { "transport": { "type": "stdio", "command": "ams-fake-tool" } }
+  }
+}

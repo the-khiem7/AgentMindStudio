@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "local-tool": { "type": "stdio", "command": "ams-fake-tool", "args": [] }
+  },
+  "projects": {
+    "C:/Users/test/project": {
+      "disabledMcpServers": ["local-tool"],
+      "enabledMcpServers": [],
+      "enabledMcpjsonServers": ["project-only"]
+    }
+  }
+}

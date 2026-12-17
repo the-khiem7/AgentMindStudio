@@ -1,0 +1,233 @@
+{
+  "manifest_version": 1,
+  "client": "cursor",
+  "artefact": "mcp",
+  "surfaces": [
+    "cursor-editor",
+    "cursor-agent-cli"
+  ],
+  "format": "json",
+  "supports_comments": false,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-18",
+  "docs_reviewed_on": "2026-12-18",
+  "source_client_version": "Cursor 3.34.23 (installed for this spike with winget in user scope; file version of Cursor.exe and product manifest, never launched). The older cursor-agent CLI was not installed; its version is not verifiable",
+  "docs": [
+    "https://docs.grok.com/build/agents-window/mcp",
+    "https://docs.grok.com/build/agents-window/customize-cursor"
+  ],
+  "path_tokens": {
+    "home": "the user profile folder; `.cursor/` and `.agents/` sit directly under it",
+    "project-layer": "stands for a project root (holds `.cursor/` and `.agents/`)"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-13-new-clients/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "empty",
+      "tst": [
+        "TST-1"
+      ],
+      "files": [
+        "home/.cursor/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "empty",
+          "findings": []
+        }
+      ],
+      "notes": "File exists and declares nothing: an object with an empty server map."
+    },
+    {
+      "id": "valid-layers",
+      "tst": [
+        "TST-2",
+        "TST-3",
+        "TST-4",
+        "TST-8",
+        "TST-10",
+        "TST-11",
+        "TST-12"
+      ],
+      "files": [
+        "home/.cursor/mcp.json",
+        "project-layer/.cursor/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "user layer",
+          "parse_state": "valid",
+          "findings": []
+        },
+        {
+          "target": "closer layer",
+          "parse_state": "valid",
+          "findings": [
+            "name collision: collision (endpoint ONE vs TWO)",
+            "linked alias candidate: primary-alias and secondary-alias (shared endpoint)"
+          ]
+        }
+      ],
+      "notes": "Five servers across two layers: collision, primary-alias, secondary-alias, local-tool (command, two arguments, credential reference by name). Same-name winner between the user and the project file is not stated by the vendor page read."
+    },
+    {
+      "id": "binding-diff",
+      "tst": [
+        "TST-5"
+      ],
+      "files": [
+        "home/.cursor/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "linked alias candidate",
+            "credential bindings differ, values redacted"
+          ]
+        }
+      ],
+      "notes": "Alias pair with different credential reference names."
+    },
+    {
+      "id": "unknown-field",
+      "tst": [
+        "TST-6"
+      ],
+      "files": [
+        "home/.cursor/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "unknown field listed and preserved"
+          ]
+        }
+      ],
+      "notes": "Client-only field on a server, plus an unrelated top-level key that a writer must keep."
+    },
+    {
+      "id": "static-oauth",
+      "tst": [
+        "TST-6",
+        "TST-10"
+      ],
+      "files": [
+        "home/.cursor/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "auth object holds a client identifier and a secret reference; reference names recorded, values never read",
+            "envFile is a stdio-only field"
+          ]
+        }
+      ],
+      "notes": "Documented fields: type, command, args, env, envFile for stdio; url, headers and an auth object (CLIENT_ID, CLIENT_SECRET, scopes) for remote servers. Interpolation forms ${env:NAME}, ${userHome}, ${workspaceFolder}, ${pathSeparator}."
+    },
+    {
+      "id": "malformed",
+      "tst": [
+        "TST-9",
+        "TST-37"
+      ],
+      "files": [
+        "home/.cursor/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": [
+            "safe error code; scan continues; nothing modified"
+          ]
+        }
+      ],
+      "notes": "Unterminated structure."
+    },
+    {
+      "id": "bom-prefixed",
+      "tst": [
+        "ASM-10"
+      ],
+      "files": [
+        "home/.cursor/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "byte-order mark tolerated or flagged"
+          ]
+        }
+      ],
+      "notes": "UTF-8 byte-order mark before the first character."
+    },
+    {
+      "id": "duplicate-key",
+      "tst": [
+        "TST-9"
+      ],
+      "files": [
+        "home/.cursor/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": [
+            "duplicate key in one object: most parsers keep the last one; reported, write blocked"
+          ]
+        }
+      ],
+      "notes": "Same server name twice in one object."
+    },
+    {
+      "id": "comments-in-json",
+      "tst": [
+        "TST-7",
+        "TST-9"
+      ],
+      "files": [
+        "home/.cursor/mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": [
+            "the vendor page shows a line comment inside a JSON example but does not state that the file accepts comments; strict parser fails; lenient parsers may accept"
+          ]
+        }
+      ],
+      "notes": "Tolerance of the real parser is not verified (no client launch). A parser choice stays open (AMS-Q21)."
+    },
+    {
+      "id": "linked-file",
+      "tst": [
+        "TST-40"
+      ],
+      "files": [],
+      "expected": [
+        {
+          "target": "mcp.json",
+          "parse_state": "valid",
+          "findings": [
+            "reported as a reparse point; not followed outside the root"
+          ]
+        }
+      ],
+      "notes": "A linked user file is shown read-only and never written through (AMS-D38).",
+      "generated_at_run_time": "A symbolic link cannot be stored in version control on Windows. Create mcp.json as a symbolic link to a file outside the fixture root with the procedure in docs/spikes/spk-07-client-probes/README.md, section Reparse-point fixtures."
+    }
+  ]
+}

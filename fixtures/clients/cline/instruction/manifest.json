@@ -1,0 +1,234 @@
+{
+  "manifest_version": 1,
+  "client": "cline",
+  "artefact": "instruction",
+  "surfaces": [
+    "cline-vscode",
+    "cline-cli"
+  ],
+  "format": "markdown",
+  "supports_comments": false,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-18",
+  "docs_reviewed_on": "2026-12-18",
+  "source_client_version": "Cline VS Code extension saoudrizwan.claude-dev 4.1.30 (installed for this spike with code --install-extension; extension list, package manifest and extension folder name, never activated). The standalone Cline CLI was not installed; its version is not verifiable",
+  "docs": [
+    "https://docs.cline.bot/customization/cline-rules",
+    "https://docs.cline.bot/getting-started/config"
+  ],
+  "path_tokens": {
+    "home": "the user profile folder; `.cline/`, `.agents/` and `Documents/Cline/` sit under it",
+    "cline-dir": "stands for the folder named by CLINE_DIR (replaces `.cline`); not set on the reference host",
+    "project-layer": "stands for a project root (holds `.cline/`, `.clinerules/` and `AGENTS.md`)"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-13-new-clients/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "rules-roots",
+      "tst": [
+        "TST-18"
+      ],
+      "files": [
+        "home/.cline/rules/ams-rule-a.md",
+        "home/Documents/Cline/Rules/ams-rule-b.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-rule-a.md",
+          "parse_state": "valid",
+          "findings": [
+            "global rule in the primary rules root"
+          ]
+        },
+        {
+          "target": "ams-rule-b.md",
+          "parse_state": "valid",
+          "findings": [
+            "global rule in the Documents compatibility root; source root recorded"
+          ]
+        }
+      ],
+      "notes": "Global rule roots documented: ~/.cline/rules (primary), Documents/Cline/Rules and ~/Cline/Rules (compatibility). The installed extension also searches them."
+    },
+    {
+      "id": "agents-md",
+      "tst": [
+        "TST-18"
+      ],
+      "files": [
+        "home/.agents/AGENTS.md"
+      ],
+      "expected": [
+        {
+          "target": "AGENTS.md",
+          "parse_state": "valid",
+          "findings": [
+            "cross-tool global instruction file; activation: always"
+          ]
+        }
+      ],
+      "notes": "The vendor page names ~/.agents/AGENTS.md as the cross-tool global instruction file."
+    },
+    {
+      "id": "toggle-state-not-a-file",
+      "tst": [
+        "TST-28"
+      ],
+      "files": [
+        "home/.cline/rules/ams-toggled.md"
+      ],
+      "expected": [
+        {
+          "target": "rule toggles",
+          "parse_state": "absent",
+          "findings": [
+            "on and off state of rules is client state, not part of the rule file; not read, not written"
+          ]
+        }
+      ],
+      "notes": "Rules have a per-rule toggle in the client. Its storage is not a rule file; the case holds only the rule."
+    },
+    {
+      "id": "empty-file",
+      "tst": [
+        "TST-21"
+      ],
+      "files": [
+        "home/.cline/rules/ams-empty.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-empty.md",
+          "parse_state": "empty",
+          "findings": [
+            "warning: empty instruction ignored"
+          ]
+        }
+      ],
+      "notes": "Zero bytes."
+    },
+    {
+      "id": "whitespace-only",
+      "tst": [
+        "TST-21"
+      ],
+      "files": [
+        "home/.cline/rules/ams-blank.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-blank.md",
+          "parse_state": "empty",
+          "findings": [
+            "warning: empty instruction ignored"
+          ]
+        }
+      ],
+      "notes": "Only spaces and newlines."
+    },
+    {
+      "id": "bom-prefixed",
+      "tst": [
+        "ASM-10"
+      ],
+      "files": [
+        "home/.cline/rules/ams-bom.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-bom.md",
+          "parse_state": "valid",
+          "findings": [
+            "byte-order mark flagged or tolerated"
+          ]
+        }
+      ],
+      "notes": "Byte-order mark before the first character."
+    },
+    {
+      "id": "nested-rules",
+      "tst": [
+        "TST-18"
+      ],
+      "files": [
+        "home/.cline/rules/frontend/ams-nested.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-nested.md",
+          "parse_state": "valid",
+          "findings": [
+            "rule found in a subfolder; source path recorded"
+          ]
+        }
+      ],
+      "notes": "Rules below a subfolder of the rules root."
+    },
+    {
+      "id": "home-clinerules-file",
+      "tst": [
+        "TST-39"
+      ],
+      "files": [
+        "home/.clinerules"
+      ],
+      "expected": [
+        {
+          "target": ".clinerules",
+          "parse_state": "valid",
+          "findings": [
+            "a .clinerules file in the user profile folder is the workspace rule file of a project opened at the profile folder, not a global source"
+          ]
+        }
+      ],
+      "notes": "Observed on the reference host: a 762-byte .clinerules file sits directly under the user profile. A global scan must not treat it as a user-scope rule."
+    },
+    {
+      "id": "cline-dir-override",
+      "tst": [
+        "TST-39"
+      ],
+      "files": [
+        "cline-dir/rules/ams-env-rule.md",
+        "home/.cline/rules/ams-home-rule.md"
+      ],
+      "expected": [
+        {
+          "target": "cline-dir/rules",
+          "parse_state": "valid",
+          "findings": [
+            "root when CLINE_DIR is set"
+          ]
+        },
+        {
+          "target": "home/.cline/rules",
+          "parse_state": "valid",
+          "findings": [
+            "ignored while CLINE_DIR is set"
+          ]
+        }
+      ],
+      "notes": "CLINE_DIR replaces the .cline folder."
+    },
+    {
+      "id": "linked-file",
+      "tst": [
+        "TST-40"
+      ],
+      "files": [],
+      "expected": [
+        {
+          "target": "AGENTS.md",
+          "parse_state": "valid",
+          "findings": [
+            "reported as a reparse point; not followed outside the root"
+          ]
+        }
+      ],
+      "notes": "A linked instruction file is shown read-only.",
+      "generated_at_run_time": "A symbolic link cannot be stored in version control on Windows. Create AGENTS.md as a symbolic link to a file outside the fixture root with the procedure in docs/spikes/spk-07-client-probes/README.md, section Reparse-point fixtures."
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "flat-tool": {
+      "command": "ams-fake-tool",
+      "args": ["--mode", "read"],
+      "env": { "AMS_FAKE_LOCAL_TOKEN": "${AMS_FAKE_LOCAL_TOKEN}" },
+      "alwaysAllow": ["tool_a"],
+      "timeout": 60,
+      "disabled": false
+    }
+  }
+}

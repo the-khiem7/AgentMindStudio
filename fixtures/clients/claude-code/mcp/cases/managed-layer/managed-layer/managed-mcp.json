@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "collision": { "type": "http", "url": "https://two.example.invalid/mcp" }
+  }
+}

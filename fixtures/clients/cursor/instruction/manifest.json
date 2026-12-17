@@ -1,0 +1,204 @@
+{
+  "manifest_version": 1,
+  "client": "cursor",
+  "artefact": "instruction",
+  "surfaces": [
+    "cursor-editor",
+    "cursor-agent-cli"
+  ],
+  "format": "markdown with optional YAML front matter (.mdc)",
+  "supports_comments": false,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-18",
+  "docs_reviewed_on": "2026-12-18",
+  "source_client_version": "Cursor 3.34.23 (installed for this spike with winget in user scope; file version of Cursor.exe and product manifest, never launched). The older cursor-agent CLI was not installed; its version is not verifiable",
+  "docs": [
+    "https://docs.grok.com/build/agents-window/rules",
+    "https://docs.grok.com/build/agents-window/customize-cursor"
+  ],
+  "path_tokens": {
+    "home": "the user profile folder; `.cursor/` and `.agents/` sit directly under it",
+    "project-layer": "stands for a project root (holds `.cursor/` and `.agents/`)"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-13-new-clients/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "mdc-activation-set",
+      "tst": [
+        "TST-18"
+      ],
+      "files": [
+        "home/.cursor/rules/ams-always.mdc",
+        "home/.cursor/rules/ams-globs.mdc",
+        "home/.cursor/rules/ams-intelligent.mdc",
+        "home/.cursor/rules/ams-manual.mdc"
+      ],
+      "expected": [
+        {
+          "target": "ams-always.mdc",
+          "parse_state": "valid",
+          "findings": [
+            "activation: always (alwaysApply true)"
+          ]
+        },
+        {
+          "target": "ams-globs.mdc",
+          "parse_state": "valid",
+          "findings": [
+            "activation: file-match (globs)"
+          ]
+        },
+        {
+          "target": "ams-intelligent.mdc",
+          "parse_state": "valid",
+          "findings": [
+            "activation: semantic (description only)"
+          ]
+        },
+        {
+          "target": "ams-manual.mdc",
+          "parse_state": "valid",
+          "findings": [
+            "activation: manual (no description, no globs, alwaysApply false)"
+          ]
+        }
+      ],
+      "notes": "Four rule types of the vendor page. The user-wide file location ~/.cursor/rules is read by a self-hosted worker only; the editor takes user-wide rules from its settings page (app state, not a file)."
+    },
+    {
+      "id": "md-extension-ignored",
+      "tst": [
+        "TST-19"
+      ],
+      "files": [
+        "home/.cursor/rules/ams-plain.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-plain.md",
+          "parse_state": "valid",
+          "findings": [
+            "warning: a plain .md file in the rules folder is ignored by the editor rules system"
+          ]
+        }
+      ],
+      "notes": "The vendor page says only .mdc files are rules in the editor; another surface reads .md files in the same folder."
+    },
+    {
+      "id": "no-front-matter",
+      "tst": [
+        "TST-18"
+      ],
+      "files": [
+        "home/.cursor/rules/ams-plain.mdc"
+      ],
+      "expected": [
+        {
+          "target": "ams-plain.mdc",
+          "parse_state": "valid",
+          "findings": [
+            "activation not stated: product decision"
+          ]
+        }
+      ],
+      "notes": "An .mdc file without front matter."
+    },
+    {
+      "id": "malformed-front-matter",
+      "tst": [
+        "TST-25"
+      ],
+      "files": [
+        "home/.cursor/rules/ams-bad-front.mdc"
+      ],
+      "expected": [
+        {
+          "target": "ams-bad-front.mdc",
+          "parse_state": "valid",
+          "findings": [
+            "warning: invalid front matter"
+          ]
+        }
+      ],
+      "notes": "Front matter with an unclosed quote."
+    },
+    {
+      "id": "nested-rules",
+      "tst": [
+        "TST-18"
+      ],
+      "files": [
+        "home/.cursor/rules/frontend/components.mdc"
+      ],
+      "expected": [
+        {
+          "target": "components.mdc",
+          "parse_state": "valid",
+          "findings": [
+            "rule found in a subfolder; source path recorded"
+          ]
+        }
+      ],
+      "notes": "The vendor page shows rules organised in folders."
+    },
+    {
+      "id": "empty-file",
+      "tst": [
+        "TST-21"
+      ],
+      "files": [
+        "home/.cursor/rules/ams-empty.mdc"
+      ],
+      "expected": [
+        {
+          "target": "ams-empty.mdc",
+          "parse_state": "empty",
+          "findings": [
+            "warning: empty instruction ignored"
+          ]
+        }
+      ],
+      "notes": "Zero bytes."
+    },
+    {
+      "id": "bom-prefixed",
+      "tst": [
+        "ASM-10"
+      ],
+      "files": [
+        "home/.cursor/rules/ams-bom.mdc"
+      ],
+      "expected": [
+        {
+          "target": "ams-bom.mdc",
+          "parse_state": "valid",
+          "findings": [
+            "byte-order mark flagged or tolerated"
+          ]
+        }
+      ],
+      "notes": "Byte-order mark before the opening front-matter delimiter."
+    },
+    {
+      "id": "user-rules-not-files",
+      "tst": [
+        "TST-28"
+      ],
+      "files": [
+        "home/.cursor/.gitkeep"
+      ],
+      "expected": [
+        {
+          "target": "user rules",
+          "parse_state": "absent",
+          "findings": [
+            "user-wide rules of the editor live in application state, not in a file: no source to read or write"
+          ]
+        }
+      ],
+      "notes": "No file is stored for this case on purpose: the editor keeps User Rules in a binary state database (state.vscdb, 800 KB on the reference host, never opened). The row stays unavailable."
+    }
+  ]
+}

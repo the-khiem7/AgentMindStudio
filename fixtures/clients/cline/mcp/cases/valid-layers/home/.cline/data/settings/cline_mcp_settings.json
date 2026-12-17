@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "collision": {
+      "transport": {
+        "type": "streamableHttp",
+        "url": "https://one.example.invalid/mcp",
+        "headers": { "X-Fake-Header": "${AMS_FAKE_TOKEN_ONE}" }
+      }
+    },
+    "primary-alias": {
+      "transport": {
+        "type": "streamableHttp",
+        "url": "https://shared.example.invalid/mcp",
+        "headers": { "X-Fake-Header": "${AMS_FAKE_TOKEN_A}" }
+      }
+    },
+    "local-tool": {
+      "disabled": false,
+      "transport": {
+        "type": "stdio",
+        "command": "ams-fake-tool",
+        "args": ["--mode", "read"],
+        "env": { "AMS_FAKE_LOCAL_TOKEN": "${AMS_FAKE_LOCAL_TOKEN}" }
+      }
+    }
+  }
+}

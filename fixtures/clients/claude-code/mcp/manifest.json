@@ -1,0 +1,336 @@
+{
+  "manifest_version": 1,
+  "client": "claude-code",
+  "artefact": "mcp",
+  "surfaces": [
+    "claude-code-cli",
+    "claude-code-vscode",
+    "claude-code-jetbrains",
+    "claude-code-desktop"
+  ],
+  "format": "json",
+  "supports_comments": false,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-18",
+  "docs_reviewed_on": "2026-12-18",
+  "source_client_version": "Claude Code VS Code extension anthropic.claude-code 2.1.341 (extension list, package manifest, and the file version of the bundled claude.exe, none launched). Standalone CLI not installed; version of the CLI surface not verifiable",
+  "docs": [
+    "https://code.claude.com/docs/en/mcp",
+    "https://code.claude.com/docs/en/settings",
+    "https://code.claude.com/docs/en/claude-directory"
+  ],
+  "path_tokens": {
+    "home": "the user profile folder; `.claude.json` and `.claude/` sit directly under it",
+    "claude-config-dir": "stands for the folder named by the environment variable CLAUDE_CONFIG_DIR; not set on the reference host",
+    "project-layer": "stands for a project root (holds `.mcp.json` and `.claude/`)",
+    "managed-layer": "stands for the system managed-policy folder (`%ProgramFiles%\\ClaudeCode`); absent on the reference host"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-13-new-clients/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "empty",
+      "tst": [
+        "TST-1"
+      ],
+      "files": [
+        "home/.claude.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "empty",
+          "findings": []
+        }
+      ],
+      "notes": "File exists and declares nothing: an empty object."
+    },
+    {
+      "id": "valid-layers",
+      "tst": [
+        "TST-2",
+        "TST-3",
+        "TST-4",
+        "TST-8",
+        "TST-10",
+        "TST-11",
+        "TST-12"
+      ],
+      "files": [
+        "home/.claude.json",
+        "project-layer/.mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "user scope",
+          "parse_state": "valid",
+          "findings": []
+        },
+        {
+          "target": "local scope (project entry in the user file)",
+          "parse_state": "valid",
+          "findings": [
+            "linked alias candidate: primary-alias and secondary-alias (shared endpoint)"
+          ]
+        },
+        {
+          "target": "project layer",
+          "parse_state": "valid",
+          "findings": [
+            "name collision: collision (endpoint ONE vs TWO)"
+          ]
+        }
+      ],
+      "notes": "Local, project and user scope. Precedence documented as local, then project, then user, whole entry from the winner, no field merge. The user file also holds unrelated app state that a writer must keep."
+    },
+    {
+      "id": "local-scope-only",
+      "tst": [
+        "TST-2"
+      ],
+      "files": [
+        "home/.claude.json"
+      ],
+      "expected": [
+        {
+          "target": "local scope",
+          "parse_state": "valid",
+          "findings": [
+            "server defined only under one project entry of the user file; a per-project source, not a user-wide one"
+          ]
+        }
+      ],
+      "notes": "No top-level mcpServers; one server under projects."
+    },
+    {
+      "id": "binding-diff",
+      "tst": [
+        "TST-5"
+      ],
+      "files": [
+        "home/.claude.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "linked alias candidate",
+            "credential bindings differ, values redacted"
+          ]
+        }
+      ],
+      "notes": "Alias pair with different credential reference names; bindings are a separate relation, never structural drift."
+    },
+    {
+      "id": "unknown-field",
+      "tst": [
+        "TST-6"
+      ],
+      "files": [
+        "home/.claude.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "unknown field listed and preserved"
+          ]
+        }
+      ],
+      "notes": "Client-only field on a server, plus unrelated top-level state that a writer must keep."
+    },
+    {
+      "id": "malformed",
+      "tst": [
+        "TST-9",
+        "TST-37"
+      ],
+      "files": [
+        "home/.claude.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": [
+            "safe error code; scan continues; nothing modified; the client itself reports a configuration error and keeps a corrupted copy"
+          ]
+        }
+      ],
+      "notes": "Unterminated structure."
+    },
+    {
+      "id": "bom-prefixed",
+      "tst": [
+        "ASM-10"
+      ],
+      "files": [
+        "home/.claude.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "byte-order mark tolerated or flagged"
+          ]
+        }
+      ],
+      "notes": "UTF-8 byte-order mark before the first character. The expected state is a product decision; a strict parser may fail."
+    },
+    {
+      "id": "duplicate-key",
+      "tst": [
+        "TST-9"
+      ],
+      "files": [
+        "home/.claude.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": [
+            "duplicate key in one object: most parsers keep the last one; reported, write blocked"
+          ]
+        }
+      ],
+      "notes": "Same server name twice in one mcpServers object."
+    },
+    {
+      "id": "comments-in-json",
+      "tst": [
+        "TST-7",
+        "TST-9"
+      ],
+      "files": [
+        "home/.claude.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": [
+            "comments are not documented for this file; the client reports a configuration error on an unparsable file; a lenient parser may accept"
+          ]
+        }
+      ],
+      "notes": "Comments are not part of the documented format. A parser choice stays open (AMS-Q21)."
+    },
+    {
+      "id": "type-alias-and-expansion",
+      "tst": [
+        "TST-10"
+      ],
+      "files": [
+        "home/.claude.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "type streamable-http is an alias of http",
+            "expansion forms kept as written, never expanded",
+            "credential captured as a name only"
+          ]
+        }
+      ],
+      "notes": "Variable expansion forms ${VAR} and ${VAR:-default} in url, headers, command, args and env; the three transport spellings http, streamable-http and sse."
+    },
+    {
+      "id": "disabled-toggle",
+      "tst": [
+        "TST-6",
+        "TST-12"
+      ],
+      "files": [
+        "home/.claude.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "per-project disabled and enabled name lists are state, not definitions; kept untouched"
+          ]
+        }
+      ],
+      "notes": "The client records a per-project on/off choice by server name in the user file."
+    },
+    {
+      "id": "config-dir-override",
+      "tst": [
+        "TST-39"
+      ],
+      "files": [
+        "claude-config-dir/.claude.json",
+        "home/.claude.json"
+      ],
+      "expected": [
+        {
+          "target": "claude-config-dir/.claude.json",
+          "parse_state": "valid",
+          "findings": [
+            "source when CLAUDE_CONFIG_DIR is set"
+          ]
+        },
+        {
+          "target": "home/.claude.json",
+          "parse_state": "valid",
+          "findings": [
+            "ignored while CLAUDE_CONFIG_DIR is set; both listed in diagnostics"
+          ]
+        }
+      ],
+      "notes": "The environment variable replaces the whole home folder of the client, including the .claude.json file."
+    },
+    {
+      "id": "managed-layer",
+      "tst": [
+        "TST-2",
+        "TST-12"
+      ],
+      "files": [
+        "home/.claude.json",
+        "managed-layer/managed-mcp.json"
+      ],
+      "expected": [
+        {
+          "target": "user scope",
+          "parse_state": "valid",
+          "findings": []
+        },
+        {
+          "target": "managed layer",
+          "parse_state": "valid",
+          "findings": [
+            "organization-owned, read-only for AMS; a server of the same name here ranks above the user definition"
+          ]
+        }
+      ],
+      "notes": "Documented managed MCP file in a system folder. Absent on the reference host; shape from the vendor page only."
+    },
+    {
+      "id": "linked-file",
+      "tst": [
+        "TST-40"
+      ],
+      "files": [],
+      "expected": [
+        {
+          "target": ".claude.json",
+          "parse_state": "valid",
+          "findings": [
+            "reported as a reparse point; not followed outside the root"
+          ]
+        }
+      ],
+      "notes": "A linked user file is shown read-only and never written through (AMS-D38).",
+      "generated_at_run_time": "A symbolic link cannot be stored in version control on Windows. Create .claude.json as a symbolic link to a file outside the fixture root with the procedure in docs/spikes/spk-07-client-probes/README.md, section Reparse-point fixtures."
+    }
+  ]
+}

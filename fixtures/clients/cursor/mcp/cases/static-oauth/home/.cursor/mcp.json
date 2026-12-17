@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "oauth-server": {
+      "url": "https://api.example.invalid/mcp",
+      "auth": {
+        "CLIENT_ID": "${env:AMS_FAKE_CLIENT_ID}",
+        "CLIENT_SECRET": "${env:AMS_FAKE_CLIENT_SECRET}",
+        "scopes": ["read"]
+      }
+    },
+    "stdio-with-envfile": {
+      "type": "stdio",
+      "command": "ams-fake-tool",
+      "args": ["${userHome}${/}tools${/}server.py"],
+      "env": { "AMS_FAKE_LOCAL_TOKEN": "${env:AMS_FAKE_LOCAL_TOKEN}" },
+      "envFile": "${workspaceFolder}/.env"
+    }
+  }
+}

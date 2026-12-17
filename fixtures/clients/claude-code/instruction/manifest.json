@@ -1,0 +1,237 @@
+{
+  "manifest_version": 1,
+  "client": "claude-code",
+  "artefact": "instruction",
+  "surfaces": [
+    "claude-code-cli",
+    "claude-code-vscode",
+    "claude-code-jetbrains",
+    "claude-code-desktop"
+  ],
+  "format": "markdown with optional YAML front matter",
+  "supports_comments": false,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-18",
+  "docs_reviewed_on": "2026-12-18",
+  "source_client_version": "Claude Code VS Code extension anthropic.claude-code 2.1.341 (extension list, package manifest, and the file version of the bundled claude.exe, none launched). Standalone CLI not installed; version of the CLI surface not verifiable",
+  "docs": [
+    "https://code.claude.com/docs/en/claude-directory",
+    "https://code.claude.com/docs/en/memory"
+  ],
+  "path_tokens": {
+    "home": "the user profile folder; `.claude.json` and `.claude/` sit directly under it",
+    "claude-config-dir": "stands for the folder named by the environment variable CLAUDE_CONFIG_DIR; not set on the reference host",
+    "project-layer": "stands for a project root (holds `.mcp.json` and `.claude/`)",
+    "managed-layer": "stands for the system managed-policy folder (`%ProgramFiles%\\ClaudeCode`); absent on the reference host"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-13-new-clients/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "claude-md-only",
+      "tst": [
+        "TST-18"
+      ],
+      "files": [
+        "home/.claude/CLAUDE.md"
+      ],
+      "expected": [
+        {
+          "target": "CLAUDE.md",
+          "parse_state": "valid",
+          "findings": [
+            "activation: always (loaded at session start in every project)"
+          ]
+        }
+      ],
+      "notes": "The global instruction file."
+    },
+    {
+      "id": "rules-activation-set",
+      "tst": [
+        "TST-18"
+      ],
+      "files": [
+        "home/.claude/rules/ams-always.md",
+        "home/.claude/rules/ams-paths.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-always.md",
+          "parse_state": "valid",
+          "findings": [
+            "activation: always (no paths key)"
+          ]
+        },
+        {
+          "target": "ams-paths.md",
+          "parse_state": "valid",
+          "findings": [
+            "activation: file-match (paths)"
+          ]
+        }
+      ],
+      "notes": "Rules without a paths key load at session start; rules with paths load when a matching file is read, written or edited."
+    },
+    {
+      "id": "rules-paths-wrong-type",
+      "tst": [
+        "TST-19"
+      ],
+      "files": [
+        "home/.claude/rules/ams-bad-paths.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-bad-paths.md",
+          "parse_state": "valid",
+          "findings": [
+            "warning: invalid front matter value for paths"
+          ]
+        }
+      ],
+      "notes": "paths holds a mapping instead of a list of globs."
+    },
+    {
+      "id": "rules-malformed-front-matter",
+      "tst": [
+        "TST-25"
+      ],
+      "files": [
+        "home/.claude/rules/ams-bad-front.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-bad-front.md",
+          "parse_state": "valid",
+          "findings": [
+            "warning: invalid front matter"
+          ]
+        }
+      ],
+      "notes": "Front matter with an unclosed quote."
+    },
+    {
+      "id": "nested-rules",
+      "tst": [
+        "TST-18"
+      ],
+      "files": [
+        "home/.claude/rules/frontend/ams-nested.md"
+      ],
+      "expected": [
+        {
+          "target": "ams-nested.md",
+          "parse_state": "valid",
+          "findings": [
+            "rule found in a subfolder; source path recorded"
+          ]
+        }
+      ],
+      "notes": "Rules are discovered under subfolders of the rules root."
+    },
+    {
+      "id": "empty-file",
+      "tst": [
+        "TST-21"
+      ],
+      "files": [
+        "home/.claude/CLAUDE.md"
+      ],
+      "expected": [
+        {
+          "target": "CLAUDE.md",
+          "parse_state": "empty",
+          "findings": [
+            "warning: empty instruction ignored"
+          ]
+        }
+      ],
+      "notes": "Zero bytes."
+    },
+    {
+      "id": "whitespace-only",
+      "tst": [
+        "TST-21"
+      ],
+      "files": [
+        "home/.claude/CLAUDE.md"
+      ],
+      "expected": [
+        {
+          "target": "CLAUDE.md",
+          "parse_state": "empty",
+          "findings": [
+            "warning: empty instruction ignored"
+          ]
+        }
+      ],
+      "notes": "Only spaces and newlines."
+    },
+    {
+      "id": "bom-prefixed",
+      "tst": [
+        "ASM-10"
+      ],
+      "files": [
+        "home/.claude/CLAUDE.md"
+      ],
+      "expected": [
+        {
+          "target": "CLAUDE.md",
+          "parse_state": "valid",
+          "findings": [
+            "byte-order mark flagged or tolerated"
+          ]
+        }
+      ],
+      "notes": "Byte-order mark before the first character."
+    },
+    {
+      "id": "config-dir-override",
+      "tst": [
+        "TST-39"
+      ],
+      "files": [
+        "claude-config-dir/CLAUDE.md",
+        "home/.claude/CLAUDE.md"
+      ],
+      "expected": [
+        {
+          "target": "claude-config-dir/CLAUDE.md",
+          "parse_state": "valid",
+          "findings": [
+            "source when CLAUDE_CONFIG_DIR is set"
+          ]
+        },
+        {
+          "target": "home/.claude/CLAUDE.md",
+          "parse_state": "valid",
+          "findings": [
+            "ignored while CLAUDE_CONFIG_DIR is set"
+          ]
+        }
+      ],
+      "notes": "The environment variable replaces the whole client home folder."
+    },
+    {
+      "id": "linked-file",
+      "tst": [
+        "TST-40"
+      ],
+      "files": [],
+      "expected": [
+        {
+          "target": "CLAUDE.md",
+          "parse_state": "valid",
+          "findings": [
+            "reported as a reparse point; not followed outside the root"
+          ]
+        }
+      ],
+      "notes": "A linked instruction file is shown read-only.",
+      "generated_at_run_time": "A symbolic link cannot be stored in version control on Windows. Create CLAUDE.md as a symbolic link to a file outside the fixture root with the procedure in docs/spikes/spk-07-client-probes/README.md, section Reparse-point fixtures."
+    }
+  ]
+}

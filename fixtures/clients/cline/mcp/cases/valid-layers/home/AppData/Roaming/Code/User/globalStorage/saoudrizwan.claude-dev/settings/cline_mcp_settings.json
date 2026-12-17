@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "collision": {
+      "transport": {
+        "type": "streamableHttp",
+        "url": "https://two.example.invalid/mcp",
+        "headers": { "X-Fake-Header": "${AMS_FAKE_TOKEN_ONE}" }
+      }
+    },
+    "secondary-alias": {
+      "transport": {
+        "type": "streamableHttp",
+        "url": "https://shared.example.invalid/mcp",
+        "headers": { "X-Fake-Header": "${AMS_FAKE_TOKEN_A}" }
+      }
+    }
+  }
+}

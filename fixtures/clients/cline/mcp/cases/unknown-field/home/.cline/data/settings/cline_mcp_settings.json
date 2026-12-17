@@ -1,0 +1,10 @@
+{
+  "x_ams_unknown_top_level_object": { "kept": true },
+  "mcpServers": {
+    "with-extras": {
+      "disabled": true,
+      "x_ams_unknown_field": "kept",
+      "transport": { "type": "stdio", "command": "ams-fake-tool", "x_ams_unknown_transport_field": "kept" }
+    }
+  }
+}

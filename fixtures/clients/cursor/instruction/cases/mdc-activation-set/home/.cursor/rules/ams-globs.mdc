@@ -1,0 +1,8 @@
+---
+description: File-scoped.
+globs:
+  - "src/**/*.ts"
+alwaysApply: false
+---
+# Glob rule
+Body text only.

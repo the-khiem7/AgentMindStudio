@@ -1,0 +1,283 @@
+{
+  "manifest_version": 1,
+  "client": "cline",
+  "artefact": "mcp",
+  "surfaces": [
+    "cline-vscode",
+    "cline-cli"
+  ],
+  "format": "json",
+  "supports_comments": false,
+  "provenance": "sanitized local shape plus official example",
+  "sanitised_on": "2026-12-18",
+  "docs_reviewed_on": "2026-12-18",
+  "source_client_version": "Cline VS Code extension saoudrizwan.claude-dev 4.1.30 (installed for this spike with code --install-extension; extension list, package manifest and extension folder name, never activated). The standalone Cline CLI was not installed; its version is not verifiable",
+  "docs": [
+    "https://docs.cline.bot/mcp/configuring-mcp-servers",
+    "https://docs.cline.bot/getting-started/config"
+  ],
+  "path_tokens": {
+    "home": "the user profile folder; `.cline/`, `.agents/` and `Documents/Cline/` sit under it",
+    "cline-dir": "stands for the folder named by CLINE_DIR (replaces `.cline`); not set on the reference host",
+    "project-layer": "stands for a project root (holds `.cline/`, `.clinerules/` and `AGENTS.md`)"
+  },
+  "pack_assumption_status": "see docs/spikes/spk-13-new-clients/README.md",
+  "expected_output_policy": "Only the parse state and the findings named by the pack scenarios are listed. No normalised output is recorded because the contract is not settled.",
+  "secret_policy": "Endpoints use example.invalid. Credential values are placeholders or reference names starting with AMS_FAKE. No real value appears.",
+  "cases": [
+    {
+      "id": "empty",
+      "tst": [
+        "TST-1"
+      ],
+      "files": [
+        "home/.cline/data/settings/cline_mcp_settings.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "empty",
+          "findings": []
+        }
+      ],
+      "notes": "File exists and declares nothing: an empty server map."
+    },
+    {
+      "id": "valid-layers",
+      "tst": [
+        "TST-2",
+        "TST-3",
+        "TST-4",
+        "TST-8",
+        "TST-10",
+        "TST-11",
+        "TST-12"
+      ],
+      "files": [
+        "home/.cline/data/settings/cline_mcp_settings.json",
+        "home/AppData/Roaming/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json"
+      ],
+      "expected": [
+        {
+          "target": "user layer",
+          "parse_state": "valid",
+          "findings": []
+        },
+        {
+          "target": "older VS Code storage file",
+          "parse_state": "valid",
+          "findings": [
+            "deprecated location: the extension copies it into the new file; warn, never move",
+            "name collision: collision (endpoint ONE vs TWO)",
+            "linked alias candidate: primary-alias and secondary-alias (shared endpoint)"
+          ]
+        }
+      ],
+      "notes": "Observed shape on the reference host: each server has a transport object (type, command, args, env) and an optional disabled flag. The second layer here is the older VS Code storage location the installed extension still reads and copies from; Cline has no project-level MCP file."
+    },
+    {
+      "id": "older-flat-shape",
+      "tst": [
+        "TST-2",
+        "TST-37"
+      ],
+      "files": [
+        "home/AppData/Roaming/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json"
+      ],
+      "expected": [
+        {
+          "target": "older VS Code storage file",
+          "parse_state": "valid",
+          "findings": [
+            "older shape without a transport object (command, args, env, alwaysAllow, timeout, disabled at server level); read supported only after the installed extension is shown to read it",
+            "unknown field listed and preserved"
+          ]
+        }
+      ],
+      "notes": "Shape recalled from earlier releases of the extension: it is not observed on the reference host and no vendor page read in this spike shows it, and the installed extension 4.1.30 holds no reference to alwaysAllow. Kept so a later step can decide whether the adapter reads it, after the shape is confirmed against a real older file."
+    },
+    {
+      "id": "binding-diff",
+      "tst": [
+        "TST-5"
+      ],
+      "files": [
+        "home/.cline/data/settings/cline_mcp_settings.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "linked alias candidate",
+            "credential bindings differ, values redacted"
+          ]
+        }
+      ],
+      "notes": "Alias pair with different credential reference names."
+    },
+    {
+      "id": "unknown-field",
+      "tst": [
+        "TST-6"
+      ],
+      "files": [
+        "home/.cline/data/settings/cline_mcp_settings.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "unknown field listed and preserved"
+          ]
+        }
+      ],
+      "notes": "Client-only field on a server and inside its transport, plus an unrelated top-level key."
+    },
+    {
+      "id": "malformed",
+      "tst": [
+        "TST-9",
+        "TST-37"
+      ],
+      "files": [
+        "home/.cline/data/settings/cline_mcp_settings.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": [
+            "safe error code; scan continues; nothing modified"
+          ]
+        }
+      ],
+      "notes": "Unterminated structure."
+    },
+    {
+      "id": "bom-prefixed",
+      "tst": [
+        "ASM-10"
+      ],
+      "files": [
+        "home/.cline/data/settings/cline_mcp_settings.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "byte-order mark tolerated or flagged"
+          ]
+        }
+      ],
+      "notes": "UTF-8 byte-order mark before the first character."
+    },
+    {
+      "id": "duplicate-key",
+      "tst": [
+        "TST-9"
+      ],
+      "files": [
+        "home/.cline/data/settings/cline_mcp_settings.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": [
+            "duplicate key in one object: most parsers keep the last one; reported, write blocked"
+          ]
+        }
+      ],
+      "notes": "Same server name twice in one object."
+    },
+    {
+      "id": "comments-in-json",
+      "tst": [
+        "TST-7",
+        "TST-9"
+      ],
+      "files": [
+        "home/.cline/data/settings/cline_mcp_settings.json"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "malformed",
+          "findings": [
+            "comments are not documented for this file; strict parser fails; lenient parsers may accept"
+          ]
+        }
+      ],
+      "notes": "A parser choice stays open (AMS-Q21)."
+    },
+    {
+      "id": "leftover-temp-files",
+      "tst": [
+        "TST-39"
+      ],
+      "files": [
+        "home/.cline/data/settings/cline_mcp_settings.json",
+        "home/.cline/data/settings/cline_mcp_settings.json.tmp.1000.1700000000000.abc123",
+        "home/.cline/data/settings/cline_mcp_settings.json.tmp.1000.1700000000001.def456"
+      ],
+      "expected": [
+        {
+          "target": "config",
+          "parse_state": "valid",
+          "findings": [
+            "sibling files named cline_mcp_settings.json.tmp.<pid>.<time>.<random> are write leftovers of the client, not sources; listed as noise, never parsed"
+          ]
+        }
+      ],
+      "notes": "Observed on the reference host: four temporary files of 0 to 22 bytes sit beside the settings file (the client writes through a temporary file)."
+    },
+    {
+      "id": "cline-dir-override",
+      "tst": [
+        "TST-39"
+      ],
+      "files": [
+        "cline-dir/data/settings/cline_mcp_settings.json",
+        "home/.cline/data/settings/cline_mcp_settings.json"
+      ],
+      "expected": [
+        {
+          "target": "cline-dir/data/settings/cline_mcp_settings.json",
+          "parse_state": "valid",
+          "findings": [
+            "source when CLINE_DIR is set"
+          ]
+        },
+        {
+          "target": "home/.cline/data/settings/cline_mcp_settings.json",
+          "parse_state": "valid",
+          "findings": [
+            "ignored while CLINE_DIR is set; both listed in diagnostics"
+          ]
+        }
+      ],
+      "notes": "CLINE_DIR replaces .cline; CLINE_DATA_DIR replaces its data folder; CLINE_MCP_SETTINGS_PATH replaces the file itself (found in the installed extension and on the vendor page)."
+    },
+    {
+      "id": "linked-file",
+      "tst": [
+        "TST-40"
+      ],
+      "files": [],
+      "expected": [
+        {
+          "target": "cline_mcp_settings.json",
+          "parse_state": "valid",
+          "findings": [
+            "reported as a reparse point; not followed outside the root"
+          ]
+        }
+      ],
+      "notes": "A linked settings file is shown read-only and never written through (AMS-D38).",
+      "generated_at_run_time": "A symbolic link cannot be stored in version control on Windows. Create the settings file as a symbolic link to a file outside the fixture root with the procedure in docs/spikes/spk-07-client-probes/README.md, section Reparse-point fixtures."
+    }
+  ]
+}
