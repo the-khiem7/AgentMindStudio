@@ -38,7 +38,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D21 | Rejected product assumptions | lesson | AMS-D8, AMS-D3 |
 | AMS-D22 | UI toolkit licence is the Slint Royalty-free License 2.0 | closed | AMS-Q1, AMS-D23 |
 | AMS-D23 | Product code licence is Apache-2.0 | closed | AMS-D22 |
-| AMS-D24 | Distribution: public GitHub repository, unsigned, no checksum file | closed | AMS-Q53, AMS-D17, AMS-D41 |
+| AMS-D24 | Distribution: public GitHub repository, unsigned, a SHA-256 file per release zip | closed | AMS-Q53, AMS-D17, AMS-D41 |
 | AMS-D25 | Updates are notify-only | closed | AMS-Q54, AMS-D17 |
 | AMS-D26 | UI design direction is Patchbay | closed | AMS-Q15, AMS-Q58, AMS-D46 |
 | AMS-D27 | Installed-client probe matrix and unverified surfaces | closed | AMS-Q56, AMS-D2 |
@@ -315,9 +315,10 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - What breaks if ignored: a manifest with no `license` field makes cargo-about warn that the local package has no licence (SPK-2 P6) and leaves the public repository without stated terms.
 - Related: AMS-D22 (the toolkit licence leaves this choice free).
 
-### AMS-D24: Distribution is a public GitHub repository, unsigned, no checksum file
+### AMS-D24: Distribution is a public GitHub repository, unsigned, with a SHA-256 file next to each release zip
 
-- Decision: the product is published in a public GitHub repository and release artefacts are published on GitHub Releases. Builds are not code-signed. Users see the Windows "Unknown publisher" prompt once (SPK-11 P2). No `SHA256SUMS` file is published. Closes AMS-Q53.
+- Decision: the product is published in a public GitHub repository and release artefacts are published on GitHub Releases. Builds are not code-signed. Users see the Windows "Unknown publisher" prompt once (SPK-11 P2). Each GitHub release attaches the zip and one `<zip name>.sha256` file with its SHA-256 hash; the zip itself holds no checksum file. Closes AMS-Q53.
+- Amended: 2026-12-18, product owner: every release attaches a `.sha256` file (it replaces the earlier rule that no checksum file is published). The release notes inside the 0.1.0 zip were written before this amendment and still say no checksum file is published; the GitHub release text of 0.1.0 says the `.sha256` file was added at publish time. [user]
 - Decided by: product owner, 2026-12-15
 - Why: the audience is a few known users, so a paid certificate or foundation signing is not worth its cost. [user]
 - What breaks if ignored: a package that is expected to be signed makes the prompt look like a defect; the release notes state that builds are unsigned.

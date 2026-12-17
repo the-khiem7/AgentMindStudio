@@ -4,7 +4,7 @@ AgentMindStudio {version} release notes
 This build
 ----------
 - The build is NOT code-signed. Windows shows an "Unknown publisher" prompt
-  the first time you start ams.exe (AMS-D24). No checksum file is published.
+  the first time you start ams.exe (AMS-D24). Each GitHub release attaches a .sha256 file with the SHA-256 hash of the zip.
 - Windows SmartScreen may show "Windows protected your PC" for an unsigned
   download. To check what you start: right-click the zip, choose Properties,
   and look at the Digital Signatures tab (there is none) and at the note

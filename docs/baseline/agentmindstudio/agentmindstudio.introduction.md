@@ -49,7 +49,7 @@ Where each topic lives: decisions, open questions and rejected options in `agent
 - Structured UI is primary; Raw Config is an advanced escape hatch.
 - Local-first: no account and no cloud backend required.
 - Licences: the UI toolkit is Slint under the Slint Royalty-free License 2.0, so every release package carries its text and an About dialog shows the `AboutSlint` widget (`AMS-D22`); the AMS code is Apache-2.0 and `LICENSE` at the repository root holds the text (`AMS-D23`).
-- Distribution: a public GitHub repository; release artefacts, a portable zip, on GitHub Releases; builds are not code-signed, so users see the Windows "Unknown publisher" prompt once; no checksum file is published (`AMS-D24`, `AMS-D41`).
+- Distribution: a public GitHub repository; release artefacts, a portable zip, on GitHub Releases; builds are not code-signed, so users see the Windows "Unknown publisher" prompt once; each GitHub release attaches a `.sha256` file with the hash of its zip, and the zip holds no checksum file (`AMS-D24`, `AMS-D41`).
 - Updates: notify-only. A user-triggered "Check for updates" action compares the running version with the latest GitHub Release and opens the release page; there is no background network call and no self-update (`AMS-D25`, FR-UPD-1).
 
 ### 1.4 Non-goals for MVP
