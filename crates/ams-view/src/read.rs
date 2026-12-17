@@ -8,7 +8,8 @@
 
 use crate::{ItemKey, SafeText};
 
-/// The five surfaces, in the column order of the Coverage matrix.
+/// The eight clients, in the column order of the Coverage matrix: the five of the first release,
+/// then Claude Code, Cursor and Cline (AMS-D129).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ClientId {
     CopilotCli,
@@ -16,16 +17,25 @@ pub enum ClientId {
     Codex,
     Kiro,
     Kilo,
+    ClaudeCode,
+    Cursor,
+    Cline,
 }
 
 impl ClientId {
-    /// The five surfaces in matrix column order.
-    pub const ALL: [ClientId; 5] = [
+    /// How many clients the matrix has columns for.
+    pub const COUNT: usize = 8;
+
+    /// The clients in matrix column order.
+    pub const ALL: [ClientId; ClientId::COUNT] = [
         ClientId::CopilotCli,
         ClientId::CopilotVsCode,
         ClientId::Codex,
         ClientId::Kiro,
         ClientId::Kilo,
+        ClientId::ClaudeCode,
+        ClientId::Cursor,
+        ClientId::Cline,
     ];
 
     /// The name shown to users.
@@ -36,6 +46,9 @@ impl ClientId {
             ClientId::Codex => "Codex",
             ClientId::Kiro => "Kiro",
             ClientId::Kilo => "Kilo",
+            ClientId::ClaudeCode => "Claude Code",
+            ClientId::Cursor => "Cursor",
+            ClientId::Cline => "Cline",
         }
     }
 
@@ -218,6 +231,19 @@ pub struct LayerView {
     /// A higher-precedence layer defines the same item (effective view).
     pub shadowed: bool,
     pub diagnostics: Vec<SourceDiagnostic>,
+    /// Version chip of a layer a client verifies: `Verified 2.1.341`, or `Version unverified.
+    /// Writes blocked` (warn colour, `badge_warn`). Empty when the layer has none (AMS-D129).
+    pub badge: SafeText,
+    pub badge_warn: bool,
+    /// A location the client still reads but has replaced (Cline older settings files): shown
+    /// read-only with a Deprecated chip, never written or moved (AMS-D118).
+    pub deprecated: bool,
+    /// One line under the path, for example `Read only. Written by the client.`. Empty for none.
+    pub note: SafeText,
+    /// The `Writable` row of the selected layer. Empty hides the row.
+    pub access: SafeText,
+    /// Plan warning block of a layer whose file the client also uses for its own state.
+    pub plan_warning: SafeText,
 }
 
 /// One surface with its detection state, confidence and layers.
@@ -233,6 +259,14 @@ pub struct ClientView {
     pub evidence: SafeText,
     pub note: SafeText,
     pub layers: Vec<LayerView>,
+    /// `Claude Code, VS Code extension 2.1.341`. Empty for a client that shows no such row.
+    pub client_line: SafeText,
+    /// `Verified for 2.1.341`, or the reason writes are blocked. Empty hides the row.
+    pub version_state: SafeText,
+    /// Block that names a deprecated location in use. Empty for none.
+    pub deprecated_notice: SafeText,
+    /// State the client keeps outside files, which AMS cannot read (AMS-D119). Empty for none.
+    pub not_readable: SafeText,
 }
 
 /// Overview and Clients screens.
@@ -356,6 +390,8 @@ pub struct ItemDetail {
     pub confidence: Confidence,
     pub diagnostics: Vec<SourceDiagnostic>,
     pub has_raw: bool,
+    /// Warning blocks of the detail (a binding from a deprecated location). Empty for none.
+    pub notices: Vec<SafeText>,
 }
 
 /// The redacted raw text of one source. Read only in Phase 1: there is no edit field and no save.
@@ -376,6 +412,10 @@ pub struct CoverageCell {
     pub state: CoverageState,
     /// Accessible description and tooltip: alias name, credential note.
     pub detail: SafeText,
+    /// Small line under the state, for example `local layer, read-only`. Empty for none.
+    pub note: SafeText,
+    /// The binding sits in a deprecated location: drawn in the warning colour, state unchanged.
+    pub deprecated: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -385,7 +425,7 @@ pub struct CoverageRowView {
     pub sub: SafeText,
     pub credential_differs: bool,
     /// One cell per client, in [`ClientId::ALL`] order.
-    pub cells: [CoverageCell; 5],
+    pub cells: [CoverageCell; ClientId::COUNT],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -394,6 +434,19 @@ pub struct CoverageView {
     pub freshness: Freshness,
     pub kind: ArtifactKind,
     pub rows: Vec<CoverageRowView>,
+    /// One header per client, in [`ClientId::ALL`] order, with its version state line.
+    pub columns: Vec<CoverageColumn>,
+    /// Footnote that explains read-only notes and what is not readable. Empty for none.
+    pub footnote: SafeText,
+}
+
+/// Header of one Coverage column: the client name and a second line with its version state.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CoverageColumn {
+    pub client: ClientId,
+    pub name: SafeText,
+    /// `verified 2.1.341`, `verified` or `unverified`.
+    pub version_state: SafeText,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

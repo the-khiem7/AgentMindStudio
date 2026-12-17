@@ -13,10 +13,11 @@ use ams_registry::custom::CustomPath;
 use ams_registry::detect::{ClientStatus, Detection, Presence, VersionEvidence};
 use ams_view::{
     ClientId, ClientView, ClientsView, Confidence, Detection as ViewDetection, Freshness, Health,
-    LayerView, Ownership, ParseState as ViewParse, Scope, SourceDiagnostic,
+    LayerView, Ownership, ParseState as ViewParse, SafeText, Scope, SourceDiagnostic,
 };
 
 use super::model::{Key, Text, adapter_confidence, adapter_of_client, encode_key, view_confidence};
+use super::phase6;
 use super::scanned::{display_path, source_diagnostic};
 
 /// The known global locations a scan reads, as token templates (FLOW-1).
@@ -29,7 +30,7 @@ pub(crate) fn locations(registry: &Registry) -> Vec<String> {
     set.into_iter().collect()
 }
 
-fn format_word(f: Format) -> &'static str {
+pub(crate) fn format_word(f: Format) -> &'static str {
     match f {
         Format::Json => "JSON",
         Format::Jsonc => "JSONC",
@@ -38,7 +39,7 @@ fn format_word(f: Format) -> &'static str {
     }
 }
 
-fn reload_word(r: Reload) -> &'static str {
+pub(crate) fn reload_word(r: Reload) -> &'static str {
     match r {
         Reload::None => "no reload needed",
         Reload::Automatic => "automatic",
@@ -69,7 +70,7 @@ pub(crate) fn scope_view(s: ScopeKind) -> Scope {
     scope_of(s)
 }
 
-fn parse_of(s: &Source) -> ViewParse {
+pub(crate) fn parse_of(s: &Source) -> ViewParse {
     match s.state {
         ParseState::Valid if s.notes.is_empty() => ViewParse::Valid,
         ParseState::Valid => ViewParse::Warning,
@@ -143,7 +144,7 @@ fn status_rank(s: ClientStatus) -> u8 {
     }
 }
 
-fn is_shadowed(inv: &Inventory, src_idx: usize) -> bool {
+pub(crate) fn is_shadowed(inv: &Inventory, src_idx: usize) -> bool {
     inv.items.iter().any(|i| {
         i.source == src_idx
             && i.visibility
@@ -223,7 +224,11 @@ fn client_view(
     } else {
         ViewDetection::NotDetected
     };
-    let confidence = view_confidence(adapter_confidence(registry, adapter, None));
+    let confidence = if phase6::shows_access(id) {
+        phase6::client_confidence(registry, dets, id)
+    } else {
+        view_confidence(adapter_confidence(registry, adapter, None))
+    };
     let health = if !detected {
         Health::NotDetected
     } else if bad {
@@ -273,6 +278,33 @@ fn client_view(
         "No trace of this client was found. This is not an error.".to_owned()
     };
 
+    if phase6::shows_access(id) {
+        let layers = phase6::layers(t, registry, inv, dets, custom, generation, adapter, &mine);
+        let facts = phase6::client_facts(registry, dets, id);
+        let notice = phase6::deprecated_notice(id, &layers);
+        return ClientView {
+            id,
+            name: t.s(id.label()),
+            harness: t.s(&registry
+                .adapter(&AdapterId(adapter.to_owned()))
+                .map_or_else(|| id.label().to_owned(), |e| e.descriptor.harness.clone())),
+            detection,
+            health,
+            confidence,
+            version_note: t.s(&version_note),
+            evidence: t.s(&if ev.is_empty() {
+                "no detection facts".to_owned()
+            } else {
+                ev.join("; ")
+            }),
+            note: t.s(&note),
+            layers,
+            client_line: t.s(&facts.as_ref().map(|f| f.line.clone()).unwrap_or_default()),
+            version_state: t.s(&facts.map(|f| f.state).unwrap_or_default()),
+            deprecated_notice: t.s(&notice),
+            not_readable: t.s(&phase6::not_readable_note(id)),
+        };
+    }
     let mut layers: Vec<LayerView> = mine
         .iter()
         .map(|(idx, s)| layer_view(t, registry, inv, custom, generation, adapter, *idx, s))
@@ -307,6 +339,10 @@ fn client_view(
         }),
         note: t.s(&note),
         layers,
+        client_line: SafeText::from_catalogue(""),
+        version_state: SafeText::from_catalogue(""),
+        deprecated_notice: SafeText::from_catalogue(""),
+        not_readable: SafeText::from_catalogue(""),
     }
 }
 
@@ -380,5 +416,11 @@ fn layer_view(
         confidence,
         shadowed: is_shadowed(inv, idx),
         diagnostics,
+        badge: SafeText::from_catalogue(""),
+        badge_warn: false,
+        deprecated: false,
+        note: SafeText::from_catalogue(""),
+        access: SafeText::from_catalogue(""),
+        plan_warning: SafeText::from_catalogue(""),
     }
 }

@@ -80,6 +80,9 @@ fn descriptor(verified: bool, mcp_ops: &[CapOp]) -> AdapterDescriptor {
                 scope: ScopeKind::User,
                 shape: SourceShape::SkillRoot,
                 suffix: None,
+                label: None,
+                deprecated: false,
+                inside: None,
             },
             SourceDecl {
                 id: SourceId("cfg".into()),
@@ -89,6 +92,9 @@ fn descriptor(verified: bool, mcp_ops: &[CapOp]) -> AdapterDescriptor {
                 scope: ScopeKind::User,
                 shape: SourceShape::File,
                 suffix: None,
+                label: None,
+                deprecated: false,
+                inside: None,
             },
         ],
         rows: vec![

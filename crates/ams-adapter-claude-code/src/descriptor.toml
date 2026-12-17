@@ -21,6 +21,7 @@ template = "$HOME/.claude.json"
 format = "json"
 consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
 scope = "user"
+inside = "mcpServers"
 
 # The same file when CLAUDE_CONFIG_DIR names the client home folder.
 [[sources]]
@@ -29,6 +30,7 @@ template = "$CLAUDE_CONFIG_DIR/.claude.json"
 format = "json"
 consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
 scope = "user"
+inside = "mcpServers"
 
 # The local scope lives inside the user file under each project key. It is declared as its own
 # read-only source so that no plan can name it as a write target.
@@ -38,6 +40,8 @@ template = "$HOME/.claude.json"
 format = "json"
 consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
 scope = "runtime_state"
+label = "Local layer"
+inside = "projects.<path>.mcpServers"
 
 # The project file of a project rooted at the folder this source is resolved under (a custom path
 # is such a root). Read-only: a repository is never scanned (AMS-D3).
@@ -47,6 +51,7 @@ template = "$HOME/.mcp.json"
 format = "json"
 consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
 scope = "user"
+label = "Project layer"
 
 # The organization-owned managed file (`%ProgramFiles%\ClaudeCode\managed-mcp.json`). Absent on the
 # reference host; its shape is from the vendor page only.

@@ -24,7 +24,7 @@ export global Store {
     in-out property <[InvNode]> inv-nodes: [];
     in-out property <int> inv-cur: 0;
     in-out property <string> inv-filter: "";
-    in-out property <int> inv-client: 0;        // 0 all clients, 1..5 one client
+    in-out property <int> inv-client: 0;        // 0 all clients, 1..8 one client
     in-out property <ErrorInfo> inventory-error;
     in-out property <bool> detail-shown: false;
     in-out property <string> detail-title: "";
@@ -33,12 +33,18 @@ export global Store {
     in-out property <[KvRow]> detail-fields: [];
     in-out property <[CredRow]> detail-creds: [];
     in-out property <[DiagRow]> detail-diagnostics: [];
+    in-out property <[string]> detail-notices: [];
     in-out property <bool> detail-has-raw: false;
 
     // ---- Coverage -----------------------------------------------------------------------------------
     in-out property <PageState> coverage-state: PageState.loading;
     in-out property <int> coverage-kind: 0;
-    in-out property <[string]> columns: ["Copilot CLI", "Copilot VS Code", "Codex", "Kiro", "Kilo"];
+    in-out property <[string]> columns: ["Copilot CLI", "Copilot VS Code", "Codex", "Kiro", "Kilo", "Claude Code", "Cursor", "Cline"];
+    // the version state under each column header: "verified 2.1.341", "verified", "unverified"
+    in-out property <[string]> col-states: ["", "", "", "", "", "", "", ""];
+    in-out property <string> cov-footnote: "";
+    // the choices of the client filter of Inventory, in the order of `columns`
+    out property <[string]> client-filter: ["All clients", "Copilot CLI", "Copilot VS Code", "Codex", "Kiro", "Kilo", "Claude Code", "Cursor", "Cline"];
     in-out property <[CoverageRow]> coverage-rows: [];
     in-out property <int> coverage-view: 0;     // 0 matrix, 1 list
     in-out property <ErrorInfo> coverage-error;
@@ -69,7 +75,7 @@ export global Store {
     in-out property <ErrorInfo> plan-error;
     in-out property <string> plan-subject: "";          // the item the plan is about; empty until one is chosen
     in-out property <int> plan-op: 0;                   // 0 add to another client, 1 enable, 2 disable, 3 remove from this client, 4 remove everywhere
-    in-out property <int> plan-client: 0;               // target client of an add, 0 to 4 in the order of `columns`
+    in-out property <int> plan-client: 0;               // target client of an add, 0 to 7 in the order of `columns`
     in-out property <int> plan-conflict: 3;             // 0 keep target, 1 overwrite, 2 renamed copy, 3 merge supported fields, 4 skip
     in-out property <string> plan-confirm-text: "";
     in-out property <bool> has-review: false;

@@ -698,6 +698,7 @@ fn act_cell(state: CoverageState, binding: Option<u64>, enabled: Option<bool>) -
         state,
         binding: binding.map(ItemKey),
         enabled,
+        read_only: None,
     }
 }
 
@@ -716,6 +717,9 @@ pub(crate) fn sample_actions(kind: ArtifactKind) -> CoverageActionsView {
             ClientCapabilityView::writable(ClientId::Codex, all.clone()),
             ClientCapabilityView::writable(ClientId::Kiro, all),
             ClientCapabilityView::closed(ClientId::Kilo, RowWrite::ReadOnly),
+            ClientCapabilityView::closed(ClientId::ClaudeCode, RowWrite::ReadOnly),
+            ClientCapabilityView::closed(ClientId::Cursor, RowWrite::ReadOnly),
+            ClientCapabilityView::closed(ClientId::Cline, RowWrite::ReadOnly),
         ],
         rows: vec![
             CoverageActionRow {
@@ -727,6 +731,9 @@ pub(crate) fn sample_actions(kind: ArtifactKind) -> CoverageActionsView {
                     act_cell(Present, Some(13), Some(true)),
                     act_cell(Missing, None, None),
                     act_cell(Missing, None, None),
+                    act_cell(Present, None, None),
+                    act_cell(Present, None, None),
+                    act_cell(Present, None, None),
                 ],
             },
             CoverageActionRow {
@@ -738,6 +745,14 @@ pub(crate) fn sample_actions(kind: ArtifactKind) -> CoverageActionsView {
                     act_cell(Present, Some(23), Some(false)),
                     act_cell(Present, Some(24), Some(true)),
                     act_cell(Present, Some(25), Some(true)),
+                    CellActionView {
+                        read_only: Some(t(
+                            "Claude Code, local layer: this binding is read-only and is never written",
+                        )),
+                        ..act_cell(Present, None, None)
+                    },
+                    act_cell(Present, None, None),
+                    act_cell(Present, None, None),
                 ],
             },
         ],

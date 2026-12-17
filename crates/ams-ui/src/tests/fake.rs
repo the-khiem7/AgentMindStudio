@@ -107,7 +107,33 @@ fn layer(
         confidence: Confidence::Verified,
         shadowed: i == 1,
         diagnostics: vec![],
+        badge: t(""),
+        badge_warn: false,
+        deprecated: false,
+        note: t(""),
+        access: t(""),
+        plan_warning: t(""),
     }
+}
+
+/// A layer of one of the three newer clients: the version chip, the note and the Writable row.
+#[allow(clippy::too_many_arguments)]
+fn layer_p6(
+    i: u64,
+    name: &str,
+    path: &str,
+    scope: Scope,
+    owner: Ownership,
+    writable: bool,
+    parse: ParseState,
+    extra: (&str, &str, &str),
+) -> LayerView {
+    let mut l = layer(i, name, path, "JSON", scope, owner, writable, parse);
+    l.shadowed = false;
+    l.badge = t(extra.0);
+    l.note = t(extra.1);
+    l.access = t(extra.2);
+    l
 }
 
 fn client(
@@ -129,6 +155,10 @@ fn client(
         evidence: t("config marker"),
         note: t(note),
         layers,
+        client_line: t(""),
+        version_state: t(""),
+        deprecated_notice: t(""),
+        not_readable: t(""),
     }
 }
 
@@ -136,7 +166,179 @@ fn cell(state: CoverageState, detail: &str) -> CoverageCell {
     CoverageCell {
         state,
         detail: t(detail),
+        note: t(""),
+        deprecated: false,
     }
+}
+
+/// A cell with the small note under its state; `deprecated` draws it in the warning colour.
+fn cell_note(state: CoverageState, detail: &str, note: &str, deprecated: bool) -> CoverageCell {
+    CoverageCell {
+        state,
+        detail: t(detail),
+        note: t(note),
+        deprecated,
+    }
+}
+
+/// The five cells of the earlier clients and the three of the newer ones, in matrix order.
+fn eight(five: [CoverageCell; 5], more: [CoverageCell; 3]) -> [CoverageCell; ClientId::COUNT] {
+    let [a, b, c, d, e] = five;
+    let [f, g, h] = more;
+    [a, b, c, d, e, f, g, h]
+}
+
+/// Claude Code 2.1.341: the layers nearest first, the user layer the one that is written.
+fn claude_code() -> ClientView {
+    let mut c = client(
+        ClientId::ClaudeCode,
+        Health::Ready,
+        Detection::Detected,
+        Confidence::Verified,
+        "2 of 4 sources found",
+        vec![
+            layer_p6(
+                10,
+                "Managed policy",
+                "$PROGRAMFILES/ClaudeCode/managed-mcp.json",
+                Scope::Managed,
+                Ownership::Organization,
+                false,
+                ParseState::NotFound,
+                ("", "Not present.", ""),
+            ),
+            layer_p6(
+                11,
+                "Local layer",
+                "$HOME/.claude.json \u{203a} projects.<path>.mcpServers",
+                Scope::User,
+                Ownership::Client,
+                false,
+                ParseState::Valid,
+                ("", "Read only. Written by the client.", "No. Read only"),
+            ),
+            layer_p6(
+                12,
+                "Project layer",
+                "$HOME/.mcp.json",
+                Scope::Project,
+                Ownership::You,
+                false,
+                ParseState::Valid,
+                ("", "Read only.", "No. Read only"),
+            ),
+            layer_p6(
+                13,
+                "User layer",
+                "$HOME/.claude.json \u{203a} mcpServers",
+                Scope::User,
+                Ownership::You,
+                true,
+                ParseState::Valid,
+                (
+                    "Verified 2.1.341",
+                    "Only this text is edited.",
+                    "Yes, through plan review (file hash checked)",
+                ),
+            ),
+        ],
+    );
+    c.client_line = t("Claude Code, VS Code extension 2.1.341");
+    c.version_state = t("Verified for 2.1.341");
+    c.layers[3].plan_warning = t(
+        ".claude.json also holds the client's own account and app state. A write changes only the mcpServers text, and it is refused if the file changed since the plan.",
+    );
+    c.not_readable = t(
+        "Not readable (kept by the client outside files): the per-project on and off choice of a server; the on and off switch of each rule and skill.",
+    );
+    c
+}
+
+/// Cursor 3.34.23: one layer.
+fn cursor() -> ClientView {
+    let mut c = client(
+        ClientId::Cursor,
+        Health::Ready,
+        Detection::Detected,
+        Confidence::Verified,
+        "1 of 6 sources found",
+        vec![layer_p6(
+            20,
+            "User layer",
+            "$HOME/.cursor/mcp.json",
+            Scope::User,
+            Ownership::You,
+            true,
+            ParseState::Valid,
+            ("Verified 3.34.23", "", "Yes, through plan review"),
+        )],
+    );
+    c.client_line = t("Cursor, application 3.34.23");
+    c.version_state = t("Verified for 3.34.23");
+    c.not_readable = t(
+        "Not readable (kept by the client outside files): the User Rules of the editor; the Sync Skills for Cloud Agents setting; the on and off switch of each rule and skill.",
+    );
+    c
+}
+
+/// Cline 4.1.30: two older locations above the user layer.
+fn cline() -> ClientView {
+    let mut older_docs = layer_p6(
+        30,
+        "Older location: Documents",
+        "$HOME/Documents/Cline/MCP/cline_mcp_settings.json",
+        Scope::User,
+        Ownership::You,
+        false,
+        ParseState::Valid,
+        (
+            "",
+            "Read only. Never written, never moved.",
+            "No. Deprecated location, never written",
+        ),
+    );
+    older_docs.deprecated = true;
+    let mut older_code = layer_p6(
+        31,
+        "Older location: VS Code storage",
+        "$APPDATA/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json",
+        Scope::User,
+        Ownership::You,
+        false,
+        ParseState::NotFound,
+        ("", "Not present.", "No. Deprecated location, never written"),
+    );
+    older_code.deprecated = true;
+    let mut c = client(
+        ClientId::Cline,
+        Health::Ready,
+        Detection::Detected,
+        Confidence::Verified,
+        "2 of 9 sources found",
+        vec![
+            older_docs,
+            older_code,
+            layer_p6(
+                32,
+                "User layer",
+                "$CLINE_DIR/data/settings/cline_mcp_settings.json",
+                Scope::User,
+                Ownership::You,
+                true,
+                ParseState::Valid,
+                ("Verified 4.1.30", "", "Yes, through plan review"),
+            ),
+        ],
+    );
+    c.client_line = t("Cline, VS Code extension 4.1.30");
+    c.version_state = t("Verified for 4.1.30");
+    c.deprecated_notice = t(
+        "Cline still reads two older settings files and copies them into the current file when it starts. AMS shows them as read-only sources and does not move them. The client may overwrite this file.",
+    );
+    c.not_readable = t(
+        "Not readable (kept by the client outside files): the on and off switch of each rule and skill.",
+    );
+    c
 }
 
 impl FakeService {
@@ -293,6 +495,9 @@ impl FakeService {
                 "not detected",
                 vec![],
             ),
+            claude_code(),
+            cursor(),
+            cline(),
         ];
         if b.none_detected {
             for c in &mut clients {
@@ -376,7 +581,7 @@ impl FakeService {
                     0,
                     NodeKind::Group,
                     "MCP servers",
-                    "4 logical, 6 bindings",
+                    "4 logical, 11 bindings",
                     true,
                     true,
                     None,
@@ -390,6 +595,56 @@ impl FakeService {
                     true,
                     true,
                     None,
+                ),
+                Self::node(
+                    40,
+                    2,
+                    NodeKind::Binding,
+                    "Claude Code, user layer",
+                    "Present, token A",
+                    false,
+                    false,
+                    Some(ClientId::ClaudeCode),
+                ),
+                Self::node(
+                    41,
+                    2,
+                    NodeKind::Binding,
+                    "Claude Code, local layer",
+                    "Present, read-only",
+                    false,
+                    false,
+                    Some(ClientId::ClaudeCode),
+                ),
+                Self::node(
+                    42,
+                    2,
+                    NodeKind::Binding,
+                    "Cursor, user layer",
+                    "Present, token A",
+                    false,
+                    false,
+                    Some(ClientId::Cursor),
+                ),
+                Self::node(
+                    43,
+                    2,
+                    NodeKind::Binding,
+                    "Cline, user layer",
+                    "Present, token A",
+                    false,
+                    false,
+                    Some(ClientId::Cline),
+                ),
+                Self::node(
+                    44,
+                    2,
+                    NodeKind::Binding,
+                    "Cline, older location",
+                    "Deprecated, read-only",
+                    false,
+                    false,
+                    Some(ClientId::Cline),
                 ),
                 Self::node(
                     3,
@@ -599,6 +854,7 @@ impl Service for FakeService {
             confidence: Confidence::Verified,
             diagnostics: vec![],
             has_raw: true,
+            notices: vec![],
         })
     }
 
@@ -629,61 +885,124 @@ impl Service for FakeService {
                     label: t("collision"),
                     sub: t("remote https://one.example.invalid/mcp"),
                     credential_differs: false,
-                    cells: [
-                        cell(S::Present, "token reference AMS_FAKE_TOKEN_ONE"),
-                        cell(S::Present, "input reference ams-fake-token-one"),
-                        cell(S::Present, "bearer_token_env_var AMS_FAKE_TOKEN_ONE"),
-                        cell(
-                            S::Conflict,
-                            "same name, endpoint https://two.example.invalid/mcp differs",
-                        ),
-                        cell(S::Present, "env reference AMS_FAKE_TOKEN_ONE"),
-                    ],
+                    cells: eight(
+                        [
+                            cell(S::Present, "token reference AMS_FAKE_TOKEN_ONE"),
+                            cell(S::Present, "input reference ams-fake-token-one"),
+                            cell(S::Present, "bearer_token_env_var AMS_FAKE_TOKEN_ONE"),
+                            cell(
+                                S::Conflict,
+                                "same name, endpoint https://two.example.invalid/mcp differs",
+                            ),
+                            cell(S::Present, "env reference AMS_FAKE_TOKEN_ONE"),
+                        ],
+                        [
+                            cell(S::Present, "env AMS_FAKE_TOKEN_ONE"),
+                            cell(S::Present, "env AMS_FAKE_TOKEN_ONE"),
+                            cell(S::Present, "env AMS_FAKE_TOKEN_ONE"),
+                        ],
+                    ),
                 },
                 CoverageRowView {
                     key: ItemKey(2),
                     label: t("primary-alias"),
                     sub: t("remote https://shared.example.invalid/mcp"),
                     credential_differs: true,
-                    cells: [
-                        cell(S::Present, "header X-Fake-Header"),
-                        cell(S::Present, "input ams-fake-token-a"),
-                        cell(S::Present, "bearer_token_env_var AMS_FAKE_TOKEN_A"),
-                        cell(S::LinkedAlias, "also named secondary-alias, same endpoint"),
-                        cell(S::Present, "env reference AMS_FAKE_TOKEN_A"),
-                    ],
+                    cells: eight(
+                        [
+                            cell(S::Present, "header X-Fake-Header"),
+                            cell(S::Present, "input ams-fake-token-a"),
+                            cell(S::Present, "bearer_token_env_var AMS_FAKE_TOKEN_A"),
+                            cell(S::LinkedAlias, "also named secondary-alias, same endpoint"),
+                            cell(S::Present, "env reference AMS_FAKE_TOKEN_A"),
+                        ],
+                        [
+                            cell(S::Present, "env AMS_FAKE_TOKEN_A"),
+                            cell(S::Present, "env AMS_FAKE_TOKEN_A"),
+                            cell_note(
+                                S::Present,
+                                "env AMS_FAKE_TOKEN_A in the older location",
+                                "older location, read-only",
+                                true,
+                            ),
+                        ],
+                    ),
                 },
                 CoverageRowView {
                     key: ItemKey(5),
                     label: t("local-tool"),
                     sub: t("local ams-fake-tool --mode read"),
                     credential_differs: false,
-                    cells: [
-                        cell(S::Present, "env AMS_FAKE_LOCAL_TOKEN"),
-                        cell(S::Present, "stdio"),
-                        cell(
-                            S::IntentionalOverride,
-                            "extra env AMS_FAKE_MODE kept on purpose",
-                        ),
-                        cell(S::Missing, "present in Copilot CLI, missing in Kiro"),
-                        cell(S::Missing, "present in Copilot CLI, missing in Kilo"),
-                    ],
+                    cells: eight(
+                        [
+                            cell(S::Present, "env AMS_FAKE_LOCAL_TOKEN"),
+                            cell(S::Present, "stdio"),
+                            cell(
+                                S::IntentionalOverride,
+                                "extra env AMS_FAKE_MODE kept on purpose",
+                            ),
+                            cell(S::Missing, "present in Copilot CLI, missing in Kiro"),
+                            cell(S::Missing, "present in Copilot CLI, missing in Kilo"),
+                        ],
+                        [
+                            cell_note(
+                                S::Present,
+                                "in the local layer",
+                                "local layer, read-only",
+                                false,
+                            ),
+                            cell(S::Missing, "present in Copilot CLI, missing in Cursor"),
+                            cell(S::Missing, "present in Copilot CLI, missing in Cline"),
+                        ],
+                    ),
+                },
+                CoverageRowView {
+                    key: ItemKey(8),
+                    label: t("project-only"),
+                    sub: t("local ams-fake-tool --mode scan"),
+                    credential_differs: false,
+                    cells: eight(
+                        [
+                            cell(S::Missing, ""),
+                            cell(S::Missing, ""),
+                            cell(S::Missing, ""),
+                            cell(S::Missing, ""),
+                            cell(S::Missing, ""),
+                        ],
+                        [
+                            cell_note(
+                                S::Present,
+                                "in the project layer",
+                                "project layer, read-only",
+                                false,
+                            ),
+                            cell(S::Missing, ""),
+                            cell(S::Missing, ""),
+                        ],
+                    ),
                 },
                 CoverageRowView {
                     key: ItemKey(7),
                     label: t("remote-beta"),
                     sub: t("remote transport"),
                     credential_differs: false,
-                    cells: [
-                        cell(S::Present, ""),
-                        cell(S::Present, ""),
-                        cell(
-                            S::Incompatible,
-                            "client cannot represent a field of this definition",
-                        ),
-                        cell(S::Missing, ""),
-                        cell(S::Missing, ""),
-                    ],
+                    cells: eight(
+                        [
+                            cell(S::Present, ""),
+                            cell(S::Present, ""),
+                            cell(
+                                S::Incompatible,
+                                "client cannot represent a field of this definition",
+                            ),
+                            cell(S::Missing, ""),
+                            cell(S::Missing, ""),
+                        ],
+                        [
+                            cell(S::Present, ""),
+                            cell(S::Present, ""),
+                            cell(S::Present, ""),
+                        ],
+                    ),
                 },
             ],
             ArtifactKind::Skill => vec![CoverageRowView {
@@ -691,26 +1010,40 @@ impl Service for FakeService {
                 label: t("ams-valid-skill"),
                 sub: t("license MIT"),
                 credential_differs: false,
-                cells: [
-                    cell(S::Present, "$COPILOT_HOME/skills"),
-                    cell(S::Present, ""),
-                    cell(S::Present, "$HOME/.agents/skills"),
-                    cell(S::Present, "$KIRO_HOME/skills"),
-                    cell(S::Present, ""),
-                ],
+                cells: eight(
+                    [
+                        cell(S::Present, "$COPILOT_HOME/skills"),
+                        cell(S::Present, ""),
+                        cell(S::Present, "$HOME/.agents/skills"),
+                        cell(S::Present, "$KIRO_HOME/skills"),
+                        cell(S::Present, ""),
+                    ],
+                    [
+                        cell(S::Present, "$HOME/.claude/skills"),
+                        cell(S::Present, "$HOME/.cursor/skills"),
+                        cell(S::Missing, ""),
+                    ],
+                ),
             }],
             ArtifactKind::Instruction => vec![CoverageRowView {
                 key: ItemKey(32),
                 label: t("Global guidance"),
                 sub: t("AGENTS.md, steering"),
                 credential_differs: false,
-                cells: [
-                    cell(S::Present, "copilot-instructions.md"),
-                    cell(S::Present, "user-profile instructions"),
-                    cell(S::Present, "AGENTS.override.md selected"),
-                    cell(S::Present, "steering"),
-                    cell(S::Present, "kilo.jsonc references"),
-                ],
+                cells: eight(
+                    [
+                        cell(S::Present, "copilot-instructions.md"),
+                        cell(S::Present, "user-profile instructions"),
+                        cell(S::Present, "AGENTS.override.md selected"),
+                        cell(S::Present, "steering"),
+                        cell(S::Present, "kilo.jsonc references"),
+                    ],
+                    [
+                        cell(S::Present, "CLAUDE.md"),
+                        cell(S::Present, "rules folder"),
+                        cell(S::Present, "rules folder"),
+                    ],
+                ),
             }],
         };
         Ok(CoverageView {
@@ -722,6 +1055,23 @@ impl Service for FakeService {
             },
             kind,
             rows: if b.empty_coverage { vec![] } else { rows },
+            columns: ClientId::ALL
+                .iter()
+                .map(|c| CoverageColumn {
+                    client: *c,
+                    name: t(c.label()),
+                    version_state: t(match c {
+                        ClientId::CopilotCli | ClientId::CopilotVsCode => "unverified",
+                        ClientId::ClaudeCode => "verified 2.1.341",
+                        ClientId::Cursor => "verified 3.34.23",
+                        ClientId::Cline => "verified 4.1.30",
+                        _ => "verified",
+                    }),
+                })
+                .collect(),
+            footnote: t(
+                "Read-only and not readable. A read-only note under a cell means the layer or location is shown and never written. Not readable (kept by the client outside files): Claude Code: the per-project on and off choice of a server; Cursor: the User Rules of the editor.",
+            ),
         })
     }
 

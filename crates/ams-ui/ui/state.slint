@@ -8,6 +8,8 @@ export global Nav {
     // First launch is read-only (FR-SAFE-5). The chip in the banner always shows the mode.
     in-out property <bool> read-only: true;
     in-out property <bool> narrow: false;
+    // below about 1240 px at 100 percent text the Coverage legend takes two rows
+    in-out property <bool> medium: false;
     // polite status text announced by the shell live region
     in-out property <string> announce: "";
     // bumped when a sheet closes so the shell moves focus back

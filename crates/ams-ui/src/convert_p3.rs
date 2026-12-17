@@ -40,12 +40,14 @@ pub(crate) fn act_rows(view: &v::CoverageActionsView) -> (Vec<g::ActRow>, Vec<Ac
             let ops = view.offered(row, client);
             let cell = &row.cells[client.index()];
             let missing = cell.state == v::CoverageState::Missing;
-            if ops.is_empty() && !missing {
+            if ops.is_empty() && !missing && cell.read_only.is_none() {
                 continue;
             }
             let cap = view.capability(client);
             let reason: SharedString = if !ops.is_empty() {
                 SharedString::default()
+            } else if let Some(r) = &cell.read_only {
+                r.as_str().into()
             } else if cap.write == v::RowWrite::Writable {
                 format!("{}: this operation is not available", client.label()).into()
             } else {

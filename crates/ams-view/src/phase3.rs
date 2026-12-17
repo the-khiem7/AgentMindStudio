@@ -100,6 +100,11 @@ impl ClientCapabilityView {
             (ClientId::Codex, RowWrite::Unverified) => "Codex: not verified on this computer",
             (ClientId::Kiro, RowWrite::Unverified) => "Kiro: not verified on this computer",
             (ClientId::Kilo, RowWrite::Unverified) => "Kilo: not verified on this computer",
+            (ClientId::ClaudeCode, RowWrite::Unverified) => {
+                "Claude Code: not verified on this computer"
+            }
+            (ClientId::Cursor, RowWrite::Unverified) => "Cursor: not verified on this computer",
+            (ClientId::Cline, RowWrite::Unverified) => "Cline: not verified on this computer",
             (ClientId::CopilotCli, _) => "Copilot CLI: read only, AMS does not change its files",
             (ClientId::CopilotVsCode, _) => {
                 "Copilot VS Code: read only, AMS does not change its files"
@@ -107,6 +112,9 @@ impl ClientCapabilityView {
             (ClientId::Codex, _) => "Codex: read only, AMS does not change its files",
             (ClientId::Kiro, _) => "Kiro: read only, AMS does not change its files",
             (ClientId::Kilo, _) => "Kilo: read only, AMS does not change its files",
+            (ClientId::ClaudeCode, _) => "Claude Code: read only, AMS does not change its files",
+            (ClientId::Cursor, _) => "Cursor: read only, AMS does not change its files",
+            (ClientId::Cline, _) => "Cline: read only, AMS does not change its files",
         }
     }
 
@@ -127,6 +135,9 @@ pub struct CellActionView {
     pub binding: Option<ItemKey>,
     /// Whether the binding is enabled; `None` when the client has no such flag.
     pub enabled: Option<bool>,
+    /// The cell holds a binding that is shown and never written (a read-only layer or a
+    /// deprecated location): the sentence that says so. `None` for a binding that can be changed.
+    pub read_only: Option<SafeText>,
 }
 
 /// One row of the matrix. `key` is the logical item: the source of an Add.
@@ -135,7 +146,7 @@ pub struct CoverageActionRow {
     pub key: ItemKey,
     pub label: SafeText,
     /// One cell per client, in [`ClientId::ALL`] order.
-    pub cells: [CellActionView; 5],
+    pub cells: [CellActionView; ClientId::COUNT],
 }
 
 /// The operations the Coverage matrix may offer, per cell, with the capability that allows them.
@@ -144,7 +155,7 @@ pub struct CoverageActionsView {
     pub generation: u64,
     pub kind: ArtifactKind,
     /// One capability per client, in [`ClientId::ALL`] order.
-    pub capabilities: [ClientCapabilityView; 5],
+    pub capabilities: [ClientCapabilityView; ClientId::COUNT],
     pub rows: Vec<CoverageActionRow>,
 }
 

@@ -22,6 +22,7 @@ use ams_view::{
 
 use super::inventory::{cell_for, field};
 use super::model::{Key, Text, adapter_of_client, clients_of, encode_key, kind_of_view};
+use super::phase6;
 use super::scanned::{Group, Scanned};
 
 fn adapter_of(c: ClientId) -> AdapterId {
@@ -162,7 +163,7 @@ pub(crate) fn capabilities(
     t: &Text,
     registry: &Registry,
     detections: &[Detection],
-) -> [ClientCapabilityView; 5] {
+) -> [ClientCapabilityView; ClientId::COUNT] {
     ClientId::ALL.map(|c| capability(t, registry, detections, c))
 }
 
@@ -174,13 +175,52 @@ fn mcp_enabled(sc: &Scanned, id: ItemId) -> Option<bool> {
 }
 
 /// The binding of one group in one client: the item of the closest layer.
-fn binding_of(sc: &Scanned, g: &Group, client: ClientId) -> Option<ItemId> {
+fn binding_of(registry: &Registry, sc: &Scanned, g: &Group, client: ClientId) -> Option<ItemId> {
     sc.client_items(g, client)
         .into_iter()
         .filter_map(|id| sc.item(id))
         .filter(|i| i.scope == ScopeKind::User)
+        .filter(|i| {
+            !phase6::shows_access(client)
+                || phase6::binding_facts(registry, sc, i, client)
+                    .is_some_and(|f| f.access.writable())
+        })
         .min_by_key(|i| (std::cmp::Reverse(i.layer.rank), i.id))
         .map(|i| i.id)
+}
+
+/// The sentence for a cell whose bindings are all read-only: which place, and that it is never written.
+fn read_only_sentence(
+    t: &Text,
+    registry: &Registry,
+    sc: &Scanned,
+    g: &Group,
+    client: ClientId,
+) -> Option<ams_view::SafeText> {
+    if !phase6::shows_access(client) {
+        return None;
+    }
+    let facts: Vec<phase6::BindingFacts> = sc
+        .client_items(g, client)
+        .into_iter()
+        .filter_map(|id| sc.item(id))
+        .filter_map(|i| phase6::binding_facts(registry, sc, i, client))
+        .collect();
+    let first = facts.first()?;
+    let text = if first.deprecated {
+        format!(
+            "{}, {}: this binding is shown and never written or moved",
+            client.label(),
+            first.place
+        )
+    } else {
+        format!(
+            "{}, {}: this binding is read-only and is never written",
+            client.label(),
+            first.place
+        )
+    };
+    Some(t.s(&text))
 }
 
 pub(crate) fn coverage_actions(
@@ -202,12 +242,17 @@ pub(crate) fn coverage_actions(
             );
             let cells = ClientId::ALL.map(|client| {
                 let state = cell_for(t, registry, sc, g, client).state;
-                let found = binding_of(sc, g, client);
+                let found = binding_of(registry, sc, g, client);
+                let read_only = match found {
+                    Some(_) => None,
+                    None => read_only_sentence(t, registry, sc, g, client),
+                };
                 CellActionView {
                     state,
                     binding: found
                         .map(|id| encode_key(sc.generation, Key::Item(id.0, Some(client)))),
                     enabled: found.and_then(|id| mcp_enabled(sc, id)),
+                    read_only,
                 }
             });
             CoverageActionRow {
@@ -299,7 +344,7 @@ pub(crate) fn compare_view(
     }
     // the source of the comparison: the binding picked, else the first item of the group
     let first = picked
-        .and_then(|c| binding_of(sc, g, c))
+        .and_then(|c| binding_of(registry, sc, g, c))
         .or_else(|| g.items.first().copied())?;
     let (item, m) = mcp_item(sc, first)?;
     let mut portable: Vec<DetailField> = vec![field(
@@ -335,7 +380,7 @@ pub(crate) fn compare_view(
     // the per-client credential overrides: names only, values hidden
     let mut overrides = Vec::new();
     for client in ClientId::ALL {
-        let Some(id) = binding_of(sc, g, client) else {
+        let Some(id) = binding_of(registry, sc, g, client) else {
             continue;
         };
         let Some((_, cm)) = mcp_item(sc, id) else {

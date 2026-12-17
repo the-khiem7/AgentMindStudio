@@ -137,8 +137,8 @@ export component AppWindow inherits Window {
     // The narrow layout (navigation on top) starts at 720 px of window width at 100 percent text and
     // scales with the text size, so 225 percent text reflows at 1,620 px instead of overflowing the banner.
     property <float> size-k: Tokens.k;
-    changed width => { Nav.narrow = self.width < 720px * Tokens.k; }
-    changed size-k => { Nav.narrow = self.width < 720px * Tokens.k; }
+    changed width => { Nav.narrow = self.width < 720px * Tokens.k; Nav.medium = self.width < 1240px * Tokens.k; }
+    changed size-k => { Nav.narrow = self.width < 720px * Tokens.k; Nav.medium = self.width < 1240px * Tokens.k; }
     property <Route> route: Nav.route;
     changed route => { Actions.navigated(Nav.route); Actions.write-navigated(Nav.route); SkillsActions.skills-navigated(Nav.route); }
     // sheet closed: the invoker takes focus back; when none did, the main region does after 60 ms
@@ -149,7 +149,7 @@ export component AppWindow inherits Window {
         running: false;
         triggered => { self.running = false; if (!Nav.restored) { main-target.focus(); } }
     }
-    init => { Nav.narrow = self.width < 720px * Tokens.k; }
+    init => { Nav.narrow = self.width < 720px * Tokens.k; Nav.medium = self.width < 1240px * Tokens.k; }
 
     VerticalLayout {
         // ---- banner: skip link, crumbs, always-visible mode and scan health --------------------

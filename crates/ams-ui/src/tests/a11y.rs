@@ -27,7 +27,7 @@ fn the_shell_names_its_regions() {
     });
     assert!(sheet, "the sheet is a named region");
     // the scan health chip is a polite live region, a running scan too (A11Y-2)
-    let chip = h::find_prefix(&r.ui, "2 ready, 2 warning, 1 not detected")
+    let chip = h::find_prefix(&r.ui, "5 ready, 2 warning, 1 not detected")
         .and_then(|e| e.accessible_live_region());
     assert_eq!(chip, Some(AccessibleLiveness::Polite));
 }

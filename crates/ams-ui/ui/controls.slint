@@ -406,3 +406,62 @@ export component Segmented inherits Rectangle {
     }
 }
 
+// The same choice as Segmented, laid out on a grid so a long strip wraps to a second row when the
+// text is large (AMS-D129). `per-row` is how many tabs one row holds; the arrow keys move along the
+// reading order, so the wrap changes only where a tab is drawn.
+export component WrapTabs inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> current: 0;
+    in property <string> label;
+    in property <int> per-row: 8;
+    property <bool> key-moved: false;
+    callback changed-to(int);
+    preferred-height: grid.preferred-height + 4px;
+    preferred-width: grid.preferred-width + 4px;
+    border-width: 1px;
+    border-color: Tokens.line-strong;
+    border-radius: Tokens.r-control;
+    background: Tokens.inset;
+    accessible-role: radio-group;
+    accessible-label: root.label;
+    grid := GridLayout {
+        padding: 2px;
+        spacing: 2px;
+        for opt[i] in root.options: Rectangle {
+            property <bool> on: i == root.current;
+            row: Math.floor(i / root.per-row);
+            col: Math.mod(i, root.per-row);
+            min-width: 48px;
+            min-height: Tokens.button-h - 4px;
+            preferred-width: max(48px, t.preferred-width + Tokens.s4);
+            background: self.on ? Tokens.accent : ta.has-hover ? Tokens.hover : transparent;
+            border-radius: Tokens.r-control - 1px;
+            animate background { duration: Tokens.d-fast; easing: ease-out; }
+            accessible-role: radio-button;
+            accessible-label: opt;
+            accessible-checkable: true;
+            accessible-checked: self.on;
+            accessible-enabled: !Nav.modal;
+            accessible-action-default => { if (!Nav.modal) { root.current = i; root.changed-to(i); } }
+            ta := TouchArea { enabled: !Nav.modal; clicked => { fs.focus(); root.current = i; root.changed-to(i); } }
+            changed on => { if (self.on && root.key-moved) { root.key-moved = false; fs.focus(); } }
+            fs := FocusScope {
+                enabled: !Nav.modal;
+                focus-on-tab-navigation: i == root.current;
+                changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } }
+                key-pressed(e) => {
+                    if (e.text == Key.RightArrow && i < root.options.length - 1) { root.key-moved = true; root.current = i + 1; root.changed-to(i + 1); return accept; }
+                    if (e.text == Key.LeftArrow && i > 0) { root.key-moved = true; root.current = i - 1; root.changed-to(i - 1); return accept; }
+                    return reject;
+                }
+            }
+            t := Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: opt; color: i == root.current ? Tokens.on-accent : Tokens.text; font-size: Tokens.t-body;
+                        font-weight: Tokens.w-strong; horizontal-alignment: center; vertical-alignment: center; }
+            Rectangle {
+                x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px;
+                border-width: Tokens.focus-width; border-color: Tokens.focus; border-radius: Tokens.r-control + 2px;
+                visible: fs.has-focus;
+            }
+        }
+    }
+}

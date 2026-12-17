@@ -7,15 +7,16 @@ use ams_core::inventory::{
 };
 use ams_registry::Registry;
 use ams_view::{
-    ClientId, Confidence, CoverageCell, CoverageRowView, CoverageState, CoverageView,
-    CredentialBinding, DetailField, Freshness, InventoryNode, InventoryQuery, InventoryTree,
-    ItemDetail, ItemKey, NodeKind, RedactedValue, SafeText,
+    ClientId, Confidence, CoverageCell, CoverageColumn, CoverageRowView, CoverageState,
+    CoverageView, CredentialBinding, DetailField, Freshness, InventoryNode, InventoryQuery,
+    InventoryTree, ItemDetail, ItemKey, NodeKind, RedactedValue, SafeText,
 };
 
 use super::clients::{ownership_of, scope_view};
 use super::model::{
     Key, Text, adapter_kind, adapter_reads, clients_of, encode_key, view_confidence, view_kind,
 };
+use super::phase6;
 use super::scanned::{Group, Scanned, item_display_path, source_diagnostic};
 
 fn layer_phrase(item: &Item) -> String {
@@ -59,6 +60,40 @@ fn item_status(item: &Item) -> String {
         s.push_str(", linked file");
     }
     s
+}
+
+/// The small note under a cell and whether its binding sits in a deprecated location. A binding in
+/// a deprecated location is always named (the client may copy it over the written file); otherwise
+/// a cell with one written binding has no note, and one that holds only read-only bindings names
+/// the first place.
+fn cell_access(
+    registry: &Registry,
+    sc: &Scanned,
+    mine: &[ItemId],
+    client: ClientId,
+) -> (String, bool) {
+    if !phase6::shows_access(client) {
+        return (String::new(), false);
+    }
+    let facts: Vec<phase6::BindingFacts> = mine
+        .iter()
+        .filter_map(|id| sc.item(*id))
+        .filter_map(|i| phase6::binding_facts(registry, sc, i, client))
+        .collect();
+    if let Some(d) = facts.iter().find(|f| f.deprecated) {
+        return (phase6::cell_note(d), true);
+    }
+    match facts.first() {
+        Some(f) if !facts.iter().any(|f| f.access.writable()) => (phase6::cell_note(f), false),
+        _ => (String::new(), false),
+    }
+}
+
+fn capitalize(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map(|f| f.to_uppercase().collect::<String>() + c.as_str())
+        .unwrap_or_default()
 }
 
 /// State and sentence of one client's cell for a logical item.
@@ -122,9 +157,17 @@ pub(crate) fn cell_for(
             )
         }
     };
+    let (note, deprecated) = cell_access(registry, sc, &mine, client);
+    let detail = if note.is_empty() {
+        detail
+    } else {
+        format!("{detail} {}.", capitalize(&note))
+    };
     CoverageCell {
         state,
         detail: t.s(&detail),
+        note: t.s(&note),
+        deprecated,
     }
 }
 
@@ -133,7 +176,7 @@ fn status_of_group(
     registry: &Registry,
     sc: &Scanned,
     g: &Group,
-) -> (String, [CoverageCell; 5]) {
+) -> (String, [CoverageCell; ClientId::COUNT]) {
     let cells = ClientId::ALL.map(|c| cell_for(t, registry, sc, g, c));
     let count = |s: CoverageState| cells.iter().filter(|c| c.state == s).count();
     let status = if count(CoverageState::Conflict) > 0 {
@@ -213,6 +256,14 @@ pub(crate) fn tree(
             confidence: view_confidence(first.confidence),
         });
         for (item, client) in rows {
+            let facts = phase6::binding_facts(registry, sc, item, client);
+            let place = facts
+                .as_ref()
+                .map_or_else(|| layer_phrase(item), |f| f.place.clone());
+            let status = match &facts {
+                Some(f) => phase6::binding_status(&item_status(item), f),
+                None => item_status(item),
+            };
             let alias = if item.name.eq_ignore_ascii_case(&g.label) {
                 String::new()
             } else {
@@ -222,12 +273,8 @@ pub(crate) fn tree(
                 key: encode_key(sc.generation, Key::Item(item.id.0, Some(client))),
                 depth: 2,
                 kind: NodeKind::Binding,
-                label: t.s(&format!(
-                    "{}, {}{alias}",
-                    client.label(),
-                    layer_phrase(item)
-                )),
-                status: t.s(&item_status(item)),
+                label: t.s(&format!("{}, {place}{alias}", client.label())),
+                status: t.s(&status),
                 expandable: false,
                 expanded: false,
                 client: Some(client),
@@ -313,6 +360,15 @@ pub(crate) fn coverage(
         freshness: Freshness::Fresh,
         kind: view_kind(kind),
         rows,
+        columns: ClientId::ALL
+            .into_iter()
+            .map(|c| CoverageColumn {
+                client: c,
+                name: t.s(c.label()),
+                version_state: t.s(&phase6::column_state(registry, &sc.detections, c)),
+            })
+            .collect(),
+        footnote: t.s(&phase6::footnote()),
     }
 }
 
@@ -427,16 +483,17 @@ pub(crate) fn detail(
                 let args: Vec<&str> = m.args.iter().map(|a| a.as_str()).collect();
                 fields.push(field(t, "Arguments", &args.join(" "), true));
             }
-            fields.push(field(
-                t,
-                "Enabled",
-                match m.enabled {
-                    Some(true) => "yes",
-                    Some(false) => "no",
-                    None => "not stated",
-                },
-                false,
-            ));
+            let enabled = match m.enabled {
+                Some(true) => "yes",
+                Some(false) => "no",
+                None => "not stated",
+            };
+            let enabled = if clients.contains(&ClientId::ClaudeCode) {
+                format!("{enabled}. Claude Code per-project choice: not readable")
+            } else {
+                enabled.to_owned()
+            };
+            fields.push(field(t, "Enabled", &enabled, false));
             if let ams_core::inventory::FingerprintView::Computed {
                 version,
                 quality,
@@ -529,6 +586,44 @@ pub(crate) fn detail(
     if !item.notes.is_empty() {
         fields.push(field(t, "Notes", &note_words(&item.notes), false));
     }
+    let mut notices: Vec<String> = Vec::new();
+    let scope_items: Vec<&Item> = match group {
+        Some(g) if group_key.is_some() => g.items.iter().filter_map(|i| sc.item(*i)).collect(),
+        _ => vec![item],
+    };
+    if group_key.is_some()
+        && let Some(row) = phase6::binding_access_row(registry, sc, &scope_items)
+    {
+        fields.push(field(t, "Binding access", &row, false));
+    }
+    for it in &scope_items {
+        for c in clients_of(it)
+            .into_iter()
+            .filter(|c| client.is_none_or(|x| x == *c))
+        {
+            let Some(f) = phase6::binding_facts(registry, sc, it, c) else {
+                continue;
+            };
+            if client.is_some() && group_key.is_none() {
+                let text = if f.deprecated {
+                    "Deprecated, read-only. Never written or moved".to_owned()
+                } else if f.access.writable() {
+                    "Writable, through plan review".to_owned()
+                } else {
+                    format!("Read-only ({})", f.place)
+                };
+                fields.push(field(t, "Binding access", &text, false));
+            }
+            if f.deprecated {
+                notices.push(format!(
+                    "{}, {}: this binding comes from a deprecated file. It is shown, never written or moved.",
+                    c.label(),
+                    f.place
+                ));
+            }
+        }
+    }
+    notices.dedup();
     let src = sc.inv.sources.get(item.source);
     let diagnostics = sc
         .inv
@@ -563,5 +658,6 @@ pub(crate) fn detail(
         confidence: view_confidence(item.confidence),
         diagnostics,
         has_raw: item.state != ParseState::NotFound,
+        notices: notices.iter().map(|n| t.s(n)).collect(),
     })
 }

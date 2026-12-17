@@ -243,7 +243,7 @@ fn text_size_2_25_adds_no_collision_on_any_route() {
 
 #[test]
 fn line_height_alone_keeps_the_matrix() {
-    // line height 1.5 alone does not reflow the matrix: the cells grow with the line factor (48 x 1.5 = 72)
+    // line height 1.5 alone does not reflow the matrix: the cells grow with the line factor ((48 + 20) x 1.5 = 102)
     let r = Rig::open(
         Behavior::default(),
         &Config {
@@ -256,7 +256,7 @@ fn line_height_alone_keeps_the_matrix() {
     h::settle();
     let cell = h::find_prefix(&r.ui, "collision, Copilot CLI, Present")
         .expect("the matrix is still shown");
-    assert_eq!(cell.size().height, 72.0);
+    assert_eq!(cell.size().height, 102.0);
 }
 
 #[test]

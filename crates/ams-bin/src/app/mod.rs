@@ -10,6 +10,7 @@ mod clients;
 mod inventory;
 mod model;
 mod phase3;
+mod phase6;
 mod ports;
 mod raw;
 mod real;
@@ -738,6 +739,8 @@ impl Service for AppService {
                 freshness: ams_view::Freshness::Fresh,
                 kind,
                 rows: Vec::new(),
+                columns: Vec::new(),
+                footnote: SafeText::from_catalogue(""),
             },
         })
     }

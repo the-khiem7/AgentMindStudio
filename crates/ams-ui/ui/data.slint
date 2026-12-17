@@ -34,6 +34,12 @@ export struct LayerRow {
     confidence: string,
     shadowed: bool,
     diagnostics: [DiagRow],
+    badge: string,          // "Verified 2.1.341" or the unverified-version warning; empty for none
+    badge-warn: bool,
+    deprecated: bool,       // a location the client replaced: read-only, never written or moved
+    note: string,           // one line under the path
+    access: string,         // the "Writable" row of the selected layer; empty hides it
+    plan-warning: string,   // block for a file that also holds the client's own state
 }
 
 export struct ClientRow {
@@ -46,18 +52,25 @@ export struct ClientRow {
     evidence: string,
     note: string,
     layers: [LayerRow],
+    client-line: string,        // "Claude Code, VS Code extension 2.1.341"; empty hides the row
+    version-state: string,      // "Verified for 2.1.341"; empty hides the row
+    deprecated-notice: string,  // block that names a deprecated location in use
+    not-readable: string,       // state the client keeps outside files
 }
 
 export struct Cell {
     state: CellState,
     detail: string,  // accessible description and tooltip: alias, credential note
+    note: string,    // small line under the state: "local layer, read-only"
+    deprecated: bool, // drawn in the warning colour; the state word stays
 }
 
 export struct CoverageRow {
     label: string,
     sub: string,
     credential-differs: bool, // separate indicator (FR-COV-3)
-    cells: [Cell],            // always 5, in the column order of Store.columns
+    cells: [Cell],            // always 8, in the column order of Store.columns
+    summary: string,          // the state in every client as one sentence, for the list and screen readers
 }
 
 export struct InvNode {

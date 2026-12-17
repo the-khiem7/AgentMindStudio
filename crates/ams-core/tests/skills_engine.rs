@@ -66,6 +66,9 @@ fn descriptor() -> AdapterDescriptor {
             scope: ScopeKind::User,
             shape: SourceShape::SkillRoot,
             suffix: None,
+            label: None,
+            deprecated: false,
+            inside: None,
         }],
         rows: vec![CapabilityRow {
             surface: surface.clone(),

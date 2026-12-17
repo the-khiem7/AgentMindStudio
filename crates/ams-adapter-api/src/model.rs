@@ -125,6 +125,18 @@ pub struct SourceDecl {
     /// File-name suffix of a `MarkdownDir` source, for example `.instructions.md`.
     #[serde(default)]
     pub suffix: Option<String>,
+    /// Name the Clients screen shows for the layer, such as `Local layer` or `Older location:
+    /// VS Code storage`. Absent: the screen derives one from the scope.
+    #[serde(default)]
+    pub label: Option<String>,
+    /// The client still reads this location but has replaced it. AMS shows it read-only with a
+    /// warning and never writes or moves it (AMS-D118).
+    #[serde(default)]
+    pub deprecated: bool,
+    /// The part of the file this declaration reads, such as `mcpServers`, when the file also holds
+    /// other state of the client. Absent: the declaration reads the whole file.
+    #[serde(default)]
+    pub inside: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -554,6 +566,21 @@ scope = "user"
         assert_eq!(d.sources[0].shape, SourceShape::File);
         assert!(d.sources[0].suffix.is_none());
         assert!(d.detect.is_empty());
+        // the display facts of the Clients screen default too (AMS-D130)
+        assert!(d.sources[0].label.is_none());
+        assert!(!d.sources[0].deprecated);
+        assert!(d.sources[0].inside.is_none());
+    }
+
+    #[test]
+    fn source_display_facts_parse_when_given() {
+        let json = r#"{"id":"x.old","template":"$HOME/old.json","format":"json",
+            "consumers":["x-cli"],"scope":"user","label":"Older location: Documents",
+            "deprecated":true,"inside":"mcpServers"}"#;
+        let s: SourceDecl = serde_json::from_str(json).unwrap();
+        assert_eq!(s.label.as_deref(), Some("Older location: Documents"));
+        assert!(s.deprecated);
+        assert_eq!(s.inside.as_deref(), Some("mcpServers"));
     }
 
     // The API crate has no TOML parser; JSON carries the same serde shapes for this check.

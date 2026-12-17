@@ -10,10 +10,11 @@ fn cell(state: CoverageState, binding: Option<u64>, enabled: Option<bool>) -> Ce
         state,
         binding: binding.map(ItemKey),
         enabled,
+        read_only: None,
     }
 }
 
-fn view(caps: [ClientCapabilityView; 5], kind: ArtifactKind) -> CoverageActionsView {
+fn view(caps: [ClientCapabilityView; ClientId::COUNT], kind: ArtifactKind) -> CoverageActionsView {
     let missing = || cell(CoverageState::Missing, None, None);
     CoverageActionsView {
         generation: 1,
@@ -28,6 +29,9 @@ fn view(caps: [ClientCapabilityView; 5], kind: ArtifactKind) -> CoverageActionsV
                 cell(CoverageState::Present, Some(3), Some(false)),
                 cell(CoverageState::Present, Some(4), None),
                 cell(CoverageState::Present, None, Some(true)),
+                missing(),
+                missing(),
+                missing(),
             ],
         }],
     }
@@ -37,7 +41,7 @@ fn all_ops() -> Vec<RowOp> {
     vec![RowOp::Add, RowOp::Enable, RowOp::Disable, RowOp::Remove]
 }
 
-fn open_caps() -> [ClientCapabilityView; 5] {
+fn open_caps() -> [ClientCapabilityView; ClientId::COUNT] {
     ClientId::ALL.map(|c| ClientCapabilityView::writable(c, all_ops()))
 }
 

@@ -45,6 +45,8 @@ template = "$APPDATA/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cli
 format = "json"
 consumers = ["cline-vscode"]
 scope = "user"
+label = "Older location: VS Code storage"
+deprecated = true
 
 # Deprecated, read-only: the file below the Documents folder.
 [[sources]]
@@ -53,6 +55,8 @@ template = "$HOME/Documents/Cline/MCP/cline_mcp_settings.json"
 format = "json"
 consumers = ["cline-vscode", "cline-cli"]
 scope = "user"
+label = "Older location: Documents"
+deprecated = true
 
 # `%USERPROFILE%\.cline\skills`, the documented global root; the shared root is also read.
 [[sources]]

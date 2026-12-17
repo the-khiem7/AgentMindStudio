@@ -16,6 +16,9 @@ pub(crate) fn adapter_of_client(c: ClientId) -> &'static str {
         ClientId::Codex => "codex",
         ClientId::Kiro => "kiro",
         ClientId::Kilo => "kilo",
+        ClientId::ClaudeCode => "claude-code",
+        ClientId::Cursor => "cursor",
+        ClientId::Cline => "cline",
     }
 }
 

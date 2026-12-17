@@ -11,6 +11,7 @@ mod fakewrite;
 mod harness;
 mod host;
 mod keyboard;
+mod p6;
 mod phase3;
 mod screenshots;
 mod skillscollisions;

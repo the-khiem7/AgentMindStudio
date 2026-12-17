@@ -11,13 +11,14 @@
 import { Tokens } from "tokens.slint";
 import { CoverageRow, CellState } from "data.slint";
 import { StateGlyph, StateBadge, StateWords, Label } from "parts.slint";
-import { ListView } from "std-widgets.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
 import { Nav, FocusProbe } from "state.slint";
 
 component GridCell inherits Rectangle {
     in property <int> r;
-    in property <int> c;               // 0 is the row header, 1..5 are the surfaces
-    in property <int> cols: 6;
+    in property <int> c;               // 0 is the row header, 1..8 are the clients
+    in property <int> cols: 9;
+    in property <length> h: Tokens.cell-h;
     in property <int> total;
     in property <bool> active;         // roving tab stop
     in property <int> focus-tick;
@@ -33,11 +34,15 @@ component GridCell inherits Rectangle {
     property <CellState> st: root.head ? CellState.present : root.data.cells[root.c - 1].state;
     property <string> word: root.head ? "" : StateWords.cell-word(root.st);
     property <string> detail: root.head ? root.data.sub : root.data.cells[root.c - 1].detail;
+    property <string> note: root.head ? "" : root.data.cells[root.c - 1].note;
+    // a binding in a deprecated location keeps its state word and takes the warning colour and shape
+    property <bool> dep: root.head ? false : root.data.cells[root.c - 1].deprecated;
 
-    min-height: Tokens.cell-h;
-    preferred-height: Tokens.cell-h;
+    min-height: root.h;
+    preferred-height: root.h;
     background: root.selected ? Tokens.hover
         : root.head ? Tokens.panel
+        : root.dep ? Tokens.warn-tint
         : root.st == CellState.conflict ? Tokens.warn-tint
         : root.st == CellState.incompatible ? Tokens.danger-tint
         : root.st == CellState.linked ? Tokens.link-tint
@@ -84,18 +89,22 @@ component GridCell inherits Rectangle {
         Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.data.label; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-strong; wrap: word-wrap; }
         Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.data.sub; color: Tokens.text-muted; font-size: Tokens.t-caption; wrap: word-wrap; }
     }
-    if !root.head: HorizontalLayout {
-        padding-left: Tokens.s3; padding-right: Tokens.s2;
-        spacing: Tokens.s2;
-        alignment: start;
-        StateGlyph { state: root.st; size: 16px; y: (parent.height - self.height) / 2; }
-        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.word; color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; vertical-alignment: center; wrap: word-wrap; }
-        // credential difference is its own indicator, not folded into the structural state (FR-COV-3)
-        if root.data.credential-differs && root.st != CellState.missing: Rectangle {
-            width: 8px; height: 8px; y: (parent.height - self.height) / 2;
-            border-radius: 4px; background: Tokens.pin;
-            accessible-role: none;
+    if !root.head: VerticalLayout {
+        padding-left: Tokens.s3; padding-right: Tokens.s2; padding-top: 2px; padding-bottom: 2px;
+        alignment: center;
+        HorizontalLayout {
+            spacing: Tokens.s2;
+            alignment: start;
+            StateGlyph { state: root.dep ? CellState.conflict : root.st; size: 16px; y: 1px; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.word; color: Tokens.text; font-size: Tokens.t-small; font-weight: Tokens.w-strong; vertical-alignment: center; wrap: word-wrap; }
+            // credential difference is its own indicator, not folded into the structural state (FR-COV-3)
+            if root.data.credential-differs && root.st != CellState.missing: Rectangle {
+                width: 8px; height: 8px; y: 4px;
+                border-radius: 4px; background: Tokens.pin;
+                accessible-role: none;
+            }
         }
+        if root.note != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.note; color: Tokens.text-2; font-size: Tokens.t-caption; wrap: word-wrap; }
     }
 
     // focus ring: inside the cell edge so it is never clipped by neighbours, 3 px wide
@@ -110,90 +119,124 @@ component GridCell inherits Rectangle {
 // The six states with glyph and word, directly above the grid it explains (DR-4). Two columns at large
 // text, so "Intentional override" is never elided.
 export component Legend inherits Rectangle {
+    // two rows of three when the page is not wide enough for one row (the conflict entry also names the deprecated location)
+    in property <bool> two-rows: false;
+    property <int> per-row: Tokens.stack-columns ? 2 : root.two-rows ? 3 : 6;
     preferred-height: lg.preferred-height;
     accessible-role: text;
-    accessible-label: "Legend: Present, Missing, Linked aliases, Name collision, Incompatible, Intentional override.";
+    accessible-label: "Legend: Present, Missing, Linked aliases, Name collision or deprecated location, Incompatible, Intentional override.";
     lg := GridLayout {
         spacing: Tokens.s2;
         padding-top: Tokens.s1; padding-bottom: Tokens.s1;
         StateBadge { row: 0; col: 0; state: CellState.present; }
         StateBadge { row: 0; col: 1; state: CellState.missing; }
-        StateBadge { row: Tokens.stack-columns ? 1 : 0; col: Tokens.stack-columns ? 0 : 2; state: CellState.linked; }
-        StateBadge { row: Tokens.stack-columns ? 1 : 0; col: Tokens.stack-columns ? 1 : 3; state: CellState.conflict; }
-        StateBadge { row: Tokens.stack-columns ? 2 : 0; col: Tokens.stack-columns ? 0 : 4; state: CellState.incompatible; }
-        StateBadge { row: Tokens.stack-columns ? 2 : 0; col: Tokens.stack-columns ? 1 : 5; state: CellState.intentional; }    }
+        StateBadge { row: root.per-row > 2 ? 0 : 1; col: root.per-row > 2 ? 2 : 0; state: CellState.linked; }
+        StateBadge { row: root.per-row == 6 ? 0 : 1; col: root.per-row == 6 ? 3 : root.per-row == 3 ? 0 : 1; state: CellState.conflict; text: "Name collision, deprecated location"; }
+        StateBadge { row: root.per-row == 6 ? 0 : root.per-row == 3 ? 1 : 2; col: root.per-row == 6 ? 4 : root.per-row == 3 ? 1 : 0; state: CellState.incompatible; }
+        StateBadge { row: root.per-row == 6 ? 0 : root.per-row == 3 ? 1 : 2; col: root.per-row == 6 ? 5 : root.per-row == 3 ? 2 : 1; state: CellState.intentional; }
+    }
 }
-
 export component CoverageGrid inherits Rectangle {
     in property <[CoverageRow]> rows;
     in property <[string]> columns;
+    // the version state under each header: "verified 2.1.341", "verified", "unverified"
+    in property <[string]> states;
     in-out property <int> cur-row: 0;
     in-out property <int> cur-col: 1;
     callback open-cell(int, int);      // r, c (c == 0 means the whole row)
     property <int> focus-tick: 0;
-    property <int> cols: 6;
-    property <length> head-w: 240px;
-    property <length> col-w: (self.width - head-w) / 5;
+    property <int> cols: root.columns.length + 1;
+    property <length> head-w: 200px;
+    // Eight columns do not always fit: a column never gets narrower than this, and the matrix then scrolls sideways.
+    property <length> min-col-w: 100px * Tokens.k;
+    property <length> col-w: max(root.min-col-w, (self.width - head-w) / Math.max(1, root.columns.length));
+    property <length> row-h: Tokens.cell-h + 20px * Tokens.kh;
+    property <length> head-h: Tokens.row-h + 20px * Tokens.kh;
+    property <length> bar-h: 14px;
 
     accessible-role: list;
-    accessible-label: "Coverage matrix. Rows are artifacts, columns are Copilot CLI, Copilot VS Code, Codex, Kiro and Kilo. Arrow keys move, Enter opens the detail.";
+    accessible-label: "Coverage matrix. Rows are artifacts, columns are the clients named in the header, each with its version state. Arrow keys move, Enter opens the detail. The matrix scrolls sideways when the columns do not fit.";
     accessible-item-count: root.rows.length * root.cols;
 
     function clamp-go(r: int, c: int) {
         root.cur-row = Math.max(0, Math.min(root.rows.length - 1, r));
         root.cur-col = Math.max(0, Math.min(root.cols - 1, c));
         // keep the focused row inside the viewport
-        let y0 = root.cur-row * Tokens.cell-h;
+        let y0 = root.cur-row * root.row-h;
         if (y0 < -lv.content-y) { lv.content-y = -y0; }
-        else if (y0 + Tokens.cell-h > -lv.content-y + lv.visible-height) { lv.content-y = -(y0 + Tokens.cell-h - lv.visible-height); }
+        else if (y0 + root.row-h > -lv.content-y + lv.visible-height) { lv.content-y = -(y0 + root.row-h - lv.visible-height); }
+        root.show-col(root.cur-col);
         root.focus-tick += 1;
     }
 
-    VerticalLayout {
-        // header row: surface names (text, not only icons)
-        Rectangle {
-            height: Tokens.row-h;
-            background: Tokens.inset;
-            border-width: 1px; border-color: Tokens.line;
-            HorizontalLayout {
-                Rectangle { width: root.head-w; Label { text: "ARTIFACT"; x: Tokens.s3; } }
-                for name[i] in root.columns: Rectangle {
-                    width: root.col-w;
-                    accessible-role: text;
-                    accessible-label: "Column " + (i + 1) + ", " + name;
-                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: name; x: Tokens.s3; width: parent.width - Tokens.s3 * 2; color: Tokens.text; font-size: Tokens.t-small;
-                           font-weight: Tokens.w-strong; vertical-alignment: center; wrap: word-wrap; }
+    // keep the focused column inside the sideways viewport
+    function show-col(c: int) {
+        if (c == 0) { sv.content-x = 0px; return; }
+        let x0 = root.head-w + (c - 1) * root.col-w;
+        if (x0 < -sv.content-x + root.head-w) { sv.content-x = -(x0 - root.head-w); }
+        else if (x0 + root.col-w > -sv.content-x + root.width) { sv.content-x = -(x0 + root.col-w - root.width); }
+    }
+
+    min-width: root.head-w + root.min-col-w;
+    sv := ScrollView {
+        width: root.width; height: root.height;
+        content-width: root.head-w + root.col-w * root.columns.length;
+        content-height: self.height - root.bar-h;
+        vertical-scrollbar-policy: always-off;
+        VerticalLayout {
+            width: root.head-w + root.col-w * root.columns.length;
+            height: root.height - root.bar-h;
+            // header row: client names with their version state (text, not only icons)
+            Rectangle {
+                height: root.head-h;
+                background: Tokens.inset;
+                border-width: 1px; border-color: Tokens.line;
+                HorizontalLayout {
+                    Rectangle { width: root.head-w; Label { text: "ARTIFACT"; x: Tokens.s3; } }
+                    for name[i] in root.columns: Rectangle {
+                        width: root.col-w;
+                        accessible-role: text;
+                        accessible-label: "Column " + (i + 1) + ", " + name + ", " + root.states[i];
+                        VerticalLayout {
+                            padding-left: Tokens.s3; padding-right: Tokens.s2; alignment: center;
+                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: name; color: Tokens.text; font-size: Tokens.t-small;
+                                   font-weight: Tokens.w-strong; wrap: word-wrap; }
+                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.states[i]; color: Tokens.text-muted; font-size: Tokens.t-caption; wrap: word-wrap; }
+                        }
+                    }
                 }
             }
-        }
-        lv := ListView {
-            for rw[ri] in root.rows: HorizontalLayout {
-                height: Tokens.cell-h;
-                for k in root.cols: GridCell {
-                    width: k == 0 ? root.head-w : root.col-w;
-                    r: ri; c: k;
-                    total: root.rows.length;
-                    data: rw;
-                    col-name: k == 0 ? "" : root.columns[k - 1];
-                    active: ri == root.cur-row && k == root.cur-col;
-                    selected: ri == root.cur-row && k == root.cur-col;
-                    focus-tick: root.focus-tick;
-                    nav(dr, dc) => { root.clamp-go(root.cur-row + dr, root.cur-col + dc); }
-                    jump(kind) => {
-                        if (kind == 0) { root.clamp-go(root.cur-row, 0); }
-                        else if (kind == 1) { root.clamp-go(root.cur-row, root.cols - 1); }
-                        else if (kind == 2) { root.clamp-go(0, 0); }
-                        else { root.clamp-go(root.rows.length - 1, root.cols - 1); }
+            lv := ListView {
+                for rw[ri] in root.rows: HorizontalLayout {
+                    height: root.row-h;
+                    for k in root.cols: GridCell {
+                        width: k == 0 ? root.head-w : root.col-w;
+                        h: root.row-h;
+                        cols: root.cols;
+                        r: ri; c: k;
+                        total: root.rows.length;
+                        data: rw;
+                        col-name: k == 0 ? "" : root.columns[k - 1];
+                        active: ri == root.cur-row && k == root.cur-col;
+                        selected: ri == root.cur-row && k == root.cur-col;
+                        focus-tick: root.focus-tick;
+                        nav(dr, dc) => { root.clamp-go(root.cur-row + dr, root.cur-col + dc); }
+                        jump(kind) => {
+                            if (kind == 0) { root.clamp-go(root.cur-row, 0); }
+                            else if (kind == 1) { root.clamp-go(root.cur-row, root.cols - 1); }
+                            else if (kind == 2) { root.clamp-go(0, 0); }
+                            else { root.clamp-go(root.rows.length - 1, root.cols - 1); }
+                        }
+                        focused(r2, c2) => { root.cur-row = r2; root.cur-col = c2; root.show-col(c2); }
+                        open(r2, c2) => { root.open-cell(r2, c2); }
                     }
-                    focused(r2, c2) => { root.cur-row = r2; root.cur-col = c2; }
-                    open(r2, c2) => { root.open-cell(r2, c2); }
                 }
             }
         }
     }
 }
 
-// Plain table alternative and narrow layout. One card per row, explicit surface headings, no
+// Plain table alternative and narrow layout. One card per row, explicit client headings, no
 // position meaning. A screen reader gets the same sentences as in the grid.
 export component PlainTable inherits Rectangle {
     in property <[CoverageRow]> rows;
@@ -203,16 +246,11 @@ export component PlainTable inherits Rectangle {
     accessible-label: "Coverage as a list. Each item names every client and its state.";
     ListView {
         for row[ri] in root.rows: Rectangle {
-            height: 40px * Tokens.kh + Tokens.s3 + 5 * Tokens.row-h;
+            height: 40px * Tokens.kh + Tokens.s3 + root.columns.length * Tokens.row-h;
             accessible-role: list-item;
             accessible-item-index: ri;
             accessible-item-count: root.rows.length;
-            accessible-label: row.label + ". "
-                + StateWords.cell-word(row.cells[0].state) + " in " + root.columns[0] + ", "
-                + StateWords.cell-word(row.cells[1].state) + " in " + root.columns[1] + ", "
-                + StateWords.cell-word(row.cells[2].state) + " in " + root.columns[2] + ", "
-                + StateWords.cell-word(row.cells[3].state) + " in " + root.columns[3] + ", "
-                + StateWords.cell-word(row.cells[4].state) + " in " + root.columns[4] + "."
+            accessible-label: row.label + ". " + row.summary
                 + (row.credential-differs ? " Credential binding differs, values redacted." : "");
             accessible-enabled: !Nav.modal;
             accessible-action-default => { if (!Nav.modal) { root.open-row(ri); } }
@@ -228,6 +266,7 @@ export component PlainTable inherits Rectangle {
                     height: Tokens.row-h; spacing: Tokens.s3;
                     Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.columns[ci]; width: 160px; color: Tokens.text-2; font-size: Tokens.t-small; vertical-alignment: center; }
                     StateBadge { state: cell.state; }
+                    if cell.note != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: cell.note; color: cell.deprecated ? Tokens.warn : Tokens.text-2; font-size: Tokens.t-caption; vertical-alignment: center; }
                 }
             }
         }

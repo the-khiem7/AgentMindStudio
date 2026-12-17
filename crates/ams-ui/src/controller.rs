@@ -730,6 +730,7 @@ impl Controller {
                     store.set_detail_fields(cv::detail_fields(&d));
                     store.set_detail_creds(cv::credential_rows(&d));
                     store.set_detail_diagnostics(cv::detail_diagnostics(&d));
+                    store.set_detail_notices(cv::detail_notices(&d));
                     store.set_detail_has_raw(d.has_raw);
                     store.set_detail_shown(true);
                 }
@@ -779,6 +780,13 @@ impl Controller {
                 self.lock().cov_keys = view.rows.iter().map(|r| r.key).collect();
                 self.with_ui(|ui| {
                     let store = ui.global::<Store>();
+                    store.set_columns(slint::ModelRc::new(slint::VecModel::from(
+                        cv::column_names(&view),
+                    )));
+                    store.set_col_states(slint::ModelRc::new(slint::VecModel::from(
+                        cv::column_states(&view),
+                    )));
+                    store.set_cov_footnote(view.footnote.as_str().into());
                     store.set_coverage_rows(cv::coverage_rows(&view));
                     store.set_coverage_state(if view.rows.is_empty() {
                         PageState::Empty

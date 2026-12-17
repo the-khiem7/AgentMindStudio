@@ -134,7 +134,7 @@ fn service_flags_produce_the_states() {
     assert!(h::find_prefix(&r.ui, "No AI client was detected").is_some());
     assert_eq!(
         r.store().get_health_text(),
-        "0 ready, 0 warning, 5 not detected"
+        "0 ready, 0 warning, 8 not detected"
     );
     // stale
     let r = Rig::open(

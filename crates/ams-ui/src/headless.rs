@@ -169,9 +169,56 @@ impl Headless {
         settle();
     }
 
-    /// Picks the client shown on the Clients screen (0 to 4, in matrix order).
+    /// Picks the client shown on the Clients screen (0 to 7, in matrix order) and its first layer.
     pub fn select_client(&self, index: i32) {
-        self.ui.global::<Store>().set_client_idx(index);
+        let s = self.ui.global::<Store>();
+        s.set_client_idx(index);
+        s.set_layer_idx(0);
+        settle();
+    }
+
+    /// Picks the layer of the shown client whose name is `name`, as a click on its card does.
+    pub fn select_layer_named(&self, name: &str) {
+        use slint::Model;
+        let s = self.ui.global::<Store>();
+        let clients = s.get_clients();
+        let Some(c) = usize::try_from(s.get_client_idx())
+            .ok()
+            .and_then(|i| clients.row_data(i))
+        else {
+            return;
+        };
+        if let Some(i) = c.layers.iter().position(|l| l.name == name) {
+            s.set_layer_idx(i32::try_from(i).unwrap_or(0));
+        }
+        settle();
+    }
+
+    /// The window as it is now, encoded as PNG bytes (software renderer, no window on screen), with
+    /// its width and height. The UI has no filesystem authority: the caller writes the evidence file.
+    pub fn snapshot_png(&self) -> (Vec<u8>, u32, u32) {
+        let buf = self.snapshot();
+        (
+            png_bytes(buf.width(), buf.height(), buf.as_bytes()),
+            buf.width(),
+            buf.height(),
+        )
+    }
+
+    /// Sets the Windows text size factor the screens lay out for (1.0 to 2.25).
+    pub fn set_text_scale(&self, scale: f32) {
+        self.ui
+            .global::<crate::generated::Tokens>()
+            .set_text_scale(scale.clamp(1.0, 2.25));
+        settle();
+    }
+
+    /// Switches the light or dark colour set, as the Settings theme choice does.
+    pub fn set_dark(&self, dark: bool) {
+        self.ui
+            .global::<crate::generated::Tokens>()
+            .set_scheme_override(if dark { 2 } else { 1 });
+        self.ui.invoke_apply_scheme();
         settle();
     }
 
@@ -424,4 +471,68 @@ impl Headless {
     pub fn snapshot(&self) -> slint::SharedPixelBuffer<slint::Rgba8Pixel> {
         self.ui.window().take_snapshot().expect("snapshot")
     }
+}
+
+fn crc32(bytes: &[u8]) -> u32 {
+    let mut table = [0u32; 256];
+    for (i, slot) in table.iter_mut().enumerate() {
+        let mut c = u32::try_from(i).unwrap_or(0);
+        for _ in 0..8 {
+            c = if c & 1 == 1 {
+                0xEDB8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
+        }
+        *slot = c;
+    }
+    !bytes.iter().fold(!0u32, |c, b| {
+        table[((c ^ u32::from(*b)) & 0xFF) as usize] ^ (c >> 8)
+    })
+}
+
+fn adler32(bytes: &[u8]) -> u32 {
+    let (mut a, mut b) = (1u32, 0u32);
+    for x in bytes {
+        a = (a + u32::from(*x)) % 65521;
+        b = (b + a) % 65521;
+    }
+    (b << 16) | a
+}
+
+fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+    out.extend_from_slice(&u32::try_from(data.len()).unwrap_or(u32::MAX).to_be_bytes());
+    let mut body = kind.to_vec();
+    body.extend_from_slice(data);
+    out.extend_from_slice(&body);
+    out.extend_from_slice(&crc32(&body).to_be_bytes());
+}
+
+/// RGBA8 pixels as a PNG with stored (uncompressed) deflate blocks. Test evidence only.
+fn png_bytes(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
+    let stride = width as usize * 4;
+    let mut raw = Vec::with_capacity((stride + 1) * height as usize);
+    for row in rgba.chunks(stride.max(1)) {
+        raw.push(0);
+        raw.extend_from_slice(row);
+    }
+    let mut z = vec![0x78, 0x01];
+    let mut blocks = raw.chunks(65535).peekable();
+    while let Some(b) = blocks.next() {
+        z.push(u8::from(blocks.peek().is_none()));
+        let n = u16::try_from(b.len()).unwrap_or(u16::MAX);
+        z.extend_from_slice(&n.to_le_bytes());
+        z.extend_from_slice(&(!n).to_le_bytes());
+        z.extend_from_slice(b);
+    }
+    z.extend_from_slice(&adler32(&raw).to_be_bytes());
+    let mut out = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+    let mut ihdr = Vec::new();
+    ihdr.extend_from_slice(&width.to_be_bytes());
+    ihdr.extend_from_slice(&height.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+    chunk(&mut out, b"IHDR", &ihdr);
+    chunk(&mut out, b"IDAT", &z);
+    chunk(&mut out, b"IEND", &[]);
+    out
 }

@@ -80,6 +80,12 @@ pub(crate) fn layer_row(l: &v::LayerView) -> g::LayerRow {
         confidence: l.confidence.label().into(),
         shadowed: l.shadowed,
         diagnostics: diag_model(&l.diagnostics),
+        badge: s(&l.badge),
+        badge_warn: l.badge_warn,
+        deprecated: l.deprecated,
+        note: s(&l.note),
+        access: s(&l.access),
+        plan_warning: s(&l.plan_warning),
     }
 }
 
@@ -94,6 +100,10 @@ pub(crate) fn client_row(c: &v::ClientView) -> g::ClientRow {
         evidence: s(&c.evidence),
         note: s(&c.note),
         layers: model(c.layers.iter().map(layer_row).collect()),
+        client_line: s(&c.client_line),
+        version_state: s(&c.version_state),
+        deprecated_notice: s(&c.deprecated_notice),
+        not_readable: s(&c.not_readable),
     }
 }
 
@@ -197,27 +207,78 @@ pub(crate) fn credential_rows(d: &v::ItemDetail) -> ModelRc<g::CredRow> {
     )
 }
 
+pub(crate) fn detail_notices(d: &v::ItemDetail) -> ModelRc<SharedString> {
+    text_model(&d.notices)
+}
+
 pub(crate) fn detail_diagnostics(d: &v::ItemDetail) -> ModelRc<g::DiagRow> {
     diag_model(&d.diagnostics)
 }
 
+/// The word of a state, the same word the Slint `StateWords` shows.
+fn state_word(c: v::CoverageState) -> &'static str {
+    match c {
+        v::CoverageState::Present => "Present",
+        v::CoverageState::Missing => "Missing",
+        v::CoverageState::LinkedAlias => "Linked aliases",
+        v::CoverageState::Conflict => "Name collision",
+        v::CoverageState::Incompatible => "Incompatible",
+        v::CoverageState::IntentionalOverride => "Intentional override",
+    }
+}
+
+/// Column names of a coverage view: its own headers, or the clients in matrix order.
+pub(crate) fn column_names(view: &v::CoverageView) -> Vec<SharedString> {
+    if view.columns.is_empty() {
+        v::ClientId::ALL.iter().map(|c| c.label().into()).collect()
+    } else {
+        view.columns.iter().map(|c| s(&c.name)).collect()
+    }
+}
+
+/// The version state under each column header.
+pub(crate) fn column_states(view: &v::CoverageView) -> Vec<SharedString> {
+    if view.columns.is_empty() {
+        v::ClientId::ALL
+            .iter()
+            .map(|_| SharedString::default())
+            .collect()
+    } else {
+        view.columns.iter().map(|c| s(&c.version_state)).collect()
+    }
+}
+
 pub(crate) fn coverage_rows(view: &v::CoverageView) -> ModelRc<g::CoverageRow> {
+    let names = column_names(view);
     model(
         view.rows
             .iter()
-            .map(|r| g::CoverageRow {
-                label: s(&r.label),
-                sub: s(&r.sub),
-                credential_differs: r.credential_differs,
-                cells: model(
-                    r.cells
-                        .iter()
-                        .map(|c| g::Cell {
-                            state: cell_state(c.state),
-                            detail: s(&c.detail),
-                        })
-                        .collect(),
-                ),
+            .map(|r| {
+                let mut summary = r
+                    .cells
+                    .iter()
+                    .zip(names.iter())
+                    .map(|(c, n)| format!("{} in {n}", state_word(c.state)))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                summary.push('.');
+                g::CoverageRow {
+                    label: s(&r.label),
+                    sub: s(&r.sub),
+                    credential_differs: r.credential_differs,
+                    cells: model(
+                        r.cells
+                            .iter()
+                            .map(|c| g::Cell {
+                                state: cell_state(c.state),
+                                detail: s(&c.detail),
+                                note: s(&c.note),
+                                deprecated: c.deprecated,
+                            })
+                            .collect(),
+                    ),
+                    summary: summary.into(),
+                }
             })
             .collect(),
     )

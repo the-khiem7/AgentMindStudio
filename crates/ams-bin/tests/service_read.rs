@@ -43,8 +43,12 @@ fn the_five_surfaces_are_detected_and_every_item_shows_the_four_facts() {
 
     let v = scan_all(&svc);
     assert!(v.scanned);
-    assert_eq!(v.clients.len(), 5);
-    for c in &v.clients {
+    // eight clients; the sandbox holds the files of the first five
+    assert_eq!(v.clients.len(), 8);
+    for c in v.clients.iter().skip(5) {
+        assert_eq!(c.detection, Detection::NotDetected, "{:?}", c.id);
+    }
+    for c in v.clients.iter().take(5) {
         assert_eq!(c.detection, Detection::Detected, "{:?}", c.id);
         assert_ne!(c.health, Health::NotDetected, "{:?}", c.id);
         assert!(!c.layers.is_empty(), "{:?}", c.id);
@@ -165,7 +169,7 @@ fn tst_37_a_malformed_config_cannot_crash_the_scan() {
 
     let v = scan_all(&svc);
     assert!(v.scanned);
-    assert_eq!(v.clients.len(), 5);
+    assert_eq!(v.clients.len(), 8);
     let all_diags: Vec<_> = v
         .clients
         .iter()
@@ -181,7 +185,8 @@ fn tst_37_a_malformed_config_cannot_crash_the_scan() {
         all_diags.iter().any(|d| d.code == "AMS-CORE-007"),
         "the oversized file is a finding"
     );
-    for c in &v.clients {
+    // the sandbox holds malformed files of the first five clients only
+    for c in v.clients.iter().take(5) {
         assert!(
             c.layers
                 .iter()

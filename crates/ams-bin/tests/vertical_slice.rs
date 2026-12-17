@@ -75,6 +75,10 @@ fn the_vertical_slice_shows_every_item_with_its_four_facts_and_leaks_no_secret()
         // Clients: every layer of every surface with its path, owner and adapter confidence
         ui.go(Page::Clients);
         for (i, c) in view.clients.iter().enumerate() {
+            // a client with no file in the sandbox shows the "not detected" page, not its layers
+            if c.health == ams_view::Health::NotDetected {
+                continue;
+            }
             ui.select_client(i32::try_from(i).unwrap());
             let now = ui.strings();
             for l in &c.layers {

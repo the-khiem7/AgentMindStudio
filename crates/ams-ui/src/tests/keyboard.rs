@@ -167,7 +167,7 @@ fn coverage_grid_keys_and_enter_opens_the_inventory_detail() {
     );
     h::key(&r.ui, Key::End);
     assert!(
-        h::focus_label(&r.ui).starts_with("primary-alias, Kilo"),
+        h::focus_label(&r.ui).starts_with("primary-alias, Cline"),
         "End goes to the last cell of the row: {}",
         h::focus_label(&r.ui)
     );
@@ -179,7 +179,7 @@ fn coverage_grid_keys_and_enter_opens_the_inventory_detail() {
     );
     h::ctrl(&r.ui, Key::End);
     assert!(
-        h::focus_label(&r.ui).starts_with("remote-beta, Kilo"),
+        h::focus_label(&r.ui).starts_with("remote-beta, Cline"),
         "Ctrl+End: last cell of the grid: {}",
         h::focus_label(&r.ui)
     );
@@ -207,23 +207,33 @@ fn coverage_grid_keys_and_enter_opens_the_inventory_detail() {
 
 #[test]
 fn inventory_tree_expands_with_right_and_left_and_enter_opens_the_detail() {
-    let r = rig();
+    // tall enough that the twelve rows of the tree are all inside the scrolled view
+    let r = Rig::open(
+        Behavior::default(),
+        &Config {
+            size: (1280.0, 1100.0),
+            ..Config::default()
+        },
+    );
     r.go(Route::Inventory);
     let rows = |r: &Rig| slint::Model::row_count(&r.store().get_inv_nodes());
     let start = rows(&r);
     assert_eq!(
-        start, 6,
-        "the local-tool group is collapsed: 7 nodes, 1 hidden"
+        start, 11,
+        "the local-tool group is collapsed: 12 nodes, 1 hidden"
     );
     assert!(
         h::tab_to(&r.ui, "Level 1, MCP servers", 12).is_some(),
         "{}",
         h::focus_str(&r.ui)
     );
-    h::key(&r.ui, Key::DownArrow);
-    h::key(&r.ui, Key::DownArrow);
-    h::key(&r.ui, Key::DownArrow);
-    h::key(&r.ui, Key::DownArrow);
+    // header, primary-alias, its bindings (Claude Code, Cursor and Cline among them), then local-tool
+    for _ in 0..16 {
+        if h::focus_label(&r.ui).contains("local-tool") {
+            break;
+        }
+        h::key(&r.ui, Key::DownArrow);
+    }
     assert!(
         h::focus_label(&r.ui).contains("local-tool"),
         "{}",
@@ -233,9 +243,12 @@ fn inventory_tree_expands_with_right_and_left_and_enter_opens_the_detail() {
     assert_eq!(rows(&r), start + 1, "Right expands local-tool");
     h::key(&r.ui, Key::LeftArrow);
     assert_eq!(rows(&r), start, "Left collapses it again");
-    h::key(&r.ui, Key::UpArrow);
-    h::key(&r.ui, Key::UpArrow);
-    h::key(&r.ui, Key::UpArrow);
+    for _ in 0..16 {
+        if h::focus_label(&r.ui).contains("primary-alias") {
+            break;
+        }
+        h::key(&r.ui, Key::UpArrow);
+    }
     assert!(
         h::focus_label(&r.ui).contains("primary-alias"),
         "{}",

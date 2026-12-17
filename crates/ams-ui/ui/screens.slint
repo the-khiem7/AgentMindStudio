@@ -10,7 +10,7 @@ import { AmsButton, GuardedButton, Callout, Chip, Label, Mono, KV, Panel, PageHe
 import { SurfaceCard, LayerStack, TreeInventory, DiagLine } from "layers.slint";
 import { CoverageGrid, PlainTable, Legend } from "grid.slint";
 import { CoverageActions } from "phase3.slint";
-import { Segmented, AmsCheckBox, AmsCombo, AmsSwitch } from "controls.slint";
+import { Segmented, WrapTabs, AmsCheckBox, AmsCombo, AmsSwitch } from "controls.slint";
 import { StateFrame } from "frames.slint";
 import { LineEdit, TextEdit } from "std-widgets.slint";
 
@@ -82,9 +82,8 @@ export component ClientsScreen inherits VerticalLayout {
     spacing: Tokens.s4;
     heading := PageHeading { text: "Clients"; sub: Store.clients[Store.client-idx].name + ". Global layers, nearest first."; }
     HorizontalLayout { spacing: Tokens.s3;
-        // large text: the five names do not fit one row, so the same choice is a drop-down
-        if !Tokens.stack-columns: Segmented { label: "Client"; options: Store.columns; current <=> Store.client-idx; changed-to(i) => { Store.layer-idx = 0; } }
-        if Tokens.stack-columns: AmsCombo { name: "Client"; model: Store.columns; current-index <=> Store.client-idx; selected(i) => { Store.layer-idx = 0; } }
+        // large text: the eight names do not fit one row, so the strip wraps to a second row
+        WrapTabs { label: "Client"; options: Store.columns; current <=> Store.client-idx; per-row: Tokens.stack-columns ? 4 : 8; changed-to(i) => { Store.layer-idx = 0; } }
         Rectangle { horizontal-stretch: 1; }
         if !Tokens.stack-columns: AmsCheckBox { text: "Effective view"; checked <=> Store.effective; }
     }
@@ -109,6 +108,8 @@ export component ClientsScreen inherits VerticalLayout {
                 lay := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3; alignment: start;
                     Label { text: "SELECTED LAYER"; wrap: word-wrap; }
                     KV { k: "Name"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].name; }
+                    if Store.clients[Store.client-idx].client-line != "": KV { k: "Client"; v: Store.clients[Store.client-idx].client-line; }
+                    if Store.clients[Store.client-idx].version-state != "": KV { k: "Version state"; v: Store.clients[Store.client-idx].version-state; }
                     KV { k: "Path"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].path; mono: true; }
                     KV { k: "Format"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].format; }
                     KV { k: "Scope"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].scope; }
@@ -116,7 +117,11 @@ export component ClientsScreen inherits VerticalLayout {
                     KV { k: "Adapter confidence"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].confidence; }
                     KV { k: "Parse result"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].parse; }
                     KV { k: "After a change"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].reload; }
+                    if Store.clients[Store.client-idx].layers[Store.layer-idx].access != "": KV { k: "Writable"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].access; }
                     KV { k: "Read by"; v: Store.clients[Store.client-idx].layers[Store.layer-idx].consumers; }
+                    if Store.clients[Store.client-idx].layers[Store.layer-idx].plan-warning != "": Callout { kind: "warn"; title: "Plan warning"; body: Store.clients[Store.client-idx].layers[Store.layer-idx].plan-warning; }
+                    if Store.clients[Store.client-idx].deprecated-notice != "": Callout { kind: "warn"; title: "Deprecated location in use"; body: Store.clients[Store.client-idx].deprecated-notice; }
+                    if Store.clients[Store.client-idx].not-readable != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Store.clients[Store.client-idx].not-readable; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
                     for d in Store.clients[Store.client-idx].layers[Store.layer-idx].diagnostics: DiagLine { d: d; }
                     Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Runtime, cache and sign-in data are not listed. They are not portable configuration."; color: Tokens.text-muted; font-size: Tokens.t-small; wrap: word-wrap; }
                 }
@@ -134,13 +139,13 @@ export component InventoryScreen inherits VerticalLayout {
         Segmented { label: "Artifact type"; options: ["MCP servers", "Skills", "Instructions"]; current <=> Store.inv-kind; changed-to(i) => { Actions.inventory-kind-changed(i); } }
         if !Tokens.stack-columns: flt := LineEdit { enabled: !Nav.modal; changed has-focus => { if (self.has-focus) { FocusProbe.label = "Filter inventory"; } } placeholder-text: "Filter by name, client, layer"; accessible-label: "Filter inventory"; horizontal-stretch: 1; height: Tokens.button-h;
             edited(t) => { Store.inv-filter = t; Actions.inventory-filter-changed(t, Store.inv-client); } }
-        if !Tokens.stack-columns: AmsCombo { model: ["All clients", "Copilot CLI", "Copilot VS Code", "Codex", "Kiro", "Kilo"]; name: "Client filter"; current-index <=> Store.inv-client;
+        if !Tokens.stack-columns: AmsCombo { model: Store.client-filter; name: "Client filter"; current-index <=> Store.inv-client;
             selected(i) => { Actions.inventory-filter-changed(Store.inv-filter, i); } }
     }
     // large text: the filters take their own rows
     if Tokens.stack-columns: LineEdit { enabled: !Nav.modal; changed has-focus => { if (self.has-focus) { FocusProbe.label = "Filter inventory"; } } placeholder-text: "Filter by name, client, layer"; accessible-label: "Filter inventory"; height: Tokens.button-h;
         edited(t) => { Store.inv-filter = t; Actions.inventory-filter-changed(t, Store.inv-client); } }
-    if Tokens.stack-columns: AmsCombo { model: ["All clients", "Copilot CLI", "Copilot VS Code", "Codex", "Kiro", "Kilo"]; name: "Client filter"; current-index <=> Store.inv-client;
+    if Tokens.stack-columns: AmsCombo { model: Store.client-filter; name: "Client filter"; current-index <=> Store.inv-client;
         selected(i) => { Actions.inventory-filter-changed(Store.inv-filter, i); } }
     StateFrame {
         st: Store.inventory-state; vertical-stretch: 1;
@@ -165,6 +170,7 @@ export component InventoryScreen inherits VerticalLayout {
                         for f in Store.detail-fields: KV { k: f.k; v: f.v; mono: f.mono; }
                         if Store.detail-creds.length > 0: Label { text: "CREDENTIAL BINDINGS (NAMES ONLY)"; wrap: word-wrap; }
                         for c in Store.detail-creds: KV { k: c.name; v: c.note; mono: true; }
+                        for n in Store.detail-notices: Callout { kind: "warn"; title: "Deprecated location"; body: n; }
                         for d in Store.detail-diagnostics: DiagLine { d: d; }
                         HorizontalLayout { spacing: Tokens.s3; alignment: start;
                             AmsButton { text: "Raw view (redacted)"; return-key: "inv-raw"; enabled: Store.detail-has-raw; hint: "Opens the redacted source text, read only"; clicked => { Actions.open-raw(); } }
@@ -194,7 +200,7 @@ export component CoverageScreen inherits VerticalLayout {
     if Store.coverage-kind == 2: Callout { kind: "info"; title: "Instructions are compared, never synced";
         body: "Different clients treat instruction files differently. AMS does not claim they mean the same thing. Opening a cell shows how each one is read."; }
     // DR-4: the legend sits directly above the grid it explains
-    Legend { }
+    Legend { two-rows: Nav.medium; }
     StateFrame {
         st: Store.coverage-state; vertical-stretch: 1;
         loading-text: "Reading the coverage";
@@ -205,8 +211,15 @@ export component CoverageScreen inherits VerticalLayout {
         rescan => { Actions.scan(); }
         retry => { Actions.reload-coverage(); }
         // The matrix needs five readable columns; at large text or wide letter spacing the same data is shown as the list.
-        if Store.coverage-view == 0 && !Nav.narrow && !Tokens.stack-columns: CoverageGrid { min-height: 2 * Tokens.row-h + 6 * Tokens.cell-h; rows: Store.coverage-rows; columns: Store.columns; open-cell(r, c) => { Actions.open-cell(r, c); } }
-        if Store.coverage-view == 1 || Nav.narrow || Tokens.stack-columns: PlainTable { min-height: 2 * (40px * Tokens.kh + Tokens.s3 + 5 * Tokens.row-h); rows: Store.coverage-rows; columns: Store.columns; open-row(r) => { Actions.open-cell(r, 0); } }
+        if Store.coverage-view == 0 && !Nav.narrow && !Tokens.stack-columns: CoverageGrid { min-height: 2 * Tokens.row-h + 6 * Tokens.cell-h; rows: Store.coverage-rows; columns: Store.columns; states: Store.col-states; open-cell(r, c) => { Actions.open-cell(r, c); } }
+        if Store.coverage-view == 1 || Nav.narrow || Tokens.stack-columns: PlainTable { min-height: 2 * (40px * Tokens.kh + Tokens.s3 + 8 * Tokens.row-h); rows: Store.coverage-rows; columns: Store.columns; open-row(r) => { Actions.open-cell(r, 0); } }
+    }
+    if Store.cov-footnote != "": Panel {
+        preferred-height: fn.preferred-height;
+        fn := VerticalLayout { padding: Tokens.s3; spacing: Tokens.s1;
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Store.cov-footnote; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Column note: verified for the exact version, or unverified (writes blocked)."; color: Tokens.text-muted; font-size: Tokens.t-caption; wrap: word-wrap; }
+        }
     }
     if Store.cov-actions-shown && Store.coverage-kind == 0: CoverageActions { }
 }
