@@ -15,6 +15,7 @@ mod raw;
 mod real;
 mod record;
 mod scanned;
+mod skills;
 mod tokens;
 mod window;
 mod writeside;
@@ -49,6 +50,7 @@ use scanned::{Group, Scanned, build_groups, item_display_path};
 
 pub use ports::{CheckUpdate, Clock, LongPath, OpenRoot, OpenUrl, Ports, ScanFs, SharedFs};
 pub use real::real_ports;
+pub use skills::{SkillsOptions, SkillsSide};
 pub use tokens::Tokenizer;
 pub use writeside::{WriteHooks, WriteSide};
 
@@ -97,6 +99,7 @@ pub struct AppService {
     db: Mutex<ams_store::Connection>,
     inner: Arc<Mutex<Inner>>,
     write: Arc<WriteSide>,
+    skills: Arc<SkillsSide>,
 }
 
 impl std::fmt::Debug for AppService {
@@ -206,6 +209,7 @@ impl AppService {
             .db_path
             .parent()
             .map_or_else(PathBuf::new, Path::to_path_buf);
+        let skills_opts = hooks.skills.clone();
         let write = WriteSide::open(
             writeside::WriteParts {
                 registry: Arc::clone(&registry),
@@ -217,6 +221,15 @@ impl AppService {
             },
             &cfg.db_path,
         )?;
+        let write = Arc::new(write);
+        let skills = Arc::new(SkillsSide::new(
+            Arc::clone(&write),
+            Arc::clone(&registry),
+            cfg.db_path
+                .parent()
+                .map_or_else(PathBuf::new, Path::to_path_buf),
+            skills_opts,
+        ));
         Ok(AppService {
             registry,
             cfg,
@@ -224,7 +237,8 @@ impl AppService {
             text: Text::default(),
             db: Mutex::new(db),
             inner,
-            write: Arc::new(write),
+            write,
+            skills,
         })
     }
 
@@ -276,6 +290,11 @@ impl AppService {
     /// It refuses every call that could change a file until the mode is Standard.
     pub fn write_service(&self) -> Arc<WriteSide> {
         Arc::clone(&self.write)
+    }
+
+    /// The skills command center, as the UI takes it. It refuses every call until the mode is Standard.
+    pub fn skills_service(&self) -> Arc<SkillsSide> {
+        Arc::clone(&self.skills)
     }
 
     /// The declared roots of a scan: the profile, the roaming data folder, every override folder

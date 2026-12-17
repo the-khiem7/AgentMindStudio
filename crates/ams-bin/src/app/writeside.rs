@@ -64,6 +64,8 @@ pub struct WriteHooks {
     pub lock_wait: Option<Duration>,
     /// Time and identifier source; the system clock by default.
     pub clock: Option<Arc<dyn ClockIds>>,
+    /// The seams of the skills side (the runner folder, `node`, an offline install, the search endpoint).
+    pub skills: super::skills::SkillsOptions,
 }
 
 impl std::fmt::Debug for WriteHooks {
@@ -562,7 +564,7 @@ impl std::fmt::Debug for WriteSide {
     }
 }
 
-fn read_only_error() -> ServiceError {
+pub(crate) fn read_only_error() -> ServiceError {
     present::user_facing(&EngineError::ReadOnly, Recovery::NotNeeded)
 }
 
@@ -695,6 +697,12 @@ impl WriteSide {
     /// request on the service. Every port in it is behind the same mode gate.
     pub fn engine(&self) -> Result<Arc<Engine>, ServiceError> {
         Ok(Arc::clone(self.app()?.engine()))
+    }
+
+    /// The folder port of the write side: the real folder writer over the host environment of the last
+    /// scan, behind the same mode gate. The skills engine installs through it.
+    pub(crate) fn folder_port(&self) -> Arc<dyn FolderPort> {
+        Arc::clone(&self.folders) as Arc<dyn FolderPort>
     }
 
     /// The write application, when Standard mode is on.
