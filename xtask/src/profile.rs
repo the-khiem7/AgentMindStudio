@@ -423,7 +423,10 @@ mod tests {
             "{lines:?}"
         );
         let all: Vec<String> = walk(&dest).into_iter().map(|(r, _)| r).collect();
-        assert_eq!(fs::read_to_string(dest.join("files/00/file")).unwrap(), "model = \"x\"\n");
+        assert_eq!(
+            fs::read_to_string(dest.join("files/00/file")).unwrap(),
+            "model = \"x\"\n"
+        );
         assert!(all.iter().any(|r| r.ends_with("ref/n.md")));
         assert!(
             !all.iter()
