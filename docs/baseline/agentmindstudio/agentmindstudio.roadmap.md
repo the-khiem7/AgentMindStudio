@@ -283,11 +283,11 @@ Code state 67891ff, reference host, rustc 1.100.1, Slint 1.19.1. Full `cargo xta
 - Headless UI walk: `ui_write_walk.rs` on the Slint testing backend: read-only first launch with the reason beside the inert action, the Settings switch, Plan with the drift type and the resolved path, Compare with the semantic diff and only Review plan, the review with Apply inert until the files are acknowledged, Apply with the progress to "1 of 1 file(s) verified", Activity with the operation and Restore back to the original bytes; no window, no OS input.
 - A client writable: the shipped Codex and Kilo descriptors stay read-only in Phase 2 (AMS-D80 note); making a row writable is Phase 3 with TST-41 and TST-42.
 
-Phase 2 exit: done on 2026-12-17 by the product owner's decision. GT-06 is passed for Phase 2 (TST-S1, TST-S2, TST-S6). AMS-D81 to AMS-D87 are pending the product owner's review. The Phase 2 build is internal: it is not released, because no client's write row is proved yet (Phase 3).
+Phase 2 exit: done on 2026-12-17 by the product owner's decision. GT-06 is passed for Phase 2 (TST-S1, TST-S2, TST-S6). AMS-D81 to AMS-D87 are accepted. The Phase 2 build is internal: it is not released, because no client's write row is proved yet (Phase 3).
 
 ## Phase 3 - MVP writable adapters
 
-Status: planned. Depends on: Phase 2. Goal: end-to-end inventory and manual MCP/skill sync across the five surfaces with read-only instruction intelligence.
+Status: in progress (started 2026-12-17). Depends on: Phase 2. Goal: end-to-end inventory and manual MCP/skill sync across the five surfaces with read-only instruction intelligence.
 
 Deliverables: global MCP write for both Copilot surfaces and the three other harnesses; user-scope skill write per surface capability; preserved read-only instruction views; coverage matrix of missing MCP, skill and instruction bindings; portable MCP structure separated from per-client credential overrides in comparison and plans; enable/disable where supported; source-target compatibility matrix with plain-language conversion text; restart/reload guidance per client; fixtures for formatting, comments, unknown-field preservation and precedence. The Copilot rows stay `unverified` until an install exists (AMS-D27).
 
@@ -465,10 +465,9 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 ## Next action
 
-Phase 2 is done (2026-12-17, product owner exit decision; GT-06 passed for Phase 2). The Phase 2 build is internal and not released. Phase 3 starts on a separate go from the product owner.
+Phase 2 is done (2026-12-17, product owner exit decision; GT-06 passed for Phase 2). The Phase 2 build is internal and not released. Phase 3 is in progress (started 2026-12-17): it proves client write rows on a sandbox first.
 
-1. The product owner reviews the reasons of AMS-D81 to AMS-D87 (pending review) and decides whether a build with no writable client may be released.
-2. Open in Phase 2, not blocking an exit criterion: storing alias links and intentional differences and the diff-screen conflict actions on a screen; the pinned checksum of step 0008.
-3. Phase 3 makes the first capability rows writable with TST-41 and TST-42 per row.
-4. Answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) when their phase needs them.
-5. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).
+1. Open in Phase 2, not blocking an exit criterion: storing alias links and intentional differences and the diff-screen conflict actions on a screen; the pinned checksum of step 0008.
+2. Phase 3 makes the first capability rows writable with TST-41 and TST-42 per row.
+3. Answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) when their phase needs them.
+4. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).
