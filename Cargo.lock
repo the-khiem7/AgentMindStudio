@@ -241,6 +241,7 @@ name = "ams-adapter-kiro"
 version = "0.1.0"
 dependencies = [
  "ams-adapter-api",
+ "jsonc-parser",
  "toml_edit",
 ]
 
