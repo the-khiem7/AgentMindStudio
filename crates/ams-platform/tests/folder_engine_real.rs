@@ -167,7 +167,11 @@ fn make_engine(
         clock: clock.clone(),
     };
     let auth = ModeSwitch::grant_write_after_confirmation();
-    Engine::new(registry.clone(), ports, &auth).with_folders(Arc::new(folders))
+    Engine::new(registry.clone(), ports, &auth)
+        .with_versions(Arc::new(ams_core::versions::StaticVersions::inside(
+            registry,
+        )))
+        .with_folders(Arc::new(folders))
 }
 
 fn fx_with(verified: bool, hook: Option<Hook>) -> Fx {

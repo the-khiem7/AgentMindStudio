@@ -67,6 +67,10 @@ pub enum EngineError {
     ReadOnly,
     #[error("AMS-ENG-028 the text still holds a redaction marker")]
     RedactionMarker,
+    /// The detected client version lies outside the verified range of the row, or is unknown. It
+    /// carries the adapter catalogue code AMS-ADP-002 (plan-time gate, INV-7).
+    #[error("AMS-ADP-002 the client version is not verified for this write")]
+    VersionUnverified,
     #[error("{0}")]
     Adapter(AdapterError),
 }
@@ -103,6 +107,7 @@ impl EngineError {
             Self::BadRequest => "AMS-ENG-026",
             Self::ReadOnly => "AMS-ENG-027",
             Self::RedactionMarker => "AMS-ENG-028",
+            Self::VersionUnverified => "AMS-ADP-002",
             Self::Adapter(e) => e.code().as_str(),
         }
     }

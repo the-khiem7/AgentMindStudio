@@ -283,6 +283,15 @@ impl Engine {
                 rule: "client-range",
             });
         }
+        let detected = self.versions.version(&desc.id, &decl.surface);
+        if ams_registry::range::range_status(
+            decl.verified_client_range.as_ref(),
+            detected.as_deref(),
+        )
+        .blocks_write()
+        {
+            return Err(EngineError::VersionUnverified);
+        }
         if decl.proof_tests.is_empty() {
             return Err(EngineError::NotWritable {
                 rule: "proof-tests",

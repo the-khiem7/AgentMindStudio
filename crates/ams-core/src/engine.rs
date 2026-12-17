@@ -50,6 +50,7 @@ use crate::txports::{
     OperationRecord, PathProgress, PathRecord, SnapshotPort, SnapshotRequest, WriteError,
     WritePort, WriteRequest,
 };
+use crate::versions::{DetectedVersions, NoVersions};
 
 /// Ceiling of one Raw Config text (AMS-D37).
 pub const MAX_RAW_BYTES: usize = 16 * 1024 * 1024;
@@ -105,6 +106,8 @@ pub struct Engine {
     pub(crate) folders: Option<Arc<dyn FolderPort>>,
     pub(crate) folder_plans: Mutex<BTreeMap<PlanId, crate::folder::FolderEntry>>,
     pub(crate) tree_caps: TreeCaps,
+    /// The detected client versions the plan-time gate reads (INV-7).
+    pub(crate) versions: Arc<dyn DetectedVersions>,
 }
 
 impl std::fmt::Debug for Engine {
@@ -176,7 +179,16 @@ impl Engine {
             folders: None,
             folder_plans: Mutex::new(BTreeMap::new()),
             tree_caps: TreeCaps::D58,
+            versions: Arc::new(NoVersions),
         }
+    }
+
+    /// The source of the detected client versions. Without it no version is known and every write
+    /// is refused as ersion unverified (AMS-ADP-002).
+    #[must_use]
+    pub fn with_versions(mut self, versions: Arc<dyn DetectedVersions>) -> Self {
+        self.versions = versions;
+        self
     }
 
     /// Adds the folder port: the engine then plans and applies skill folder writes
@@ -273,6 +285,12 @@ impl Engine {
             return Err(EngineError::NotWritable {
                 rule: "client-range",
             });
+        }
+        // the detected version of the target surface must lie inside the verified range; a client
+        // whose version nobody could read is blocked too (AMS-D10)
+        let detected = self.versions.version(&desc.id, &row.surface);
+        if ams_registry::range::client_range_status(row, detected.as_deref()).blocks_write() {
+            return Err(EngineError::VersionUnverified);
         }
         if w.schema_confidence != Confidence::Verified {
             return Err(EngineError::NotWritable { rule: "schema" });

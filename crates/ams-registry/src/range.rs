@@ -62,11 +62,17 @@ pub fn in_range(version: &str, range: &VersionRange) -> bool {
 
 /// Checks `version` (as detected, `None` when unknown) against the write table of `row`.
 pub fn client_range_status(row: &CapabilityRow, version: Option<&str>) -> RangeStatus {
-    let Some(range) = row
-        .write
-        .as_ref()
-        .and_then(|w| w.verified_client_range.as_ref())
-    else {
+    range_status(
+        row.write
+            .as_ref()
+            .and_then(|w| w.verified_client_range.as_ref()),
+        version,
+    )
+}
+
+/// Checks `version` against a verified range that may be missing (a skill write declaration).
+pub fn range_status(range: Option<&VersionRange>, version: Option<&str>) -> RangeStatus {
+    let Some(range) = range else {
         return RangeStatus::NoWrite;
     };
     match version {

@@ -170,6 +170,16 @@ struct Fx {
 }
 
 fn fx_with(verified: bool, mcp_ops: &[CapOp]) -> Fx {
+    fx_versions(verified, mcp_ops, |r| {
+        ams_core::versions::StaticVersions::inside(r)
+    })
+}
+
+fn fx_versions(
+    verified: bool,
+    mcp_ops: &[CapOp],
+    versions: impl FnOnce(&Registry) -> ams_core::versions::StaticVersions,
+) -> Fx {
     DESC.with(|c| *c.borrow_mut() = Some(descriptor(verified, mcp_ops)));
     let registry = Arc::new(Registry::new(&[entry]).expect("valid registry"));
     let rig = Rig::new();
@@ -187,7 +197,9 @@ fn fx_with(verified: bool, mcp_ops: &[CapOp]) -> Fx {
         },
     );
     let auth = ModeSwitch::grant_write_after_confirmation();
-    let engine = Engine::new(registry, rig.ports(), &auth).with_folders(folders.clone());
+    let engine = Engine::new(registry.clone(), rig.ports(), &auth)
+        .with_versions(Arc::new(versions(&registry)))
+        .with_folders(folders.clone());
     Fx {
         rig,
         folders,

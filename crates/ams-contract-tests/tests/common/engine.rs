@@ -19,6 +19,7 @@ use ams_core::plan::{ApplyEvent, Plan, Request, TargetRef, WarningKind};
 use ams_core::process::CancelToken;
 use ams_core::txfakes::{FakeSource, Rig};
 use ams_core::txports::JournalPort;
+use ams_core::versions::StaticVersions;
 use ams_registry::Registry;
 
 pub const CODEX_PATH: &str = r"C:\Users\test\.codex\config.toml";
@@ -150,8 +151,9 @@ impl World {
             );
         }
         let authority = ModeSwitch::grant_write_after_confirmation();
-        let engine =
-            Engine::new(registry.clone(), rig.ports(), &authority).with_observer(rig.spy.clone());
+        let engine = Engine::new(registry.clone(), rig.ports(), &authority)
+            .with_versions(Arc::new(StaticVersions::inside(&registry)))
+            .with_observer(rig.spy.clone());
         World {
             rig,
             engine,
@@ -163,6 +165,7 @@ impl World {
     pub fn restart(&self) -> Engine {
         let authority = ModeSwitch::grant_write_after_confirmation();
         Engine::new(self.registry.clone(), self.rig.ports(), &authority)
+            .with_versions(Arc::new(StaticVersions::inside(&self.registry)))
             .with_observer(self.rig.spy.clone())
     }
 

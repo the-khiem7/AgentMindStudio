@@ -391,7 +391,7 @@ pub fn format_time(secs: i64) -> String {
     )
 }
 
-const CODES: [&str; 33] = [
+const CODES: [&str; 34] = [
     "AMS-ENG-001",
     "AMS-ENG-002",
     "AMS-ENG-003",
@@ -420,6 +420,7 @@ const CODES: [&str; 33] = [
     "AMS-ENG-026",
     "AMS-ENG-027",
     "AMS-ENG-028",
+    "AMS-ADP-002",
     "AMS-ADP-005",
     "AMS-ADP-009",
     "AMS-ADP-010",
@@ -621,6 +622,11 @@ fn catalogue(e: &EngineError) -> (&'static str, Option<&'static str>, &'static s
                 "A line that shows [redacted] was changed, so the original value cannot be restored.",
             ),
             "Type the real value in place of [redacted], or undo the change on that line.",
+        ),
+        EngineError::VersionUnverified => (
+            "The client version is not verified for this source.",
+            Some("AMS proved this write only for the client versions of its verified range."),
+            "Use the client itself for this change, or update AMS to a release that verifies this version.",
         ),
         EngineError::Adapter(_) => (
             "The adapter refused the change.",
