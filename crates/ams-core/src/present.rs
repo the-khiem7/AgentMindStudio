@@ -741,7 +741,6 @@ mod tests {
         assert_eq!(plain.rows[0].what.as_str(), "Add binding");
     }
 
-
     #[test]
     fn time_is_formatted_as_utc_civil_time() {
         assert_eq!(format_time(0), "1970-01-01 00:00 UTC");
