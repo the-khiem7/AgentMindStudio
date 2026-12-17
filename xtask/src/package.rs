@@ -163,26 +163,189 @@ fn mib(n: u64) -> f64 {
 }
 
 fn build_release(root: &Path) -> Result<(), String> {
-    println!("== build: cargo build --release --locked -p {PKG} (static C runtime)");
+    println!(
+        "== build: cargo build --release --locked -p {PKG} (static C runtime, local paths remapped)"
+    );
+    let mut flags: Vec<String> = [
+        "-C",
+        "target-feature=+crt-static",
+        "-C",
+        "link-arg=/STACK:8000000",
+        // the debug path of the program database is neutral: the exe records no folder of this host
+        "-C",
+        "link-arg=/PDBALTPATH:%_PDB%",
+    ]
+    .iter()
+    .map(|s| (*s).to_owned())
+    .collect();
+    // C sources compiled by build scripts (aws-lc) put their `__FILE__` paths in the binary; the MSVC
+    // compiler trims a prefix from them
+    let mut c_flags = std::env::var("CFLAGS").unwrap_or_default();
+    for (from, to) in remap_pairs(root) {
+        flags.push(format!("--remap-path-prefix={from}={to}"));
+        if !from.contains(char::is_whitespace) {
+            c_flags.push_str(&format!(" /d1trimfile:{from}"));
+        }
+    }
     let mut c = Command::new("cargo");
     c.args(["build", "--release", "--locked", "-p", PKG])
         .current_dir(root)
-        // the static C runtime for this build only; the stack reserve of .cargo/config.toml is kept
-        // because the environment variable replaces the configured flags
-        .env(
-            "CARGO_ENCODED_RUSTFLAGS",
-            [
-                "-C",
-                "target-feature=+crt-static",
-                "-C",
-                "link-arg=/STACK:8000000",
-            ]
-            .join("\u{1f}"),
-        )
+        // for this build only; the stack reserve of .cargo/config.toml is kept because the
+        // environment variable replaces the configured flags
+        .env("CARGO_ENCODED_RUSTFLAGS", flags.join("\u{1f}"))
+        .env("CFLAGS", c_flags.trim())
         .env_remove("RUSTFLAGS");
     run_status(&mut c, "cargo build --release")
 }
 
+// ------------------------------------------------------------------------- local paths (AMS-D41)
+
+/// The short (8.3) form of an existing path, or `None` when the volume has no short names.
+fn short_path(p: &str) -> Option<String> {
+    use std::os::windows::process::CommandExt;
+    let out = Command::new("cmd")
+        .arg("/D")
+        .arg("/C")
+        .raw_arg(format!("for %I in (\"{p}\") do @echo %~sI"))
+        .output()
+        .ok()?;
+    let s = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    (!s.is_empty() && !s.eq_ignore_ascii_case(p) && Path::new(&s).exists()).then_some(s)
+}
+
+fn toolchain_root() -> Option<String> {
+    let out = Command::new("rustc")
+        .args(["--print", "sysroot"])
+        .output()
+        .ok()?;
+    let s = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+    (!s.is_empty()).then_some(s)
+}
+
+/// The local roots a release binary must not carry, as `(label, path)`, read from the environment
+/// at run time: the user profile, the Cargo home, the rustup home, the toolchain folder and the
+/// workspace root. Nothing here is written to the repository.
+fn local_roots(root: &Path) -> Vec<(&'static str, String)> {
+    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+    let profile = env("USERPROFILE");
+    let cargo_home = env("CARGO_HOME").or_else(|| profile.as_ref().map(|p| format!("{p}\\.cargo")));
+    let rustup_home =
+        env("RUSTUP_HOME").or_else(|| profile.as_ref().map(|p| format!("{p}\\.rustup")));
+    let mut v = Vec::new();
+    // broad roots first: rustc applies the last matching remap, so the narrower ones win
+    if let Some(p) = profile {
+        v.push(("the user profile", p));
+    }
+    if let Some(p) = rustup_home {
+        v.push(("the rustup home", p));
+    }
+    if let Some(p) = cargo_home {
+        v.push(("the Cargo home", p));
+    }
+    if let Some(p) = toolchain_root() {
+        v.push(("the toolchain folder", p));
+    }
+    v.push(("the workspace root", root.display().to_string()));
+    v
+}
+
+/// `--remap-path-prefix` pairs for every local root and its short form, with the neutral prefix.
+fn remap_pairs(root: &Path) -> Vec<(String, String)> {
+    let neutral = |label: &str| match label {
+        "the user profile" => "/user",
+        "the rustup home" => "/rustup",
+        "the Cargo home" => "/cargo",
+        "the toolchain folder" => "/toolchain",
+        _ => "/ams-src",
+    };
+    let mut out: Vec<(String, String)> = Vec::new();
+    for (label, p) in local_roots(root) {
+        let mut forms = vec![p.clone()];
+        forms.extend(short_path(&p));
+        for f in forms {
+            let f = f.trim_end_matches(['\\', '/']).to_owned();
+            if !out.iter().any(|(a, _)| a.eq_ignore_ascii_case(&f)) {
+                out.push((f, neutral(label).to_owned()));
+            }
+        }
+    }
+    out
+}
+
+/// Every string that must not appear in a published file, as `(label, lowercase needle)`: the user
+/// name, each local root, its short form, and the same with `/` separators.
+fn forbidden_strings(root: &Path) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut add = |label: String, s: String| {
+        let s = s.trim_end_matches(['\\', '/']).to_lowercase();
+        if s.len() >= 3 && !out.iter().any(|(_, o)| *o == s) {
+            out.push((label, s));
+        }
+    };
+    if let Some(u) = std::env::var("USERNAME").ok().filter(|u| !u.is_empty()) {
+        add("the user name".to_owned(), u);
+    }
+    for (label, p) in local_roots(root) {
+        add(label.to_owned(), p.clone());
+        add(format!("{label}, / form"), p.replace('\\', "/"));
+        if let Some(s) = short_path(&p) {
+            add(format!("{label}, short form"), s.clone());
+            add(format!("{label}, short form, / form"), s.replace('\\', "/"));
+        }
+    }
+    out
+}
+
+/// The number of case-insensitive hits of each needle in `bytes`, as ASCII and as UTF-16 text.
+/// Zero bytes are dropped first, so a UTF-16 string reads as ASCII.
+fn count_hits(bytes: &[u8], needles: &[(String, String)]) -> Vec<(String, usize)> {
+    let hay: String = bytes
+        .iter()
+        .filter(|b| **b != 0)
+        .map(|b| {
+            if b.is_ascii() {
+                char::from(b.to_ascii_lowercase())
+            } else {
+                '\u{1}'
+            }
+        })
+        .collect();
+    needles
+        .iter()
+        .map(|(label, n)| (label.clone(), hay.matches(n.as_str()).count()))
+        .filter(|(_, c)| *c > 0)
+        .collect()
+}
+
+/// Scans every file of the unzipped package for local paths. Prints counts per label, never the
+/// matched text.
+fn scan_for_local_paths(folder: &Path, files: &[(String, u64)]) -> Result<(), String> {
+    let needles = forbidden_strings(&workspace_root()?);
+    println!(
+        "local-path scan: {} files, {} patterns (user name, profile, workspace, Cargo home, toolchain, short and / forms)",
+        files.len(),
+        needles.len()
+    );
+    let mut failed = Vec::new();
+    for (rel, _) in files {
+        let bytes = std::fs::read(folder.join(rel)).map_err(|e| io(rel, &e))?;
+        let hits = count_hits(&bytes, &needles);
+        if hits.is_empty() {
+            println!("  {rel}: 0 hits");
+        } else {
+            for (label, c) in &hits {
+                println!("  {rel}: {c} hits for {label}");
+            }
+            failed.push(rel.clone());
+        }
+    }
+    if failed.is_empty() {
+        println!("local-path scan: pass");
+        Ok(())
+    } else {
+        Err(format!("local paths found in: {}", failed.join(", ")))
+    }
+}
 fn run_status(c: &mut Command, what: &str) -> Result<(), String> {
     match c.status() {
         Ok(s) if s.success() => Ok(()),
@@ -588,6 +751,9 @@ fn verify_in(zip: &Path, sandbox: &Path) -> Result<(), String> {
     println!("sandbox path with a space: {}", sandbox.display());
     let exe = folder.join("ams.exe");
 
+    // 0. no local path in any packaged file
+    scan_for_local_paths(&folder, &files)?;
+
     // 1. the imports
     let dlls = imports(&exe)?;
     println!("imports ({}): {}", dlls.len(), dlls.join(", "));
@@ -682,6 +848,16 @@ fn verify_in(zip: &Path, sandbox: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_scan_finds_ascii_utf16_and_mixed_case_hits_and_nothing_else() {
+        let needles = vec![("root".to_owned(), "c:\\work\\ams".to_owned())];
+        let mut data = b"xx C:\\Work\\AMS\\src\\a.rs yy".to_vec();
+        data.extend("c:\\work\\ams".encode_utf16().flat_map(u16::to_le_bytes));
+        let hits = count_hits(&data, &needles);
+        assert_eq!(hits, vec![("root".to_owned(), 2)]);
+        assert!(count_hits(b"/ams-src/a.rs", &needles).is_empty());
+    }
 
     #[test]
     fn the_c_runtime_is_never_an_allowed_import() {
