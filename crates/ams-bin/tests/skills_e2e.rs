@@ -727,6 +727,22 @@ fn real_install_one_harmless_skill_through_the_app_and_remove_it_again() {
     assert_eq!(files.len(), 1, "{files:?}");
     assert!(files[0].starts_with("SKILL.md "));
 
+    // Optional pause so the person who runs the check can take a profile diff while the skill
+    // exists: the test writes the file named by AMS_OWNER_PAUSE_FILE and waits until it is
+    // deleted, at most 15 minutes, then goes on with the removal either way.
+    if let Ok(gate) = std::env::var("AMS_OWNER_PAUSE_FILE") {
+        let gate = PathBuf::from(gate);
+        std::fs::write(&gate, b"installed").expect("the pause file");
+        println!(
+            "PAUSED: delete {} to go on with the removal",
+            gate.display()
+        );
+        let start = std::time::Instant::now();
+        while gate.exists() && start.elapsed() < std::time::Duration::from_secs(900) {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+    }
+
     // removed through the application
     let listed = skills.installed().unwrap();
     assert!(listed.rows.iter().any(|r| r.name.as_str() == name));
