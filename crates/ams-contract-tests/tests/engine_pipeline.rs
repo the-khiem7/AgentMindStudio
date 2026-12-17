@@ -5,11 +5,11 @@
 
 mod common;
 
-use ams_adapter_api::model::{McpArtifactSpec, Transport};
+use ams_adapter_api::model::{AdapterId, McpArtifactSpec, SourceId, SurfaceId, Transport};
 use ams_core::conflict::CarryNote;
 use ams_core::error::{EngineError, Recovery};
 use ams_core::ops::{ConfirmToken, FileFp, OpState, TargetPath};
-use ams_core::plan::{ApplyEvent, Request, Stage, WarningKind};
+use ams_core::plan::{ApplyEvent, Request, Stage, TargetRef, WarningKind};
 use ams_core::process::CancelToken;
 use ams_core::txports::{AuditResult, JournalPort, PathProgress};
 use common::engine::*;
@@ -510,16 +510,25 @@ fn a_restore_re_parses_and_the_adapter_reads_the_result_as_the_original() {
 
 #[test]
 fn the_shipped_read_only_rows_allow_no_write_at_all() {
+    // the sibling surface of a shared source has no write table (only codex-cli has one)
     let registry = std::sync::Arc::new(
         ams_registry::Registry::new(&[ams_adapter_codex::register, ams_adapter_kilo::register])
             .unwrap(),
     );
     let w = World::with_registry(registry);
     w.put(CODEX_PATH, CODEX_SAMPLE.as_bytes());
+    let sibling = || TargetRef {
+        adapter: AdapterId("codex".into()),
+        surface: SurfaceId("codex-desktop".into()),
+        source: SourceId("codex.config".into()),
+    };
     for req in [
-        disable_docs(),
+        Request::DisableBinding {
+            target: sibling(),
+            name: "docs".into(),
+        },
         Request::RawEdit {
-            target: codex_target(),
+            target: sibling(),
             bytes: b"x = 1\n".to_vec(),
         },
     ] {
@@ -531,7 +540,6 @@ fn the_shipped_read_only_rows_allow_no_write_at_all() {
     }
     assert_eq!(w.rig.spy.count("write"), 0);
 }
-
 #[test]
 fn an_operation_the_row_does_not_declare_is_refused() {
     fn only_add() -> ams_adapter_api::AdapterEntry {

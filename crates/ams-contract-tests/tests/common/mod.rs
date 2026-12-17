@@ -44,3 +44,4 @@ pub fn obs(id: &str, bytes: &[u8]) -> ObservationSet {
 pub mod edit;
 pub mod engine;
 pub mod fixtures;
+pub mod wprops;

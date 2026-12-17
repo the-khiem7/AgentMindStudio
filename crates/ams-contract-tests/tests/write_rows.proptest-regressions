@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 0b79705b5521c903d8be9192a30b3e79d84c52e91e3f195585b6349d341f43f7 # shrinks to d = Doc { servers: [], crlf: false, final_newline: false, bom: false, head_comment: false, tail: false, trailing_comma: false }, script = [Add { remote: false, enabled: Some(false) }]

@@ -63,10 +63,13 @@ fn descriptors_are_complete_and_consistent() {
         let sources: BTreeSet<_> = d.sources.iter().map(|s| &s.id).collect();
         for r in &d.rows {
             assert!(sources.contains(&r.source), "{id}");
-            assert!(
-                r.write.is_none(),
-                "{id}: no write row before the write fixtures pass"
-            );
+            // only the three proven MCP rows declare a write (tests/write_rows.rs, TST-41)
+            let proven = r.artifact == ArtifactKind::McpServer
+                && matches!(
+                    (id.as_str(), r.surface.0.as_str()),
+                    ("codex", "codex-cli") | ("kiro", "kiro-cli") | ("kilo", "kilo-vscode")
+                );
+            assert_eq!(r.write.is_some(), proven, "{id}/{}", r.surface.0);
             assert!(!r.evidence.is_empty(), "{id}: every row names its fixtures");
         }
         // every declared surface has the three read rows
@@ -118,10 +121,10 @@ fn six_rows_are_unknown_confidence_and_nine_are_verified() {
 }
 
 #[test]
-fn only_codex_and_kilo_expose_write_traits() {
+fn only_codex_kiro_and_kilo_expose_write_traits() {
     for e in all() {
         let writes = e.planner.is_some() || e.applier.is_some();
-        let may = matches!(e.descriptor.id.0.as_str(), "codex" | "kilo");
+        let may = matches!(e.descriptor.id.0.as_str(), "codex" | "kiro" | "kilo");
         assert_eq!(writes, may, "{}", e.descriptor.id.0);
         assert!(e.reader.is_some());
     }
