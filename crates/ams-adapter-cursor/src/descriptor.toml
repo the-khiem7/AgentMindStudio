@@ -98,8 +98,9 @@ reload = "new_session"
 evidence = ["fixtures/clients/cursor/mcp"]
 [rows.write]
 # No disable_binding: an entry has no disabled field (the on/off choice of a server is client
-# state, AMS-D119). No restore_snapshot: a whole-file restore would undo the client's own changes.
-operations = ["add_binding", "update_binding", "remove_binding"]
+# state, AMS-D119). restore_snapshot is declared (AMS-D128): a whole-file restore asks for the
+# changed-since-plan acknowledgement when the file moved on.
+operations = ["add_binding", "update_binding", "remove_binding", "restore_snapshot"]
 verified_client_range = { min = "3.34.23", max = "3.34.23" }   # the one version read on the reference host (SPK-13)
 schema_confidence = "verified"
 preservation = { unknown_fields = true, credential_bindings = true, comments = true }

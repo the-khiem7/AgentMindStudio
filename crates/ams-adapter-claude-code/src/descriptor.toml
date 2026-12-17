@@ -116,9 +116,9 @@ reload = "new_session"
 evidence = ["fixtures/clients/claude-code/mcp"]
 [rows.write]
 # No disable_binding: an entry has no disabled field. The per-project on/off choice is client
-# state kept by server name (AMS-D119). No restore_snapshot: restoring a whole snapshot of a file
-# the client overwrites would undo the client's own state changes.
-operations = ["add_binding", "update_binding", "remove_binding"]
+# state kept by server name (AMS-D119). restore_snapshot is declared (AMS-D128): a restore writes the whole snapshot of a file
+# the client overwrites, so it asks for the changed-since-plan acknowledgement when the file moved on.
+operations = ["add_binding", "update_binding", "remove_binding", "restore_snapshot"]
 verified_client_range = { min = "2.1.341", max = "2.1.341" }   # the one version read on the reference host (SPK-13)
 schema_confidence = "verified"
 preservation = { unknown_fields = true, credential_bindings = true, comments = true }

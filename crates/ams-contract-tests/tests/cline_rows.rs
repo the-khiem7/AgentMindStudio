@@ -1860,15 +1860,16 @@ fn exactly_one_row_declares_a_write_and_it_is_verified_for_4_1_30_only() {
             && w.preservation.comments
     );
     assert_eq!(w.proof_tests, ["TST-41"]);
-    // only what TST-41 proves above: add, update, remove and disable (the entry has a flag), no
-    // whole-file restore
+    // only what TST-41 proves above: add, update, remove and disable (the entry has a flag); the
+    // whole-file restore is engine-gated (AMS-D128)
     assert_eq!(
         w.operations,
         [
             Operation::AddBinding,
             Operation::UpdateBinding,
             Operation::RemoveBinding,
-            Operation::DisableBinding
+            Operation::DisableBinding,
+            Operation::RestoreSnapshot
         ]
     );
     let range = w.verified_client_range.as_ref().unwrap();
