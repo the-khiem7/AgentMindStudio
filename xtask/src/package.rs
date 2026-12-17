@@ -162,10 +162,11 @@ fn mib(n: u64) -> f64 {
     n as f64 / (1024.0 * 1024.0)
 }
 
-fn build_release(root: &Path) -> Result<(), String> {
-    println!(
-        "== build: cargo build --release --locked -p {PKG} (static C runtime, local paths remapped)"
-    );
+/// The environment of a release-form build: the static C runtime, the stack reserve, a neutral PDB
+/// path and every local root remapped to a neutral prefix, for rustc and for the MSVC C compiler.
+/// `cargo xtask package` builds the exe with it and `cargo xtask release-tests` builds the
+/// release-profile tests with it, so both share one set of release dependencies.
+fn release_env(root: &Path) -> Vec<(&'static str, String)> {
     let mut flags: Vec<String> = [
         "-C",
         "target-feature=+crt-static",
@@ -187,17 +188,79 @@ fn build_release(root: &Path) -> Result<(), String> {
             c_flags.push_str(&format!(" /d1trimfile:{from}"));
         }
     }
+    vec![
+        // the environment variable replaces the flags of .cargo/config.toml, so the stack reserve is
+        // repeated above
+        ("CARGO_ENCODED_RUSTFLAGS", flags.join("\u{1f}")),
+        ("CFLAGS", c_flags.trim().to_owned()),
+    ]
+}
+
+fn build_release(root: &Path) -> Result<(), String> {
+    println!(
+        "== build: cargo build --release --locked -p {PKG} (static C runtime, local paths remapped)"
+    );
     let mut c = Command::new("cargo");
     c.args(["build", "--release", "--locked", "-p", PKG])
         .current_dir(root)
-        // for this build only; the stack reserve of .cargo/config.toml is kept because the
-        // environment variable replaces the configured flags
-        .env("CARGO_ENCODED_RUSTFLAGS", flags.join("\u{1f}"))
-        .env("CFLAGS", c_flags.trim())
         .env_remove("RUSTFLAGS");
+    for (k, v) in release_env(root) {
+        c.env(k, v);
+    }
+    c.env_remove("AMS_UI_DEBUG_INFO");
     run_status(&mut c, "cargo build --release")
 }
 
+/// The journeys, the update check, the upgrade check and the headless accessibility tests in the
+/// release profile with the flags of the package build (GT-09, GT-10). `extra` goes to the test
+/// binaries (for example `--ignored perf_` for the large-inventory measurement).
+pub fn release_tests(extra: &[String]) -> Result<(), String> {
+    let root = workspace_root()?;
+    let steps: [&[&str]; 2] = [
+        &[
+            "-p",
+            PKG,
+            "--test",
+            "service_read",
+            "--test",
+            "vertical_slice",
+            "--test",
+            "phase3_exit",
+            "--test",
+            "skills_exit",
+            "--test",
+            "skills_e2e",
+            "--test",
+            "release_form",
+        ],
+        &["-p", "ams-ui", "--lib"],
+    ];
+    for s in steps {
+        if !extra.is_empty() && s.contains(&"ams-ui") {
+            continue;
+        }
+        println!(
+            "== release-tests: cargo test --release --locked {}",
+            s.join(" ")
+        );
+        let mut c = Command::new("cargo");
+        c.args(["test", "--release", "--locked"])
+            .args(s)
+            .current_dir(&root)
+            .env("INSTA_UPDATE", "no")
+            // the element debug info the headless tests query; the package build never sets it
+            .env("AMS_UI_DEBUG_INFO", "1")
+            .env_remove("RUSTFLAGS");
+        if !extra.is_empty() {
+            c.arg("--").args(extra);
+        }
+        for (k, v) in release_env(&root) {
+            c.env(k, v);
+        }
+        run_status(&mut c, "cargo test --release")?;
+    }
+    Ok(())
+}
 // ------------------------------------------------------------------------- local paths (AMS-D41)
 
 /// The short (8.3) form of an existing path, or `None` when the volume has no short names.
@@ -614,7 +677,22 @@ fn start_no_window(
     key: &str,
     temp: &Path,
 ) -> Result<(i32, String, String), String> {
+    start_no_window_env(exe, args, data, key, temp, &[])
+}
+
+/// [start_no_window] with more environment variables (a sandbox profile).
+fn start_no_window_env(
+    exe: &Path,
+    args: &[&str],
+    data: &Path,
+    key: &str,
+    temp: &Path,
+    extra: &[(&str, &Path)],
+) -> Result<(i32, String, String), String> {
     let mut cmd = Command::new(exe);
+    for (k, v) in extra {
+        cmd.env(k, v);
+    }
     cmd.args(args)
         .env("AMS_NO_WINDOW", "1")
         .env("AMS_DATA_DIR", data)
@@ -801,6 +879,23 @@ fn verify_in(zip: &Path, sandbox: &Path) -> Result<(), String> {
         ));
     }
 
+    // cold start without a window: process start to exit, median of 5
+    let mut times = Vec::new();
+    for _ in 0..5 {
+        let t = Instant::now();
+        let (code, _, _) = start_no_window(&exe, &[], &data, &key, &temp)?;
+        times.push(t.elapsed().as_millis());
+        if code != 0 {
+            return Err(format!("a timed no-window start exited {code}"));
+        }
+    }
+    let mut sorted = times.clone();
+    sorted.sort_unstable();
+    println!(
+        "cold start (AMS_NO_WINDOW=1, start to exit): median {} ms of 5 ({times:?} ms)",
+        sorted[2]
+    );
+
     // 4. what was written
     let mut tree_after = Vec::new();
     list_files(&folder, &folder, &mut tree_after)?;
@@ -841,7 +936,146 @@ fn verify_in(zip: &Path, sandbox: &Path) -> Result<(), String> {
         return Err("the AMS data folders of the user changed during the run".to_owned());
     }
     println!("%LOCALAPPDATA%\\AgentMindStudio and %APPDATA%\\AgentMindStudio: unchanged");
+    upgrade_and_uninstall(zip, &sandbox.join("upgrade"), &key, &temp)?;
+    if user_before != user_data_state() {
+        return Err("the AMS data folders of the user changed during the upgrade check".to_owned());
+    }
     println!("release-form checks: pass");
+    Ok(())
+}
+
+/// Files below `dir` with their length and a content hash (FNV-1a 64), sorted; `skip` drops a top
+/// folder (the log folder, which every start appends to).
+fn tree_state(dir: &Path, skip: &str) -> Result<Vec<(String, u64, u64)>, String> {
+    let mut files = Vec::new();
+    list_files(dir, dir, &mut files)?;
+    let mut out = Vec::new();
+    for (rel, len) in files {
+        if !skip.is_empty() && rel.starts_with(&format!("{skip}/")) {
+            continue;
+        }
+        let bytes = std::fs::read(dir.join(&rel)).map_err(|e| io(&rel, &e))?;
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in bytes {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        out.push((rel, len, h));
+    }
+    Ok(out)
+}
+
+/// Upgrade and uninstall on a sandbox profile (Phase 5): the zip is unzipped as version A into an
+/// app folder and started without a window with the sandbox as its profile and data folder, then
+/// unzipped again over it as version B (the same binary: an upgrade between two released versions
+/// is first checked when a second version exists) and started again, then the app folder is
+/// deleted. The client files of the profile and the AMS data folder (snapshots and database, the
+/// log folder aside) must stay byte for byte, and the data folder stays for the user to remove.
+fn upgrade_and_uninstall(zip: &Path, root: &Path, key: &str, temp: &Path) -> Result<(), String> {
+    println!("== upgrade and uninstall on a sandbox profile");
+    let profile = root.join("profile");
+    let roaming = profile.join("AppData").join("Roaming");
+    let local = profile.join("AppData").join("Local");
+    let data = local.join("AgentMindStudio");
+    let app = root.join("app folder");
+    let client_files: [(&str, &str); 3] = [
+        (
+            ".codex/config.toml",
+            "# kept by the user\n[mcp_servers.docs]\nurl = \"https://docs.example.invalid/mcp\"\n",
+        ),
+        (
+            ".kiro/settings/mcp.json",
+            "{\n  \"mcpServers\": { \"local\": { \"command\": \"uvx\", \"args\": [\"tool\"] } }\n}\n",
+        ),
+        (
+            ".config/kilo/kilo.jsonc",
+            "// kept by the user\n{ \"mcp\": {} }\n",
+        ),
+    ];
+    for (rel, text) in client_files {
+        let p = profile.join(rel);
+        if let Some(d) = p.parent() {
+            std::fs::create_dir_all(d).map_err(|e| io("creating the sandbox profile", &e))?;
+        }
+        std::fs::write(&p, text).map_err(|e| io(rel, &e))?;
+    }
+    // what an earlier version left in the data folder: a database and a snapshot
+    let snap = data.join("snapshots").join("op-0001");
+    std::fs::create_dir_all(&snap).map_err(|e| io("creating the data folder", &e))?;
+    std::fs::write(snap.join("manifest.json"), "{\"files\":1}\n")
+        .map_err(|e| io("manifest", &e))?;
+    std::fs::write(snap.join("0.bin"), "# kept by the user\n").map_err(|e| io("snapshot", &e))?;
+    std::fs::write(data.join("ams.db"), b"database of an earlier start")
+        .map_err(|e| io("database", &e))?;
+    std::fs::create_dir_all(&roaming).map_err(|e| io("roaming", &e))?;
+    std::fs::create_dir_all(&app).map_err(|e| io("app folder", &e))?;
+    let env: [(&str, &Path); 4] = [
+        ("USERPROFILE", &profile),
+        ("HOME", &profile),
+        ("APPDATA", &roaming),
+        ("LOCALAPPDATA", &local),
+    ];
+    let profile_before = tree_state(&profile, "AppData")?;
+    let data_before = tree_state(&data, "logs")?;
+    let start = |label: &str| -> Result<(), String> {
+        let exe = std::fs::read_dir(&app)
+            .map_err(|e| io("app folder", &e))?
+            .flatten()
+            .map(|e| e.path().join("ams.exe"))
+            .find(|p| p.is_file())
+            .ok_or("the app folder holds no exe")?;
+        let (code, _, err) = start_no_window_env(&exe, &[], &data, key, temp, &env)?;
+        if code != 0 {
+            return Err(format!(
+                "{label}: the no-window start exited {code}: {}",
+                err.trim()
+            ));
+        }
+        Ok(())
+    };
+    let unzip = || {
+        run_status(
+            Command::new("tar")
+                .arg("-x")
+                .arg("-f")
+                .arg(zip)
+                .arg("-C")
+                .arg(&app),
+            "tar -x",
+        )
+    };
+    let same = |label: &str| -> Result<(), String> {
+        if tree_state(&profile, "AppData")? != profile_before {
+            return Err(format!(
+                "{label}: a client file of the sandbox profile changed"
+            ));
+        }
+        if tree_state(&data, "logs")? != data_before {
+            return Err(format!("{label}: the AMS data folder changed"));
+        }
+        Ok(())
+    };
+    unzip()?;
+    start("version A")?;
+    same("version A")?;
+    println!(
+        "version A: unzipped and started, {} client files and {} data files unchanged",
+        profile_before.len(),
+        data_before.len()
+    );
+    unzip()?;
+    start("version B")?;
+    same("version B")?;
+    println!("version B (the same binary) unzipped over A and started: unchanged");
+    std::fs::remove_dir_all(&app).map_err(|e| io("deleting the app folder", &e))?;
+    same("after the app folder was deleted")?;
+    if !data.join("ams.db").is_file() || !snap.join("manifest.json").is_file() {
+        return Err("the data folder was removed with the app folder".to_owned());
+    }
+    println!(
+        "uninstall: app folder deleted, client files unchanged, the data folder stays ({} files)",
+        tree_state(&data, "")?.len()
+    );
     Ok(())
 }
 

@@ -1,7 +1,7 @@
 //! Single automation entry: `cargo xtask check [--fast]`, `cargo xtask layering`,
 //! `cargo xtask purity`, `cargo xtask ui-deps`, `cargo xtask clippy-copies`,
 //! `cargo xtask skills`, `cargo xtask fixtures [--root <dir>]`, `cargo xtask profile-backup <dest>` and
-//! `cargo xtask profile-diff <backup>`, `cargo xtask package [--no-build]` and `cargo xtask package-verify <zip>`.
+//! `cargo xtask profile-diff <backup>`, `cargo xtask package [--no-build]`, `cargo xtask package-verify <zip>` and\n//! `cargo xtask release-tests [<test args>]`.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 mod fixtures;
@@ -227,9 +227,10 @@ fn main() -> ExitCode {
             Some(z) => package::verify(&PathBuf::from(z)),
             None => Err("usage: cargo xtask package-verify <zip>".into()),
         },
+        Some("release-tests") => package::release_tests(&args[1..]),
         Some("profile-backup") => profile_cmd(args.get(1), true),
         Some("profile-diff") => profile_cmd(args.get(1), false),
-        _ => Err("usage: cargo xtask check [--fast] | layering | purity | ui-deps | clippy-copies | skills | fixtures [--root <dir>] | profile-backup <dest> | profile-diff <backup> | package [--no-build] | package-verify <zip>".into()),
+        _ => Err("usage: cargo xtask check [--fast] | layering | purity | ui-deps | clippy-copies | skills | fixtures [--root <dir>] | profile-backup <dest> | profile-diff <backup> | package [--no-build] | package-verify <zip> | release-tests [-- <test args>]".into()),
     };
     match r {
         Ok(()) => {
