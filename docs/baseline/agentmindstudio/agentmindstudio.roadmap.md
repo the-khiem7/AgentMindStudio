@@ -570,7 +570,7 @@ Status: planned. Depends on: Phase 5. Goal: Claude Code, Cursor and Cline adapte
 
 | Spike | Status | Questions closed | Questions still open |
 |---|---|---|---|
-| SPK-13 Claude Code, Cursor and Cline: installs, global configuration facts, metadata-only probes, synthetic fixtures | partial | none | AMS-Q79, AMS-Q80, AMS-Q81, AMS-Q82, AMS-Q83, AMS-Q84 |
+| SPK-13 Claude Code, Cursor and Cline: installs, global configuration facts, metadata-only probes, synthetic fixtures | partial | AMS-Q79, AMS-Q80, AMS-Q81, AMS-Q82, AMS-Q83, AMS-Q84 (decisions AMS-D115 to AMS-D120) | none |
 
 - SPK-13 (2026-12-18): `docs/spikes/spk-13-new-clients/README.md`; facts in introduction sections 5.8 to 5.10. Installed on the reference host: Cursor 3.34.23 (winget, user scope, 8.09 GB to 7.35 GB free on the system drive) and the Cline extension 4.1.30 (`code --install-extension`, 7.35 GB to 7.27 GB); Claude Code 2.1.341 was already present as a VS Code extension and no CLI was installed. Fixtures: `fixtures/clients/claude-code/`, `cursor/`, `cline/` (99 cases, 124 files, 9 manifests). No client was launched and no cargo command ran.
 - Partial because the client-load checks, the reload behaviour, same-name precedence inside Cursor, and the versions of the CLI surfaces are not exercised (README section 9). File-level TST-41 proofs are not blocked.
@@ -720,4 +720,4 @@ Phase 5 is done (2026-12-18, product owner exit decision): every exit criterion 
 4. Open from Phase 4: the GitHub `--prune` of a skill deleted upstream (the Activity restore of a skill folder and its wording are done, AMS-D108).
 5. Answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) when their phase needs them.
 6. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).
-7. Phase 6 research (SPK-13) is recorded; answer AMS-Q79 to AMS-Q84 before the adapter work starts on the product owner's go.
+7. Phase 6 research (SPK-13) is recorded and its six questions are decided (AMS-D115 to AMS-D120). Step B builds the adapters for Claude Code, Cursor and Cline; a write to a real client file or a real client run needs the product owner's yes per run.

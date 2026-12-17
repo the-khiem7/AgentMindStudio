@@ -129,6 +129,12 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D112 | Pushing and publishing wait for a separate go and a leak audit | closed | AMS-D24, AMS-D41 |
 | AMS-D113 | The release build links the C runtime statically and the zip carries the release notes | closed | AMS-Q62, AMS-D41, AMS-D109 |
 | AMS-D114 | The release build carries no local path, and the upgrade check of the first release uses one build twice | closed | AMS-D41, AMS-D112, AMS-D113 |
+| AMS-D115 | Surfaces the three new clients declare | closed | AMS-D27, AMS-D88, AMS-D89 |
+| AMS-D116 | Layers inside one Claude Code file are shown read-only and only the user scope is written | closed | AMS-D3, AMS-D38 |
+| AMS-D117 | A write to the Claude Code user file edits only its mcpServers text under a hash precondition | closed | AMS-D88, AMS-D116 |
+| AMS-D118 | Cline older MCP locations are read-only deprecated sources | closed | AMS-D10, AMS-Q21 |
+| AMS-D119 | Client state that lives outside files is reported as not readable | closed | AMS-D3 |
+| AMS-D120 | Phase 6 proves the new clients at file level and runs a client-load check only with a yes per run | closed | AMS-D97, AMS-D115 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -155,12 +161,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q74 | How unknown top-level keys of a Kiro `mcp.json` are reported | open | - |
 | AMS-Q75 | Following a Windows appearance change while AMS runs | open | AMS-Q17, AMS-D66 |
 | AMS-Q76 | Which folders a custom scan folder may name | open | AMS-Q36, AMS-D3 |
-| AMS-Q79 | Which surfaces the three new clients declare, and whether the CLI surfaces get an install | open | AMS-D27, AMS-D88, AMS-D89 |
-| AMS-Q80 | How a layer inside one file is named: Claude Code local scope and the managed file | open | AMS-D3, AMS-D38 |
-| AMS-Q81 | Write unit of `~/.claude.json`, a file the client also overwrites | open | AMS-D88, AMS-Q80 |
-| AMS-Q82 | Cline MCP file shapes and the two older locations | open | AMS-Q21, AMS-D10 |
-| AMS-Q83 | Client state that lives outside files: Cursor User Rules, skill sync, per-rule and per-skill toggles | open | AMS-D3 |
-| AMS-Q84 | Which client-load checks run for the new clients and who runs them | open | AMS-D97, AMS-Q79 |
 
 ## Closed decisions
 
@@ -1056,6 +1056,60 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Rejected: an optional build-time version suffix for a real version B; editing the workspace version during a package run. [user]
 - Evidence: before the fix 1,171 hits of the profile path, 31 of its short form and 3 of the workspace path in `ams.exe`; after it 0 hits in all 6 packaged files (21 patterns). `cargo xtask package-verify`: version A and B unzipped and started, 3 client files and 3 data files unchanged, the app folder deleted and the data folder kept; `release_form` upgrade tests: databases of 1 to 8 steps reach step 9.
 
+### AMS-D115: Surfaces the three new clients declare
+
+- Decision: only the surface that has a real install is declared: `claude-code-vscode` 2.1.341, `cursor-editor` 3.34.23 and `cline-vscode` 4.1.30; the CLI, JetBrains, desktop and older-CLI surfaces stay unverified siblings; a CLI is installed only when a write row needs its version (AMS-D88); the separate Cursor terminal client is decided when the Phase 6 scope is fixed. Closes AMS-Q79.
+- Decided: 2026-12-18, product decision (accepted by the product owner on 2026-12-18).
+- Why: a row is verified only for a version that was read and proved, and no CLI of these clients is installed. [user]
+- What breaks if ignored: a client file is written beyond what was proved or a state AMS does not own is touched.
+- Rejected: the other options listed with AMS-Q79 in the research report. [user]
+- Evidence: SPK-13 sections 3 and 5.2. Limits: nothing was written to a real client file in Phase 6 step A.
+
+### AMS-D116: Layers inside one Claude Code file are shown read-only and only the user scope is written
+
+- Decision: each `projects.<path>.mcpServers` of `~/.claude.json` is shown as a read-only per-project layer named by the project path token, and the managed file `managed-mcp.json` as a read-only organization layer; only the user scope is written. No repository is scanned. Closes AMS-Q80.
+- Decided: 2026-12-18, product decision (accepted by the product owner on 2026-12-18).
+- Why: the data sits in a global file, so AMS-D3 does not exclude it, and a write to a project or managed layer is not proved. [user]
+- What breaks if ignored: a client file is written beyond what was proved or a state AMS does not own is touched.
+- Rejected: the other options listed with AMS-Q80 in the research report. [user]
+- Evidence: fixtures `claude-code/mcp` `valid-layers`, `local-scope-only`, `managed-layer`. Limits: nothing was written to a real client file in Phase 6 step A.
+
+### AMS-D117: A write to the Claude Code user file edits only its mcpServers text under a hash precondition
+
+- Decision: a write to `~/.claude.json` edits only the text of the `mcpServers` object, with a precondition on the file hash, and is refused when the file changed since the scan; the plan warns that the client overwrites this file; no row is declared before the write is proved on a copy under TST-41. Closes AMS-Q81.
+- Decided: 2026-12-18, product decision (accepted by the product owner on 2026-12-18).
+- Why: the client also overwrites the file (an account object, caches, trust state) and copies an unparsable file to a backup folder, so a wider edit could damage state AMS does not own. [user]
+- What breaks if ignored: a client file is written beyond what was proved or a state AMS does not own is touched.
+- Rejected: the other options listed with AMS-Q81 in the research report. [user]
+- Evidence: SPK-13 section 5.1 (61,783 B and 28 top-level keys on the reference host). Limits: nothing was written to a real client file in Phase 6 step A.
+
+### AMS-D118: Cline older MCP locations are read-only deprecated sources
+
+- Decision: the `transport` shape of extension 4.1.30 is read and written; the two older locations (VS Code storage, `Documents\Cline\MCP`) are read as read-only deprecated sources with a warning, and an older file is never written or moved; the older flat shape stays a recalled fixture until a real older file or a vendor page confirms it. Closes AMS-Q82.
+- Decided: 2026-12-18, product decision (accepted by the product owner on 2026-12-18).
+- Why: the installed extension copies from both older locations itself, and a silent move by AMS could lose a file the user keeps. [user]
+- What breaks if ignored: a client file is written beyond what was proved or a state AMS does not own is touched.
+- Rejected: the other options listed with AMS-Q82 in the research report. [user]
+- Evidence: SPK-13 sections 5.3 and 6.3. Limits: nothing was written to a real client file in Phase 6 step A.
+
+### AMS-D119: Client state that lives outside files is reported as not readable
+
+- Decision: Cursor User Rules (in `state.vscdb`), the skill sync of Cursor and the per-rule and per-skill toggles of Cline and Claude Code are reported as "state not readable"; AMS never opens a client state database. Closes AMS-Q83.
+- Decided: 2026-12-18, product decision (accepted by the product owner on 2026-12-18).
+- Why: the stores are binary application state AMS does not own, and reading them would exceed the metadata-only rule. [user]
+- What breaks if ignored: a client file is written beyond what was proved or a state AMS does not own is touched.
+- Rejected: the other options listed with AMS-Q83 in the research report. [user]
+- Evidence: fixtures `cursor/instruction` `user-rules-not-files`, `cline/instruction` `toggle-state-not-a-file`, `claude-code/mcp` `disabled-toggle`. Limits: nothing was written to a real client file in Phase 6 step A.
+
+### AMS-D120: Phase 6 proves the new clients at file level and runs a client-load check only with a yes per run
+
+- Decision: Phase 6 proves each write row at file level under TST-41; a client-load check per client runs only with the product owner's yes per run, as for the Kiro check, and the per-version re-run rule of AMS-D97 applies. Closes AMS-Q84.
+- Decided: 2026-12-18, product decision (accepted by the product owner on 2026-12-18).
+- Why: a load check starts a real client that can write outside its sandbox, and Claude Code would load the real signed-in profile. [user]
+- What breaks if ignored: a client file is written beyond what was proved or a state AMS does not own is touched.
+- Rejected: the other options listed with AMS-Q84 in the research report. [user]
+- Evidence: SPK-13: nothing was launched; Cursor 3.34.23 and the Cline extension 4.1.30 stay installed for the local stdio connection test. Limits: nothing was written to a real client file in Phase 6 step A.
+
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle
 
@@ -1230,39 +1284,3 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Options: only folders below the profile or the roaming data folder (today, stored as `$HOME/...` or `$APPDATA/...`); any absolute folder on a local drive, stored as a new path token form; any folder including network shares.
 - Recommendation: decide together with AMS-Q36; keep the profile-only rule for Phase 1.
 - Evidence so far: `add_custom_folder` refuses a folder outside the profile with `AMS-APP-006`, a relative path, `..`, a reserved name and a duplicate; the store's path tokens cannot hold a drive letter (`custom_folder.path_token` CHECK).
-
-### AMS-Q79: Which surfaces the three new clients declare, and whether the CLI surfaces get an install
-
-- Options: declare only the surface that has a real install (`claude-code-vscode` 2.1.341, `cursor-editor` 3.34.23, `cline-vscode` 4.1.30) and keep the CLI, JetBrains, desktop and older-CLI surfaces as unverified siblings; install the CLIs (Claude Code, Cline, `cursor-agent`) to read their versions; add the separate Cursor terminal client (`grok`, reads `~/.grok/config.toml`, also `~/.claude.json` and `.cursor/mcp.json`) as a fourth client.
-- Recommendation: the first option; install a CLI only when a write row needs its version (AMS-D88); decide on the terminal client when the Phase 6 scope is fixed.
-- Evidence so far: SPK-13 sections 3 and 5.2. The Cursor documentation moved to another host and product name since SPK-7 while the files keep their `.cursor` names.
-
-### AMS-Q80: How a layer inside one file is named: Claude Code local scope and the managed file
-
-- Options: show each `projects.<path>.mcpServers` of `~/.claude.json` as a read-only per-project layer named by the project path token, and the managed file `managed-mcp.json` as a read-only organization layer; hide both; show them and allow writes to the user scope only.
-- Recommendation: show both read-only, write the user scope only. The data sits in a global file, so AMS-D3 does not exclude it; no repository is scanned.
-- Evidence so far: fixtures `claude-code/mcp` `valid-layers`, `local-scope-only`, `managed-layer`; the vendor orders local, then project, then user, and the winner's whole entry is used.
-
-### AMS-Q81: Write unit of `~/.claude.json`, a file the client also overwrites
-
-- Options: edit only the text of the `mcpServers` object with a file-hash precondition and refuse when the file changed since the scan; also refuse while a Claude Code process runs; keep the file read-only and offer no write row.
-- Recommendation: the first option plus a plan warning that the client overwrites the file, proved on a copy under TST-41 before any row is declared.
-- Evidence so far: 61,783 B and 28 top-level keys on the reference host (an account object, feature-flag and usage caches, trust state); the vendor says the client writes back on `/config` changes and trust decisions, and copies an unparsable file to a backup folder.
-
-### AMS-Q82: Cline MCP file shapes and the two older locations
-
-- Options: read and write only the `transport` shape of extension 4.1.30; also read the two older locations (VS Code storage, `Documents\Cline\MCP`) as read-only deprecated sources; ignore the older locations.
-- Recommendation: the second option, with a warning and no write or move of an older file. The older flat shape (`command`, `args`, `alwaysAllow`) is not observed and stays a recalled fixture until a real older file or a vendor page confirms it.
-- Evidence so far: the settings file on the reference host uses `transport` objects; the installed extension copies from both older locations into the new file when it starts and writes through `*.tmp.*` siblings (four leftovers on the host). SPK-13 sections 5.3 and 6.3.
-
-### AMS-Q83: Client state that lives outside files: Cursor User Rules, skill sync, per-rule and per-skill toggles
-
-- Options: report each as "state not readable" and never open the store; read the Cursor state database read-only; ignore.
-- Recommendation: the first option. The Cursor editor keeps User Rules in `state.vscdb` (800 KB, binary); "Sync Skills for Cloud Agents" moves the content of `~/.cursor/skills/` into synced storage; Cline and Claude Code keep on/off toggles in client state or per-project lists.
-- Evidence so far: SPK-13 sections 5.2, 5.3 and 6.2; fixtures `cursor/instruction` `user-rules-not-files`, `cline/instruction` `toggle-state-not-a-file`, `claude-code/mcp` `disabled-toggle`.
-
-### AMS-Q84: Which client-load checks run for the new clients and who runs them
-
-- Options: file-level TST-41 only in Phase 6; add a client-load check per client with the product owner's yes (Claude Code loads the real signed-in profile; Cursor and Cline need a window and an account or key); skip load checks.
-- Recommendation: file-level proofs first; load checks only with a yes per run, as for the Kiro check (AMS-D97 re-run rule applies per exact version).
-- Evidence so far: nothing was launched in SPK-13; Cursor 3.34.23 and the Cline extension 4.1.30 stay installed for the local stdio-server connection test.
