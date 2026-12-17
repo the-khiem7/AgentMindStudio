@@ -79,7 +79,7 @@ Phase 0 is not done. Review date 2026-12-17. The table is a summary; the classif
 | GT-03 | passed for Phase 0 | blocked: Kiro IDE, Copilot CLI and Chat, client launches with a scratch home |
 | GT-04 | passed for Phase 0 | Phase 1 (adapter output comparison), VM (TST-40 link fixtures) |
 | GT-05 | passed | none |
-| GT-06 | passed for Phase 1 | GT-09 (clipboard history effect), Phase 2 (TST-S1, TST-S2, TST-S6), Phase 4 (TST-S3), Phase 5 (TST-S4, conditional) |
+| GT-06 | passed for Phase 2 | GT-09 (clipboard history effect), Phase 4 (TST-S3), Phase 5 (TST-S4, conditional) |
 | GT-07 | passed for Phase 0 | VM (screen reader, UI Automation `expanded` of the combo box, apply-review placement, real-display captures); Revise tasks DR-1 to DR-8 in Phases 1, 2 and 4 |
 | GT-08 | passed for Phase 0 | Phase 4 (product gateway, private sources, GitHub prune of a deleted skill), Phase 1 (check stack of the product workspace), VM (standard user without Developer Mode, AMS-D63), blocked (real Notion account) |
 
@@ -216,7 +216,7 @@ Phase 1 exit: done on 2026-12-17 by the product owner's decision. GT-06 is passe
 
 ## Phase 2 - Safe mutation engine
 
-Status: in progress (started 2026-12-17; every exit criterion passes on a sandbox profile, the exit needs the product owner's decision). Depends on: Phase 1 and the write-related entry suites of GT-06. Goal: transactional writes before broad sync.
+Status: done (started and closed 2026-12-17 by the product owner's exit decision; every exit criterion passed on a sandbox profile). Depends on: Phase 1 and the write-related entry suites of GT-06. Goal: transactional writes before broad sync.
 
 Deliverables: file fingerprints and external-change detection; snapshot creation, retention (AMS-D30), restore preview and verification; declarative sync plan with field diffs; endpoint and provenance identity, alias links, collisions and intentional-difference classification; raw and semantic diff UI; conflict actions and lossy-conversion warnings (including the kept-comment flag of AMS-D28); the seven operations; atomic replace and multi-file orchestration; post-write adapter re-read; audit history and one-click rollback; Raw Config through the same pipeline; failure-injection tests.
 
@@ -283,7 +283,7 @@ Code state 67891ff, reference host, rustc 1.100.1, Slint 1.19.1. Full `cargo xta
 - Headless UI walk: `ui_write_walk.rs` on the Slint testing backend: read-only first launch with the reason beside the inert action, the Settings switch, Plan with the drift type and the resolved path, Compare with the semantic diff and only Review plan, the review with Apply inert until the files are acknowledged, Apply with the progress to "1 of 1 file(s) verified", Activity with the operation and Restore back to the original bytes; no window, no OS input.
 - A client writable: the shipped Codex and Kilo descriptors stay read-only in Phase 2 (AMS-D80 note); making a row writable is Phase 3 with TST-41 and TST-42.
 
-Phase 2 exit: not done; the product owner decides.
+Phase 2 exit: done on 2026-12-17 by the product owner's decision. GT-06 is passed for Phase 2 (TST-S1, TST-S2, TST-S6). AMS-D81 to AMS-D87 are pending the product owner's review. The Phase 2 build is internal: it is not released, because no client's write row is proved yet (Phase 3).
 
 ## Phase 3 - MVP writable adapters
 
@@ -358,7 +358,7 @@ Each gate has an owner, what it blocks, dependencies, evidence, a pass condition
 | GT-03 Client surface probes on the reference host | passed for Phase 0 | adapters, fixtures | SPK-7 |
 | GT-04 Fixture pack and secret scan | passed for Phase 0 | Phase 1 adapters | GT-03 |
 | GT-05 Metadata schema and operation journal | passed | Phase 1 persistence | SPK-4 |
-| GT-06 Security entry suites | passed for Phase 1 | read foundation, first write, snapshots, skills, exports | GT-01 |
+| GT-06 Security entry suites | passed for Phase 2 | read foundation, first write, snapshots, skills, exports | GT-01 |
 | GT-07 UI design and flow acceptance (open design gate) | passed for Phase 0 | production screens | SPK-1, SPK-10 |
 | GT-08 Skills runner compatibility evidence | passed for Phase 0 | Phase 4 | SPK-8 |
 | GT-09 Accessibility verification | planned | Phase 5 exit | GT-07 |
@@ -465,9 +465,9 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 ## Next action
 
-Phase 1 is done (2026-12-17, product owner exit decision; GT-06 passed for Phase 1). Phase 2 is in progress: every exit criterion passes on a sandbox profile (Phase 2 exit status above).
+Phase 2 is done (2026-12-17, product owner exit decision; GT-06 passed for Phase 2). The Phase 2 build is internal and not released. Phase 3 starts on a separate go from the product owner.
 
-1. The product owner reviews the Phase 2 exit status and decides the exit, the GT-06 state for Phase 2 (TST-S1, TST-S2, TST-S6) and the reasons of AMS-D81 to AMS-D87.
+1. The product owner reviews the reasons of AMS-D81 to AMS-D87 (pending review) and decides whether a build with no writable client may be released.
 2. Open in Phase 2, not blocking an exit criterion: storing alias links and intentional differences and the diff-screen conflict actions on a screen; the pinned checksum of step 0008.
 3. Phase 3 makes the first capability rows writable with TST-41 and TST-42 per row.
 4. Answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) when their phase needs them.

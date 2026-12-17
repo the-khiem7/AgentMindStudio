@@ -95,13 +95,13 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D78 | Client versions in read-only mode come from files only | closed | AMS-Q18, AMS-D10 |
 | AMS-D79 | Drift between bindings has seven types, alias difference included | closed | AMS-Q44, AMS-D8 |
 | AMS-D80 | The operation vocabulary is closed at seven; create, duplicate, edit and enable map onto it | closed | AMS-Q49, AMS-D11 |
-| AMS-D81 | What the AMS lock files coordinate and what guards a write | closed | AMS-D35, AMS-D37 |
-| AMS-D82 | Write-side discovery observes plain-file sources only | closed | AMS-D38, AMS-D48 |
-| AMS-D83 | Journal and snapshot times are seconds | closed | AMS-D43 |
-| AMS-D84 | Five transitions added to the operation state machine | closed | AMS-D43 |
-| AMS-D85 | Raw Config text that starts from the redacted view | closed | AMS-D77, AMS-D37 |
-| AMS-D86 | Sweep of stray AMS temporary files next to a target | closed | AMS-D35 |
-| AMS-D87 | Stored codes of the audit history and the start-up classification | closed | AMS-D43, AMS-D84 |
+| AMS-D81 | What the AMS lock files coordinate and what guards a write | closed, pending review | AMS-D35, AMS-D37 |
+| AMS-D82 | Write-side discovery observes plain-file sources only | closed, pending review | AMS-D38, AMS-D48 |
+| AMS-D83 | Journal and snapshot times are seconds | closed, pending review | AMS-D43 |
+| AMS-D84 | Five transitions added to the operation state machine | closed, pending review | AMS-D43 |
+| AMS-D85 | Raw Config text that starts from the redacted view | closed, pending review | AMS-D77, AMS-D37 |
+| AMS-D86 | Sweep of stray AMS temporary files next to a target | closed, pending review | AMS-D35 |
+| AMS-D87 | Stored codes of the audit history and the start-up classification | closed, pending review | AMS-D43, AMS-D84 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -757,49 +757,49 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 ### AMS-D81: What the AMS lock files coordinate and what guards a write
 
 - Decision: the guarded write takes an exclusive lock on an empty AMS-owned file in `$AMS_DATA/locks` (one file per target, named by a digest of the lower-case path); that lock only coordinates AMS instances and is never taken in a client folder. The guard against another writer is the fingerprint recheck under the lock and again immediately before `ReplaceFileW`; a changed fingerprint writes nothing (`AMS-PRT-011`, the engine reports `AMS-ENG-005`). When the lock folder cannot be used the write goes on with the recheck as the only guard.
-- Decided: 2026-12-17, product decision.
+- Decided: 2026-12-17, product decision proposed by the Phase 2 build; pending the product owner's review.
 - Why: clients do not honour advisory locks, and a lock file in a client folder would be a file AMS creates there; the recheck right before the replace closes the window to the time of one fingerprint read. [agent]
 - Evidence: `crates/ams-platform/tests/tx_write.rs` (`a_changed_fingerprint_at_replace_time_writes_nothing`, `an_outside_edit_inside_the_write_sequence_is_caught_by_a_recheck`, `a_second_writer_on_the_same_file_waits_then_reports_locked`); `crates/ams-bin/tests/service_write.rs` `tst_43_a_file_edited_from_outside_is_never_overwritten`.
 
 ### AMS-D82: Write-side discovery observes plain-file sources only
 
 - Decision: the discovery port of the engine resolves and reads only the sources an adapter declares with the shape `file`; folder sources (skill roots) carry no write target in Phase 2 and are not observed by it. The read service keeps scanning folders for the inventory.
-- Decided: 2026-12-17, product decision.
+- Decided: 2026-12-17, product decision proposed by the Phase 2 build; pending the product owner's review.
 - Why: the seven operations of Phase 2 write MCP configuration files; a folder write needs the content-reference store and the package gate of Phase 4. [agent]
 - Evidence: `crates/ams-platform/src/filediscover.rs`, `crates/ams-platform/tests/tx_discover.rs`.
 
 ### AMS-D83: Journal and snapshot times are seconds
 
 - Decision: the operation journal, the audit history and the snapshot index store times as whole seconds since the epoch from the injected clock (`ClockIds::now`); scan runs and settings keep their UTC milliseconds.
-- Decided: 2026-12-17, product decision.
+- Decided: 2026-12-17, product decision proposed by the Phase 2 build; pending the product owner's review.
 - Why: one clock feeds the engine, the retention rule (30 days) and the history, and the history shows minutes; a second unit inside one operation record would invite a wrong comparison. [agent]
 - Evidence: `crates/ams-store/src/journal.rs` (`record_snapshot` takes the clock, in seconds), `crates/ams-core/src/retention.rs`.
 
 ### AMS-D84: Five transitions added to the operation state machine
 
 - Decision: step 0008 adds five allowed transitions to the 18 of step 0001: `confirmed` to `succeeded` (a reapplied plan that changes nothing, TST-36), `snapshotting`, `applying` and `verifying` to `recovering` (a failure inside the process after a side effect began starts the automatic restore at once, without a start-up), and `recovery_required` to `failed` (a recovery that cannot start). `OpState::can_go` and the trigger table agree.
-- Decided: 2026-12-17, product decision.
+- Decided: 2026-12-17, product decision proposed by the Phase 2 build; pending the product owner's review.
 - Why: without them the engine would have to pass through `failed` or a fake start-up to restore a file it just wrote, and an idempotent reapply would need a snapshot it does not use. [agent]
 - Evidence: `crates/ams-store/src/steps/0008_operation_journal.sql` part 1; `crates/ams-store/tests/b2_journal.rs`.
 
 ### AMS-D85: Raw Config text that starts from the redacted view
 
 - Decision: the Raw Config editor starts from the redacted view, so a credential value shows as `[redacted]`. Before a plan is built the service puts the original line back for every line the user left exactly as the view showed it (matched in order against the view of the current file, line for line); a marker on any other line, a marker the user typed, or a view whose line count differs from the file is refused with `AMS-ENG-028` and nothing is planned. The engine checks again and refuses any marker it cannot match to the original text, so a marker never reaches a client file.
-- Decided: 2026-12-17, product decision.
+- Decided: 2026-12-17, product decision proposed by the Phase 2 build; pending the product owner's review.
 - Why: writing the marker would destroy the value without the user seeing it, and revealing values to edit them would break the redaction rule of the raw view (AMS-D77). [agent]
 - Evidence: `crates/ams-core/src/rawedit.rs` (unit tests in both directions), `crates/ams-bin/src/app/writeside.rs` `unredact`, `crates/ams-bin/tests/service_write.rs` `raw_config_puts_the_hidden_values_back_and_refuses_a_marker_it_cannot_restore` (three planted values kept byte for byte, two refused edits with the file hash and the snapshot count unchanged).
 
 ### AMS-D86: Sweep of stray AMS temporary files next to a target
 
 - Decision: at the start of a write, under the AMS lock of its target, the guarded write removes the files in the target folder named `.ams-tmp-<pid>-<number>` whose process is no longer running; any other name, a live process (this one included), a link or a folder is left alone, and no other folder is touched.
-- Decided: 2026-12-17, product decision.
+- Decided: 2026-12-17, product decision proposed by the Phase 2 build; pending the product owner's review.
 - Why: a process killed between the temporary write and the replace leaves the file behind, and only the next write to the same folder can know the name is its own pattern. [agent]
 - Evidence: `crates/ams-platform/tests/tx_write.rs` `a_write_removes_only_the_stray_temporary_files_of_a_dead_ams_process`; `crates/ams-bin/tests/crash_write.rs` `tst_43_a_kill_with_a_temporary_file_written_is_recovered_and_the_temp_file_swept` (one stray file after the kill, none after the next write).
 
 ### AMS-D87: Stored codes of the audit history and the start-up classification
 
 - Decision: every code the journal stores has the shape `AMS-XXX-NNN`; the warnings a user acknowledged are stored as `AMS-WRN-001` (comment kept) to `AMS-WRN-008` (changed since the plan); the start-up classification of the product stores `AMS-ENG-016` through `SqliteJournal::open`, and the store proof's `process_interrupted` is no longer written by the product.
-- Decided: 2026-12-17, product decision.
+- Decided: 2026-12-17, product decision proposed by the Phase 2 build; pending the product owner's review.
 - Why: the database journal refuses any other text (INV-31), and the warning names the engine first stored made every write with a warning fail at the audit step on the real store while the in-memory fake accepted them; the fake now applies the same rule. [agent]
 - Evidence: `crates/ams-core/src/plan.rs` `warning_code`; `crates/ams-core/src/txfakes.rs` `FakeJournal::audit`; `crates/ams-bin/tests/crash_write.rs` (the code `AMS-ENG-016` shown after a kill).
 ## Open questions
