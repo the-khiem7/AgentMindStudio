@@ -1042,3 +1042,32 @@ fn a_root_somebody_filled_in_stays_when_the_install_is_rolled_back() {
     assert!(f.folder("mine").join("SKILL.md").exists());
     assert!(!f.folder("alpha").exists());
 }
+
+#[test]
+fn an_empty_sub_folder_is_not_part_of_a_tree_and_an_update_does_not_keep_it() {
+    let f = fx();
+    let v1 = make_tree("alpha", 3, "one");
+    f.run(&f.install("alpha", v1.clone()).unwrap()).unwrap();
+    // somebody makes an empty folder inside the skill: the observation does not see it
+    let empty = f.folder("alpha").join("scratch");
+    std::fs::create_dir_all(verbatim(&empty)).unwrap();
+    let seen = f
+        .engine
+        .create_folder_plan(FolderRequest::Update {
+            target: f.target.clone(),
+            name: "alpha".into(),
+            tree: v1.clone(),
+        })
+        .err();
+    assert!(
+        matches!(seen, Some(EngineError::NothingToDo)),
+        "the tree is the same with or without the empty folder: {seen:?}"
+    );
+    // an update writes the files of the new tree; the empty folder is not carried over
+    let v2 = make_tree("alpha", 3, "two");
+    let u = f.update("alpha", v2.clone()).unwrap();
+    assert!(u.plan.changes.iter().all(|c| !c.rel.contains("scratch")));
+    f.run(&u).unwrap();
+    assert_eq!(on_disk(&f.folder("alpha")), expected(&v2));
+    assert!(!empty.exists());
+}
