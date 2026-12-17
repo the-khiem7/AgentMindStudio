@@ -22,6 +22,7 @@ pub fn build_registry() -> Result<ams_registry::Registry, Vec<ams_registry::Find
         ams_adapter_kiro::register,
         ams_adapter_kilo::register,
         ams_adapter_claude_code::register,
+        ams_adapter_cursor::register,
     ])
 }
 
@@ -122,9 +123,9 @@ mod tests {
     }
 
     #[test]
-    fn the_registry_builds_with_the_six_adapters() {
+    fn the_registry_builds_with_the_seven_adapters() {
         let r = super::build_registry().unwrap();
-        assert_eq!(r.entries().len(), 6);
+        assert_eq!(r.entries().len(), 7);
     }
 
     #[test]

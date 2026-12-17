@@ -1,0 +1,221 @@
+# Cursor: the editor and the older terminal client `cursor-agent` read the same files (SPK-13
+# section 5.2). Only the editor 3.34.23 has an install on the reference host (AMS-D115), so only
+# that surface carries a verified row; the older CLI is an unverified sibling of the same files and
+# stays read-only (AMS-D27).
+#
+# Layers: the user file `%USERPROFILE%\.cursor\mcp.json` is the one written. The project file
+# `.cursor\mcp.json` is the same declaration resolved under a project folder the user added: it is
+# a closer, read-only layer, because a write plan names a source and the write path resolves a
+# source to the user-layer file only (AMS-D3: no repository is scanned).
+#
+# `cursor.mcp.state` is the same user file seen as client state. It has a read-only row, so no
+# plan can name it, and it lets a Raw Config edit be checked: a change outside the text of
+# `mcpServers` shows up as a difference between the two observations and is refused as an
+# unsupported schema, so the raw path cannot touch any other state the file may hold (AMS-D117).
+#
+# State kept outside files is not read and no source names it (AMS-D119): the editor's User Rules
+# (a binary state database under `%APPDATA%\Cursor\User\globalStorage`), the skill sync setting
+# and the per-rule and per-skill toggles.
+id = "cursor"
+harness = "Cursor"
+contract = { major = 1, minor = 0 }
+surfaces = ["cursor-editor", "cursor-agent-cli"]
+
+[[sources]]
+id = "cursor.mcp"
+template = "$HOME/.cursor/mcp.json"
+format = "json"
+consumers = ["cursor-editor", "cursor-agent-cli"]
+scope = "user"
+
+[[sources]]
+id = "cursor.mcp.state"
+template = "$HOME/.cursor/mcp.json"
+format = "json"
+consumers = ["cursor-editor", "cursor-agent-cli"]
+scope = "runtime_state"
+
+# `%USERPROFILE%\.cursor\skills`: the root AMS writes. The root is walked recursively by the
+# client, so grouping folders are listed. The setting "Sync Skills for Cloud Agents" can move the
+# content of this folder into synced storage; that setting is client state and not readable.
+[[sources]]
+id = "cursor.skills"
+template = "$HOME/.cursor/skills"
+format = "markdown_front_matter"
+consumers = ["cursor-editor", "cursor-agent-cli"]
+scope = "user"
+shape = "skill_root"
+
+# The shared root also read by other clients; listed, never written through this declaration.
+[[sources]]
+id = "cursor.skills.agents"
+template = "$HOME/.agents/skills"
+format = "markdown_front_matter"
+consumers = ["cursor-editor", "cursor-agent-cli"]
+scope = "user"
+shape = "skill_root"
+
+# Compatibility roots the vendor page lists: Cursor also loads these two folders.
+[[sources]]
+id = "cursor.skills.claude"
+template = "$HOME/.claude/skills"
+format = "markdown_front_matter"
+consumers = ["cursor-editor", "cursor-agent-cli"]
+scope = "user"
+shape = "skill_root"
+
+[[sources]]
+id = "cursor.skills.codex"
+template = "$HOME/.codex/skills"
+format = "markdown_front_matter"
+consumers = ["cursor-editor", "cursor-agent-cli"]
+scope = "user"
+shape = "skill_root"
+
+# `.cursor\rules\*.mdc`: project rules of the editor. The same folder below the profile is loaded
+# by self-hosted workers only; the editor takes user-wide rules from its settings page (state, not a
+# file). A plain `.md` file in this folder is ignored by the editor, so it is not listed.
+[[sources]]
+id = "cursor.rules"
+template = "$HOME/.cursor/rules"
+format = "markdown_front_matter"
+consumers = ["cursor-editor", "cursor-agent-cli"]
+scope = "user"
+shape = "markdown_dir"
+suffix = ".mdc"
+
+# ---- cursor-editor (3.34.23, the one version read on the reference host) -----------------------
+
+[[rows]]
+surface = "cursor-editor"
+artifact = "mcp_server"
+scope = "user"
+source = "cursor.mcp"
+read = "supported"
+read_confidence = "verified"
+maturity = "verified"
+reload = "new_session"
+evidence = ["fixtures/clients/cursor/mcp"]
+[rows.write]
+# No disable_binding: an entry has no disabled field (the on/off choice of a server is client
+# state, AMS-D119). No restore_snapshot: a whole-file restore would undo the client's own changes.
+operations = ["add_binding", "update_binding", "remove_binding"]
+verified_client_range = { min = "3.34.23", max = "3.34.23" }   # the one version read on the reference host (SPK-13)
+schema_confidence = "verified"
+preservation = { unknown_fields = true, credential_bindings = true, comments = true }
+proof_tests = ["TST-41"]
+
+[[rows]]
+surface = "cursor-editor"
+artifact = "mcp_server"
+scope = "runtime_state"
+source = "cursor.mcp.state"
+read = "read_only"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/cursor/mcp"]
+
+[[rows]]
+surface = "cursor-editor"
+artifact = "skill"
+scope = "user"
+source = "cursor.skills"
+read = "supported"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/cursor/skill"]
+
+# Read-only and unverified for the editor: the folder is loaded by self-hosted workers only, and
+# the editor's own user-wide rules are application state that AMS does not read (AMS-D119).
+[[rows]]
+surface = "cursor-editor"
+artifact = "instruction"
+scope = "user"
+source = "cursor.rules"
+read = "read_only"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/cursor/instruction"]
+
+# ---- sibling surface: same files, no install on the reference host (AMS-D27, AMS-D115) ---------
+
+[[rows]]
+surface = "cursor-agent-cli"
+artifact = "mcp_server"
+scope = "user"
+source = "cursor.mcp"
+read = "supported"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/cursor/mcp"]
+
+[[rows]]
+surface = "cursor-agent-cli"
+artifact = "skill"
+scope = "user"
+source = "cursor.skills"
+read = "supported"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/cursor/skill"]
+
+[[rows]]
+surface = "cursor-agent-cli"
+artifact = "instruction"
+scope = "user"
+source = "cursor.rules"
+read = "read_only"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/cursor/instruction"]
+
+# Metadata-only detection (AMS-Q18): no client process is started. The version of the editor is
+# the `version` key of the package manifest in its install folder (3.34.23 on the reference host).
+[[detect]]
+surface = "cursor-editor"
+user_data = ["$HOME/.cursor", "$APPDATA/Cursor/User"]
+install = [{ kind = "package_manifest", template = "$HOME/AppData/Local/Programs/cursor/resources/app/package.json" }]
+
+[[detect]]
+surface = "cursor-agent-cli"
+user_data = ["$HOME/.cursor"]
+install = [{ kind = "executable_on_path", name = "cursor-agent" }]
+
+# How Cursor spells an MCP entry (input of the compatibility matrix, TST-42). An entry has no
+# enabled or disabled member; a remote entry names no transport, a local one may.
+[mcp_facts]
+local = true
+remote = true
+enabled = "none"
+command = "string_and_args"
+type_member = false
+env = true
+headers = true
+inputs = false
+
+# Skill folders are written in copy mode: `<name>/SKILL.md` and the files below `<name>/`.
+[[skill_writes]]
+surface = "cursor-editor"
+source = "cursor.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = true
+verified_client_range = { min = "3.34.23", max = "3.34.23" }
+proof_tests = ["TST-41"]
+
+[[skill_writes]]
+surface = "cursor-agent-cli"
+source = "cursor.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = false
+proof_tests = []
+unverified_reason = "the layout is the same as the verified surface of this client, but the older terminal client is not installed on the reference host, so no version of this surface was read"

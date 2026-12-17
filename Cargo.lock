@@ -141,6 +141,7 @@ dependencies = [
  "ams-adapter-codex",
  "ams-adapter-copilot-cli",
  "ams-adapter-copilot-vscode",
+ "ams-adapter-cursor",
  "ams-adapter-kilo",
  "ams-adapter-kiro",
  "ams-core",
@@ -239,6 +240,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ams-adapter-cursor"
+version = "0.1.0"
+dependencies = [
+ "ams-adapter-api",
+ "jsonc-parser",
+ "toml_edit",
+]
+
+[[package]]
 name = "ams-adapter-kilo"
 version = "0.1.0"
 dependencies = [
@@ -265,6 +275,7 @@ dependencies = [
  "ams-adapter-codex",
  "ams-adapter-copilot-cli",
  "ams-adapter-copilot-vscode",
+ "ams-adapter-cursor",
  "ams-adapter-kilo",
  "ams-adapter-kiro",
  "ams-core",

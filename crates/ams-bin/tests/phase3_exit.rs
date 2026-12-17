@@ -224,6 +224,7 @@ fn every_write_capable_row_of_the_shipped_registry_is_verified_per_inv_7() {
         [
             "claude-code/claude-code-vscode 2.1.341..2.1.341",
             "codex/codex-cli 0.125.0..0.125.0",
+            "cursor/cursor-editor 3.34.23..3.34.23",
             "kilo/kilo-vscode 7.8.40..7.8.40",
             "kiro/kiro-cli 3.10.3..3.10.3"
         ]
@@ -247,8 +248,8 @@ fn every_write_capable_row_of_the_shipped_registry_is_verified_per_inv_7() {
         .filter(|s| s.verified)
         .count();
     assert_eq!(
-        skills, 3,
-        "the Codex CLI, Kiro CLI and Claude Code (VS Code) roots"
+        skills, 4,
+        "the Codex CLI, Kiro CLI, Claude Code (VS Code) and Cursor editor roots"
     );
 }
 

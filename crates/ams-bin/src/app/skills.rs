@@ -92,6 +92,11 @@ fn agent_of(surface: &str) -> RunnerAgent {
         RunnerAgent::ClaudeCode
     } else if surface.starts_with("kilo") {
         RunnerAgent::Kilo
+    } else if surface.starts_with("cursor") {
+        // Cursor reads the shared root and the runner writes it for the `cursor` agent exactly as
+        // for any shared-root reader (AMS-D52); the runner has no variant of its own for it, so the
+        // shared-root reader is the stand-in that produces the canonical copy
+        RunnerAgent::GithubCopilot
     } else {
         RunnerAgent::GithubCopilot
     }

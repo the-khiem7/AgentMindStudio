@@ -59,8 +59,8 @@ fn only_the_verified_skill_rows_are_writable_and_every_other_one_says_why() {
     let t = w.svc.skills_service().skill_targets().unwrap();
     assert_eq!(
         t.len(),
-        14,
-        "every skill surface of the six adapters is listed"
+        16,
+        "every skill surface of the seven adapters is listed"
     );
     let writable: Vec<&str> = t
         .iter()
