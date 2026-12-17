@@ -37,7 +37,7 @@ use ams_platform::clockids::SystemClockIds;
 use ams_platform::filediscover::FileDiscover;
 use ams_platform::filesnap::{FileSnapshots, SnapHook};
 use ams_platform::filewrite::{FileWrite, GatedWrite, WriteHook};
-use ams_platform::folderwrite::{FolderAccess, GatedFolders};
+use ams_platform::folderwrite::{FolderAccess, FolderHook, GatedFolders};
 use ams_registry::Registry;
 use ams_service_api::{CancelToken, ServiceError, WriteService};
 use ams_store::journal::SqliteJournal;
@@ -64,6 +64,9 @@ pub struct WriteHooks {
     pub lock_wait: Option<Duration>,
     /// Time and identifier source; the system clock by default.
     pub clock: Option<Arc<dyn ClockIds>>,
+    /// Called at each point of a guarded folder write (a skill install, update or remove); `Some(fault)`
+    /// fails or crashes the write there.
+    pub folder: Option<Arc<FolderHook>>,
     /// The seams of the skills side (the runner folder, `node`, an offline install, the search endpoint).
     pub skills: super::skills::SkillsOptions,
 }
@@ -130,16 +133,24 @@ struct LiveFolders {
     registry: Arc<Registry>,
     lock_dir: PathBuf,
     gate: ModeGate,
+    hook: Option<Arc<FolderHook>>,
     current: Mutex<Arc<GatedFolders<FolderAccess>>>,
 }
 
 impl LiveFolders {
-    fn new(registry: Arc<Registry>, env: EnvSnapshot, lock_dir: PathBuf, gate: ModeGate) -> Self {
-        let current = Self::make(&registry, env, &lock_dir, &gate);
+    fn new(
+        registry: Arc<Registry>,
+        env: EnvSnapshot,
+        lock_dir: PathBuf,
+        gate: ModeGate,
+        hook: Option<Arc<FolderHook>>,
+    ) -> Self {
+        let current = Self::make(&registry, env, &lock_dir, &gate, hook.as_ref());
         Self {
             registry,
             lock_dir,
             gate,
+            hook,
             current: Mutex::new(current),
         }
     }
@@ -149,15 +160,24 @@ impl LiveFolders {
         env: EnvSnapshot,
         lock_dir: &Path,
         gate: &ModeGate,
+        hook: Option<&Arc<FolderHook>>,
     ) -> Arc<GatedFolders<FolderAccess>> {
-        Arc::new(GatedFolders::new(
-            FolderAccess::new(Arc::clone(registry), env, lock_dir),
-            gate.clone(),
-        ))
+        let mut access = FolderAccess::new(Arc::clone(registry), env, lock_dir);
+        if let Some(h) = hook {
+            let h = Arc::clone(h);
+            access = access.with_hook(move |point, path| h(point, path));
+        }
+        Arc::new(GatedFolders::new(access, gate.clone()))
     }
 
     fn set_env(&self, env: EnvSnapshot) {
-        *lock(&self.current) = Self::make(&self.registry, env, &self.lock_dir, &self.gate);
+        *lock(&self.current) = Self::make(
+            &self.registry,
+            env,
+            &self.lock_dir,
+            &self.gate,
+            self.hook.as_ref(),
+        );
     }
 
     fn port(&self) -> Arc<GatedFolders<FolderAccess>> {
@@ -593,6 +613,7 @@ impl WriteSide {
             parts.env.clone(),
             parts.data_dir.join("locks"),
             gate.clone(),
+            parts.hooks.folder.clone(),
         ));
         Ok(Self {
             gate,

@@ -328,6 +328,15 @@ impl Headless {
         settle();
     }
 
+    /// Skills page: asks to create a new skill with this name in the Initialize view; the confirmation of
+    /// the exact command opens.
+    pub fn skills_ask_init(&self, name: &str) {
+        self.ui
+            .global::<SkillsActions>()
+            .invoke_ask_init(name.into());
+        settle();
+    }
+
     /// Skills page: asks for the update of the installed row `index`.
     pub fn skills_ask_update(&self, index: i32) {
         self.ui.global::<SkillsActions>().invoke_ask_update(index);
