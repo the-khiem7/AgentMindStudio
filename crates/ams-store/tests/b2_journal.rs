@@ -599,12 +599,12 @@ fn b2_9_upgrade_from_step_7_with_data_and_idempotence() {
         (1, 5, false)
     );
     assert_eq!(j.total_snapshot_bytes().unwrap(), 5);
-    // steps 1 to 7 keep their rows, step 8 is new
+    // steps 1 to 7 keep their rows, steps 8 and 9 are new
     drop(j);
     let c = Connection::open(&p).unwrap();
     let a1 = applied(&c);
     assert_eq!(&a1[..7], &before[..]);
-    assert_eq!(a1.len(), 8);
+    assert_eq!(a1.len(), 9);
     let theme: String = c
         .query_row("SELECT value FROM setting WHERE key='ui.theme'", [], |r| {
             r.get(0)

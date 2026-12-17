@@ -17,7 +17,7 @@ use ams_core::ops::{
 };
 use ams_core::txports::{
     AdapterId, AuditPath, AuditRecord, AuditResult, ClockIds, JournalError, JournalPort,
-    OperationRecord, PathProgress, PathRecord, SnapshotInfo, SourceId,
+    OperationRecord, PathProgress, PathRecord, SnapshotInfo, SourceId, TreeRecord,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use std::collections::HashMap;
@@ -461,6 +461,39 @@ impl SqliteJournal {
         .map_err(db)
     }
 
+    /// Indexes a verified snapshot of one skill folder: one row per file (and per recorded link)
+    /// and the tree row with the fingerprint, in one transaction.
+    pub fn record_snapshot_tree(
+        &self,
+        operation: OperationId,
+        snapshot: SnapshotId,
+        entries: &[ams_core::snapshot::Entry],
+        tree: &ams_core::folderports::TreeSnapshotInfo,
+    ) -> Result<(), JournalError> {
+        let now = self.clock.now();
+        let mut g = self.conn();
+        crate::snapshot::record_tree(
+            &mut g,
+            id_bytes(operation.0),
+            id_bytes(snapshot.0),
+            entries,
+            now,
+            tree,
+        )
+        .map_err(db)
+    }
+
+    /// The tree facts of an indexed snapshot; `None` for a snapshot of single files.
+    pub fn snapshot_tree(
+        &self,
+        snapshot: SnapshotId,
+    ) -> Result<Option<ams_core::folderports::TreeSnapshotInfo>, JournalError> {
+        crate::snapshot::read_tree(&self.conn(), id_bytes(snapshot.0)).map_err(|e| match e {
+            ams_core::snapshot::SnapErr::Io(_) => JournalError::Io(5),
+            _ => REFUSED,
+        })
+    }
+
     fn snapshots_where(
         &self,
         filter: &str,
@@ -832,6 +865,106 @@ impl JournalPort for SqliteJournal {
             } else {
                 Ok(())
             }
+        })
+    }
+
+    fn set_tree(&self, op: OperationId, tree: TreeRecord) -> Result<(), JournalError> {
+        if !valid_adapter(&tree.adapter.0) {
+            return Err(REFUSED);
+        }
+        self.tx(|tx| {
+            tx.execute(
+                "INSERT INTO operation_tree
+                   (operation_id, folder_path, folder_name, adapter_id, source_id,
+                    before_digest, after_digest, before_files, after_files)
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)
+                 ON CONFLICT(operation_id) DO UPDATE SET
+                   folder_path = excluded.folder_path, folder_name = excluded.folder_name,
+                   adapter_id = excluded.adapter_id, source_id = excluded.source_id,
+                   before_digest = excluded.before_digest, after_digest = excluded.after_digest,
+                   before_files = excluded.before_files, after_files = excluded.after_files",
+                params![
+                    &id_bytes(op.0)[..],
+                    tree.folder.0,
+                    tree.name,
+                    tree.adapter.0,
+                    tree.source.0,
+                    tree.before.map(|d| d.to_vec()),
+                    tree.after.map(|d| d.to_vec()),
+                    tree.before_files as i64,
+                    tree.after_files as i64,
+                ],
+            )
+            .map_err(db)?;
+            Ok(())
+        })
+    }
+
+    fn tree(&self, op: OperationId) -> Result<Option<TreeRecord>, JournalError> {
+        let c = self.conn();
+        type Row = (
+            String,
+            String,
+            String,
+            String,
+            Option<Vec<u8>>,
+            Option<Vec<u8>>,
+            i64,
+            i64,
+        );
+        let row: Option<Row> = c
+            .query_row(
+                "SELECT folder_path, folder_name, adapter_id, source_id, before_digest,
+                        after_digest, before_files, after_files
+                 FROM operation_tree WHERE operation_id = ?1",
+                [&id_bytes(op.0)[..]],
+                |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                        r.get(6)?,
+                        r.get(7)?,
+                    ))
+                },
+            )
+            .optional()
+            .map_err(db)?;
+        let digest = |d: Option<Vec<u8>>| -> Result<Option<[u8; 32]>, JournalError> {
+            d.map(|b| <[u8; 32]>::try_from(b.as_slice()).map_err(|_| REFUSED))
+                .transpose()
+        };
+        row.map(|(folder, name, adapter, source, b, a, bf, af)| {
+            Ok(TreeRecord {
+                folder: TargetPath(folder),
+                name,
+                adapter: AdapterId(adapter),
+                source: SourceId(source),
+                before: digest(b)?,
+                after: digest(a)?,
+                before_files: u64::try_from(bf).map_err(|_| REFUSED)?,
+                after_files: u64::try_from(af).map_err(|_| REFUSED)?,
+            })
+        })
+        .transpose()
+    }
+
+    /// One statement for every path of the operation: a folder operation has one row per file.
+    fn set_progress_all(
+        &self,
+        op: OperationId,
+        progress: PathProgress,
+    ) -> Result<(), JournalError> {
+        self.tx(|tx| {
+            tx.execute(
+                "UPDATE operation_path SET progress = ?2 WHERE operation_id = ?1",
+                params![&id_bytes(op.0)[..], progress_str(progress)],
+            )
+            .map_err(db)?;
+            Ok(())
         })
     }
 

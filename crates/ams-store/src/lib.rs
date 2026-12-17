@@ -70,6 +70,11 @@ pub const STEPS: &[Step] = &[
         name: "operation_journal",
         sql: include_str!("steps/0008_operation_journal.sql"),
     },
+    Step {
+        n: 9,
+        name: "folder_targets",
+        sql: include_str!("steps/0009_folder_targets.sql"),
+    },
 ];
 
 #[derive(Debug, PartialEq, Eq, Clone)]

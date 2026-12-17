@@ -112,7 +112,7 @@ fn pinned(n: usize) -> String {
 
 #[test]
 fn b4_1_step_checksums_and_edit_refused() {
-    assert_eq!(STEPS.len(), 8);
+    assert_eq!(STEPS.len(), 9);
     for (i, s) in STEPS.iter().enumerate() {
         assert_eq!(s.n as usize, i + 1);
     }
@@ -132,6 +132,11 @@ fn b4_1_step_checksums_and_edit_refused() {
             7,
             "custom_folder",
             "2a04cbfa5e4ea4557b584fed58df65d527c5002cc25f1efcc64994b9947b260d",
+        ),
+        (
+            9,
+            "folder_targets",
+            "e27f0ca752f073c81a141fcf43aa13e36c7c07dae274dd71ada8c3390f387ac0",
         ),
     ];
     for (n, name, sum) in expected {
@@ -153,7 +158,7 @@ fn b4_1_step_checksums_and_edit_refused() {
         .unwrap()
         .map(|x| x.unwrap())
         .collect();
-    assert_eq!(stored.len(), 4);
+    assert_eq!(stored.len(), 5);
     for (n, sum) in &stored {
         assert_eq!(sum.as_slice(), step_checksum(STEPS[*n as usize - 1].sql));
     }
@@ -229,7 +234,8 @@ fn b4_2_upgrade_from_step_4_with_data_and_idempotence() {
             (5, 20),
             (6, 20),
             (7, 20),
-            (8, 20)
+            (8, 20),
+            (9, 20)
         ]
     );
     let theme: String = c
@@ -266,7 +272,7 @@ fn b4_2_upgrade_from_step_4_with_data_and_idempotence() {
         .count() as i64;
     assert_eq!(fk, 0);
     println!(
-        "RESULT B4.2 upgrade of a populated 4-step database to 8 steps in {upgrade:?}; data kept, reopen idempotent"
+        "RESULT B4.2 upgrade of a populated 4-step database to 9 steps in {upgrade:?}; data kept, reopen idempotent"
     );
 }
 
