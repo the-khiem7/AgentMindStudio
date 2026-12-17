@@ -137,6 +137,7 @@ name = "agentmindstudio"
 version = "0.1.0"
 dependencies = [
  "ams-adapter-api",
+ "ams-adapter-claude-code",
  "ams-adapter-codex",
  "ams-adapter-copilot-cli",
  "ams-adapter-copilot-vscode",
@@ -205,6 +206,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ams-adapter-claude-code"
+version = "0.1.0"
+dependencies = [
+ "ams-adapter-api",
+ "jsonc-parser",
+ "toml_edit",
+]
+
+[[package]]
 name = "ams-adapter-codex"
 version = "0.1.0"
 dependencies = [
@@ -251,6 +261,7 @@ name = "ams-contract-tests"
 version = "0.1.0"
 dependencies = [
  "ams-adapter-api",
+ "ams-adapter-claude-code",
  "ams-adapter-codex",
  "ams-adapter-copilot-cli",
  "ams-adapter-copilot-vscode",

@@ -1,0 +1,335 @@
+# Claude Code: terminal CLI, VS Code extension, JetBrains plugin and desktop app read the same files
+# (SPK-13 section 5.1). Only the VS Code extension 2.1.341 has an install on the reference host
+# (AMS-D115), so only that surface carries a verified row; the other three are unverified siblings
+# of the same files and stay read-only.
+#
+# Layers (AMS-D116): the user scope is the top-level `mcpServers` of `.claude.json` and is the only
+# one written. The local scope (`projects.<path>.mcpServers` of the same file), the project file
+# `.mcp.json` and the managed file `managed-mcp.json` are read-only sources. `.claude.json` is also
+# the client's own state file (account details, caches, trust decisions), so a write edits only the
+# text of `mcpServers` under a file-hash precondition (AMS-D117). `$CLAUDE_CONFIG_DIR` replaces the
+# whole client home folder, including the `.claude.json` file; both candidate files are read and
+# both present with different content is an ambiguity, not a choice (TST-39).
+id = "claude-code"
+harness = "Claude Code"
+contract = { major = 1, minor = 0 }
+surfaces = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
+
+[[sources]]
+id = "claude.mcp"
+template = "$HOME/.claude.json"
+format = "json"
+consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
+scope = "user"
+
+# The same file when CLAUDE_CONFIG_DIR names the client home folder.
+[[sources]]
+id = "claude.mcp.config-dir"
+template = "$CLAUDE_CONFIG_DIR/.claude.json"
+format = "json"
+consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
+scope = "user"
+
+# The local scope lives inside the user file under each project key. It is declared as its own
+# read-only source so that no plan can name it as a write target.
+[[sources]]
+id = "claude.mcp.local"
+template = "$HOME/.claude.json"
+format = "json"
+consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
+scope = "runtime_state"
+
+# The project file of a project rooted at the folder this source is resolved under (a custom path
+# is such a root). Read-only: a repository is never scanned (AMS-D3).
+[[sources]]
+id = "claude.mcp.project"
+template = "$HOME/.mcp.json"
+format = "json"
+consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
+scope = "user"
+
+# The organization-owned managed file (`%ProgramFiles%\ClaudeCode\managed-mcp.json`). Absent on the
+# reference host; its shape is from the vendor page only.
+[[sources]]
+id = "claude.mcp.managed"
+template = "$PROGRAMFILES/ClaudeCode/managed-mcp.json"
+format = "json"
+consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
+scope = "managed"
+
+[[sources]]
+id = "claude.skills"
+template = "$CLAUDE_CONFIG_DIR/skills"
+format = "markdown_front_matter"
+consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
+scope = "user"
+shape = "skill_root"
+
+# The folder `.claude/skills` below the profile folder, or below a project root when the source is
+# resolved under a custom path. With `$CLAUDE_CONFIG_DIR` set the client ignores it (TST-39); it is
+# still listed.
+[[sources]]
+id = "claude.skills.home"
+template = "$HOME/.claude/skills"
+format = "markdown_front_matter"
+consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
+scope = "user"
+shape = "skill_root"
+
+# `commands/<name>.md` is the single-file form of a skill; the vendor recommends skills for new work.
+[[sources]]
+id = "claude.commands"
+template = "$CLAUDE_CONFIG_DIR/commands"
+format = "markdown_front_matter"
+consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
+scope = "user"
+shape = "markdown_dir"
+suffix = ".md"
+
+[[sources]]
+id = "claude.instructions"
+template = "$CLAUDE_CONFIG_DIR/CLAUDE.md"
+format = "markdown"
+consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
+scope = "user"
+
+[[sources]]
+id = "claude.rules"
+template = "$CLAUDE_CONFIG_DIR/rules"
+format = "markdown_front_matter"
+consumers = ["claude-code-vscode", "claude-code-cli", "claude-code-jetbrains", "claude-code-desktop"]
+scope = "user"
+shape = "markdown_dir"
+suffix = ".md"
+
+# ---- claude-code-vscode (extension 2.1.341, the one version read on the reference host) ----------
+
+[[rows]]
+surface = "claude-code-vscode"
+artifact = "mcp_server"
+scope = "user"
+source = "claude.mcp"
+read = "supported"
+read_confidence = "verified"
+maturity = "verified"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/mcp"]
+[rows.write]
+# No disable_binding: an entry has no disabled field. The per-project on/off choice is client
+# state kept by server name (AMS-D119). No restore_snapshot: restoring a whole snapshot of a file
+# the client overwrites would undo the client's own state changes.
+operations = ["add_binding", "update_binding", "remove_binding"]
+verified_client_range = { min = "2.1.341", max = "2.1.341" }   # the one version read on the reference host (SPK-13)
+schema_confidence = "verified"
+preservation = { unknown_fields = true, credential_bindings = true, comments = true }
+proof_tests = ["TST-41"]
+
+[[rows]]
+surface = "claude-code-vscode"
+artifact = "mcp_server"
+scope = "runtime_state"
+source = "claude.mcp.local"
+read = "read_only"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/mcp"]
+
+[[rows]]
+surface = "claude-code-vscode"
+artifact = "mcp_server"
+scope = "managed"
+source = "claude.mcp.managed"
+read = "read_only"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/mcp"]
+
+[[rows]]
+surface = "claude-code-vscode"
+artifact = "skill"
+scope = "user"
+source = "claude.skills"
+read = "supported"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/skill"]
+
+[[rows]]
+surface = "claude-code-vscode"
+artifact = "instruction"
+scope = "user"
+source = "claude.instructions"
+read = "read_only"
+read_confidence = "verified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/instruction"]
+
+# ---- sibling surfaces: same files, no install on the reference host (AMS-D27, AMS-D115) -----------
+
+[[rows]]
+surface = "claude-code-cli"
+artifact = "mcp_server"
+scope = "user"
+source = "claude.mcp"
+read = "supported"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/mcp"]
+
+[[rows]]
+surface = "claude-code-cli"
+artifact = "skill"
+scope = "user"
+source = "claude.skills"
+read = "supported"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/skill"]
+
+[[rows]]
+surface = "claude-code-cli"
+artifact = "instruction"
+scope = "user"
+source = "claude.instructions"
+read = "read_only"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/instruction"]
+
+[[rows]]
+surface = "claude-code-jetbrains"
+artifact = "mcp_server"
+scope = "user"
+source = "claude.mcp"
+read = "supported"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/mcp"]
+
+[[rows]]
+surface = "claude-code-jetbrains"
+artifact = "skill"
+scope = "user"
+source = "claude.skills"
+read = "supported"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/skill"]
+
+[[rows]]
+surface = "claude-code-jetbrains"
+artifact = "instruction"
+scope = "user"
+source = "claude.instructions"
+read = "read_only"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/instruction"]
+
+[[rows]]
+surface = "claude-code-desktop"
+artifact = "mcp_server"
+scope = "user"
+source = "claude.mcp"
+read = "supported"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/mcp"]
+
+[[rows]]
+surface = "claude-code-desktop"
+artifact = "skill"
+scope = "user"
+source = "claude.skills"
+read = "supported"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/skill"]
+
+[[rows]]
+surface = "claude-code-desktop"
+artifact = "instruction"
+scope = "user"
+source = "claude.instructions"
+read = "read_only"
+read_confidence = "unverified"
+maturity = "implemented"
+reload = "new_session"
+evidence = ["fixtures/clients/claude-code/instruction"]
+
+# Metadata-only detection (AMS-Q18): no client process is started. Two extension folders can
+# coexist (2.1.301 and 2.1.341 on the reference host); the highest version wins.
+[[detect]]
+surface = "claude-code-vscode"
+user_data = ["$HOME/.claude.json", "$CLAUDE_CONFIG_DIR"]
+install = [{ kind = "extension_folder", parent = "$HOME/.vscode/extensions", prefix = "anthropic.claude-code-" }]
+
+[[detect]]
+surface = "claude-code-cli"
+user_data = ["$HOME/.claude.json", "$CLAUDE_CONFIG_DIR"]
+install = [{ kind = "executable_on_path", name = "claude" }]
+
+# How Claude Code spells an MCP entry (input of the compatibility matrix, TST-42). An entry has no
+# enabled or disabled member.
+[mcp_facts]
+local = true
+remote = true
+enabled = "none"
+command = "string_and_args"
+type_member = true
+env = true
+headers = true
+inputs = false
+
+# Skill folders are written in copy mode: `<name>/SKILL.md` and the files below `<name>/`.
+[[skill_writes]]
+surface = "claude-code-vscode"
+source = "claude.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = true
+verified_client_range = { min = "2.1.341", max = "2.1.341" }
+proof_tests = ["TST-41"]
+
+[[skill_writes]]
+surface = "claude-code-cli"
+source = "claude.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = false
+proof_tests = []
+unverified_reason = "the layout is the same as the verified surface of this client, but the standalone CLI is not installed on the reference host, so no version of this surface was read"
+
+[[skill_writes]]
+surface = "claude-code-jetbrains"
+source = "claude.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = false
+proof_tests = []
+unverified_reason = "the layout is the same as the verified surface of this client, but the JetBrains plugin is not installed on the reference host, so no version of this surface was read"
+
+[[skill_writes]]
+surface = "claude-code-desktop"
+source = "claude.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = false
+proof_tests = []
+unverified_reason = "the layout is the same as the verified surface of this client, but the desktop app is not installed on the reference host, so no version of this surface was read"

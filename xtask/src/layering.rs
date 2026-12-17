@@ -30,8 +30,9 @@ pub struct Pkg {
 /// The wiring crate: package `agentmindstudio`, binary `ams`.
 pub const BIN_PACKAGE: &str = "agentmindstudio";
 
-const ADAPTERS: [&str; 5] = [
+const ADAPTERS: [&str; 6] = [
     "ams-adapter-codex",
+    "ams-adapter-claude-code",
     "ams-adapter-kilo",
     "ams-adapter-kiro",
     "ams-adapter-copilot-cli",
@@ -39,12 +40,13 @@ const ADAPTERS: [&str; 5] = [
 ];
 
 /// Product crates the wiring crate may depend on.
-const PRODUCT: [&str; 14] = [
+const PRODUCT: [&str; 15] = [
     "ams-domain",
     "ams-view",
     "ams-service-api",
     "ams-adapter-api",
     "ams-adapter-codex",
+    "ams-adapter-claude-code",
     "ams-adapter-kilo",
     "ams-adapter-kiro",
     "ams-adapter-copilot-cli",
@@ -101,6 +103,7 @@ pub fn allowed_dev() -> BTreeMap<&'static str, Vec<&'static str>> {
             "ams-contract-tests",
             vec![
                 "ams-adapter-codex",
+                "ams-adapter-claude-code",
                 "ams-adapter-kilo",
                 "ams-adapter-kiro",
                 "ams-adapter-copilot-cli",

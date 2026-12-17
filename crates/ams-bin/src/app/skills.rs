@@ -88,6 +88,8 @@ fn agent_of(surface: &str) -> RunnerAgent {
         RunnerAgent::Codex
     } else if surface.starts_with("kiro") {
         RunnerAgent::KiroCli
+    } else if surface.starts_with("claude-code") {
+        RunnerAgent::ClaudeCode
     } else if surface.starts_with("kilo") {
         RunnerAgent::Kilo
     } else {

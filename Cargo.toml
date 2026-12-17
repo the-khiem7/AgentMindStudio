@@ -35,6 +35,7 @@ ams-service-api          = { path = "crates/ams-service-api" }
 ams-adapter-api          = { path = "crates/ams-adapter-api" }
 ams-adapter-codex        = { path = "crates/ams-adapter-codex" }
 ams-adapter-kilo         = { path = "crates/ams-adapter-kilo" }
+ams-adapter-claude-code = { path = "crates/ams-adapter-claude-code" }
 ams-adapter-kiro         = { path = "crates/ams-adapter-kiro" }
 ams-adapter-copilot-cli  = { path = "crates/ams-adapter-copilot-cli" }
 ams-adapter-copilot-vscode = { path = "crates/ams-adapter-copilot-vscode" }
