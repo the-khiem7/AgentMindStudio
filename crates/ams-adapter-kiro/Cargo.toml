@@ -12,4 +12,5 @@ workspace = true
 # Allowed direct dependencies of an adapter: the API crate and a pure parser (`cargo xtask purity`).
 [dependencies]
 ams-adapter-api.workspace = true
-toml_edit.workspace = true
+jsonc-parser.workspace = true
+toml_edit.workspace = true # descriptor parsing only

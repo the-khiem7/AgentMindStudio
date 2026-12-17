@@ -1,15 +1,37 @@
 //! Adapter for Kiro IDE and Kiro CLI: reads `$KIRO_HOME/settings/mcp.json` (JSON, strict),
 //! the skill roots and the steering folder. Both surfaces consume the same user root, so one
-//! parse feeds both. Read only: no planner and no applier until the Kiro write rows are proven.
-//! Pure: bytes in, data out.
+//! parse feeds both. The MCP source also has a planner and an applier (jsonc-parser CST edits over
+//! the strict JSON file); the skill and steering sources are read only. Pure: bytes in, data out.
 #![forbid(unsafe_code)]
+
+mod write;
 
 use ams_adapter_api::error::AdapterError;
 use ams_adapter_api::markdown::{InstructionFlavor, read_markdown_dir, read_skill_root};
 use ams_adapter_api::mcpjson::{CommandShape, Dialect, EnabledField, Layout, read_source};
 use ams_adapter_api::model::*;
 use ams_adapter_api::tokens::TokenDef;
-use ams_adapter_api::{AdapterEntry, Reader};
+use ams_adapter_api::{AdapterEntry, Applier, Planner, Reader};
+use jsonc_parser::ParseOptions;
+
+pub(crate) const SOURCE: &str = "kiro.mcp";
+
+/// Parse options of the CST edit: strict JSON, no comments and no JSON5 extras. The CST parser
+/// does not reject comments by itself (SPK-6 J15), so the reader's strict parse runs first.
+pub(crate) fn strict_json() -> ParseOptions {
+    ParseOptions {
+        allow_comments: false,
+        allow_trailing_commas: false,
+        allow_loose_object_property_names: false,
+        allow_missing_commas: false,
+        allow_single_quoted_strings: false,
+        allow_hexadecimal_numbers: false,
+        allow_unary_plus_numbers: false,
+        allow_bare_decimal_point_numbers: false,
+        allow_non_finite_numbers: false,
+        allow_extended_string_escapes: false,
+    }
+}
 
 /// Identifier of the client this adapter serves.
 pub const CLIENT_ID: &str = "kiro";
@@ -60,24 +82,26 @@ pub fn register() -> AdapterEntry {
             sources: vec![],
             rows: vec![],
             detect: vec![],
+            skill_writes: vec![],
+            mcp_facts: None,
         },
     };
     AdapterEntry {
         descriptor,
         tokens: TOKENS.to_vec(),
         reader: Some(Box::new(KiroAdapter)),
-        planner: None,
-        applier: None,
+        planner: Some(Box::new(KiroAdapter)),
+        applier: Some(Box::new(KiroAdapter)),
     }
 }
 
-struct KiroAdapter;
+pub(crate) struct KiroAdapter;
 
 impl Reader for KiroAdapter {
     fn read(&self, obs: &ObservationSet) -> Result<ReadOutput, AdapterError> {
         let mut out = ReadOutput::default();
         out.merge(read_source(
-            &SourceId("kiro.mcp".into()),
+            &SourceId(SOURCE.into()),
             obs,
             Dialect::Json,
             &LAYOUT,
@@ -93,6 +117,26 @@ impl Reader for KiroAdapter {
     }
 }
 
+impl Planner for KiroAdapter {
+    fn plan(&self, req: &PlanRequest<'_>) -> Result<PlanOutput, AdapterError> {
+        self.plan_write(req)
+    }
+}
+
+impl Applier for KiroAdapter {
+    fn apply(&self, plan: &PlanOutput, base: &ObservationSet) -> Result<Candidate, AdapterError> {
+        self.apply_write(plan, base)
+    }
+
+    fn verify(
+        &self,
+        plan: &PlanOutput,
+        reread: &ObservationSet,
+    ) -> Result<Verification, AdapterError> {
+        self.verify_write(plan, reread)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -105,6 +149,6 @@ mod tests {
         assert_eq!(e.descriptor.rows.len(), 6);
         assert_eq!(e.descriptor.sources.len(), 4);
         assert_eq!(e.descriptor.detect.len(), 2);
-        assert!(e.planner.is_none() && e.applier.is_none());
+        assert!(e.planner.is_some() && e.applier.is_some());
     }
 }

@@ -1,5 +1,5 @@
 # Kiro (IDE and CLI share one user root: $KIRO_HOME, default %USERPROFILE%\.kiro).
-# Read rows only. Evidence: SPK-7 sections 4 and 11 (Kiro CLI 3.10.3 observed; the IDE binary was
+# Only the kiro-cli MCP row declares a write table (Kiro CLI 3.10.3 is the one version read on the reference host); steering stays read-only. Evidence: SPK-7 sections 4 and 11 (Kiro CLI 3.10.3 observed; the IDE binary was
 # not located, so its install is detected from user data only).
 id = "kiro"
 harness = "Kiro"
@@ -57,9 +57,15 @@ scope = "user"
 source = "kiro.mcp"
 read = "supported"
 read_confidence = "verified"
-maturity = "implemented"
+maturity = "verified"
 reload = "automatic"
 evidence = ["fixtures/clients/kiro/mcp"]
+[rows.write]
+operations = ["add_binding", "update_binding", "disable_binding", "remove_binding", "restore_snapshot"]
+verified_client_range = { min = "3.10.3", max = "3.10.3" }   # the one version read on the reference host (SPK-7)
+schema_confidence = "verified"
+preservation = { unknown_fields = true, credential_bindings = true, comments = true }
+proof_tests = ["TST-41"]
 
 [[rows]]
 surface = "kiro-ide"
@@ -115,3 +121,34 @@ install = [{ kind = "executable_on_path", name = "kiro-cli" }]
 surface = "kiro-ide"
 user_data = ["$APPDATA/Kiro/User"]
 install = [{ kind = "folder", template = "$HOME/AppData/Local/Programs/Kiro" }]
+
+# How Kiro spells an MCP entry (input of the compatibility matrix, TST-42).
+[mcp_facts]
+local = true
+remote = true
+enabled = "disabled"
+command = "string_and_args"
+type_member = false
+env = true
+headers = true
+inputs = false
+[[skill_writes]]
+surface = "kiro-cli"
+source = "kiro.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = true
+verified_client_range = { min = "3.10.3", max = "3.10.3" }
+proof_tests = ["TST-41"]
+
+[[skill_writes]]
+surface = "kiro-ide"
+source = "kiro.skills"
+layout = "folder_with_manifest"
+manifest = "SKILL.md"
+may_create = ["<name>/SKILL.md", "<name>/**"]
+verified = false
+proof_tests = []
+unverified_reason = "the IDE binary was not located on the reference host, so no IDE version was read"
+
