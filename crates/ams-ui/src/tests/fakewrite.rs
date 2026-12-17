@@ -42,6 +42,8 @@ pub(crate) struct WBehavior {
     pub history_error: bool,
     /// The Phase 3 methods answer `AMS-SVC-010`, as a service that does not provide them does.
     pub no_p3: bool,
+    /// The history has one more row, a skill folder operation (it restores through a skill plan).
+    pub skill_history: bool,
 }
 
 impl Default for WBehavior {
@@ -61,6 +63,7 @@ impl Default for WBehavior {
             restore_changed: false,
             history_error: false,
             no_p3: false,
+            skill_history: false,
         }
     }
 }
@@ -550,8 +553,9 @@ impl WriteService for FakeWrite {
             code,
             can_restore: restore,
             recovery_attempts: attempts,
+            skill: false,
         };
-        let rows = vec![
+        let mut rows = vec![
             row(
                 3,
                 "Add primary-alias to Kiro and Kilo",
@@ -581,6 +585,22 @@ impl WriteService for FakeWrite {
                 0,
             ),
         ];
+        if self.b().skill_history {
+            rows.insert(
+                0,
+                OperationRow {
+                    skill: true,
+                    ..row(
+                        4,
+                        "Update skill",
+                        OperationStateView::Succeeded,
+                        None,
+                        true,
+                        0,
+                    )
+                },
+            );
+        }
         Ok(HistoryView {
             generation: 1,
             rows,

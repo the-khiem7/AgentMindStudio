@@ -257,7 +257,9 @@ impl<R: ItemResolver + 'static> WriteService for WriteApp<R> {
             .history()
             .map_err(|e| present::user_facing(&e, Recovery::NotNeeded))?;
         let g = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
-        Ok(present::history(&rows, g, &self.redactor))
+        Ok(present::history_with(&rows, g, &self.redactor, &|op| {
+            self.engine.is_folder_operation(op)
+        }))
     }
 
     fn restore_preview(&self, operation: OpId) -> Result<PlanReview, ServiceError> {

@@ -15,7 +15,7 @@ use ams_view::{
 
 use crate::diff::RawDiff;
 use crate::error::{ApplyError, EngineError, Recovery};
-use crate::ops::{ConfirmToken, OpState, Operation, PlanKind};
+use crate::ops::{ConfirmToken, OpState, Operation, OperationId, PlanKind};
 use crate::plan::{ApplyEvent, ApplyReport, Plan, RecoveryReport, Stage};
 use crate::redact::{RedactedText, Redactor};
 use crate::txports::{AuditRecord, AuditResult, OperationRecord, PathProgress};
@@ -440,6 +440,28 @@ pub fn history(
     generation: u64,
     redactor: &Redactor,
 ) -> HistoryView {
+    history_with(rows, generation, redactor, &|_| false)
+}
+
+/// The label of an operation of the Activity list. A skill folder operation uses skill wording:
+/// the folder engine records an install as an add, an update as an update and a removal as a remove.
+fn row_label(kind: PlanKind, skill: bool) -> &'static str {
+    match (kind, skill) {
+        (PlanKind::Domain(Operation::AddBinding), true) => "Install skill",
+        (PlanKind::Domain(Operation::UpdateBinding), true) => "Update skill",
+        (PlanKind::Domain(Operation::RemoveBinding), true) => "Remove skill",
+        (PlanKind::Domain(Operation::RestoreSnapshot), true) => "Restore skill",
+        (kind, _) => kind.label(),
+    }
+}
+
+/// [`history`] where `is_skill` says whether an operation changed a skill folder.
+pub fn history_with(
+    rows: &[(OperationRecord, Option<AuditRecord>)],
+    generation: u64,
+    redactor: &Redactor,
+    is_skill: &dyn Fn(OperationId) -> bool,
+) -> HistoryView {
     let mut recovery_required = 0u32;
     let out = rows
         .iter()
@@ -447,10 +469,8 @@ pub fn history(
             if r.state == OpState::RecoveryRequired {
                 recovery_required += 1;
             }
-            let label = match r.kind {
-                PlanKind::Domain(o) => o.label(),
-                PlanKind::RawEdit => "Raw Config edit",
-            };
+            let skill = is_skill(r.id);
+            let label = row_label(r.kind, skill);
             OperationRow {
                 operation: OpId(r.id.0),
                 when: number_text(format_time(r.created)),
@@ -468,6 +488,7 @@ pub fn history(
                         OpState::Succeeded | OpState::Recovered | OpState::PartialRecovery
                     ),
                 recovery_attempts: r.attempts,
+                skill,
             }
         })
         .collect();
@@ -669,6 +690,57 @@ pub fn user_facing_apply(e: &ApplyError) -> UserFacingError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn record(id: u64, op: Operation) -> (OperationRecord, Option<AuditRecord>) {
+        (
+            OperationRecord {
+                id: OperationId(id),
+                plan: crate::ops::PlanId(id),
+                kind: PlanKind::Domain(op),
+                state: OpState::Succeeded,
+                attempts: 0,
+                paths: Vec::new(),
+                snapshot: None,
+                code: None,
+                restores: None,
+                created: 0,
+                updated: 0,
+            },
+            None,
+        )
+    }
+
+    #[test]
+    fn a_skill_folder_operation_uses_skill_wording_and_a_file_operation_keeps_its_own() {
+        let rows = vec![
+            record(1, Operation::AddBinding),
+            record(2, Operation::UpdateBinding),
+            record(3, Operation::RemoveBinding),
+            record(4, Operation::RestoreSnapshot),
+            record(5, Operation::AddBinding),
+        ];
+        // operations 1 to 4 are folder operations, 5 is a file operation
+        let view = history_with(&rows, 1, &Redactor::new(), &|op| op.0 <= 4);
+        let words: Vec<(&str, bool)> = view
+            .rows
+            .iter()
+            .map(|r| (r.what.as_str(), r.skill))
+            .collect();
+        assert_eq!(
+            words,
+            [
+                ("Install skill", true),
+                ("Update skill", true),
+                ("Remove skill", true),
+                ("Restore skill", true),
+                ("Add binding", false),
+            ]
+        );
+        let plain = history(&rows, 1, &Redactor::new());
+        assert!(plain.rows.iter().all(|r| !r.skill));
+        assert_eq!(plain.rows[0].what.as_str(), "Add binding");
+    }
+
 
     #[test]
     fn time_is_formatted_as_utc_civil_time() {

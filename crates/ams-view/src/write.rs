@@ -296,6 +296,9 @@ pub struct OperationRow {
     /// The operation has a verified snapshot that a restore can use.
     pub can_restore: bool,
     pub recovery_attempts: u32,
+    /// The operation changed a skill folder (install, update, remove or restore of a skill), so the
+    /// row uses skill wording and its restore goes through a reviewed skill plan (AMS-D108).
+    pub skill: bool,
 }
 
 #[derive(Clone, Debug)]

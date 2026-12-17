@@ -17,6 +17,7 @@ mod skillscontrast;
 mod skillsflow;
 mod skillskeys;
 mod skillsredact;
+mod skillsrestore;
 mod skillsstates;
 mod srig;
 mod states;

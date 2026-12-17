@@ -1104,6 +1104,11 @@ impl Engine {
         Ok(self.ports.journal.history()?)
     }
 
+    /// Whether an operation changed a skill folder: a folder operation carries a tree record.
+    pub fn is_folder_operation(&self, op: OperationId) -> bool {
+        matches!(self.ports.journal.tree(op), Ok(Some(_)))
+    }
+
     /// Where snapshots live, as display text.
     pub fn snapshot_location(&self) -> String {
         self.ports.snapshots.location()

@@ -810,13 +810,14 @@ impl WriteService for WriteSide {
         if let Ok(app) = self.app() {
             return app.history();
         }
-        let rows = TokenJournal {
+        let journal = TokenJournal {
             inner: Arc::clone(&self.journal),
             tok: Arc::clone(&self.tok),
-        }
-        .history()
-        .map_err(|_| store_error())?;
-        Ok(present::history(&rows, 1, &self.redactor))
+        };
+        let rows = journal.history().map_err(|_| store_error())?;
+        Ok(present::history_with(&rows, 1, &self.redactor, &|op| {
+            matches!(journal.tree(op), Ok(Some(_)))
+        }))
     }
 
     fn restore_preview(&self, operation: OpId) -> Result<PlanReview, ServiceError> {

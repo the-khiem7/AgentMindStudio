@@ -551,6 +551,10 @@ fn a_skill_snapshot_is_restored_from_activity_byte_for_byte() {
         !rows[1].can_restore,
         "an install has no earlier state to restore"
     );
+    // skill operations read as skill operations in the list, and the screen routes their restore
+    let words: Vec<(&str, bool)> = rows.iter().map(|r| (r.what.as_str(), r.skill)).collect();
+    assert_eq!(words[0], ("Update skill", true), "{words:?}");
+    assert_eq!(words[1], ("Install skill", true), "{words:?}");
     restore(rows[0].operation);
     assert_eq!(
         on_disk(&skill_dir),
@@ -579,6 +583,15 @@ fn a_skill_snapshot_is_restored_from_activity_byte_for_byte() {
     let rows = lab.w.history().rows;
     restore(rows[0].operation);
     assert_eq!(on_disk(&skill_dir), one, "the removed folder is restored");
+    let words: Vec<(String, bool)> = lab
+        .w
+        .history()
+        .rows
+        .iter()
+        .map(|r| (r.what.as_str().to_owned(), r.skill))
+        .collect();
+    assert_eq!(words[0], ("Restore skill".to_owned(), true), "{words:?}");
+    assert_eq!(words[1], ("Remove skill".to_owned(), true), "{words:?}");
     assert!(lab.names().iter().all(|n| !n.starts_with(".ams-")));
 }
 

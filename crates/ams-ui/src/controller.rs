@@ -73,6 +73,9 @@ struct State {
     folder_ids: Vec<ItemKey>,
     update_epoch: u64,
     update_cancel: Option<CancelToken>,
+    /// The scan that is running was asked for by a change of the files (a skill apply): the inventory
+    /// is read again when it ends, so it agrees with the Installed list.
+    reload_inventory: bool,
 }
 
 pub(crate) struct Controller {
@@ -244,6 +247,13 @@ impl Controller {
         });
         let svc = Arc::clone(&self.service);
         self.submit(Box::new(move || Reply::Clients(svc.clients())));
+    }
+
+    /// Scans again after a change that AMS made to a client folder, and reads the inventory again when
+    /// the scan ends.
+    pub(crate) fn rescan_after_change(self: &Arc<Self>) {
+        self.lock().reload_inventory = true;
+        self.scan();
     }
 
     fn scan(self: &Arc<Self>) {
@@ -535,6 +545,10 @@ impl Controller {
                     st.scan_cancel = None;
                 }
                 self.on_clients(r);
+                let reload = std::mem::take(&mut self.lock().reload_inventory);
+                if reload {
+                    self.load_inventory();
+                }
             }
             Reply::Inventory(seq, r) => {
                 if self.lock().inv_seq == seq {

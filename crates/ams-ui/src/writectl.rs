@@ -78,6 +78,10 @@ struct WState {
     pending: Option<WritePlanRequest>,
     history_ids: Vec<OpId>,
     history_names: Vec<String>,
+    /// Per Activity row: the operation changed a skill folder, so its restore is a reviewed skill plan.
+    history_skill: Vec<bool>,
+    /// Starts the reviewed skill restore of the Skills page (set when the Skills page is installed).
+    skill_restore: Option<SkillRestore>,
     history_seq: u64,
     act_targets: Vec<c3::ActTarget>,
     act_seq: u64,
@@ -89,6 +93,9 @@ struct WState {
     steps: Vec<i32>,
     paths: Vec<(SafeText, PathProgressView)>,
 }
+
+/// Opens the review of a skill folder restore for an Activity row (AMS-D108).
+pub(crate) type SkillRestore = Arc<dyn Fn(OpId) + Send + Sync>;
 
 pub(crate) struct WriteController {
     ui: Weak<AppWindow>,
@@ -779,6 +786,11 @@ impl WriteController {
         self.show_review(review, Origin::Skills);
     }
 
+    /// Lets the Activity list restore a skill folder through the Skills page.
+    pub(crate) fn set_skill_restore(&self, start: SkillRestore) {
+        self.lock().skill_restore = Some(start);
+    }
+
     /// True while a review of the Skills page is held.
     pub(crate) fn has_external(&self) -> bool {
         self.lock().external.is_some()
@@ -1358,6 +1370,7 @@ impl WriteController {
                         .iter()
                         .map(|r| r.what.as_str().to_owned())
                         .collect();
+                    st.history_skill = view.rows.iter().map(|r| r.skill).collect();
                 }
                 self.with_ui(|ui| {
                     let store = ui.global::<Store>();
@@ -1455,6 +1468,24 @@ impl WriteController {
         let Some((op, name)) = self.row_op(i) else {
             return;
         };
+        let skill_restore = {
+            let st = self.lock();
+            let skill = usize::try_from(i)
+                .ok()
+                .and_then(|i| st.history_skill.get(i).copied())
+                .unwrap_or(false);
+            if skill {
+                st.skill_restore.clone()
+            } else {
+                None
+            }
+        };
+        if let Some(start) = skill_restore {
+            // a skill folder is restored through the reviewed skill plan of the Skills page (AMS-D108)
+            self.drop_review();
+            start(op);
+            return;
+        }
         self.drop_review();
         let seq = {
             let mut st = self.lock();

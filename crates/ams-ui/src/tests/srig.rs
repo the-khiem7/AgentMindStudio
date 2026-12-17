@@ -20,7 +20,8 @@ use std::sync::Arc;
 pub(crate) struct SRig {
     pub ui: AppWindow,
     pub sk: Arc<FakeSkills>,
-    _w: Arc<FakeWrite>,
+    pub w: Arc<FakeWrite>,
+    pub svc: Arc<FakeService>,
     _controller: Arc<Controller>,
     _writes: Arc<WriteController>,
     _skills: Arc<SkillsController>,
@@ -65,7 +66,7 @@ impl SRig {
         tokens.set_space_scale(cfg.spacing.2);
         ui.invoke_apply_scheme();
         ui.global::<Nav>().set_read_only(!standard);
-        let controller = Controller::install(&ui, svc, runner);
+        let controller = Controller::install(&ui, svc.clone(), runner);
         let writes = WriteController::install(&ui, Arc::clone(&controller), w.clone());
         let skills = SkillsController::install(
             &ui,
@@ -87,7 +88,8 @@ impl SRig {
         SRig {
             ui,
             sk,
-            _w: w,
+            w,
+            svc,
             _controller: controller,
             _writes: writes,
             _skills: skills,

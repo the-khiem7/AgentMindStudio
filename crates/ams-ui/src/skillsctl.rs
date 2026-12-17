@@ -57,6 +57,8 @@ enum Verb {
     Update,
     Remove,
     NewSkill,
+    /// Puts back the folder an earlier operation of the Activity list replaced or removed.
+    Restore,
 }
 
 impl Verb {
@@ -66,6 +68,7 @@ impl Verb {
             Verb::Update => "Update",
             Verb::Remove => "Remove",
             Verb::NewSkill => "Install the new skill",
+            Verb::Restore => "Restore",
         }
     }
     const fn done(self) -> &'static str {
@@ -73,6 +76,7 @@ impl Verb {
             Verb::Install | Verb::NewSkill => "Installed",
             Verb::Update => "Updated",
             Verb::Remove => "Removed",
+            Verb::Restore => "Restored",
         }
     }
 }
@@ -233,6 +237,15 @@ impl SkillsController {
             let c = k();
             move |name| c.ask_init(name.as_str())
         });
+        if let Some(w) = &c.writes {
+            // the Restore button of an Activity row that changed a skill folder (AMS-D108)
+            let weak = Arc::downgrade(&c);
+            w.set_skill_restore(Arc::new(move |op| {
+                if let Some(c) = weak.upgrade() {
+                    c.ask_restore(op);
+                }
+            }));
+        }
         a.on_dismiss_error({
             let c = k();
             move || c.with_ui(|ui| ui.global::<SkillsStore>().set_op_failed(false))
@@ -1119,6 +1132,7 @@ impl SkillsController {
             Verb::Update => "update",
             Verb::NewSkill => "new skill",
             Verb::Remove => "removal",
+            Verb::Restore => "restore",
         };
         self.with_ui(|ui| {
             let store = ui.global::<SkillsStore>();
@@ -1218,6 +1232,27 @@ impl SkillsController {
         );
     }
 
+    /// Restores the skill folder of an earlier operation of the Activity list: the service makes the
+    /// reviewed plan and the apply sheet shows it like any skill plan (AMS-D108).
+    fn ask_restore(self: &Arc<Self>, operation: OpId) {
+        if !self.standard() || self.lock().running {
+            return;
+        }
+        self.clear_messages();
+        let svc = Arc::clone(&self.skills);
+        self.spawn(
+            move || svc.plan_restore(operation),
+            |me, r| match r {
+                Ok(plan) => me.show_plans(vec![plan], Verb::Restore),
+                Err(e) => {
+                    // the error is shown on the Skills page, so the page opens
+                    me.fail(&e);
+                    me.with_ui(|ui| ui.global::<Nav>().set_route(Route::Skills));
+                }
+            },
+        );
+    }
+
     fn show_plans(self: &Arc<Self>, plans: Vec<SkillPlanView>, verb: Verb) {
         let Some(writes) = self.writes.clone() else {
             self.fail(&page_error(
@@ -1246,6 +1281,8 @@ impl SkillsController {
     fn after_apply(self: &Arc<Self>, applied: bool, verb: Verb, folders: usize) {
         self.clear_preview();
         if applied {
+            // the clients and the inventory are read again, so the inventory agrees with Installed
+            self.controller.rescan_after_change();
             let text = format!(
                 "{} {folders} skill folder(s). Restart or reload the client so it sees the change.",
                 verb.done()

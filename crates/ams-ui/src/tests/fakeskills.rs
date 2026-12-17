@@ -452,6 +452,16 @@ impl SkillsService for FakeSkills {
         Ok(p)
     }
 
+    fn plan_restore(&self, operation: OpId) -> Result<SkillPlanView, ServiceError> {
+        self.note(&format!("plan_restore {}", operation.0));
+        let mut p = self.plan(1, "meeting-notes", true);
+        p.required_acks.clear();
+        p.warnings.clear();
+        p.needs_hook_confirmation = false;
+        p.needs_package_confirmation = false;
+        Ok(p)
+    }
+
     fn init(
         &self,
         name: &str,
