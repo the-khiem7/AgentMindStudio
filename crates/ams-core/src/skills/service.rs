@@ -11,7 +11,7 @@ use ams_adapter_api::capability::Reload;
 use ams_adapter_api::model::ArtifactKind;
 use ams_service_api::{CancelToken as UiCancel, ServiceError, SkillsService};
 use ams_view::{
-    ConfirmToken as ViewToken, InstallModeView, InstalledSkillView, InstalledSkillsView,
+    ConfirmToken as ViewToken, OpId, InstallModeView, InstalledSkillView, InstalledSkillsView,
     PlanId as ViewPlanId, RunPreviewView, RunnerStateView, RunnerStatusView, SafeText,
     SkillApplyView, SkillChangeKind, SkillChangeRow, SkillFileView, SkillFindView,
     SkillFindingView, SkillHitView, SkillHookView, SkillInitView, SkillOperationKind,
@@ -82,6 +82,8 @@ struct PlanState {
     name: String,
     hooks: bool,
     remove: bool,
+    /// A restore of an earlier snapshot: the record is refreshed from the restored folder.
+    restore: bool,
     record: Option<InstallRecord>,
 }
 
@@ -696,6 +698,7 @@ impl SkillsEngine {
                 name: item.folder.clone(),
                 hooks: item.hooks,
                 remove: false,
+                restore: false,
                 record: rec,
             },
         );
@@ -1042,10 +1045,41 @@ impl SkillsService for SkillsEngine {
                 name: skill.name.clone(),
                 hooks: false,
                 remove: true,
+                restore: false,
                 record: None,
             },
         );
         Ok(self.plan_view(&review, t, &skill.name, false, false))
+    }
+
+    fn plan_restore(&self, operation: OpId) -> Result<SkillPlanView, ServiceError> {
+        // the folder engine puts back the tree an earlier install, update or remove replaced (AMS-D82)
+        let review = self
+            .engine
+            .create_folder_plan(FolderRequest::Restore {
+                operation: crate::ops::OperationId(operation.0),
+            })
+            .map_err(|e| engine_error(&e))?;
+        let plan = &review.plan;
+        let target = self
+            .targets
+            .iter()
+            .find(|t| t.target.adapter == plan.adapter && t.target.source == plan.source)
+            .ok_or_else(|| fail(SkillsFailure::TargetUnavailable))?;
+        let name = plan.target.name.clone();
+        lock(&self.inner).plans.insert(
+            plan.id.0,
+            PlanState {
+                preview: None,
+                target: target.id,
+                name: name.clone(),
+                hooks: false,
+                remove: false,
+                restore: true,
+                record: None,
+            },
+        );
+        Ok(self.plan_view(&review, target, &name, false, false))
     }
 
     fn init(
@@ -1208,6 +1242,8 @@ impl SkillsService for SkillsEngine {
             let key = Self::key(st.target, &st.name);
             if st.remove {
                 self.state.drop_record(&key);
+            } else if st.restore {
+                self.refresh_record(st);
             } else if let Some(r) = &st.record {
                 self.state.put_record(&key, r.clone());
             }
@@ -1249,6 +1285,46 @@ impl SkillsService for SkillsEngine {
 }
 
 impl SkillsEngine {
+    /// After a restore the recorded fingerprint follows the restored folder, so the folder is not shown as
+    /// edited by hand; a restored removal has no record and stays unrecorded.
+    fn refresh_record(&self, st: &PlanState) {
+        let Some(t) = self.targets.iter().find(|t| t.id == st.target) else {
+            return;
+        };
+        let key = Self::key(st.target, &st.name);
+        let Some(mut rec) = self.state.record(&key) else {
+            return;
+        };
+        let Ok(root) = self
+            .folders
+            .resolve_root(&t.target.adapter, &t.target.source)
+        else {
+            return;
+        };
+        match self.folders.observe(
+            &FolderTarget {
+                root: root.root,
+                name: st.name.clone(),
+            },
+            &self.caps,
+        ) {
+            Ok(o) if !o.tree.is_empty() => {
+                rec.files = o
+                    .tree
+                    .iter()
+                    .filter_map(|(rel, fp)| match fp {
+                        crate::ops::FileFp::Present { sha256, .. } => {
+                            Some((rel.clone(), crate::snapshot::hex(sha256)))
+                        }
+                        crate::ops::FileFp::Absent => None,
+                    })
+                    .collect();
+                self.state.put_record(&key, rec);
+            }
+            _ => self.state.drop_record(&key),
+        }
+    }
+
     /// A plan of a preview ended (applied or dropped): when it was the last one, the staging folder goes.
     fn release(&self, st: Option<&PlanState>) {
         let Some(pid) = st.and_then(|s| s.preview) else {

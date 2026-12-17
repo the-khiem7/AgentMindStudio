@@ -21,7 +21,7 @@ use ams_platform::skills::{DiskFolders, GatewayConfig, JsonState, SkillsGateway,
 use ams_registry::Registry;
 use ams_service_api::{CancelToken, ServiceError, SkillsService};
 use ams_view::{
-    ConfirmToken, InstalledSkillsView, PlanId, RunPreviewView, RunnerStatusView, SafeText,
+    ConfirmToken, InstalledSkillsView, OpId, PlanId, RunPreviewView, RunnerStatusView, SafeText,
     SkillApplyView, SkillFindView, SkillInitView, SkillOperationKind, SkillPlanView,
     SkillPreviewId, SkillPreviewView, SkillProgressEvent, SkillRef, SkillSourceRequest,
     SkillStageView, SkillTargetId, SkillTargetView, TelemetryStateView, WarningKind,
@@ -357,5 +357,9 @@ impl SkillsService for SkillsSide {
 
     fn discard_preview(&self, preview: SkillPreviewId) -> Result<(), ServiceError> {
         self.built()?.engine.discard_preview(preview)
+    }
+
+    fn plan_restore(&self, operation: OpId) -> Result<SkillPlanView, ServiceError> {
+        self.built()?.engine.plan_restore(operation)
     }
 }

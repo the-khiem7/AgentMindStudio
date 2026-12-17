@@ -11,7 +11,7 @@
 
 use crate::{CancelToken, ServiceError, not_available};
 use ams_view::{
-    ConfirmToken, InstalledSkillsView, PlanId, RunPreviewView, RunnerStatusView, SkillApplyView,
+    ConfirmToken, InstalledSkillsView, OpId, PlanId, RunPreviewView, RunnerStatusView, SkillApplyView,
     SkillFindView, SkillInitView, SkillOperationKind, SkillPlanView, SkillPreviewId,
     SkillPreviewView, SkillProgressEvent, SkillRef, SkillSourceRequest, SkillTargetId,
     SkillTargetView, TelemetryStateView, WarningKind,
@@ -167,6 +167,13 @@ pub trait SkillsService: Send + Sync + 'static {
         let _ = preview;
         Err(not_available())
     }
+
+    /// The reviewed plan that puts back the skill folder an earlier operation of the Activity list
+    /// replaced or removed. It is confirmed and applied like any skill plan.
+    fn plan_restore(&self, operation: OpId) -> Result<SkillPlanView, ServiceError> {
+        let _ = operation;
+        Err(not_available())
+    }
 }
 
 impl<S: SkillsService + ?Sized> SkillsService for Arc<S> {
@@ -262,6 +269,9 @@ impl<S: SkillsService + ?Sized> SkillsService for Arc<S> {
     }
     fn discard_preview(&self, preview: SkillPreviewId) -> Result<(), ServiceError> {
         (**self).discard_preview(preview)
+    }
+    fn plan_restore(&self, operation: OpId) -> Result<SkillPlanView, ServiceError> {
+        (**self).plan_restore(operation)
     }
 }
 
