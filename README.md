@@ -30,8 +30,8 @@ A client is writable only where AMS proved the write on that client's own files 
 
 | Skill root | Client version | What the engine can write |
 |---|---|---|
-| `%USERPROFILE%\.agents\skills` (Codex CLI) | 0.125.0 | install, update and remove one skill folder; the engine restores it, and the Activity screen does not offer that restore for a skill folder yet |
-| `%USERPROFILE%\.kiro\skills` (Kiro CLI) | 3.10.3 | install, update and remove one skill folder; the engine restores it, and the Activity screen does not offer that restore for a skill folder yet |
+| `%USERPROFILE%\.agents\skills` (Codex CLI) | 0.125.0 | install, update and remove one skill folder; the Activity screen restores it through a reviewed skill plan |
+| `%USERPROFILE%\.kiro\skills` (Kiro CLI) | 3.10.3 | install, update and remove one skill folder; the Activity screen restores it through a reviewed skill plan |
 
 - A skill folder is written as a whole: every file is listed in the plan, the new folder is built next to the skill root and renamed into place, and the old folder is kept until the new one is read back. If the skill root does not exist yet, an install creates that one folder when its parent exists, shows it in the plan, and a rollback removes it again when it is empty. The Skills screen drives these writes.
 - A file that several surfaces of one client read (for example the Codex configuration is read by the desktop app, the CLI and the IDE extension) is written through the surface that holds the verified row. The plan names the other surfaces and says the change reaches them too; they stay read-only.
@@ -119,8 +119,10 @@ cargo xtask check --fast                    # the same without cargo-deny
 
 ```powershell
 cargo run -p agentmindstudio                # builds and starts ams.exe: the AgentMindStudio window opens
-cargo build -p agentmindstudio --release    # target\release\ams.exe
+cargo xtask package                          # the release build and the portable zip, then its release-form checks
 ```
+
+`cargo xtask package` builds `target\release\ams.exe` with the C runtime linked statically (no Visual C++ redistributable is needed) and writes `target\package\ams-<version>-windows-x64.zip`. The zip holds `ams.exe`, `LICENSE`, `LICENSES\LicenseRef-Slint-Royalty-free-2.0.md`, a generated `THIRD-PARTY-NOTICES.txt`, `README.txt` and `RELEASE-NOTES.txt`; the build is not code-signed and no checksum file is written. The command then unzips the package into a folder with a space under `%TEMP%`, starts it without a window, and checks the exit code, that nothing is written beside the exe or outside the data folder, the `asInvoker` manifest and the DLL imports (`dumpbin /dependents`, found through the Visual Studio Build Tools); `cargo xtask package-verify <zip>` runs those checks alone. The one check that opens the window of the packaged exe is the ignored test `tst_49_the_release_window_opens_and_closes_cleanly` of `crates/ams-bin/tests/release_window.rs`.
 
 Running `ams.exe` opens the AgentMindStudio window. Its data (database and logs) lives in `%LOCALAPPDATA%\AgentMindStudio`. A second start hands its arguments to the running window, brings it to the front and exits. `ams --help` and `ams --version` print and exit without a window.
 
@@ -143,7 +145,7 @@ Debug builds reserve a larger stack (`-C link-arg=/STACK:8000000` in `.cargo/con
 | Path | Holds |
 |---|---|
 | `crates/` | The product crates (below) |
-| `xtask/` | The automation entry `cargo xtask`: check, layering and purity rules, fixtures verifier, secret scan, profile backup and diff |
+| `xtask/` | The automation entry `cargo xtask`: check, layering and purity rules, fixtures verifier, secret scan, profile backup and diff, package |
 | `fixtures/` | Sanitized client configuration fixtures, one manifest per client and artefact |
 | `docs/baseline/agentmindstudio/` | The documentation pack: introduction, roadmap, decisions, architecture, use guide |
 | `docs/spikes/` | Written results of the Phase 0 proofs |

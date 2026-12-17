@@ -55,7 +55,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D38 | Linked config files and skill folders are read-only and never written through | closed | AMS-D35 |
 | AMS-D39 | Endpoint fingerprint and path tokens | closed | AMS-Q20, AMS-Q22, AMS-D8 |
 | AMS-D40 | Parsers, format-preserving writers and write policy | closed | AMS-Q21, AMS-D28, AMS-D29 |
-| AMS-D41 | Release artefact is a portable zip | closed | AMS-Q52, AMS-Q62 |
+| AMS-D41 | Release artefact is a portable zip | closed | AMS-Q52, AMS-D113 |
 | AMS-D42 | Skills runner wraps the official CLI | closed | AMS-Q35, AMS-D13 |
 | AMS-D43 | Metadata store engine, layout, hashes, identifiers and time | closed | AMS-Q28, AMS-Q31, AMS-Q32 |
 | AMS-D44 | Secret handling, redaction, logging, crashes and diagnostics | closed | AMS-Q30, AMS-Q50, AMS-Q63 |
@@ -127,6 +127,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D110 | MCP connection testing is deferred to Phase 6 | closed | AMS-Q38, AMS-Q39 |
 | AMS-D111 | The release window of TST-49 is opened once, in a remote session | closed | AMS-D109 |
 | AMS-D112 | Pushing and publishing wait for a separate go and a leak audit | closed | AMS-D24, AMS-D41 |
+| AMS-D113 | The release build links the C runtime statically and the zip carries the release notes | closed | AMS-Q62, AMS-D41, AMS-D109 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -147,7 +148,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q58 | Apply-review placement | open | AMS-D26, AMS-D55 |
 | AMS-Q60 | Renderer fallback on a GPU-less host and a remote session | open | AMS-D34 |
 | AMS-Q61 | Parse-time or size cap for editable formats | open | AMS-D37, AMS-D40 |
-| AMS-Q62 | C runtime linkage of the release build | open | AMS-D41 |
 | AMS-Q63 | Log queue policy | open | AMS-D44 |
 | AMS-Q68 | Snapshots at display scale other than 1.0 | open | AMS-D50 |
 | AMS-Q73 | Automatic proxy detection (WPAD) and a run behind a real proxy | open | AMS-D71 |
@@ -471,7 +471,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Decided by: product owner, 2026-12-15
 - Why: P1 built the zip, ran it from a path with a space with exit code 0 and left no file outside its folder. [user]
 - Rejected for now: a per-user MSI (the Add/Remove Programs entry landed under `HKLM`, and a standard-user run was not tested) and Velopack and MSIX (AMS-D25; MSIX virtualization unproven). [user]
-- Evidence: SPK-11 P1, P3 to P5, P8 in `docs/spikes/spk-11-packaging-signing/README.md` section 11. The probe zip also held a checksum file; the release package omits it (AMS-D24). Whether the build links the C runtime statically is open (AMS-Q62).
+- Evidence: SPK-11 P1, P3 to P5, P8 in `docs/spikes/spk-11-packaging-signing/README.md` section 11. The probe zip also held a checksum file; the release package omits it (AMS-D24). The build links the C runtime statically (AMS-D113).
 
 ### AMS-D42: Skills runner wraps the official CLI
 
@@ -991,11 +991,11 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 
 ### AMS-D108: A skill folder is restored from the Activity list through a reviewed skill plan
 
-- Decision: the skills service offers `plan_restore(operation)`, which turns an earlier install, update or remove of the Activity list into a reviewed skill plan that the folder engine restores byte for byte; after it the installed record follows the restored folder. The Restore button of the Activity screen still routes only file operations, so a skill folder operation is restored through the service until the screen routes it; this is deferred to Phase 5 with the recovery guide of every mutating feature.
+- Decision: the skills service offers `plan_restore(operation)`, which turns an earlier install, update or remove of the Activity list into a reviewed skill plan that the folder engine restores byte for byte; after it the installed record follows the restored folder. The Restore button of an Activity row that changed a skill folder opens that plan on the apply sheet (the row carries a skill flag), and a file row still goes through the file restore. Rows of skill operations read Install skill, Update skill, Remove skill and Restore skill. After a skill apply the application scans the clients again and reads the inventory again, so the inventory and the Installed list agree.
 - Decided: 2026-12-17, implementation decision of Phase 4, accepted by the product owner on 2026-12-17.
 - Why: the file restore of the write service refuses a folder operation with `AMS-ENG-006`, and a folder restore needs the skill plan review (hooks, package size) that the apply sheet already shows. [agent]
 - What breaks if ignored: a user restores a skill snapshot and gets a refusal.
-- Evidence: `a_skill_snapshot_is_restored_from_activity_byte_for_byte` (update undone, 3 files byte-exact; a removed folder restored).
+- Evidence: `a_skill_snapshot_is_restored_from_activity_byte_for_byte` (update undone, 3 files byte-exact; a removed folder restored, and the rows read Update skill, Install skill, Restore skill and Remove skill); `restore_of_a_skill_row_opens_a_reviewed_skill_plan_and_never_the_file_restore` and `the_application_scans_and_reads_the_inventory_again_after_a_skill_apply` (headless UI).
 
 ### AMS-D109: Phase 5 closes with the virtual-machine rows of GT-09 and GT-10 deferred
 
@@ -1029,6 +1029,15 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: a public repository and a release cannot be recalled once copied, so what they contain is checked first. [agent]
 - What breaks if ignored: a personal path or a credential reaches a public history.
 - Evidence: the Phase 5 deliverables of the roadmap.
+
+### AMS-D113: The release build links the C runtime statically and the zip carries the release notes
+
+- Decision: `cargo xtask package` builds the release binary with `-C target-feature=+crt-static` and the `/STACK:8000000` link argument, passed for that one build through `CARGO_ENCODED_RUSTFLAGS` so no other build of the workspace changes. The zip holds `ams.exe`, `LICENSE`, `LICENSES/LicenseRef-Slint-Royalty-free-2.0.md`, a generated `THIRD-PARTY-NOTICES.txt`, `README.txt` and `RELEASE-NOTES.txt` (unsigned build, AMS-D24, and the known limitations), and no checksum file (AMS-D41). The binary embeds a manifest that asks for `asInvoker`. The run on a machine without the Visual C++ redistributable stays a known limitation in the release notes and the supported-client matrix (AMS-D109). Closes AMS-Q62.
+- Decided: 2026-12-17, product decision.
+- Why: the release then needs no Visual C++ redistributable, which the reference host cannot test without a virtual machine; the measured cost was 179 KB in SPK-11 P1. [user]
+- What breaks if ignored: the exe imports `VCRUNTIME140.dll` and does not start on a machine without the redistributable.
+- Rejected: the default dynamic C runtime with the Visual C++ redistributable as a user prerequisite. [user]
+- Evidence: `cargo xtask package` (release build 6 min 54 s on the reference host): ams.exe 43,877,376 bytes, zip 17,006,685 bytes; `dumpbin /dependents` lists 22 system DLLs and no `VCRUNTIME`, `MSVCP` or `api-ms-win-crt` import. The zip unpacked into a path with a space runs `--version` and an `AMS_NO_WINDOW=1` start with exit 0, writes only its log into the sandbox data folder and nothing beside the exe.
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle
 
@@ -1156,13 +1165,6 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Recommendation: A smaller size cap for edited formats plus the cancellable parse budget; the number comes from a measurement against real configuration sizes (some KiB).
 - Evidence so far: JSONC parse and render takes 465 ms at 1 MiB and about 7 s extrapolated at 16 MiB; TOML 225 ms and about 3.6 s (SPK-6 P6-8).
 - Missing: a decision on the number. Follow-up of AMS-D37.
-
-### AMS-Q62: C runtime linkage of the release build
-
-- Options: Static CRT (`-C target-feature=+crt-static`, +179 KB, no `VCRUNTIME140.dll` import); default dynamic CRT with the Visual C++ redistributable as a user prerequisite
-- Recommendation: Static CRT if a clean-VM run shows it starts without the redistributable; the Skia combination is not needed (AMS-D34).
-- Evidence so far: the static build runs with the FemtoVG renderer on the reference host (SPK-11 P1; exe 15,568,896 bytes against 15,389,696).
-- Missing: a run on a machine without the Visual C++ redistributable (SPK-11 P1, blocked).
 
 ### AMS-Q63: Log queue policy
 

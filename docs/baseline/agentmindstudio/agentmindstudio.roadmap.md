@@ -36,7 +36,7 @@ Spike status words: done (every procedure ran and passed), partial (some procedu
 | SPK-8 Skills runner | partial | AMS-Q35, AMS-Q37, AMS-Q39, AMS-Q69 (fourth pass: AMS-D68) | - (AMS-Q38 closed by AMS-D110, AMS-Q72 closed by AMS-D99) |
 | SPK-9 Secrets, logging, accessibility in Slint | partial | AMS-Q30, AMS-Q50 | AMS-Q17, AMS-Q63 |
 | SPK-10 Slint design exploration | partial | AMS-Q15 (direction only), AMS-Q24, AMS-Q65 and AMS-Q66 (AMS-D66), AMS-Q67 (AMS-D65, proven by RK1 to RK7) | AMS-Q58, AMS-Q64, AMS-Q68 |
-| SPK-11 Packaging, signing, update | partial | AMS-Q52, AMS-Q53, AMS-Q54 | AMS-Q55, AMS-Q62 |
+| SPK-11 Packaging, signing, update | partial | AMS-Q52, AMS-Q53, AMS-Q54 | AMS-Q55 (AMS-Q62 closed by AMS-D113) |
 | SPK-12 Security entry suite | done | none new (re-confirms AMS-Q28, AMS-Q30, AMS-Q33, AMS-Q34, AMS-Q41, AMS-Q50) | none |
 
 Evidence paths (under `docs/spikes/`, code under `spikes/`):
@@ -589,7 +589,7 @@ Each gate lists its pass condition, then what holds and what is missing.
 | The unsigned build shows the "Unknown publisher" prompt | Users hesitate to run it | Documented in the release notes; paid signing revisited when the audience grows (AMS-D24) |
 | The per-user MSI writes its Add/Remove Programs entry under `HKLM` | Uninstall entry needs machine-wide registration | No MSI is shipped (AMS-D41); reopen only with a standard-user run |
 | The update check uses the unauthenticated GitHub API (the response showed 54 requests remaining before the runs) | A check can fail when the limit is hit | User-triggered only; the error shows a stable code and "Nothing was changed" |
-| Static versus dynamic C runtime unresolved | Users without the Visual C++ redistributable cannot start a default-CRT build | AMS-Q62; static-CRT build adds 179 KB and runs on the reference host; clean-VM run is blocked |
+| Static versus dynamic C runtime unresolved | Users without the Visual C++ redistributable cannot start a default-CRT build | AMS-D113 links the C runtime statically (the release exe has no VCRUNTIME import); the clean-VM run is deferred (AMS-D109) and listed in the release notes |
 | Two Kilo config sources, linked config files and skill folders are common on real hosts | Silent wrong-file writes or writes through a link | AMS-D29 and AMS-D38 block the write and show the state |
 
 ## Next action
