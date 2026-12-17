@@ -4,12 +4,12 @@ pack: "agentmindstudio"
 document: "useguide"
 status: "active"
 updated: "2026-12-17"
-code_ref: "67891ff"
+code_ref: "8dce38c"
 ---
 
 # AgentMindStudio (AMS) - User contract: flows, screens, diff behaviour and accessibility
 
-The behaviour a user of the desktop application can rely on. Status: the read screens of Phase 1 and the write flow of Phase 2 (Compare, Plan, the apply review, Activity, Restore, Raw Config) are built; in this release no client is writable, because no capability row of a shipped adapter has a verified write table (INV-7), so the write flow refuses every plan on a real client with a stable code. This document fixes flows, screens and their purpose, diff and preview behaviour, wording rules and accessibility criteria. The visual design direction is Patchbay (`AMS-D26`), designed natively in Slint; screens and accessibility are accepted at the design gate in section 8, and the apply-review placement is open (`AMS-Q58`).
+The behaviour a user of the desktop application can rely on. Status: the read screens of Phase 1 and the write flow of Phase 2 (Compare, Plan, the apply review, Activity, Restore, Raw Config) are built; the Phase 3 write rows are built: three client configurations (Codex CLI 0.125.0, Kiro CLI 3.10.3, Kilo in VS Code 7.8.40) and two skill roots (Codex CLI, Kiro CLI) can be written, each only for the exact client version it was proved on (INV-7, `AMS-D88`), and the write flow refuses every other plan on a real client with a stable code. Skill folder writes have no screen yet; the engine does them and the screens come with Phase 4. This document fixes flows, screens and their purpose, diff and preview behaviour, wording rules and accessibility criteria. The visual design direction is Patchbay (`AMS-D26`), designed natively in Slint; screens and accessibility are accepted at the design gate in section 8, and the apply-review placement is open (`AMS-Q58`).
 
 ## 1. Information architecture
 
@@ -175,11 +175,14 @@ Every mutating feature runs the same pipeline: a snapshot is created and verifie
 | Remove everywhere | Automatic restore of each written file | Activity, Restore (all files) |
 | Raw Config | Automatic restore | Activity, Restore |
 | Restore snapshot | Automatic restore of the restore | Restore the restore |
+| Skill folder install, update, remove | Automatic restore of the exact old tree; a root the install created is removed again | Restore the operation (the engine; no screen before Phase 4) |
 | Uninstall content | Refused until Phase 4 | not applicable |
 
 - During the run: when a write or the check after it fails, AMS restores every file it wrote from the snapshot, verifies the bytes and reports "Recovered"; a file someone else changed in the meantime is never overwritten and is reported as "Partial recovery" with the path.
 - Afterwards: Activity lists every operation; "Restore" previews the diff from the current files to the snapshot and runs as its own audited operation with its own snapshot, so a restore can be restored too. An operation that ended in partial recovery offers Restore as well.
 - After a crash or a forced close: the next start shows the operation as "Recovery required" with the code `AMS-ENG-016` in Activity, in either mode; "Recover" (Standard mode) restores every file that still holds the new bytes and reports per path. Snapshot folders that a crash left without a manifest are removed before the next snapshot, and a temporary file left next to a client file is removed at the next write to that folder.
+- Skill folders: a folder is built next to its skill root and renamed into place, so a client never reads a half-built skill; a restore puts back the exact old tree, and a recovery never overwrites a folder that holds neither the old nor the planned tree (`AMS-D95`).
+- Client files AMS does not own: a check that starts a real client can change files outside AMS. Take `cargo xtask profile-backup <dest>` first and run `cargo xtask profile-diff <backup>` afterwards: it lists changed, removed and new names and writes nothing; a changed or removed file is rolled back by copying it from the backup.
 - Read-only mode: every write, restore and recovery is refused with `AMS-ENG-027` ("AMS is in read-only mode"); switch to Standard mode in Settings.
 
 ## 6. Accessibility criteria

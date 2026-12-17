@@ -4,12 +4,12 @@ pack: "agentmindstudio"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "67891ff"
+code_ref: "8dce38c"
 ---
 
 # AgentMindStudio (AMS) - Roadmap and gates
 
-Milestones from research to MVP release and beyond. Status: Phase 0 is done (2026-12-17); Phase 1 (read-only foundation) is built and its exit criteria that run on the reference host pass, with the owner-run checks listed in the Phase 1 exit status below; Phases 2 to 8 are planned. The product workspace sits at the repository root; the Phase 0 proof workspaces stay under `spikes/`. The MVP is Phases 0 to 5. Phases 6 to 8 are post-MVP. Reasons for choices live in `agentmindstudio.hallucination.md`; requirements live in `agentmindstudio.introduction.md`.
+Milestones from research to MVP release and beyond. Status: Phase 0 is done (2026-12-17); Phase 1 (read-only foundation) is built and its exit criteria that run on the reference host pass, with the owner-run checks listed in the Phase 1 exit status below; Phase 2 (safe mutation engine) is done and Phase 3 (writable adapters) is in progress: its sandbox exit criteria pass and the owner-run checks are listed in the Phase 3 exit status below; Phases 4 to 8 are planned. The product workspace sits at the repository root; the Phase 0 proof workspaces stay under `spikes/`. The MVP is Phases 0 to 5. Phases 6 to 8 are post-MVP. Reasons for choices live in `agentmindstudio.hallucination.md`; requirements live in `agentmindstudio.introduction.md`.
 
 ## Conventions
 
@@ -287,7 +287,7 @@ Phase 2 exit: done on 2026-12-17 by the product owner's decision. GT-06 is passe
 
 ## Phase 3 - MVP writable adapters
 
-Status: in progress (started 2026-12-17). Depends on: Phase 2. Goal: end-to-end inventory and manual MCP/skill sync across the five surfaces with read-only instruction intelligence.
+Status: in progress (started 2026-12-17; the integration and the sandbox exit criteria are closed, the owner-run checks and the exit decision are open, see the Phase 3 exit status). Depends on: Phase 2. Goal: end-to-end inventory and manual MCP/skill sync across the five surfaces with read-only instruction intelligence.
 
 Deliverables: global MCP write for both Copilot surfaces and the three other harnesses; user-scope skill write per surface capability; preserved read-only instruction views; coverage matrix of missing MCP, skill and instruction bindings; portable MCP structure separated from per-client credential overrides in comparison and plans; enable/disable where supported; source-target compatibility matrix with plain-language conversion text; restart/reload guidance per client; fixtures for formatting, comments, unknown-field preservation and precedence. The Copilot rows stay `unverified` until an install exists (AMS-D27).
 
@@ -296,6 +296,76 @@ Exit criteria:
 - FR-SYNC-12 is met on the supported target combinations, and each write-capable capability row is verified per INV-7 with round-trip tests (TST-41, TST-42).
 - Journeys B, C, D, F and G (TST-30, TST-31, TST-32, TST-34, TST-35) pass.
 - Instruction sources expose no mutation action (TST-28, TST-54).
+
+### Phase 3 deliverables status
+
+Code state 8dce38c, reference host, rustc 1.100.1, Slint 1.19.1. Full `cargo xtask check` exit 0, 946 tests (`agentmindstudio.sourcecode.md` section 7.2). Every write test runs on a sandbox profile under `%TEMP%` built from the fixtures, through the real ports, the real store and the registry the product ships; no client program was started and the real profile was not touched. The shipped descriptors now declare three MCP write rows and two skill write declarations, each for one client version (AMS-D88).
+
+| Deliverable | State | Evidence |
+|---|---|---|
+| MCP write, Codex, Kiro, Kilo | done | write rows below |
+| MCP write, both Copilot surfaces | blocked | AMS-D27, AMS-D90 |
+| User-scope skill write | partial | `folder_engine.rs` |
+| Read-only instruction views | done | TST-28, TST-54 |
+| Coverage matrix with actions | done | `phase3.rs` |
+| Portable structure and overrides | done | `compare_view` |
+| Enable and disable where supported | done | AMS-D96 |
+| Compatibility matrix and text | done | TST-42 |
+| Restart and reload guidance | done | `reload_guidance` |
+| Fixtures for the write proofs | done | TST-41 |
+
+- MCP write, Copilot: no Copilot client is installed on the reference host, so no write row can be verified; both rows stay unverified and the matrix shows the reason "not verified on this computer" and no action (AMS-D27, AMS-D90).
+- User-scope skill write: the engine installs, updates, removes and restores a skill folder for the two verified skill roots (AMS-D91 to AMS-D95), but the service has no skill request and no screen offers it before Phase 4; the Kilo skill declarations and the skill declarations of the other surfaces are unverified.
+- Coverage matrix with actions: `ams_app::app::WriteSide::coverage_actions` fills the capability of the five clients from the verified rows and the detected versions, so a row shows Add, Enable, Disable or Remove only where the row allows it; the answer does not depend on the mode.
+- Portable structure and overrides: `compare_view` gives the portable fields of an item, the credential bindings of each client by name with a hidden value, and the class and sentence of each target from the compatibility matrix.
+- Restart and reload guidance: `reload_guidance` reads the row of each client touched by an operation; Codex CLI needs a new session, Kiro CLI reloads by itself and the Kilo row states no reload behaviour, so the guidance says "Restart the client" and "not verified" and never "nothing to do" (the same rule as the apply review).
+- Enable and disable: the matrix offers them only for an entry whose file states the flag (the three fixture clients state none for `local-tool` in Codex or Kiro, so only Kilo shows Disable there).
+
+### Phase 3 write rows
+
+The verified client range of a row is the exact version read on the reference host (AMS-D88); a write is planned only when the version a scan detects for that surface lies inside it.
+
+| Surface | Version range | Operations | Proof |
+|---|---|---|---|
+| `codex-cli` MCP | 0.125.0 to 0.125.0 | add, update, disable, remove, restore | TST-41, TST-42 |
+| `kiro-cli` MCP | 3.10.3 to 3.10.3 | add, update, disable, remove, restore | TST-41, TST-42 |
+| `kilo-vscode` MCP | 7.8.40 to 7.8.40 | add, update, disable, remove, restore | TST-41, TST-42 |
+
+| Skill declaration | Version range | Operations | Proof |
+|---|---|---|---|
+| `codex-cli` skills | 0.125.0 to 0.125.0 | install, update, remove, restore | TST-41 layout, folder engine |
+| `kiro-cli` skills | 3.10.3 to 3.10.3 | install, update, remove, restore | TST-41 layout, folder engine |
+
+- Files: the Codex row writes `$CODEX_HOME/config.toml` (TOML, comments kept), the Kiro row `$KIRO_HOME/settings/mcp.json` (JSON), the Kilo row `$HOME/.config/kilo/kilo.jsonc` or `kilo.json` (JSONC, comments kept; two files at once block the write). The Codex skill root is `$HOME/.agents/skills` and the Kiro skill root `$KIRO_HOME/skills`.
+- Preservation proved per row: unknown fields, credential bindings and comments survive every edit (`unknown_fields_and_the_sibling_object_survive_every_edit_textually`, `no_credential_value_reaches_a_plan_or_an_error`); a file the adapter cannot edit safely, mixed line endings and two Kilo config sources block every write.
+- Reload behaviour per row: Codex `new_session`, Kiro `automatic`, Kilo `unknown`.
+- Unverified rows, and why: `codex-desktop` and `codex-ide` (same file as `codex-cli`, their version was not read), `kiro-ide`, `kilo-cli` and `kilo-jetbrains` (no install located), both Copilot surfaces (no install), every skill declaration of a surface other than the two above (the Kilo declaration says the documented root `.kilo/skills` is absent on the reference host); every instruction row is read-only by rule (INV-8).
+
+### Phase 3 exit status
+
+| Exit criterion | Result |
+|---|---|
+| FR-SYNC-12 on supported combinations | pass |
+| Write rows verified per INV-7, TST-41, TST-42 | pass |
+| Journeys B, C, D, F, G on the headless UI | pass |
+| TST-28, TST-54 no instruction mutation | pass |
+| Copilot and sibling surfaces: reason, no write | pass |
+| Full `cargo xtask check` at the code state | pass |
+| A real client loads what AMS writes | needs-owner-yes |
+| A real profile write by the release build | needs-owner-yes |
+| Phase 3 exit decision | needs-owner-yes |
+
+- FR-SYNC-12: `fr_sync_12_a_portable_mcp_moves_between_every_pair_of_writable_clients` runs the 6 ordered pairs of Codex, Kiro and Kilo: the coverage cell is Missing and offers Add, the plan is not blocked, the target keeps every line it held, the source file is untouched, and a restore returns the exact bytes. `fr_sync_12_a_portable_skill_moves_between_the_two_verified_skill_roots` runs 2 combinations (Codex root to Kiro root and back): install (2 files), update, rollback to the exact tree, remove; 8 tree records and 8 succeeded audit records in the real store, 0 resolved paths in the journal. Journey B, second test, shows a target that already holds the name with its own credential binding keeping that binding while the structure follows the source.
+- INV-7, TST-41 and TST-42: `every_write_capable_row_of_the_shipped_registry_is_verified_per_inv_7` checks the 3 rows (non-empty range, verified schema, explicit operations, preservation of unknown fields and credential bindings, proof test TST-41, registry validator clean); TST-41 runs in the full check as `tst41_*_fixtures` and `tst41_*_random_edits` for each row (6 tests) and TST-42 as the 9 tests of `compat_matrix.rs`; the plan-time version gate has 8 tests (inside, outside and unknown for each row, the skill rows, Raw Config).
+- Journeys: B (TST-30) adds `portable-docs` from Codex to Kilo: the review says the credential is not copied and names `kilo-cli` and `kilo-jetbrains`, the Kilo comment and every earlier line stay, `AMS_FAKE_TOKEN_P` is not in the Kilo file, one succeeded operation with a snapshot and an audit record, the restore returns the exact bytes. C (TST-31): the activation words differ (Codex always; Kiro always, file match, manual, description match), 77 mutation requests on instruction items are all refused, and the headless coverage, detail and raw pages show no action. D (TST-32): an edit after the plan makes Apply stop with `AMS-ENG-005` and "Rescan the target and review a new plan", the edit is not overwritten, a new plan applies. F (TST-34): `trip_hooks` fails the write of the second of three files with disk full after its temporary file was written; the three files are byte-identical, the operation is Recovered, 0 recovery required, 0 temporary files. G (TST-35): a Kilo-only server shows Missing in both Copilot cells with the reason and no action, offers Add for Codex and Kiro, viewing changes nothing (profile digest equal) and a manual Add changes only the Codex file. Each journey also runs headless on the real screens (no window, no operating-system input).
+- TST-28 and TST-54: `instruction_sources_expose_no_mutation_action_at_any_layer`: 7 pure instruction sources (each row read-only, no operation offered, Raw Config refused) and 3 config-file rows that also list instruction references (raw-writable as config files, guarded by the engine, INV-8); 77 mutation requests on instruction items through the service are refused; `assert_no_mutation` finds no entry named Plan a change, Edit as Raw Config, Apply, Add, Enable, Disable, Remove, Sync or Restore on the instruction pages.
+- Copilot and siblings: 7 MCP rows without a write table offer no operation and refuse a Raw Config plan; the Coverage capability of both Copilot clients is Unverified with "not verified on this computer"; Codex 0.126.0 against the 0.125.0 range turns the Codex capability to Unverified with both numbers in the reason and the plan to `AMS-ADP-002`.
+- Check: two full runs exit 0 without `--fast`: 945 tests at the first integration (315.7 s, cold build of the workspace) and 946 tests at 8dce38c (113.5 s).
+- Owner-run checks (each ignored by default, each needs the owner's yes per run; none was run). Take `cargo xtask profile-backup <dest>` first and `cargo xtask profile-diff <dest>` after, and stop any leftover client process.
+  - `cargo test -p ams-contract-tests --test owner_run codex_loads_an_ams_planned_config -- --ignored --nocapture`: starts `codex mcp list` with `CODEX_HOME` set to a sandbox under `%TEMP%` and the rest of the environment inherited, 30 s timeout and a kill guard. It may create or touch files under `%USERPROFILE%\.codex\` (Codex resolves its profile from the known-folder API). Rollback: delete new files and restore changed ones from the backup; `Get-Process codex -ErrorAction SilentlyContinue | Stop-Process`.
+  - `cargo test -p ams-contract-tests --test owner_run kiro_loads_an_ams_planned_config -- --ignored --nocapture`: starts `kiro-cli mcp list` with `KIRO_HOME` set to a sandbox, same limits. It may touch `%USERPROFILE%\.kiro\`, `%LOCALAPPDATA%\kiro-cli\` and `%APPDATA%\kiro-cli\` and may leave a background helper. Rollback as above, `Stop-Process` on `kiro-cli`.
+  - `$env:AMS_OWNER_CLIENT_EXE = '<client exe>'; $env:AMS_OWNER_CLIENT_ARGS = '<arguments>'; cargo test -p ams-platform --test folder_engine_real -- --ignored a_real_client_lists_the_installed_skill`: installs a skill into a sandbox profile and starts the named client with `HOME`, `USERPROFILE`, `CODEX_HOME`, `KIRO_HOME` and `XDG_CONFIG_HOME` pointing at the sandbox, 60 s limit. It may touch the real profile if the client ignores the variables. Rollback as above; the sandbox is deleted by the test.
+  - `cargo test -p agentmindstudio --test owner_checks -- --ignored --nocapture real_write_rows`: reads the real profile in metadata-only mode, prints one line per client with its verified state, writes nothing outside a scratch database under `%TEMP%`; nothing to roll back. `real_profile` (Phase 1, read only) and `real_window` (opens a window and takes the foreground) remain as before.
 
 ## Phase 4 - Skills command center
 
@@ -465,9 +535,9 @@ Each gate lists its pass condition, then what holds and what is missing.
 
 ## Next action
 
-Phase 2 is done (2026-12-17, product owner exit decision; GT-06 passed for Phase 2). The Phase 2 build is internal and not released. Phase 3 is in progress (started 2026-12-17): it proves client write rows on a sandbox first.
+Phase 2 is done (2026-12-17, product owner exit decision; GT-06 passed for Phase 2). The Phase 2 build is internal and not released. Phase 3 is in progress (started 2026-12-17): three MCP rows and two skill rows are verified on a sandbox, each for one client version, and its exit criteria pass on a sandbox profile.
 
 1. Open in Phase 2, not blocking an exit criterion: storing alias links and intentional differences and the diff-screen conflict actions on a screen; the pinned checksum of step 0008.
-2. Phase 3 makes the first capability rows writable with TST-41 and TST-42 per row.
+2. Phase 3: run the owner-run checks of the Phase 3 exit status after a profile backup (`cargo xtask profile-backup <dest>`), then take the exit decision; answer AMS-Q77 (how a verified client range widens) and review AMS-D88 to AMS-D96.
 3. Answer AMS-Q73 to AMS-Q76 (automatic proxy detection, Kiro top-level keys, live appearance changes, custom folder roots) when their phase needs them.
 4. The `blocked` rows of the blocked-by-host table run when their software or account is available; the `deferred` rows wait for a virtual machine (GT-09, GT-10).
