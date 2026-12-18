@@ -1131,7 +1131,7 @@ impl Service for FakeService {
 
     fn about(&self) -> AboutView {
         AboutView {
-            version: t("0.1.0"),
+            version: t("0.2.0"),
             licence: t("Apache-2.0"),
             notices: vec![
                 t(
@@ -1151,7 +1151,7 @@ impl Service for FakeService {
         }
         match self.b().update.unwrap_or(UpdateOutcome::UpToDate) {
             UpdateOutcome::UpToDate => Ok(UpdateCheck::UpToDate {
-                running: t("0.1.0"),
+                running: t("0.2.0"),
             }),
             UpdateOutcome::Available => Ok(UpdateCheck::Available {
                 latest: t("0.2.0"),

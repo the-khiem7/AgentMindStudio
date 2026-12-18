@@ -12,7 +12,8 @@ Run ams.exe. There is no installer and nothing is written to the registry.
 AMS refuses to run as administrator: start it from a normal session.
 
 The build is not code-signed. Windows may show an "Unknown publisher" prompt
-the first time you start it. No checksum file is published.
+the first time you start it. Each GitHub release attaches a .sha256 file with the
+SHA-256 hash of the zip; the zip holds no checksum file.
 
 AMS needs Windows 11 x64. The C runtime is linked into ams.exe, so no Visual
 C++ redistributable is needed.

@@ -29,7 +29,7 @@ fn has(r: &Rig, needle: &str) -> bool {
 fn the_dialog_shows_the_slint_widget_the_licence_the_version_and_the_notices() {
     let r = rig();
     open_by_keyboard(&r);
-    assert!(has(&r, "Version 0.1.0"), "the version");
+    assert!(has(&r, "Version 0.2.0"), "the version");
     assert!(has(&r, "Licence"), "the licence label");
     assert!(has(&r, "Apache-2.0"), "the AMS licence");
     assert!(has(&r, "THIRD-PARTY NOTICES"), "the notices heading");

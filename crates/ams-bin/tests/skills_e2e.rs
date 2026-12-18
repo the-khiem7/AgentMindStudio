@@ -644,7 +644,7 @@ fn real_install_one_harmless_skill_through_the_app_and_remove_it_again() {
         ..Default::default()
     };
     let cfg = AppConfig {
-        version: "0.1.0".into(),
+        version: "0.2.0".into(),
         db_path: sb.p("ams-data").join("ams.db"),
         home: host.home.clone(),
         appdata: host.appdata.clone(),

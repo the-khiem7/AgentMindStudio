@@ -17,8 +17,8 @@ This build
   data folder %LOCALAPPDATA%\AgentMindStudio (history, snapshots, log) is
   kept, and the database gets the new schema steps at the first start.
   This release checked that by unzipping the same build twice over a test
-  profile; an upgrade between two different released versions is first
-  checked when a second version is released.
+  profile. An upgrade from one released version to another (0.1.0 to 0.2.0)
+  has NOT been checked yet.
 - To remove AMS, close it and delete its folder. Client configuration files
   are not touched. The data folder stays until you delete it yourself:
   restore anything you still want from Activity first.
@@ -31,6 +31,20 @@ This build
   latest release and opens the release page only after you confirm. AMS
   downloads and installs nothing by itself.
 
+What it shows
+-------------
+AMS now reads eight client surfaces. Claude Code (VS Code extension 2.1.341),
+Cursor 3.34.23 and Cline (VS Code extension 4.1.30) are shown on the Clients,
+Inventory and Coverage screens beside Codex, Kiro, Kilo, GitHub Copilot CLI
+and GitHub Copilot in VS Code.
+- State that a client keeps outside files (for example some on/off switches
+  held in the client's own storage) is shown as "not readable". AMS does not
+  guess whether such an item is on or off.
+- The older Cline locations are read only. Each one that exists is shown with
+  a "deprecated location" warning; AMS never writes or moves it.
+- The three client-load checks (each client loads an AMS change) were run on
+  the reference host.
+
 What it can write
 -----------------
 Only rows that were proved on the exact client version, after a reviewed plan
@@ -38,14 +52,24 @@ and a confirmation, each with a snapshot:
 - Codex CLI 0.125.0: MCP servers in %USERPROFILE%\.codex\config.toml
 - Kiro CLI 3.10.3: MCP servers in %USERPROFILE%\.kiro\settings\mcp.json
 - Kilo in VS Code 7.8.40: MCP servers in %USERPROFILE%\.config\kilo\kilo.jsonc
-- Skill folders in %USERPROFILE%\.agents\skills (Codex CLI) and
-  %USERPROFILE%\.kiro\skills (Kiro CLI), through the Skills screen
+- Claude Code 2.1.341: MCP servers at user scope. AMS edits only the
+  mcpServers text of the user-level file, after checking that the file has not
+  changed since the scan. The plan warns that the client may overwrite this
+  file. The local and managed layers are read only.
+- Cursor 3.34.23: MCP servers at user scope
+- Cline 4.1.30: MCP servers at user scope in the current settings file; the
+  plan warns that the client may overwrite the file
+- Skill folders in %USERPROFILE%\.agents\skills (Codex CLI),
+  %USERPROFILE%\.kiro\skills (Kiro CLI), %USERPROFILE%\.claude\skills (Claude
+  Code) and %USERPROFILE%\.cursor\skills (Cursor), through the Skills screen.
+  Cline skills are read only.
 
 Known limitations
 -----------------
 - GitHub Copilot CLI and GitHub Copilot in VS Code are read-only: neither
   client was installed where AMS was proved, so no write is verified for them.
 - Instructions and rules are compared and never written.
+- Skill and rule folders nested inside another folder are not read.
 - Every client version other than the ones listed above is refused for
   writing (code AMS-ADP-002) until a later release proves it. Other surfaces of
   the same clients (desktop app, IDE extensions, JetBrains, the Kilo CLI) are

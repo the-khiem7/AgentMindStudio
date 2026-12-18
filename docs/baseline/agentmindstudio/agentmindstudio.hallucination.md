@@ -1073,7 +1073,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: a row is verified only for a version that was read and proved, and no CLI of these clients is installed. [user]
 - What breaks if ignored: a client file is written beyond what was proved or a state AMS does not own is touched.
 - Rejected: the other options listed with AMS-Q79 in the research report. [user]
-- Evidence: SPK-13 sections 3 and 5.2. Limits: nothing was written to a real client file in Phase 6 step A.
+- Evidence: SPK-13 sections 3 and 5.2. Limits: nothing was written to a real client file in Phase 6 step A. Result: the three client-load checks ran with the yes per run, each against a sandbox profile on the reference host; each client listed or logged the planned server, and a profile diff afterwards showed no change to the real profile.
 
 ### AMS-D116: Layers inside one Claude Code file are shown read-only and only the user scope is written
 
@@ -1082,7 +1082,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: the data sits in a global file, so AMS-D3 does not exclude it, and a write to a project or managed layer is not proved. [user]
 - What breaks if ignored: a client file is written beyond what was proved or a state AMS does not own is touched.
 - Rejected: the other options listed with AMS-Q80 in the research report. [user]
-- Evidence: fixtures `claude-code/mcp` `valid-layers`, `local-scope-only`, `managed-layer`. Limits: nothing was written to a real client file in Phase 6 step A.
+- Evidence: fixtures `claude-code/mcp` `valid-layers`, `local-scope-only`, `managed-layer`. Limits: nothing was written to a real client file in Phase 6 step A. Result: the three client-load checks ran with the yes per run, each against a sandbox profile on the reference host; each client listed or logged the planned server, and a profile diff afterwards showed no change to the real profile.
 
 ### AMS-D117: A write to the Claude Code user file edits only its mcpServers text under a hash precondition
 
@@ -1091,7 +1091,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: the client also overwrites the file (an account object, caches, trust state) and copies an unparsable file to a backup folder, so a wider edit could damage state AMS does not own. [user]
 - What breaks if ignored: a client file is written beyond what was proved or a state AMS does not own is touched.
 - Rejected: the other options listed with AMS-Q81 in the research report. [user]
-- Evidence: SPK-13 section 5.1 (61,783 B and 28 top-level keys on the reference host). Limits: nothing was written to a real client file in Phase 6 step A.
+- Evidence: SPK-13 section 5.1 (61,783 B and 28 top-level keys on the reference host). Limits: nothing was written to a real client file in Phase 6 step A. Result: the three client-load checks ran with the yes per run, each against a sandbox profile on the reference host; each client listed or logged the planned server, and a profile diff afterwards showed no change to the real profile.
 
 ### AMS-D118: Cline older MCP locations are read-only deprecated sources
 
@@ -1100,7 +1100,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: the installed extension copies from both older locations itself, and a silent move by AMS could lose a file the user keeps. [user]
 - What breaks if ignored: a client file is written beyond what was proved or a state AMS does not own is touched.
 - Rejected: the other options listed with AMS-Q82 in the research report. [user]
-- Evidence: SPK-13 sections 5.3 and 6.3. Limits: nothing was written to a real client file in Phase 6 step A.
+- Evidence: SPK-13 sections 5.3 and 6.3. Limits: nothing was written to a real client file in Phase 6 step A. Result: the three client-load checks ran with the yes per run, each against a sandbox profile on the reference host; each client listed or logged the planned server, and a profile diff afterwards showed no change to the real profile.
 
 ### AMS-D119: Client state that lives outside files is reported as not readable
 
@@ -1109,7 +1109,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: the stores are binary application state AMS does not own, and reading them would exceed the metadata-only rule. [user]
 - What breaks if ignored: a client file is written beyond what was proved or a state AMS does not own is touched.
 - Rejected: the other options listed with AMS-Q83 in the research report. [user]
-- Evidence: fixtures `cursor/instruction` `user-rules-not-files`, `cline/instruction` `toggle-state-not-a-file`, `claude-code/mcp` `disabled-toggle`. Limits: nothing was written to a real client file in Phase 6 step A.
+- Evidence: fixtures `cursor/instruction` `user-rules-not-files`, `cline/instruction` `toggle-state-not-a-file`, `claude-code/mcp` `disabled-toggle`. Limits: nothing was written to a real client file in Phase 6 step A. Result: the three client-load checks ran with the yes per run, each against a sandbox profile on the reference host; each client listed or logged the planned server, and a profile diff afterwards showed no change to the real profile.
 
 ### AMS-D120: Phase 6 proves the new clients at file level and runs a client-load check only with a yes per run
 
@@ -1118,7 +1118,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Why: a load check starts a real client that can write outside its sandbox, and Claude Code would load the real signed-in profile. [user]
 - What breaks if ignored: a client file is written beyond what was proved or a state AMS does not own is touched.
 - Rejected: the other options listed with AMS-Q84 in the research report. [user]
-- Evidence: SPK-13: nothing was launched; Cursor 3.34.23 and the Cline extension 4.1.30 stay installed for the local stdio connection test. Limits: nothing was written to a real client file in Phase 6 step A.
+- Evidence: SPK-13: nothing was launched; Cursor 3.34.23 and the Cline extension 4.1.30 stay installed for the local stdio connection test. Limits: nothing was written to a real client file in Phase 6 step A. Result: the three client-load checks ran with the yes per run, each against a sandbox profile on the reference host; each client listed or logged the planned server, and a profile diff afterwards showed no change to the real profile.
 
 ### AMS-D121: A deprecated Cline location is reported with WriteUnsupported and the subject `deprecated-location`
 

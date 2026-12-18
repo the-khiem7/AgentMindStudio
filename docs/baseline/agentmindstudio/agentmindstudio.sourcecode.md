@@ -550,7 +550,7 @@ Keys, constraints and triggers:
 
 ## 7. Product workspace
 
-The product Cargo workspace sits at the repository root (`Cargo.toml`, `resolver = "3"`, `exclude = ["spikes"]`). The Phase 0 workspaces under `spikes/` stay unchanged as evidence; the product crates hold copies of the code those proofs settled, adapted to the layering below. Workspace values: edition 2024, `rust-version = "1.95"`, `license = "Apache-2.0"`, `version = "0.1.0"`, `publish = false`, toolchain 1.100.1 in `rust-toolchain.toml`, `Cargo.lock` committed, every third-party crate pinned with `=` in `[workspace.dependencies]` to the version of the spike lock files (section 6.2) and declared there before the crate that uses it (`unused_workspace_dependencies` is allowed for that reason).
+The product Cargo workspace sits at the repository root (`Cargo.toml`, `resolver = "3"`, `exclude = ["spikes"]`). The Phase 0 workspaces under `spikes/` stay unchanged as evidence; the product crates hold copies of the code those proofs settled, adapted to the layering below. Workspace values: edition 2024, `rust-version = "1.95"`, `license = "Apache-2.0"`, `version = "0.2.0"`, `publish = false`, toolchain 1.100.1 in `rust-toolchain.toml`, `Cargo.lock` committed, every third-party crate pinned with `=` in `[workspace.dependencies]` to the version of the spike lock files (section 6.2) and declared there before the crate that uses it (`unused_workspace_dependencies` is allowed for that reason).
 
 ### 7.1 Crates and allowed edges
 

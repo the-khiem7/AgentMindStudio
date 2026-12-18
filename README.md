@@ -2,11 +2,11 @@
 
 AgentMindStudio is a local-first desktop control plane for understanding and deliberately changing global (user-level) AI development configuration across several AI harnesses. It shows what each AI client uses (MCP servers, skills, instructions and rules), lets a capability be reused across compatible clients, and makes every change reviewable and reversible: nothing is written without a dry run, an explicit confirmation and a snapshot to restore from. The product is a Windows desktop application written in Rust with the Slint UI toolkit.
 
-The current release (version 0.1.0) reads the settings of five AI client surfaces and has the whole write path (preview, apply, snapshot, rollback, activity and Raw Config) and a Skills screen. It can write three client configurations and two skill folders, each for the one client version it was proved on (see "What this release can write"); everything else stays read-only.
+The current release (version 0.2.0) reads the settings of eight AI client surfaces and has the whole write path (preview, apply, snapshot, rollback, activity and Raw Config) and a Skills screen. It can write six client configurations and four skill folders, each for the one client version it was proved on (see "What this release can write"); everything else stays read-only.
 
 ## What this release does
 
-- Detects five client surfaces from file metadata only, without starting any client: Codex (desktop app, CLI and IDE extension), Kiro (IDE and CLI), GitHub Copilot CLI, GitHub Copilot in VS Code and Kilo.
+- Detects eight client surfaces from file metadata only, without starting any client: Codex (desktop app, CLI and IDE extension), Kiro (IDE and CLI), GitHub Copilot CLI, GitHub Copilot in VS Code, Kilo, Claude Code (VS Code extension), Cursor and Cline (VS Code extension).
 - Reads their user-level MCP servers, skills and instructions from the known global locations, plus custom folders you add below your user folder. No project folder and no drive is searched, and nothing is read before you press **Scan now**.
 - Shows an Overview with the places it will read and the health of each client, a Clients screen with the layer stack of each client, an Inventory of every MCP server, skill and instruction with its bindings per client, a Coverage matrix with six states (present, missing, linked alias, conflict, incompatible, intentional override), a structured detail view and a redacted raw view of each source.
 - Shows the source path, scope, owner and adapter confidence of every item.
@@ -27,11 +27,16 @@ A client is writable only where AMS proved the write on that client's own files 
 | Codex CLI (`codex-cli`) | 0.125.0 | MCP servers in `%USERPROFILE%\.codex\config.toml`: add, update, enable or disable, remove, restore |
 | Kiro CLI (`kiro-cli`) | 3.10.3 | MCP servers in `%USERPROFILE%\.kiro\settings\mcp.json`: add, update, enable or disable, remove, restore |
 | Kilo in VS Code (`kilo-vscode`) | 7.8.40 | MCP servers in `%USERPROFILE%\.config\kilo\kilo.jsonc` (or `kilo.json`): add, update, enable or disable, remove, restore |
+| Claude Code (VS Code extension) | 2.1.341 | MCP servers at user scope, editing only the `mcpServers` text of the user-level file under a file-hash check; the plan warns that the client may overwrite the file. Local and managed layers are read-only |
+| Cursor | 3.34.23 | MCP servers at user scope |
+| Cline (VS Code extension) | 4.1.30 | MCP servers at user scope in the current settings file; the older locations are read-only and shown with a deprecated-location warning |
 
 | Skill root | Client version | What the engine can write |
 |---|---|---|
 | `%USERPROFILE%\.agents\skills` (Codex CLI) | 0.125.0 | install, update and remove one skill folder; the Activity screen restores it through a reviewed skill plan |
 | `%USERPROFILE%\.kiro\skills` (Kiro CLI) | 3.10.3 | install, update and remove one skill folder; the Activity screen restores it through a reviewed skill plan |
+| `%USERPROFILE%\.claude\skills` (Claude Code) | 2.1.341 | same |
+| `%USERPROFILE%\.cursor\skills` (Cursor) | 3.34.23 | same |
 
 - A skill folder is written as a whole: every file is listed in the plan, the new folder is built next to the skill root and renamed into place, and the old folder is kept until the new one is read back. If the skill root does not exist yet, an install creates that one folder when its parent exists, shows it in the plan, and a rollback removes it again when it is empty. The Skills screen drives these writes.
 - A file that several surfaces of one client read (for example the Codex configuration is read by the desktop app, the CLI and the IDE extension) is written through the surface that holds the verified row. The plan names the other surfaces and says the change reaches them too; they stay read-only.
@@ -159,7 +164,7 @@ Debug builds reserve a larger stack (`-C link-arg=/STACK:8000000` in `.cargo/con
 | `ams-view` | Redacted, pre-formatted data that crosses to the UI. |
 | `ams-service-api` | The service trait the UI calls, with its commands and events. |
 | `ams-adapter-api` | The adapter contract: three traits, capability rows, error model, path tokens, shared readers. |
-| `ams-adapter-codex`, `ams-adapter-kilo`, `ams-adapter-kiro`, `ams-adapter-copilot-cli`, `ams-adapter-copilot-vscode` | Adapters of the five client surfaces: read all five, write the three verified MCP rows. |
+| `ams-adapter-codex`, `ams-adapter-kilo`, `ams-adapter-kiro`, `ams-adapter-copilot-cli`, `ams-adapter-copilot-vscode`, `ams-adapter-claude-code`, `ams-adapter-cursor`, `ams-adapter-cline` | Adapters of the eight client surfaces: read all eight, write the six verified MCP rows. |
 | `ams-registry` | Adapter registry, capability validator and metadata-only client detection. Names no client. |
 | `ams-core` | The read service, the normalized inventory, the mutation engine, the traits of the ports and their fakes, the central redactor. |
 | `ams-platform` | Windows implementations of the ports and the only crate that calls the OS. |

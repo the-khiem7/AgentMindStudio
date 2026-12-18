@@ -124,7 +124,7 @@ fn tst_29_journey_a_the_first_inventory_lists_everything_and_changes_no_source()
 
 // ------------------------------------------------------------------------------------- TST-60
 
-const RUNNING: &str = "0.1.0";
+const RUNNING: &str = "0.2.0";
 
 fn release(tag: &str, url: &str, draft: bool, pre: bool) -> Reply {
     Reply::Body(
@@ -164,8 +164,8 @@ fn tst_60_the_five_outcomes_from_saved_responses_through_the_service_and_the_set
         ),
         (
             "up to date",
-            release("v0.1.0", page, false, false),
-            "AMS is up to date. Running version 0.1.0.",
+            release("v0.2.0", page, false, false),
+            "AMS is up to date. Running version 0.2.0.",
         ),
         (
             "ahead",

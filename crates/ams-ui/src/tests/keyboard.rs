@@ -502,7 +502,7 @@ fn every_update_result_has_its_own_plain_sentence() {
         (
             UpdateOutcome::UpToDate,
             2,
-            "AMS is up to date. Running version 0.1.0.",
+            "AMS is up to date. Running version 0.2.0.",
         ),
         (
             UpdateOutcome::NewerBuild,
