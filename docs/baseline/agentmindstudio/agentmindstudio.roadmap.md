@@ -560,7 +560,7 @@ Phase 5 exit status:
 
 - GT-09: every headless row passes on the release-profile UI; the screen-reader, contrast-theme, display-scale and clipboard-history rows are deferred by AMS-D109. Passing the gate with those rows deferred is the owner's call.
 - GT-10: TST-49 (window and no-window halves), TST-29 to TST-35 and TST-60 pass on the release-form build; the clean-VM run (no Visual C++ redistributable) is deferred by AMS-D109. Passing the gate with it deferred is the owner's call.
-- Upgrade and uninstall: pass on a sandbox with the same build twice; the real-profile run is the owner-run test above, and an upgrade between two released versions is a Phase 8 item (AMS-D114).
+- Upgrade and uninstall: pass on a sandbox with the same build twice; the real-profile run is the owner-run test above, and the upgrade from the published 0.1.0 zip to 0.2.0 passed on a sandbox profile (2026-12-18; store, snapshot and settings compatibility after a first start by the released 0.1.0 exe, with the write made by the 0.2.0 service code, not bytes written by 0.1.0 code; see the use guide).
 
 ## Phase 6 - Additional client adapters (post-MVP)
 
