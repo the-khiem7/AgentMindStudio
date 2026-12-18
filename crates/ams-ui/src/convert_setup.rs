@@ -137,6 +137,22 @@ pub(crate) fn target_rows(
     )
 }
 
+/// Puts `items` into `current` row by row when both have the same length, so the controls of the rows keep their
+/// keyboard focus; a list of another length is replaced.
+pub(crate) fn merge<T: Clone + 'static>(current: ModelRc<T>, items: ModelRc<T>) -> ModelRc<T> {
+    use slint::Model;
+    if current.row_count() == items.row_count() && current.row_count() > 0 {
+        for i in 0..items.row_count() {
+            if let Some(r) = items.row_data(i) {
+                current.set_row_data(i, r);
+            }
+        }
+        current
+    } else {
+        items
+    }
+}
+
 pub(crate) fn names(items: &[String]) -> ModelRc<SharedString> {
     model(items.iter().map(|x| SharedString::from(x.as_str())).collect())
 }

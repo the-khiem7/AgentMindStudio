@@ -414,6 +414,8 @@ export component WrapTabs inherits Rectangle {
     in-out property <int> current: 0;
     in property <string> label;
     in property <int> per-row: 8;
+    // true inside a sheet: the strip stays usable while the page behind it is disabled
+    in property <bool> in-sheet: false;
     property <bool> key-moved: false;
     callback changed-to(int);
     preferred-height: grid.preferred-height + 4px;
@@ -441,12 +443,12 @@ export component WrapTabs inherits Rectangle {
             accessible-label: opt;
             accessible-checkable: true;
             accessible-checked: self.on;
-            accessible-enabled: !Nav.modal;
-            accessible-action-default => { if (!Nav.modal) { root.current = i; root.changed-to(i); } }
-            ta := TouchArea { enabled: !Nav.modal; clicked => { fs.focus(); root.current = i; root.changed-to(i); } }
+            accessible-enabled: (root.in-sheet || !Nav.modal);
+            accessible-action-default => { if ((root.in-sheet || !Nav.modal)) { root.current = i; root.changed-to(i); } }
+            ta := TouchArea { enabled: (root.in-sheet || !Nav.modal); clicked => { fs.focus(); root.current = i; root.changed-to(i); } }
             changed on => { if (self.on && root.key-moved) { root.key-moved = false; fs.focus(); } }
             fs := FocusScope {
-                enabled: !Nav.modal;
+                enabled: (root.in-sheet || !Nav.modal);
                 focus-on-tab-navigation: i == root.current;
                 changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } }
                 key-pressed(e) => {

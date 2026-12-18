@@ -1,4 +1,4 @@
-// The setup file sheets (Phase 7, AMS-D132 to AMS-D141): Export setup file (one scroll) and Import setup file
+// The setup file sheets (Phase 7, AMS-D132 to AMS-D140): Export setup file (one scroll) and Import setup file
 // (a four step stepper: File, Servers, Targets, Review, with a queue line "Plan n of m"). Both are modal side
 // sheets over the page (AMS-D55): the page stays on screen but disabled, Tab and Shift+Tab cycle inside, Escape
 // closes, and focus returns to the control that opened the sheet. Every string arrives already redacted: a finding
@@ -9,7 +9,7 @@ import { Tokens } from "tokens.slint";
 import { Nav, FocusProbe } from "state.slint";
 import { ButtonKind, SheetKind, ErrorInfo, WarnRow, TargetRow, ChangeLineRow } from "data.slint";
 import { AmsButton, GuardedButton, Callout, Chip, Label, Mono, KV, Panel, Glyph, PageHeading } from "parts.slint";
-import { AmsCheckBox, AmsCombo, AmsProgress, Segmented } from "controls.slint";
+import { AmsCheckBox, AmsCombo, AmsProgress, WrapTabs } from "controls.slint";
 import { ErrorPanel, EmptyState } from "frames.slint";
 import { SheetFrame } from "sheets.slint";
 
@@ -156,6 +156,8 @@ export component StepStrip inherits Rectangle {
     in property <int> current: 0;
     property <string> heading: "Step " + (root.current + 1) + " of " + root.labels.length + ": " + root.labels[root.current];
     forward-focus: fs;
+    // the focused heading names the new step as it changes
+    changed heading => { if (fs.has-focus) { FocusProbe.label = root.heading + ", heading"; } }
     preferred-height: col.preferred-height;
     accessible-role: groupbox;
     accessible-label: "Import steps";
@@ -251,7 +253,7 @@ export component ExportSheet inherits SheetFrame {
     function close() { SetupActions.export-closed(); Nav.close-sheet(); }
     escape => { root.close(); }
     changed open => { if (root.open) { xhead.focus-heading(); } }
-    changed ph => { if (root.open) { if (root.ph == ExportPhase.done || root.ph == ExportPhase.empty) { x-cancel.focus-me(); } else if (root.ph == ExportPhase.ready) { x-go.focus-me(); } else if (root.ph == ExportPhase.loading) { xhead.focus-heading(); } } }
+    changed ph => { if (root.open) { if (root.ph == ExportPhase.done || root.ph == ExportPhase.empty) { x-cancel.focus-me(); } else if (root.ph == ExportPhase.ready && root.can-export) { x-go.focus-me(); } else if (root.ph == ExportPhase.loading) { xhead.focus-heading(); } } }
     property <bool> last-stop: (root.can-export && x-go.has-focus) || (!root.can-export && x-cancel.has-focus);
     // Tab from the last stop goes to the heading, Shift+Tab from the heading to the last stop
     tab-wrap(back) => {
@@ -322,22 +324,23 @@ export component ExportSheet inherits SheetFrame {
             }
             if root.ph == ExportPhase.done: VerticalLayout { spacing: Tokens.s3;
                 Callout { kind: "ok"; title: "Setup file written"; body: SetupStore.ex-res-note; }
-                KV { k: "File"; v: SetupStore.ex-res-name; mono: true; }
+                Label { text: "FILE"; wrap: word-wrap; }
+                Mono { text: SetupStore.ex-res-name; wrap: char-wrap; }
                 KV { k: "Size"; v: SetupStore.ex-res-size; }
                 KV { k: "Servers"; v: SetupStore.ex-res-servers; }
                 KV { k: "Secret names"; v: SetupStore.ex-res-secrets; }
-                KV { k: "SHA-256"; v: SetupStore.ex-res-sha; mono: true; }
+                Label { text: "SHA-256"; wrap: word-wrap; }
+                Mono { text: SetupStore.ex-res-sha; wrap: char-wrap; }
                 for w in SetupStore.ex-res-warnings: Callout { kind: "warn"; title: "Absolute path"; body: w; }
                 Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "No client file was changed."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
             }
         }
     }
-    HorizontalLayout {
+    GridLayout {
         spacing: Tokens.s3;
-        alignment: end;
-        x-cancel := AmsButton { in-sheet: true; text: root.ph == ExportPhase.done ? "Close" : "Cancel";
+        x-cancel := AmsButton { row: 0; col: 0; in-sheet: true; text: root.ph == ExportPhase.done ? "Close" : "Cancel";
             hint: root.busy ? "Stops before anything is written" : ""; clicked => { root.close(); } }
-        x-go := GuardedButton { in-sheet: true; text: "Export"; kind: ButtonKind.primary;
+        x-go := GuardedButton { row: Tokens.stack-columns ? 1 : 0; col: Tokens.stack-columns ? 0 : 1; in-sheet: true; text: "Export"; kind: ButtonKind.primary;
             visible: root.ph != ExportPhase.done && root.ph != ExportPhase.empty && root.ph != ExportPhase.loading;
             enabled: root.can-export;
             reason: root.busy ? "Writing." : SetupStore.ex-checked == 0 ? "Pick at least one server to enable Export." : SetupStore.ex-path == "" ? "Type the output file path to enable Export." : "Confirm the replacement to enable Export.";
@@ -362,7 +365,7 @@ export component ImportSheet inherits SheetFrame {
     escape => { if (root.q != QueuePhase.applying) { root.close(); } }
     function focus-step() { strip.focus-heading(); }
     changed open => { if (root.open) { root.focus-step(); } }
-    changed step => { if (root.open) { root.focus-step(); } }
+    changed step => { if (root.open) { if (root.step == 3 && root.q == QueuePhase.review) { i-cancel.focus-me(); } else { root.focus-step(); } } }
     // the review opens with Cancel in focus: the safe answer comes first
     property <QueuePhase> q-now: SetupStore.im-queue;
     changed q-now => { if (root.open && (root.q-now == QueuePhase.review || root.q-now == QueuePhase.refused || root.q-now == QueuePhase.done)) { i-cancel.focus-me(); } }
@@ -410,7 +413,8 @@ export component ImportSheet inherits SheetFrame {
                     Callout { kind: "ok"; title: "File read and checked"; body: SetupStore.im-checksum; }
                     KV { k: "Format"; v: SetupStore.im-format; }
                     KV { k: "Written by"; v: SetupStore.im-version; }
-                    KV { k: "SHA-256"; v: SetupStore.im-sha; mono: true; }
+                    Label { text: "SHA-256"; wrap: word-wrap; }
+                    Mono { text: SetupStore.im-sha; wrap: char-wrap; }
                     KV { k: "Servers"; v: "" + SetupStore.im-servers.length; }
                 }
                 if SetupStore.im-phase == ImportPhase.idle: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "No file chosen yet."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
@@ -447,7 +451,7 @@ export component ImportSheet inherits SheetFrame {
                     }
                 }
                 Label { text: "IF THE NAME EXISTS ON THE TARGET"; wrap: word-wrap; }
-                Segmented { label: "If the name exists on the target"; options: ["Keep target", "Overwrite", "Add as a renamed copy"]; current <=> SetupStore.im-conflict;
+                WrapTabs { in-sheet: true; label: "If the name exists on the target"; options: ["Keep target", "Overwrite", "Add as a renamed copy"]; per-row: Tokens.stack-columns ? 1 : 3; current <=> SetupStore.im-conflict;
                     changed-to(i) => { SetupActions.import-conflict(i); } }
                 Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: SetupStore.im-servers[SetupStore.im-focus].conflict == 0 ? "Keep target: an entry with the same name stays as it is and nothing is written for it."
                     : SetupStore.im-servers[SetupStore.im-focus].conflict == 1 ? "Overwrite: the plan replaces the entry with the same name. The review shows the difference first."
@@ -523,16 +527,15 @@ export component ImportSheet inherits SheetFrame {
             }
             AmsCheckBox { in-sheet: true; text: "Write to the " + SetupStore.im-rv-targets.length + " file(s) listed above"; checked <=> SetupStore.im-ack-files; }
         }
-        HorizontalLayout {
+        GridLayout {
             spacing: Tokens.s3;
-            alignment: end;
-            i-cancel := AmsButton { in-sheet: true; text: root.q == QueuePhase.done ? "Close" : "Cancel"; enabled: root.q != QueuePhase.applying;
+            i-cancel := AmsButton { row: 0; col: 0; in-sheet: true; text: root.q == QueuePhase.done || root.q == QueuePhase.refused ? "Close" : "Cancel"; enabled: root.q != QueuePhase.applying;
                 hint: root.q == QueuePhase.applying ? "Not available while a plan is written" : ""; clicked => { root.close(); } }
-            i-back := AmsButton { in-sheet: true; text: "Back"; visible: root.can-back; enabled: root.can-back; clicked => { SetupActions.import-back(); } }
-            i-next := GuardedButton { in-sheet: true; text: "Next"; kind: ButtonKind.primary; visible: root.step < 3; enabled: root.can-next;
+            i-back := AmsButton { row: Tokens.stack-columns ? 1 : 0; col: Tokens.stack-columns ? 0 : 1; in-sheet: true; text: "Back"; visible: root.can-back; enabled: root.can-back; clicked => { SetupActions.import-back(); } }
+            i-next := GuardedButton { row: Tokens.stack-columns ? 2 : 0; col: Tokens.stack-columns ? 0 : 2; in-sheet: true; text: "Next"; kind: ButtonKind.primary; visible: root.step < 3; enabled: root.can-next;
                 reason: root.step == 0 ? "Read a valid file to enable Next." : root.step == 1 ? "Pick at least one server to enable Next." : "Choose a target for every picked server to enable Next.";
                 clicked => { SetupActions.import-next(); } }
-            i-apply := GuardedButton { in-sheet: true; text: "Apply plan " + SetupStore.im-n + " of " + SetupStore.im-m; kind: ButtonKind.primary; visible: root.step == 3 && root.q == QueuePhase.review;
+            i-apply := GuardedButton { row: Tokens.stack-columns ? 2 : 0; col: Tokens.stack-columns ? 0 : 2; in-sheet: true; text: "Apply plan " + SetupStore.im-n + " of " + SetupStore.im-m; kind: ButtonKind.primary; visible: root.step == 3 && root.q == QueuePhase.review;
                 enabled: root.can-apply;
                 reason: Nav.read-only ? "Read-only mode. Switch to Standard mode to apply." : SetupStore.im-ack-pending > 0 ? "Acknowledge each warning above to enable Apply." : "Confirm the file to enable Apply.";
                 clicked => { SetupActions.import-apply(); } }

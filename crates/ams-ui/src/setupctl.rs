@@ -317,7 +317,7 @@ impl SetupController {
         let n = checked.iter().filter(|c| **c).count();
         self.with_ui(|ui| {
             let s = ui.global::<SetupStore>();
-            s.set_ex_rows(cs::export_rows(&rows, &checked));
+            s.set_ex_rows(cs::merge(s.get_ex_rows(), cs::export_rows(&rows, &checked)));
             s.set_ex_checked(i32::try_from(n).unwrap_or(i32::MAX));
         });
     }
@@ -655,15 +655,18 @@ impl SetupController {
         let pos = picked_idx.iter().position(|i| *i == focus).unwrap_or(0);
         self.with_ui(|ui| {
             let s = ui.global::<SetupStore>();
-            s.set_im_servers(cs::server_rows(&view, &picked, &target, &conflict));
+            s.set_im_servers(cs::merge(
+                s.get_im_servers(),
+                cs::server_rows(&view, &picked, &target, &conflict),
+            ));
             s.set_im_picked(i32::try_from(picked_idx.len()).unwrap_or(i32::MAX));
             s.set_im_with_target(i32::try_from(with_target).unwrap_or(i32::MAX));
             s.set_im_picked_names(cs::names(&names));
             s.set_im_focus(i32::try_from(focus).unwrap_or(0));
             s.set_im_focus_pick(i32::try_from(pos).unwrap_or(0));
-            s.set_im_targets(cs::target_rows(
-                &view.targets,
-                target.get(focus).copied().flatten(),
+            s.set_im_targets(cs::merge(
+                s.get_im_targets(),
+                cs::target_rows(&view.targets, target.get(focus).copied().flatten()),
             ));
             s.set_im_conflict(conflict.get(focus).copied().unwrap_or(0));
         });

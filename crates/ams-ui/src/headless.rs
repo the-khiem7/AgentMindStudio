@@ -410,6 +410,22 @@ impl Headless {
         settle();
     }
 
+    /// Unticks every server of the Export sheet whose name is not in `keep`.
+    pub fn setup_export_only(&self, keep: &[&str]) {
+        use slint::Model;
+        let rows = self.ui.global::<SetupStore>().get_ex_rows();
+        for i in 0..rows.row_count() {
+            if let Some(r) = rows.row_data(i)
+                && r.checked
+                && !keep.contains(&r.name.as_str())
+            {
+                self.ui
+                    .global::<SetupActions>()
+                    .invoke_export_toggle(i32::try_from(i).unwrap_or(0));
+            }
+        }
+        settle();
+    }
     /// Types the setup file path of the Import sheet and presses Read file.
     pub fn setup_import_read(&self, path: &str) {
         self.ui.global::<SetupStore>().set_im_path(path.into());
