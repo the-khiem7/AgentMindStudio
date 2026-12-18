@@ -46,6 +46,7 @@ pub mod replace;
 // scratch folder helper for tests
 pub mod sandbox;
 pub mod scan;
+pub mod setupfile;
 #[allow(unsafe_code)] // Win32 calls and process environment access
 pub mod single_instance;
 pub mod skills;
