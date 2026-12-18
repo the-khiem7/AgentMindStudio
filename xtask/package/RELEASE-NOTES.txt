@@ -16,9 +16,10 @@ This build
 - To upgrade, close AMS and unzip the new version over the old folder. The
   data folder %LOCALAPPDATA%\AgentMindStudio (history, snapshots, log) is
   kept, and the database gets the new schema steps at the first start.
-  This release checked that by unzipping the same build twice over a test
-  profile. An upgrade from one released version to another (0.1.0 to 0.2.0)
-  has NOT been checked yet.
+  An upgrade from the published 0.1.0 zip to 0.2.0 was checked on a test
+  profile: a store, snapshot and settings from 0.1.0 open and restore under
+  0.2.0. The limit: the 0.1.0 exe has no window-free write, so the write itself
+  ran through the current service, not 0.1.0 code.
 - To remove AMS, close it and delete its folder. Client configuration files
   are not touched. The data folder stays until you delete it yourself:
   restore anything you still want from Activity first.
