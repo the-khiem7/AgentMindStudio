@@ -2,8 +2,10 @@
 //! The UI holds a `ServiceHandle` and nothing else. It has no filesystem, process or network API.
 #![forbid(unsafe_code)]
 
+mod setup;
 mod skills;
 mod write;
+pub use setup::SetupService;
 pub use skills::SkillsService;
 pub use write::{CODE_NOT_AVAILABLE, WriteService, not_available};
 

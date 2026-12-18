@@ -5,10 +5,12 @@
 
 mod phase3;
 mod read;
+mod setup;
 mod skills;
 mod write;
 pub use phase3::*;
 pub use read::*;
+pub use setup::*;
 pub use skills::*;
 pub use write::*;
 

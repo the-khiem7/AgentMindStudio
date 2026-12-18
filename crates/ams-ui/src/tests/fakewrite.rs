@@ -477,6 +477,7 @@ impl WriteService for FakeWrite {
             WritePlanRequest::UninstallContent { .. } => {
                 (ReviewKind::Operation, "Uninstall content")
             }
+            WritePlanRequest::AddFromSetup { .. } => (ReviewKind::Operation, "Add from setup file"),
         };
         if let Ok(mut r) = self.last_request.lock() {
             *r = Some(request);

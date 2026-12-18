@@ -168,6 +168,14 @@ impl<R: ItemResolver> WriteApp<R> {
                 target: self.item(item)?.target,
                 bytes: text.into_bytes(),
             },
+            // an import of a setup file is planned by the setup service of the application, which
+            // turns it into an Add request; this service has no file to read
+            WritePlanRequest::AddFromSetup { .. } => {
+                return Err(present::user_facing(
+                    &EngineError::Unsupported,
+                    Recovery::NotNeeded,
+                ));
+            }
         })
     }
 

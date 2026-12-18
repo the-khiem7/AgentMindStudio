@@ -363,4 +363,11 @@ pub enum WritePlanRequest {
         item: ItemKey,
         text: String,
     },
+    /// An import of a setup file (AMS-D135): the chosen servers of a file that was read, added to one
+    /// target client through the Add plan. One plan holds one file write for one client.
+    AddFromSetup {
+        read: crate::SetupReadId,
+        servers: Vec<crate::SetupPick>,
+        to: ClientId,
+    },
 }
