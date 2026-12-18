@@ -44,7 +44,22 @@ fn install(p: &Profile, claude: &str, cursor: &str, cline: &str) {
 /// The five earlier surfaces, then Claude Code (with its project file), Cursor and Cline (with a
 /// file at each older location), from the fixtures, at the verified versions unless given.
 fn sandbox_with(tag: &str, claude: &str, cursor: &str, cline: &str) -> World {
+    sandbox_kilo(tag, claude, cursor, cline, &[])
+}
+
+/// The same, with one Kilo extension folder per version given.
+fn sandbox_kilo(tag: &str, claude: &str, cursor: &str, cline: &str, kilo: &[&str]) -> World {
     let p = Profile::new(tag);
+    if !kilo.is_empty() {
+        // plant the installs here, so the world keeps these Kilo versions and adds no other
+        p.install_client_versions("0.125.0", kilo[0]);
+    }
+    for v in kilo {
+        p.write(
+            &format!(".vscode/extensions/kilocode.kilo-code-{v}-win32-x64/package.json"),
+            format!("{{\"name\":\"kilo-code\",\"version\":\"{v}\"}}").as_bytes(),
+        );
+    }
     p.five_surfaces();
     p.copy_case("claude-code", "mcp", "valid-layers");
     // the project file of the fixture, with one server only the project layer holds (a generated case)
@@ -296,7 +311,6 @@ fn the_five_earlier_clients_get_none_of_the_new_lines() {
         ClientId::CopilotVsCode,
         ClientId::Codex,
         ClientId::Kiro,
-        ClientId::Kilo,
     ] {
         let c = client(&v, id);
         assert!(c.client_line.as_str().is_empty(), "{id:?}");
@@ -310,6 +324,62 @@ fn the_five_earlier_clients_get_none_of_the_new_lines() {
     }
 }
 
+// -------------------------------------------------------------------------------------- Kilo
+
+fn kilo_sandbox(tag: &str, versions: &[&str]) -> World {
+    sandbox_kilo(tag, CLAUDE_VERSION, CURSOR_VERSION, CLINE_VERSION, versions)
+}
+
+fn kilo_column(w: &World) -> String {
+    coverage(w, ArtifactKind::Mcp)
+        .columns
+        .iter()
+        .find(|c| c.client == ClientId::Kilo)
+        .unwrap()
+        .version_state
+        .as_str()
+        .to_owned()
+}
+
+fn assert_kilo_proved(w: &World) {
+    let v = w.svc.clients().unwrap();
+    let c = client(&v, ClientId::Kilo);
+    assert_eq!(c.health, ams_view::Health::Ready);
+    assert_eq!(c.version_state.as_str(), "Verified for 7.8.40");
+    assert_eq!(c.client_line.as_str(), "Kilo, VS Code extension 7.8.40");
+    assert!(
+        c.note.as_str().ends_with("; instructions unverified"),
+        "{}",
+        c.note.as_str()
+    );
+    assert_eq!(kilo_column(w), "verified 7.8.40");
+}
+
+#[test]
+fn kilo_shows_the_proved_mcp_row_at_7_8_40_and_says_instructions_apart() {
+    assert_kilo_proved(&kilo_sandbox("p6-kilo-one", &["7.8.40"]));
+}
+
+#[test]
+fn kilo_with_an_older_and_the_proved_folder_shows_the_newest() {
+    assert_kilo_proved(&kilo_sandbox("p6-kilo-two", &["7.8.14", "7.8.40"]));
+}
+
+#[test]
+fn kilo_outside_the_proved_range_stays_unverified_with_writes_blocked() {
+    for versions in [&["7.8.14"][..], &["7.8.14", "7.9.0"][..]] {
+        let w = kilo_sandbox("p6-kilo-out", versions);
+        let v = w.svc.clients().unwrap();
+        let c = client(&v, ClientId::Kilo);
+        assert_eq!(c.health, ams_view::Health::Unverified, "{versions:?}");
+        assert!(
+            c.version_state.as_str().contains("Writes blocked"),
+            "{}",
+            c.version_state.as_str()
+        );
+        assert_eq!(kilo_column(&w), "unverified");
+    }
+}
 // ----------------------------------------------------------------------------------- Inventory
 
 #[test]
@@ -486,6 +556,7 @@ fn coverage_has_eight_columns_with_a_version_line_and_a_footnote() {
     assert_eq!(states[6], ("Cursor", "verified 3.34.23"));
     assert_eq!(states[7], ("Cline", "verified 4.1.30"));
     assert_eq!(states[0].1, "unverified", "Copilot CLI");
+    assert_eq!(states[4], ("Kilo", "verified 7.8.40"));
     assert_eq!(states[1].1, "unverified", "Copilot VS Code");
     for r in &c.rows {
         assert_eq!(r.cells.len(), 8);

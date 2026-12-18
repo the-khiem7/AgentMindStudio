@@ -27,6 +27,14 @@ pub(crate) const fn shows_access(c: ClientId) -> bool {
     matches!(c, ClientId::ClaudeCode | ClientId::Cursor | ClientId::Cline)
 }
 
+/// Kilo shows the line of its one proved MCP write row (version and range) on the Clients and
+/// Coverage screens, as the three clients above do, but keeps its earlier layer screens: only the
+/// client chip and the column header read the proved row. Its instruction rows stay unverified
+/// (AMS-D27) and are said on a line of their own.
+pub(crate) const fn shows_proved(c: ClientId) -> bool {
+    matches!(c, ClientId::Kilo)
+}
+
 /// What the state of the client outside its files hides from AMS (AMS-D119).
 pub(crate) const fn not_readable(c: ClientId) -> &'static [&'static str] {
     match c {
@@ -699,7 +707,7 @@ pub(crate) fn not_readable_note(client: ClientId) -> String {
 /// The version state under a Coverage column header.
 pub(crate) fn column_state(registry: &Registry, dets: &[Detection], client: ClientId) -> String {
     let adapter = super::model::adapter_of_client(client);
-    if shows_access(client) {
+    if shows_access(client) || shows_proved(client) {
         return match client_facts(registry, dets, client) {
             Some(f) => match f.access {
                 Access::Writable { version } => format!("verified {version}"),

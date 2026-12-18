@@ -224,7 +224,8 @@ fn client_view(
     } else {
         ViewDetection::NotDetected
     };
-    let confidence = if phase6::shows_access(id) {
+    let proved = phase6::shows_proved(id);
+    let confidence = if phase6::shows_access(id) || proved {
         phase6::client_confidence(registry, dets, id)
     } else {
         view_confidence(adapter_confidence(registry, adapter, None))
@@ -267,6 +268,9 @@ fn client_view(
         .filter(|(_, s)| s.state != ParseState::NotFound)
         .count();
     let mut note = format!("{found} of {} sources found", mine.len());
+    if proved {
+        note.push_str("; instructions unverified");
+    }
     if ambiguous {
         note.push_str("; two config files exist for one target");
     } else if bad {
@@ -305,6 +309,11 @@ fn client_view(
             not_readable: t.s(&phase6::not_readable_note(id)),
         };
     }
+    let facts = if proved {
+        phase6::client_facts(registry, dets, id)
+    } else {
+        None
+    };
     let mut layers: Vec<LayerView> = mine
         .iter()
         .map(|(idx, s)| layer_view(t, registry, inv, custom, generation, adapter, *idx, s))
@@ -339,8 +348,8 @@ fn client_view(
         }),
         note: t.s(&note),
         layers,
-        client_line: SafeText::from_catalogue(""),
-        version_state: SafeText::from_catalogue(""),
+        client_line: t.s(&facts.as_ref().map(|f| f.line.clone()).unwrap_or_default()),
+        version_state: t.s(&facts.map(|f| f.state).unwrap_or_default()),
         deprecated_notice: SafeText::from_catalogue(""),
         not_readable: SafeText::from_catalogue(""),
     }
