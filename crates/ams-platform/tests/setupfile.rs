@@ -349,7 +349,7 @@ fn tst75_a_reparse_point_is_refused_with_set_010() {
     );
     // a file that is itself a reparse point (a cloud-style tag on an empty file)
     std::fs::write(sb.p("tagged.amssetup.json"), b"").unwrap();
-    if set_raw_reparse_ms(&sb.p("tagged.amssetup.json"), 0x9000_001A, &[0u8; 4]).is_ok() {
+    if set_raw_reparse_ms(&sb.p("tagged.amssetup.json"), 0x8000_0023, b"").is_ok() {
         assert_eq!(
             port.read_bounded(&s(&sb.p("tagged.amssetup.json")))
                 .unwrap_err()
