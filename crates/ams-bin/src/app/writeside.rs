@@ -514,6 +514,57 @@ impl ServiceResolver {
     }
 }
 
+/// One server as the client file holds it, for the export of a setup file: the adapter's reading and
+/// the bytes of the file it came from. It never leaves the service and is not Debug.
+pub(crate) struct RawServer {
+    pub artifact: ams_adapter_api::model::McpArtifact,
+    pub bytes: Vec<u8>,
+    pub toml: bool,
+    pub clients: Vec<ClientId>,
+}
+
+impl ServiceResolver {
+    /// The first binding behind the key that can be read, whatever its write row (an export changes
+    /// no client file, so a read-only client is a valid source).
+    pub(crate) fn raw_server(&self, key: ItemKey) -> Option<RawServer> {
+        self.candidates(key)
+            .into_iter()
+            .find_map(|(id, c)| self.build_raw(id, c))
+    }
+
+    fn build_raw(&self, id: ItemId, client: Option<ClientId>) -> Option<RawServer> {
+        let sc = lock(&self.inner).last.clone()?;
+        let item = sc.item(id)?;
+        if item.kind != ItemKind::Mcp || item.linked {
+            return None;
+        }
+        let source = sc.inv.sources.get(item.source)?;
+        let wanted = client.map(adapter_of_client);
+        let consumer = source.consumers.iter().find(|c| {
+            item.adapters.contains(&c.adapter) && wanted.is_none_or(|w| c.adapter.0 == w)
+        })?;
+        let disc = self.discover.discover(&consumer.adapter).ok()?;
+        let file = disc.file(&consumer.decl)?;
+        if file.linked {
+            return None;
+        }
+        let reader = self.registry.adapter(&consumer.adapter)?.reader.as_ref()?;
+        let read = reader.read(&disc.obs).ok()?;
+        let art = read
+            .mcp
+            .iter()
+            .find(|m| m.source == consumer.decl && m.name == item.name)?
+            .clone();
+        let bytes = disc.obs.get(&consumer.decl)?.bytes.clone();
+        Some(RawServer {
+            artifact: art,
+            bytes,
+            toml: file.path.0.to_ascii_lowercase().ends_with(".toml"),
+            clients: super::model::clients_of(item),
+        })
+    }
+}
+
 impl ItemResolver for ServiceResolver {
     fn resolve(&self, item: ItemKey) -> Option<ResolvedItem> {
         self.candidates(item)
@@ -576,6 +627,8 @@ pub struct WriteSide {
     clock: Arc<dyn ClockIds>,
     app: Mutex<Option<Arc<WriteApp<ServiceResolver>>>>,
     redactor: Redactor,
+    /// The setup file side, for an import plan (WritePlanRequest::AddFromSetup).
+    setup: Mutex<std::sync::Weak<super::setup::SetupSide>>,
 }
 
 impl std::fmt::Debug for WriteSide {
@@ -625,6 +678,7 @@ impl WriteSide {
             clock,
             app: Mutex::new(None),
             redactor: Redactor::new(),
+            setup: Mutex::new(std::sync::Weak::new()),
         })
     }
 
@@ -761,7 +815,21 @@ impl WriteSide {
         ams_core::rawedit::restore_from_view(&original, &shown, &text).map_err(|_| refused())
     }
 
-    fn resolver(&self) -> ServiceResolver {
+    /// The setup file side that plans an import; set once by SetupSide::new.
+    pub(crate) fn attach_setup(&self, side: &Arc<super::setup::SetupSide>) {
+        *lock(&self.setup) = Arc::downgrade(side);
+    }
+
+    /// The write application, for the import plan of the setup side.
+    pub(crate) fn write_app(&self) -> Result<Arc<WriteApp<ServiceResolver>>, ServiceError> {
+        self.app()
+    }
+
+    pub(crate) fn parts(&self) -> &WriteParts {
+        &self.parts
+    }
+
+    pub(crate) fn resolver(&self) -> ServiceResolver {
         ServiceResolver {
             inner: Arc::clone(&self.parts.inner),
             registry: Arc::clone(&self.parts.registry),
@@ -778,6 +846,12 @@ impl WriteService for WriteSide {
                 item,
                 text: self.unredact(item, text)?,
             },
+            WritePlanRequest::AddFromSetup { read, servers, to } => {
+                let side = lock(&self.setup).upgrade().ok_or_else(|| {
+                    present::user_facing(&EngineError::Unsupported, Recovery::NotNeeded)
+                })?;
+                return side.create_import_plan(read, &servers, to);
+            }
             other => other,
         };
         app.create_plan(request)

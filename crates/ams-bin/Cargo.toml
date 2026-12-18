@@ -36,6 +36,7 @@ ams-store.workspace = true
 ams-ui.workspace = true
 ams-view.workspace = true
 thiserror.workspace = true
+toml_edit.workspace = true
 sha2.workspace = true
 tracing.workspace = true
 uuid.workspace = true

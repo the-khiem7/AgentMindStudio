@@ -16,6 +16,7 @@ mod raw;
 mod real;
 mod record;
 mod scanned;
+mod setup;
 mod skills;
 mod tokens;
 mod window;
@@ -51,6 +52,7 @@ use scanned::{Group, Scanned, build_groups, item_display_path};
 
 pub use ports::{CheckUpdate, Clock, LongPath, OpenRoot, OpenUrl, Ports, ScanFs, SharedFs};
 pub use real::real_ports;
+pub use setup::{SetupOptions, SetupSide};
 pub use skills::{SkillsOptions, SkillsSide};
 pub use tokens::Tokenizer;
 pub use writeside::{WriteHooks, WriteSide};

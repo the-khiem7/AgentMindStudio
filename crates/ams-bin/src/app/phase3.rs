@@ -298,7 +298,7 @@ fn shapes_of(m: &McpView) -> Vec<EntryShape> {
     v
 }
 
-fn compat_view(c: Compat) -> CompatView {
+pub(crate) fn compat_view(c: Compat) -> CompatView {
     match c {
         Compat::Exact => CompatView::Exact,
         Compat::Convertible => CompatView::Convertible,
@@ -308,7 +308,7 @@ fn compat_view(c: Compat) -> CompatView {
     }
 }
 
-const fn severity(c: Compat) -> u8 {
+pub(crate) const fn severity(c: Compat) -> u8 {
     match c {
         Compat::Exact => 0,
         Compat::Convertible => 1,
