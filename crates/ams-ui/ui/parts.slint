@@ -265,6 +265,7 @@ export component PageHeading inherits Rectangle {
     accessible-role: AccessibleRole.text;
     accessible-label: root.text + ", heading";
     accessible-description: root.sub;
+    out property <bool> has-focus: fs.has-focus;
     public function focus-heading() { fs.focus(); }
     fs := FocusScope { changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } } }
     col := VerticalLayout {

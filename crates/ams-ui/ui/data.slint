@@ -7,7 +7,7 @@ export enum PageState { ready, loading, empty, error, busy, stale, conflict, con
 export enum Health { ready, not-configured, partial, unverified, blocked, not-detected }
 export enum ButtonKind { primary, secondary, danger, quiet }
 export enum Route { overview, clients, inventory, coverage, compare, plan, activity, restore, raw-config, settings, raw, skills }
-export enum SheetKind { none, about, apply }
+export enum SheetKind { none, about, apply, export-setup, import-setup }
 // A line of the raw diff: context, added, removed, a changed line whose difference is redacted, or the gap between hunks.
 export enum DiffMark { context, added, removed, redacted, gap }
 // The apply sheet: the review, the run, the verified result, a plan that is no longer valid (a file changed), a failed run.

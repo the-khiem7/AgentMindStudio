@@ -1,0 +1,541 @@
+// The setup file sheets (Phase 7, AMS-D132 to AMS-D141): Export setup file (one scroll) and Import setup file
+// (a four step stepper: File, Servers, Targets, Review, with a queue line "Plan n of m"). Both are modal side
+// sheets over the page (AMS-D55): the page stays on screen but disabled, Tab and Shift+Tab cycle inside, Escape
+// closes, and focus returns to the control that opened the sheet. Every string arrives already redacted: a finding
+// names a server and a field, a secret has a name and never a value (TST-70, TST-S5). Status is always a word, never
+// colour alone. A disabled control stays in the accessibility tree with its reason in text.
+import { LineEdit, ScrollView } from "std-widgets.slint";
+import { Tokens } from "tokens.slint";
+import { Nav, FocusProbe } from "state.slint";
+import { ButtonKind, SheetKind, ErrorInfo, WarnRow, TargetRow, ChangeLineRow } from "data.slint";
+import { AmsButton, GuardedButton, Callout, Chip, Label, Mono, KV, Panel, Glyph, PageHeading } from "parts.slint";
+import { AmsCheckBox, AmsCombo, AmsProgress, Segmented } from "controls.slint";
+import { ErrorPanel, EmptyState } from "frames.slint";
+import { SheetFrame } from "sheets.slint";
+
+export enum ExportPhase { empty, loading, ready, blocked, error, writing, done }
+// the File step of the import: nothing chosen, reading, read and checked, refused with a code
+export enum ImportPhase { idle, reading, ready, error }
+// the Review step: no plan yet, a plan is being built, a review is shown, a plan is being applied, a plan was refused, all applied
+export enum QueuePhase { idle, planning, review, applying, refused, done }
+
+export struct SetupExRow {
+    name: string,
+    transport: string,
+    source: string,
+    secrets: string,
+    checked: bool,
+}
+
+export struct SetupFinding {
+    server: string,
+    field: string,
+    rule: string,
+    sentence: string,
+}
+
+export struct SetupCell {
+    client: string,
+    word: string,
+    sentence: string,
+    not-carried: string,
+}
+
+export struct SetupSrv {
+    name: string,
+    transport: string,
+    secrets: string,
+    warning: string,
+    picked: bool,
+    target: string,
+    conflict: int,
+    cells: [SetupCell],
+}
+
+export struct SetupTgt {
+    name: string,
+    pickable: bool,
+    reason: string,
+    selected: bool,
+}
+
+export struct SetupDone {
+    text: string,
+    can-restore: bool,
+}
+
+export global SetupStore {
+    // ---- Export -----------------------------------------------------------------------------------
+    in-out property <ExportPhase> ex-phase: ExportPhase.empty;
+    in-out property <[SetupExRow]> ex-rows: [];
+    in-out property <int> ex-checked: 0;
+    in-out property <string> ex-path: "";
+    in-out property <bool> ex-overwrite-needed: false;
+    in-out property <bool> ex-overwrite: false;
+    in-out property <ErrorInfo> ex-error;
+    in-out property <[SetupFinding]> ex-findings: [];
+    in-out property <string> ex-res-name: "";
+    in-out property <string> ex-res-size: "";
+    in-out property <string> ex-res-sha: "";
+    in-out property <string> ex-res-servers: "";
+    in-out property <string> ex-res-secrets: "";
+    in-out property <string> ex-res-note: "";
+    in-out property <[string]> ex-res-warnings: [];
+    // true when the host offers a file chooser; the path field always works
+    in-out property <bool> can-browse: false;
+
+    // ---- Import -----------------------------------------------------------------------------------
+    in-out property <int> im-step: 0;
+    in-out property <ImportPhase> im-phase: ImportPhase.idle;
+    in-out property <string> im-path: "";
+    in-out property <ErrorInfo> im-error;
+    in-out property <string> im-format: "";
+    in-out property <string> im-version: "";
+    in-out property <string> im-sha: "";
+    in-out property <string> im-checksum: "";
+    in-out property <[SetupSrv]> im-servers: [];
+    in-out property <int> im-picked: 0;
+    in-out property <int> im-with-target: 0;
+    in-out property <[SetupTgt]> im-targets: [];
+    in-out property <int> im-focus: 0;
+    in-out property <[string]> im-picked-names: [];
+    in-out property <int> im-focus-pick: 0;
+    in-out property <int> im-conflict: 0;
+    in-out property <QueuePhase> im-queue: QueuePhase.idle;
+    in-out property <int> im-n: 0;
+    in-out property <int> im-m: 0;
+    in-out property <string> im-plan-title: "";
+    in-out property <string> im-rv-operation: "";
+    in-out property <string> im-rv-compat: "";
+    in-out property <string> im-rv-summary: "";
+    in-out property <string> im-rv-snapshot: "";
+    in-out property <string> im-rv-rollback: "";
+    in-out property <string> im-rv-reload: "";
+    in-out property <[WarnRow]> im-rv-warnings: [];
+    in-out property <[TargetRow]> im-rv-targets: [];
+    in-out property <[ChangeLineRow]> im-rv-changes: [];
+    in-out property <int> im-ack-pending: 0;
+    in-out property <bool> im-ack-files: false;
+    in-out property <ErrorInfo> im-plan-error;
+    in-out property <[SetupDone]> im-done: [];
+    in-out property <[string]> im-secrets-needed: [];
+    in-out property <string> im-live: "";
+}
+
+export global SetupActions {
+    callback open-export();
+    // the client index of the Clients page, or -1 from Inventory
+    callback open-import(int);
+    callback export-closed();
+    callback import-closed();
+    callback export-toggle(int);
+    callback export-path-edited(string);
+    callback export-browse();
+    callback export-run();
+    callback import-path-edited(string);
+    callback import-browse();
+    callback import-read();
+    callback import-next();
+    callback import-back();
+    callback import-toggle-server(int);
+    callback import-focus-server(int);
+    callback import-pick-target(int);
+    callback import-conflict(int);
+    callback import-ack-toggle(int);
+    callback import-apply();
+    callback import-restore(int);
+}
+
+// ---- the two new elements ---------------------------------------------------------------------------------------
+
+// The strip of the four steps of the import. It is not a control: a step is reached with Back and Next only, so a
+// step cannot be skipped. Each step shows its number and name; the done steps carry a tick and the word "done" in the
+// accessible name; the heading under the strip names the current step and takes focus on every step.
+export component StepStrip inherits Rectangle {
+    in property <[string]> labels;
+    in property <int> current: 0;
+    property <string> heading: "Step " + (root.current + 1) + " of " + root.labels.length + ": " + root.labels[root.current];
+    forward-focus: fs;
+    preferred-height: col.preferred-height;
+    accessible-role: groupbox;
+    accessible-label: "Import steps";
+    accessible-description: root.heading;
+    out property <bool> heading-focused: fs.has-focus;
+    public function focus-heading() { fs.focus(); }
+    col := VerticalLayout {
+        spacing: Tokens.s3;
+        HorizontalLayout {
+            spacing: Tokens.s2;
+            for l[i] in root.labels: Rectangle {
+                min-height: Tokens.row-h;
+                border-radius: Tokens.r-control;
+                border-width: 1px;
+                border-color: i == root.current ? Tokens.accent : Tokens.line-strong;
+                background: i == root.current ? Tokens.accent : i < root.current ? Tokens.inset : Tokens.panel;
+                horizontal-stretch: 1;
+                accessible-role: text;
+                accessible-label: "Step " + (i + 1) + " of " + root.labels.length + ": " + l + (i < root.current ? ", done" : i == root.current ? ", current step" : ", not reached yet");
+                HorizontalLayout {
+                    padding-left: Tokens.s2;
+                    padding-right: Tokens.s2;
+                    spacing: Tokens.s1;
+                    alignment: center;
+                    if i < root.current: Glyph { d: "M 3 8.5 L 6.5 12 L 13 4"; tone: Tokens.ok; size: 14px; y: (parent.height - self.height) / 2; }
+                    Text {
+                        letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor;
+                        text: Tokens.stack-columns ? "" + (i + 1) : (i + 1) + " " + l;
+                        color: i == root.current ? Tokens.on-accent : Tokens.text;
+                        font-size: Tokens.t-small;
+                        font-weight: i == root.current ? Tokens.w-heavy : Tokens.w-regular;
+                        vertical-alignment: center; horizontal-alignment: center; wrap: word-wrap;
+                    }
+                }
+            }
+        }
+        Rectangle {
+            preferred-height: ht.preferred-height;
+            accessible-role: text;
+            accessible-label: root.heading + ", heading";
+            fs := FocusScope { changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } } }
+            ht := Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.heading; font-family: Tokens.font-head; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; color: Tokens.text; wrap: word-wrap; }
+            Rectangle {
+                x: -(Tokens.focus-gap + Tokens.focus-width);
+                y: -(Tokens.focus-gap + Tokens.focus-width);
+                width: parent.width + 2 * (Tokens.focus-gap + Tokens.focus-width);
+                height: parent.height + 2 * (Tokens.focus-gap + Tokens.focus-width);
+                border-width: Tokens.focus-width; border-color: Tokens.focus; border-radius: Tokens.r-control;
+                visible: fs.has-focus;
+            }
+        }
+    }
+}
+
+// "Plan n of m" and m thin segments: the plans before n are done, plan n is the one on screen. The text carries the
+// meaning; the segments only repeat it.
+export component QueueLine inherits Rectangle {
+    in property <int> n: 1;
+    in property <int> m: 1;
+    in property <string> note;
+    preferred-height: col.preferred-height;
+    accessible-role: text;
+    accessible-label: "Plan " + root.n + " of " + root.m + (root.note != "" ? ". " + root.note : "");
+    accessible-live-region: AccessibleLiveness.polite;
+    col := VerticalLayout {
+        spacing: Tokens.s1;
+        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Plan " + root.n + " of " + root.m; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: Tokens.s1;
+            for k in root.m: Rectangle {
+                height: 6px * Tokens.k;
+                border-radius: Tokens.r-lamp;
+                background: k + 1 < root.n ? Tokens.ok : k + 1 == root.n ? Tokens.accent : Tokens.inset;
+                border-width: 1px;
+                border-color: Tokens.line-strong;
+                horizontal-stretch: 1;
+            }
+        }
+        if root.note != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: root.note; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+    }
+}
+
+// ---- Export sheet (one scroll) --------------------------------------------------------------------------------
+export component ExportSheet inherits SheetFrame {
+    property <ExportPhase> ph: SetupStore.ex-phase;
+    property <bool> busy: root.ph == ExportPhase.loading || root.ph == ExportPhase.writing;
+    property <bool> listed: root.ph == ExportPhase.ready || root.ph == ExportPhase.blocked || root.ph == ExportPhase.error || root.ph == ExportPhase.writing;
+    property <bool> can-export: root.ph != ExportPhase.loading && root.ph != ExportPhase.writing && root.ph != ExportPhase.empty && root.ph != ExportPhase.done
+        && SetupStore.ex-checked > 0 && SetupStore.ex-path != "" && (!SetupStore.ex-overwrite-needed || SetupStore.ex-overwrite);
+    open: Nav.sheet == SheetKind.export-setup;
+    title: "Export setup file";
+    sub: "Writes the MCP servers you pick to one file. Secret values are never written, only their names.";
+    function close() { SetupActions.export-closed(); Nav.close-sheet(); }
+    escape => { root.close(); }
+    changed open => { if (root.open) { xhead.focus-heading(); } }
+    changed ph => { if (root.open) { if (root.ph == ExportPhase.done || root.ph == ExportPhase.empty) { x-cancel.focus-me(); } else if (root.ph == ExportPhase.ready) { x-go.focus-me(); } else if (root.ph == ExportPhase.loading) { xhead.focus-heading(); } } }
+    property <bool> last-stop: (root.can-export && x-go.has-focus) || (!root.can-export && x-cancel.has-focus);
+    // Tab from the last stop goes to the heading, Shift+Tab from the heading to the last stop
+    tab-wrap(back) => {
+        if (!back && root.last-stop) { xhead.focus-heading(); return true; }
+        if (back && xhead.has-focus) { if (root.can-export) { x-go.focus-me(); } else { x-cancel.focus-me(); } return true; }
+        return false;
+    }
+
+    xhead := PageHeading { text: root.ph == ExportPhase.done ? "Setup file written" : "Servers and output file"; }
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: Tokens.s4;
+            if root.ph == ExportPhase.loading: VerticalLayout { spacing: Tokens.s2;
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Reading the MCP servers"; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap;
+                       accessible-role: AccessibleRole.text; accessible-live-region: AccessibleLiveness.polite; }
+                AmsProgress { progress: -1; label: "Reading the MCP servers"; }
+            }
+            if root.ph == ExportPhase.empty: EmptyState {
+                title: "No MCP servers to export";
+                body: "The last scan found no MCP server. Scan again from Overview, then open this sheet.";
+            }
+            if root.listed: VerticalLayout { spacing: Tokens.s4;
+                if root.ph == ExportPhase.blocked || root.ph == ExportPhase.error: ErrorPanel { info: SetupStore.ex-error; retry-available: false; }
+                if root.ph == ExportPhase.blocked: VerticalLayout { spacing: Tokens.s2;
+                    Label { text: "FINDINGS (" + SetupStore.ex-findings.length + "). NOTHING WAS WRITTEN."; wrap: word-wrap; }
+                    for f[i] in SetupStore.ex-findings: Rectangle {
+                        preferred-height: fc.preferred-height;
+                        accessible-role: text;
+                        accessible-label: f.rule + ", server " + f.server + ", field " + f.field + ". " + f.sentence;
+                        ff := FocusScope {
+                            changed has-focus => { if (self.has-focus) { FocusProbe.label = parent.accessible-label; } }
+                            focus-on-tab-navigation: true;
+                        }
+                        // the first finding takes focus when the list is shown (a control created now cannot focus itself in init)
+                        Timer { interval: 1ms; running: i == 0 && root.open; triggered => { self.running = false; ff.focus(); } }
+                        fc := Callout { kind: "danger"; title: f.rule + ": " + f.server + ", " + f.field; body: f.sentence; }
+                        Rectangle { border-width: Tokens.focus-width; border-color: Tokens.focus; border-radius: Tokens.r-panel; visible: ff.has-focus; }
+                    }
+                }
+                Label { text: "SERVERS (" + SetupStore.ex-checked + " OF " + SetupStore.ex-rows.length + " PICKED)"; wrap: word-wrap; }
+                for r[i] in SetupStore.ex-rows: Panel { preferred-height: rc.preferred-height;
+                    rc := VerticalLayout { padding: Tokens.s3; spacing: Tokens.s1;
+                        AmsCheckBox { in-sheet: true; enabled: !root.busy; text: r.name; checked: r.checked; hint: r.transport + ", from " + r.source + ", " + r.secrets; toggled => { SetupActions.export-toggle(i); } }
+                        HorizontalLayout { spacing: Tokens.s2; alignment: start;
+                            Chip { text: r.transport; }
+                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "From " + r.source + ". " + r.secrets; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+                        }
+                    }
+                }
+                Label { text: "OUTPUT FILE"; wrap: word-wrap; }
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Type or paste an absolute path that ends in .amssetup.json. It must not be inside a client folder or the AMS data folder."; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                HorizontalLayout { spacing: Tokens.s3;
+                    LineEdit { text <=> SetupStore.ex-path; enabled: !root.busy; placeholder-text: "Output file path"; accessible-label: "Output file path"; height: Tokens.button-h; horizontal-stretch: 1;
+                        changed has-focus => { if (self.has-focus) { FocusProbe.label = "Output file path"; } }
+                        edited(t) => { SetupActions.export-path-edited(t); } }
+                    if SetupStore.can-browse: AmsButton { in-sheet: true; text: "Browse"; enabled: !root.busy; hint: "Opens a file chooser for the output file"; clicked => { SetupActions.export-browse(); } }
+                }
+                if SetupStore.ex-overwrite-needed: VerticalLayout { spacing: Tokens.s2;
+                    Callout { kind: "warn"; title: "A file already exists there"; body: "Exporting replaces it. The old file cannot be restored by AMS."; }
+                    AmsCheckBox { in-sheet: true; text: "Replace the existing file"; checked <=> SetupStore.ex-overwrite; }
+                }
+                if root.ph == ExportPhase.writing: VerticalLayout { spacing: Tokens.s2;
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Scanning the servers and writing the file"; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap;
+                           accessible-role: AccessibleRole.text; accessible-live-region: AccessibleLiveness.polite; }
+                    AmsProgress { progress: -1; label: "Writing the setup file"; }
+                }
+            }
+            if root.ph == ExportPhase.done: VerticalLayout { spacing: Tokens.s3;
+                Callout { kind: "ok"; title: "Setup file written"; body: SetupStore.ex-res-note; }
+                KV { k: "File"; v: SetupStore.ex-res-name; mono: true; }
+                KV { k: "Size"; v: SetupStore.ex-res-size; }
+                KV { k: "Servers"; v: SetupStore.ex-res-servers; }
+                KV { k: "Secret names"; v: SetupStore.ex-res-secrets; }
+                KV { k: "SHA-256"; v: SetupStore.ex-res-sha; mono: true; }
+                for w in SetupStore.ex-res-warnings: Callout { kind: "warn"; title: "Absolute path"; body: w; }
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "No client file was changed."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Tokens.s3;
+        alignment: end;
+        x-cancel := AmsButton { in-sheet: true; text: root.ph == ExportPhase.done ? "Close" : "Cancel";
+            hint: root.busy ? "Stops before anything is written" : ""; clicked => { root.close(); } }
+        x-go := GuardedButton { in-sheet: true; text: "Export"; kind: ButtonKind.primary;
+            visible: root.ph != ExportPhase.done && root.ph != ExportPhase.empty && root.ph != ExportPhase.loading;
+            enabled: root.can-export;
+            reason: root.busy ? "Writing." : SetupStore.ex-checked == 0 ? "Pick at least one server to enable Export." : SetupStore.ex-path == "" ? "Type the output file path to enable Export." : "Confirm the replacement to enable Export.";
+            clicked => { SetupActions.export-run(); } }
+    }
+}
+
+// ---- Import sheet (stepper) -----------------------------------------------------------------------------------
+export component ImportSheet inherits SheetFrame {
+    property <int> step: SetupStore.im-step;
+    property <QueuePhase> q: SetupStore.im-queue;
+    property <bool> can-apply: root.q == QueuePhase.review && !Nav.read-only && SetupStore.im-ack-pending == 0 && SetupStore.im-ack-files;
+    property <bool> can-next: root.step == 0 ? SetupStore.im-phase == ImportPhase.ready
+        : root.step == 1 ? SetupStore.im-picked > 0
+        : root.step == 2 ? SetupStore.im-picked > 0 && SetupStore.im-with-target == SetupStore.im-picked : false;
+    property <bool> can-back: root.step > 0 && SetupStore.im-done.length == 0 && root.q != QueuePhase.applying && root.q != QueuePhase.done;
+    property <bool> in-queue: root.step == 3 && SetupStore.im-m > 0;
+    open: Nav.sheet == SheetKind.import-setup;
+    title: "Import setup file";
+    sub: "Reads a setup file, then adds the servers you pick to a client one plan at a time. Every plan is reviewed before it writes.";
+    function close() { SetupActions.import-closed(); Nav.close-sheet(); }
+    escape => { if (root.q != QueuePhase.applying) { root.close(); } }
+    function focus-step() { strip.focus-heading(); }
+    changed open => { if (root.open) { root.focus-step(); } }
+    changed step => { if (root.open) { root.focus-step(); } }
+    // the review opens with Cancel in focus: the safe answer comes first
+    property <QueuePhase> q-now: SetupStore.im-queue;
+    changed q-now => { if (root.open && (root.q-now == QueuePhase.review || root.q-now == QueuePhase.refused || root.q-now == QueuePhase.done)) { i-cancel.focus-me(); } }
+    property <bool> last-stop: (root.can-apply && i-apply.has-focus) || (!root.can-apply && root.step < 3 && root.can-next && i-next.has-focus)
+        || (!root.can-apply && !(root.step < 3 && root.can-next) && root.can-back && i-back.has-focus)
+        || (!root.can-apply && !(root.step < 3 && root.can-next) && !root.can-back && i-cancel.has-focus);
+    // Tab from the last stop goes to the step heading, Shift+Tab from the heading to the last stop
+    tab-wrap(back) => {
+        if (!back && root.last-stop) { strip.focus-heading(); return true; }
+        if (back && strip.heading-focused) {
+            if (root.can-apply) { i-apply.focus-me(); } else if (root.step < 3 && root.can-next) { i-next.focus-me(); } else if (root.can-back) { i-back.focus-me(); } else { i-cancel.focus-me(); }
+            return true;
+        }
+        return false;
+    }
+
+    strip := StepStrip { labels: ["File", "Servers", "Targets", "Review"]; current: root.step; }
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            spacing: Tokens.s4;
+            // ---- step 1: File ----
+            if root.step == 0: VerticalLayout { spacing: Tokens.s3;
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Type or paste the path of a setup file (.amssetup.json). AMS reads it as a read-only source and writes nothing beside it."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                HorizontalLayout { spacing: Tokens.s3;
+                    LineEdit { text <=> SetupStore.im-path; enabled: SetupStore.im-phase != ImportPhase.reading; placeholder-text: "Setup file path"; accessible-label: "Setup file path"; height: Tokens.button-h; horizontal-stretch: 1;
+                        changed has-focus => { if (self.has-focus) { FocusProbe.label = "Setup file path"; } }
+                        edited(t) => { SetupActions.import-path-edited(t); }
+                        accepted => { SetupActions.import-read(); } }
+                    if SetupStore.can-browse: AmsButton { in-sheet: true; text: "Browse"; enabled: SetupStore.im-phase != ImportPhase.reading; hint: "Opens a file chooser for the setup file"; clicked => { SetupActions.import-browse(); } }
+                }
+                HorizontalLayout { alignment: start;
+                    GuardedButton { in-sheet: true; text: "Read file"; kind: ButtonKind.secondary;
+                        enabled: SetupStore.im-path != "" && SetupStore.im-phase != ImportPhase.reading;
+                        reason: SetupStore.im-phase == ImportPhase.reading ? "Reading." : "Type the setup file path to enable Read file.";
+                        clicked => { SetupActions.import-read(); } }
+                }
+                if SetupStore.im-phase == ImportPhase.reading: VerticalLayout { spacing: Tokens.s2;
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Reading the file: size, syntax, format number, checksum, limits"; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap;
+                           accessible-role: AccessibleRole.text; accessible-live-region: AccessibleLiveness.polite; }
+                    AmsProgress { progress: -1; label: "Reading the setup file"; }
+                }
+                if SetupStore.im-phase == ImportPhase.error: ErrorPanel { info: SetupStore.im-error; retry-available: false; }
+                if SetupStore.im-phase == ImportPhase.ready: VerticalLayout { spacing: Tokens.s2;
+                    Callout { kind: "ok"; title: "File read and checked"; body: SetupStore.im-checksum; }
+                    KV { k: "Format"; v: SetupStore.im-format; }
+                    KV { k: "Written by"; v: SetupStore.im-version; }
+                    KV { k: "SHA-256"; v: SetupStore.im-sha; mono: true; }
+                    KV { k: "Servers"; v: "" + SetupStore.im-servers.length; }
+                }
+                if SetupStore.im-phase == ImportPhase.idle: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "No file chosen yet."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+            }
+            // ---- step 2: Servers ----
+            if root.step == 1: VerticalLayout { spacing: Tokens.s3;
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: SetupStore.im-picked + " of " + SetupStore.im-servers.length + " servers picked. Each picked server becomes its own plan."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                for s[i] in SetupStore.im-servers: Panel { preferred-height: sc.preferred-height;
+                    sc := VerticalLayout { padding: Tokens.s3; spacing: Tokens.s2;
+                        AmsCheckBox { in-sheet: true; text: s.name + ", " + s.transport; checked: s.picked; toggled => { SetupActions.import-toggle-server(i); } }
+                        if s.secrets != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Needs a binding in the target client: " + s.secrets + ". The value stays hidden."; color: Tokens.text; font-size: Tokens.t-small; wrap: word-wrap; }
+                        if s.warning != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Warning: " + s.warning; color: Tokens.text; font-size: Tokens.t-small; wrap: word-wrap; }
+                        for c in s.cells: HorizontalLayout { spacing: Tokens.s2;
+                            accessible-role: text;
+                            accessible-label: s.name + " in " + c.client + ": " + c.word + ". " + c.sentence + (c.not-carried != "" ? " Not carried: " + c.not-carried : "");
+                            Chip { text: c.word; }
+                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: c.client + ". " + c.sentence + (c.not-carried != "" ? " Not carried: " + c.not-carried : ""); color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+                        }
+                    }
+                }
+            }
+            // ---- step 3: Targets ----
+            if root.step == 2: VerticalLayout { spacing: Tokens.s3;
+                if SetupStore.im-picked-names.length > 1: AmsCombo { in-sheet: true; name: "Server to choose a target for"; model: SetupStore.im-picked-names; current-index <=> SetupStore.im-focus-pick;
+                    selected(i) => { SetupActions.import-focus-server(i); } }
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Target for " + SetupStore.im-servers[SetupStore.im-focus].name; color: Tokens.text; font-size: Tokens.t-lead; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+                for t[i] in SetupStore.im-targets: Panel { preferred-height: tc.preferred-height;
+                    tc := VerticalLayout { padding: Tokens.s2; spacing: Tokens.s1;
+                        AmsCheckBox { in-sheet: true; enabled: t.pickable; text: t.pickable ? t.name : t.name + ". " + t.reason; checked: t.selected; toggled => { SetupActions.import-pick-target(i); } }
+                        if !t.pickable: HorizontalLayout { spacing: Tokens.s2;
+                            Glyph { d: "M 3.5 7 L 12.5 7 L 12.5 14 L 3.5 14 Z M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7"; tone: Tokens.text-muted; size: 14px; y: 4px; }
+                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.reason + ". Not picked."; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; horizontal-stretch: 1; }
+                        }
+                    }
+                }
+                Label { text: "IF THE NAME EXISTS ON THE TARGET"; wrap: word-wrap; }
+                Segmented { label: "If the name exists on the target"; options: ["Keep target", "Overwrite", "Add as a renamed copy"]; current <=> SetupStore.im-conflict;
+                    changed-to(i) => { SetupActions.import-conflict(i); } }
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: SetupStore.im-servers[SetupStore.im-focus].conflict == 0 ? "Keep target: an entry with the same name stays as it is and nothing is written for it."
+                    : SetupStore.im-servers[SetupStore.im-focus].conflict == 1 ? "Overwrite: the plan replaces the entry with the same name. The review shows the difference first."
+                    : "Add as a renamed copy: the server is added as " + SetupStore.im-servers[SetupStore.im-focus].name + "-copy and the entry with the same name stays."; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: SetupStore.im-with-target + " of " + SetupStore.im-picked + " servers have a target."; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap;
+                       accessible-role: AccessibleRole.text; accessible-live-region: AccessibleLiveness.polite; }
+            }
+            // ---- step 4: Review ----
+            if root.step == 3: VerticalLayout { spacing: Tokens.s4;
+                if Nav.read-only: Callout { kind: "warn"; title: "Switch to Standard mode to apply"; body: "You can still read the file and see what each server would do. Nothing is written in Read-only mode."; }
+                if root.in-queue: QueueLine { n: SetupStore.im-n; m: SetupStore.im-m; note: root.q == QueuePhase.refused ? "Stopped at the first refusal. Plans before it stay applied." : root.q == QueuePhase.done ? "All plans applied." : "Stops at the first refusal."; }
+                if root.q == QueuePhase.planning: VerticalLayout { spacing: Tokens.s2;
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Building the plan. Nothing is written."; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap;
+                           accessible-role: AccessibleRole.text; accessible-live-region: AccessibleLiveness.polite; }
+                    AmsProgress { progress: -1; label: "Building the plan"; }
+                }
+                if root.q == QueuePhase.refused: VerticalLayout { spacing: Tokens.s3;
+                    ErrorPanel { info: SetupStore.im-plan-error; retry-available: false; }
+                    Callout { kind: "info"; title: "Nothing was written for this plan"; body: "The queue stopped here. Plans that were applied before it stay applied and can be restored one by one."; }
+                }
+                if root.q == QueuePhase.applying: VerticalLayout { spacing: Tokens.s2;
+                    Callout { kind: "info"; title: "Applying"; body: "The file is written atomically, then read back. Do not close the app."; }
+                    AmsProgress { progress: -1; label: "Applying the plan"; }
+                }
+                if root.q == QueuePhase.review: VerticalLayout { spacing: Tokens.s4;
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: SetupStore.im-plan-title; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Nothing has been written yet. This is the last step before the file changes."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                    for w in SetupStore.im-rv-warnings: Callout { kind: w.kept ? "info" : "warn"; title: w.word; body: w.text; }
+                    Label { text: "WHAT WILL CHANGE"; wrap: word-wrap; }
+                    KV { k: "Operation"; v: SetupStore.im-rv-operation; }
+                    KV { k: "Compatibility"; v: SetupStore.im-rv-compat; }
+                    KV { k: "Summary"; v: SetupStore.im-rv-summary; }
+                    for c in SetupStore.im-rv-changes: KV { k: c.entry + ", " + c.field; v: c.before + " to " + c.after; mono: true; }
+                    Label { text: "FILE (SURFACES, LAYER AND RESOLVED PATH)"; wrap: word-wrap; }
+                    for t in SetupStore.im-rv-targets: Panel { preferred-height: rcol.preferred-height;
+                        rcol := VerticalLayout { padding: Tokens.s3; spacing: Tokens.s1;
+                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.name; color: Tokens.text; font-size: Tokens.t-body; font-weight: Tokens.w-heavy; wrap: word-wrap; }
+                            Mono { text: t.display-path; wrap: char-wrap; }
+                            Mono { text: "Resolved path: " + t.resolved-path; wrap: char-wrap; }
+                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: t.layer + ". Reload: " + t.reload; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap; }
+                            Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Fingerprint " + t.digests; color: Tokens.text-2; font-size: Tokens.t-small; wrap: char-wrap; }
+                        }
+                    }
+                    Label { text: "SNAPSHOT AND ROLLBACK"; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: SetupStore.im-rv-snapshot; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; }
+                    Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: SetupStore.im-rv-rollback; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                    KV { k: "After a change"; v: SetupStore.im-rv-reload; }
+                }
+                if SetupStore.im-done.length > 0: VerticalLayout { spacing: Tokens.s2;
+                    if root.q == QueuePhase.done: Callout { kind: "ok"; title: SetupStore.im-done.length + " of " + SetupStore.im-m + " plans applied and verified"; body: "Each plan has its own Restore point. Activity lists every operation."; }
+                    Label { text: "APPLIED"; wrap: word-wrap; }
+                    for d[i] in SetupStore.im-done: HorizontalLayout { spacing: Tokens.s3;
+                        Glyph { d: "M 3 8.5 L 6.5 12 L 13 4"; tone: Tokens.ok; y: 6px; }
+                        Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Applied: " + d.text; color: Tokens.text; font-size: Tokens.t-body; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+                        AmsButton { in-sheet: true; text: "Restore"; kind: ButtonKind.quiet; return-key: "setup-restore"; enabled: d.can-restore; hint: "Opens the restore review for " + d.text; clicked => { SetupActions.import-restore(i); } }
+                    }
+                }
+                if root.q == QueuePhase.done && SetupStore.im-secrets-needed.length > 0: VerticalLayout { spacing: Tokens.s2;
+                    Label { text: "SECRETS THE TARGET STILL NEEDS (NAMES ONLY)"; wrap: word-wrap; }
+                    for n in SetupStore.im-secrets-needed: KV { k: n; v: "Needs a binding in the target client. Value hidden."; mono: true; }
+                }
+            }
+            if SetupStore.im-live != "": Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: SetupStore.im-live; color: Tokens.text-2; font-size: Tokens.t-small; wrap: word-wrap;
+                accessible-role: AccessibleRole.text; accessible-live-region: AccessibleLiveness.polite; }
+        }
+    }
+    // Acknowledgements and the footer sit outside the scroll area, so they are always on screen.
+    VerticalLayout {
+        spacing: Tokens.s2;
+        if root.q == QueuePhase.review: VerticalLayout { spacing: Tokens.s2;
+            for w[i] in SetupStore.im-rv-warnings: VerticalLayout {
+                if w.needs-ack: AmsCheckBox { in-sheet: true; text: "I reviewed: " + w.word; checked: w.acked; toggled => { SetupActions.import-ack-toggle(i); } }
+            }
+            AmsCheckBox { in-sheet: true; text: "Write to the " + SetupStore.im-rv-targets.length + " file(s) listed above"; checked <=> SetupStore.im-ack-files; }
+        }
+        HorizontalLayout {
+            spacing: Tokens.s3;
+            alignment: end;
+            i-cancel := AmsButton { in-sheet: true; text: root.q == QueuePhase.done ? "Close" : "Cancel"; enabled: root.q != QueuePhase.applying;
+                hint: root.q == QueuePhase.applying ? "Not available while a plan is written" : ""; clicked => { root.close(); } }
+            i-back := AmsButton { in-sheet: true; text: "Back"; visible: root.can-back; enabled: root.can-back; clicked => { SetupActions.import-back(); } }
+            i-next := GuardedButton { in-sheet: true; text: "Next"; kind: ButtonKind.primary; visible: root.step < 3; enabled: root.can-next;
+                reason: root.step == 0 ? "Read a valid file to enable Next." : root.step == 1 ? "Pick at least one server to enable Next." : "Choose a target for every picked server to enable Next.";
+                clicked => { SetupActions.import-next(); } }
+            i-apply := GuardedButton { in-sheet: true; text: "Apply plan " + SetupStore.im-n + " of " + SetupStore.im-m; kind: ButtonKind.primary; visible: root.step == 3 && root.q == QueuePhase.review;
+                enabled: root.can-apply;
+                reason: Nav.read-only ? "Read-only mode. Switch to Standard mode to apply." : SetupStore.im-ack-pending > 0 ? "Acknowledge each warning above to enable Apply." : "Confirm the file to enable Apply.";
+                clicked => { SetupActions.import-apply(); } }
+        }
+    }
+}

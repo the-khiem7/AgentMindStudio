@@ -12,6 +12,7 @@ import { CoverageGrid, PlainTable, Legend } from "grid.slint";
 import { CoverageActions } from "phase3.slint";
 import { Segmented, WrapTabs, AmsCheckBox, AmsCombo, AmsSwitch } from "controls.slint";
 import { StateFrame } from "frames.slint";
+import { SetupActions } from "setup.slint";
 import { LineEdit, TextEdit } from "std-widgets.slint";
 
 component LockedChip inherits Chip {
@@ -99,6 +100,11 @@ export component ClientsScreen inherits VerticalLayout {
         empty-act => { Nav.navigate(Route.settings); }
         rescan => { Actions.scan(); }
         retry => { Actions.reload-overview(); }
+        VerticalLayout { spacing: Tokens.s4;
+        if Store.clients[Store.client-idx].health == Health.not-configured: Callout { kind: "info"; title: Store.clients[Store.client-idx].name + " has no MCP servers yet";
+            body: "The client was found but its config holds no server. You can add servers from a setup file; every server is reviewed before anything is written.";
+            AmsButton { text: "Import setup file"; return-key: "clients-import"; hint: "Reads a setup file and adds its servers to " + Store.clients[Store.client-idx].name; clicked => { SetupActions.open-import(Store.client-idx); } }
+        }
         GridLayout {
             spacing: Tokens.s5;
             LayerStack { row: 0; col: 0; layers: Store.clients[Store.client-idx].layers; selected <=> Store.layer-idx; effective: Store.effective; }
@@ -127,6 +133,7 @@ export component ClientsScreen inherits VerticalLayout {
                 }
             }
         }
+        }
     }
 }
 
@@ -134,7 +141,15 @@ export component ClientsScreen inherits VerticalLayout {
 export component InventoryScreen inherits VerticalLayout {
     public function focus-heading() { heading.focus-heading(); }
     spacing: Tokens.s4;
-    heading := PageHeading { text: "Inventory"; sub: "One row per reusable item, with its bindings beneath. Every item shows its source, scope, owner and adapter confidence."; }
+    HorizontalLayout { spacing: Tokens.s4;
+    
+heading := PageHeading { horizontal-stretch: 1; text: "Inventory"; sub: "One row per reusable item, with its bindings beneath. Every item shows its source, scope, owner and adapter confidence."; }
+        // the setup file of MCP servers (AMS-D138): MCP servers kind only, both modes (an export changes no client file)
+        if Store.inv-kind == 0: VerticalLayout { alignment: start; spacing: Tokens.s2;
+            AmsButton { text: "Export setup file"; return-key: "inv-export"; hint: "Writes the MCP servers you pick to one file. Secret values are never written."; clicked => { SetupActions.open-export(); } }
+            AmsButton { text: "Import setup file"; return-key: "inv-import"; hint: "Reads a setup file and adds its servers to a client through reviewed plans"; clicked => { SetupActions.open-import(-1); } }
+        }
+    }
     HorizontalLayout { spacing: Tokens.s3;
         Segmented { label: "Artifact type"; options: ["MCP servers", "Skills", "Instructions"]; current <=> Store.inv-kind; changed-to(i) => { Actions.inventory-kind-changed(i); } }
         if !Tokens.stack-columns: flt := LineEdit { enabled: !Nav.modal; changed has-focus => { if (self.has-focus) { FocusProbe.label = "Filter inventory"; } } placeholder-text: "Filter by name, client, layer"; accessible-label: "Filter inventory"; horizontal-stretch: 1; height: Tokens.button-h;
@@ -158,12 +173,13 @@ export component InventoryScreen inherits VerticalLayout {
         retry => { Actions.reload-inventory(); }
         GridLayout { spacing: Tokens.s5;
             // DR-2: the tree pane keeps a minimum width, so first-column labels keep their words
-            TreeInventory { row: 0; col: 0; min-width: Tokens.stack-columns ? 0px : 360px; horizontal-stretch: 3; min-height: 8 * Tokens.row-h; nodes: Store.inv-nodes; cur <=> Store.inv-cur;
+            TreeInventory { row: 0; col: 0; min-width: Tokens.stack-columns ? 0px : 360px; horizontal-stretch: 3; min-height: Tokens.stack-columns ? 4 * (Tokens.row-h + 22px * Tokens.kh) : 8 * Tokens.row-h; max-height: Tokens.stack-columns ? 4 * (Tokens.row-h + 22px * Tokens.kh) : 100000px; nodes: Store.inv-nodes; cur <=> Store.inv-cur;
                 toggle(i) => { Actions.toggle-node(i); } open(i) => { Actions.open-node(i); } }
             Panel { row: Tokens.stack-columns ? 1 : 0; col: Tokens.stack-columns ? 0 : 1; horizontal-stretch: 2;
                 preferred-height: dp.preferred-height;
                 dp := VerticalLayout { padding: Tokens.s4; spacing: Tokens.s3; alignment: start;
                     if !Store.detail-shown: Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: "Select an item to see its structured detail."; color: Tokens.text-2; font-size: Tokens.t-body; wrap: word-wrap; }
+                    // the setup file of MCP servers (AMS-D138): MCP servers kind only, both modes (an export changes no client file)
                     if Store.detail-shown: VerticalLayout { spacing: Tokens.s3; alignment: start;
                         Text { letter-spacing: Tokens.letter; line-height-factor: Tokens.line-factor; text: Store.detail-title; color: Tokens.text; font-family: Tokens.font-head; font-size: Tokens.t-title; font-weight: Tokens.w-heavy; wrap: word-wrap; }
                         if Store.detail-has-state: HorizontalLayout { alignment: start; StateBadge { state: Store.detail-state; filled: true; } }

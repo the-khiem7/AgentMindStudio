@@ -25,10 +25,11 @@ import { AboutSheet, ApplySheet } from "sheets.slint";
 import { OverviewScreen, ClientsScreen, InventoryScreen, CoverageScreen, SettingsScreen, RawScreen } from "screens.slint";
 import { CompareScreen, PlanScreen, ActivityScreen, RestoreScreen, RawConfigScreen } from "writescreens.slint";
 import { SkillsScreen, SkillsStore, SkillsActions } from "skills.slint";
+import { ExportSheet, ImportSheet, SetupStore, SetupActions } from "setup.slint";
 import { DiffProbe } from "diff.slint";
 
 // Re-exported so the Rust side reaches them as generated types.
-export { Tokens, Nav, Store, Actions, SkillsStore, SkillsActions, FocusProbe, DiffProbe, StateWords, Route, PageState, SheetKind, ApplyPhase, DiffMark }
+export { Tokens, Nav, Store, Actions, SkillsStore, SkillsActions, SetupStore, SetupActions, FocusProbe, DiffProbe, StateWords, Route, PageState, SheetKind, ApplyPhase, DiffMark }
 
 component NavItem inherits Rectangle {
     in property <string> text;
@@ -238,4 +239,6 @@ export component AppWindow inherits Window {
     // sheets sit last so they draw above everything and trap focus
     AboutSheet { x: 0px; y: 0px; width: parent.width; height: parent.height; }
     ApplySheet { x: 0px; y: 0px; width: parent.width; height: parent.height; }
+    ExportSheet { x: 0px; y: 0px; width: parent.width; height: parent.height; }
+    ImportSheet { x: 0px; y: 0px; width: parent.width; height: parent.height; }
 }
