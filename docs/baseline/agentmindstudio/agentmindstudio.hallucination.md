@@ -171,6 +171,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q74 | How unknown top-level keys of a Kiro `mcp.json` are reported | open | - |
 | AMS-Q75 | Following a Windows appearance change while AMS runs | open | AMS-Q17, AMS-D66 |
 | AMS-Q76 | Which folders a custom scan folder may name | open | AMS-Q36, AMS-D3 |
+| AMS-Q85 | Whether profiles and portable bundles are built, shrunk or dropped | open | FR-PROF-1, AMS-D73 |
 
 ## Closed decisions
 
@@ -1376,3 +1377,10 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Options: only folders below the profile or the roaming data folder (today, stored as `$HOME/...` or `$APPDATA/...`); any absolute folder on a local drive, stored as a new path token form; any folder including network shares.
 - Recommendation: decide together with AMS-Q36; keep the profile-only rule for Phase 1.
 - Evidence so far: `add_custom_folder` refuses a folder outside the profile with `AMS-APP-006`, a relative path, `..`, a reserved name and a duplicate; the store's path tokens cannot hold a drive letter (`custom_folder.path_token` CHECK).
+
+### AMS-Q85: Whether profiles and portable bundles are built, shrunk or dropped
+
+- Options: build Phase 7 as written (named profiles, versioned bundle with checksums and provenance, staged import, upgrade path for older bundle versions); shrink to a single setup file (export selected MCP servers to one versioned file with secrets replaced by declared names and the export blocked on a detected plaintext secret, and import it as a read-only source into the existing Add plan, with no profile management, no skill content and one format version that refuses unknown versions); drop Phase 7 and keep FR-PROF-1 to FR-PROF-3 in the Backlog.
+- Recommendation: shrink to the single setup file; drop it instead if no concrete use (a second machine or another person) exists within the next release cycle.
+- Evidence so far: client-to-client sync with plan, snapshot and Restore covers moving an MCP server or skill between clients on one machine, and Restore covers undo of an AMS write. Two cases are not covered: a setup moving to a machine that has no source client, and a setup handed to another person. Each is occasional in the audience of one developer host and a few friends, and each has a cheap manual alternative (copy the client files, or paste one entry through Raw Config). The Phase 7 goal lists create, rename, duplicate, delete, export and import and defines no switch between profiles, so a work and a play set is not served by it. The full phase needs a new store schema, a secret scanner for bundle content, a versioned format with an upgrade path, a staging area, four to five screens and TST-S5 proofs (about 14 to 18 steps and 150 to 200 tests, an estimate); the setup file needs no schema and about 5 steps and 40 tests. Demand was never ranked with users (ASM-2).
+- Missing: a named real use of a setup transfer; a decision whether skill content must travel in the first version; no detector run on real skill folders.

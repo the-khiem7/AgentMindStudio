@@ -601,7 +601,7 @@ Decisions: `AMS-D115` to `AMS-D120` (surfaces, layers, the Claude Code file rule
 - No client program was started and no real client file was read or written in Phase 6.
 ## Phase 7 - Optional profiles and portable bundles (post-MVP)
 
-Status: planned. Depends on: Phase 5. Goal: validate the need first (FR-PROF-1), then create, rename, duplicate and delete profiles; versioned manifest, content, checksums, provenance and declared secret dependencies; staged import through a normal plan. Exit: exported bundles contain no detected secret by default; older bundle versions upgrade by an explicit testable path; import never directly overwrites active config. Requires TST-S5.
+Status: planned; need check done, decision open (AMS-Q85). Depends on: Phase 5. Goal: validate the need first (FR-PROF-1), then create, rename, duplicate and delete profiles; versioned manifest, content, checksums, provenance and declared secret dependencies; staged import through a normal plan. Exit: exported bundles contain no detected secret by default; older bundle versions upgrade by an explicit testable path; import never directly overwrites active config. Requires TST-S5.
 
 ## Phase 8 - Release hardening (post-MVP)
 
