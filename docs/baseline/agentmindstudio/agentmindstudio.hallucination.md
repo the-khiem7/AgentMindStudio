@@ -181,6 +181,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-Q74 | How unknown top-level keys of a Kiro `mcp.json` are reported | open | - |
 | AMS-Q75 | Following a Windows appearance change while AMS runs | open | AMS-Q17, AMS-D66 |
 | AMS-Q76 | Which folders a custom scan folder may name | open | AMS-Q36, AMS-D3 |
+| AMS-Q86 | A test-only switch that redirects or disables the profile scan, for a real-window check of the setup sheets | open | AMS-D140 |
 
 ## Closed decisions
 
@@ -1473,3 +1474,10 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - Options: only folders below the profile or the roaming data folder (today, stored as `$HOME/...` or `$APPDATA/...`); any absolute folder on a local drive, stored as a new path token form; any folder including network shares.
 - Recommendation: decide together with AMS-Q36; keep the profile-only rule for Phase 1.
 - Evidence so far: `add_custom_folder` refuses a folder outside the profile with `AMS-APP-006`, a relative path, `..`, a reserved name and a duplicate; the store's path tokens cannot hold a drive letter (`custom_folder.path_token` CHECK).
+
+### AMS-Q86: A test-only switch that redirects or disables the profile scan, for a real-window check of the setup sheets
+
+- Options: a test-only environment switch read by the debug build that points the scan at a sandbox profile; a test-only switch that disables the scan and starts with an empty inventory; no switch, and the sheets stay proved on the Slint testing backend only.
+- Recommendation: the redirect to a sandbox profile, compiled into debug builds only, so a window shows real sheets over fixture data and no real client file is read.
+- Evidence so far: the sheets pass keyboard, focus, text scale 2.25 and narrow layout on the testing backend (`crates/ams-ui/src/tests/p7.rs`); the debug exe finds the profile through the known-folder API, so a start scans the real profile, including client files that must not be touched while agents run.
+- Missing: the switch itself, one real window run of the Export and Import sheets over a sandbox, and a new yes from the owner for the run.
