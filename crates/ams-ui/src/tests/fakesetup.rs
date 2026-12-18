@@ -111,10 +111,6 @@ pub(crate) fn setup_err(code: &'static str) -> UserFacingError {
 }
 
 impl FakeSetup {
-    pub(crate) fn new() -> Self {
-        Self::with(ExMode::Ok, ImMode::Ok)
-    }
-
     pub(crate) fn with(ex: ExMode, im: ImMode) -> Self {
         FakeSetup {
             ex: Mutex::new(ex),
@@ -200,20 +196,26 @@ impl SetupService for FakeSetup {
                     what_failed: t("The export found a secret in plain text"),
                     what_was_protected: t("Nothing was written."),
                     cause: Some(t("A server holds a value instead of a variable reference.")),
-                    next_action: t("Replace each value with a variable reference in the client, then export again."),
+                    next_action: t(
+                        "Replace each value with a variable reference in the client, then export again.",
+                    ),
                 },
                 findings: vec![
                     SetupFindingView {
                         server: t("issue-tracker"),
                         field: t("header.Authorization"),
                         rule: "AMS-SET-005",
-                        sentence: t("A secret in plain text. Replace it with a variable reference."),
+                        sentence: t(
+                            "A secret in plain text. Replace it with a variable reference.",
+                        ),
                     },
                     SetupFindingView {
                         server: t("notes-local"),
                         field: t("args[2]"),
                         rule: "AMS-SET-006",
-                        sentence: t("A path under your user profile. Use a path that does not name it."),
+                        sentence: t(
+                            "A path under your user profile. Use a path that does not name it.",
+                        ),
                     },
                 ],
             })),
@@ -266,7 +268,9 @@ impl SetupService for FakeSetup {
             enabled: true,
             secret_names: secrets.iter().map(|s| t(s)).collect(),
             warnings: if warn {
-                vec![t("Absolute path on the source machine, may not exist on the target")]
+                vec![t(
+                    "Absolute path on the source machine, may not exist on the target",
+                )]
             } else {
                 vec![]
             },
@@ -295,7 +299,13 @@ impl SetupService for FakeSetup {
             sha256: t("1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809"),
             servers: vec![
                 server(0, "docs-search", "Remote", &["DOCS_TOKEN"], false),
-                server(1, "issue-tracker", "Local", &["TRACKER_KEY", "TRACKER_ORG"], false),
+                server(
+                    1,
+                    "issue-tracker",
+                    "Local",
+                    &["TRACKER_KEY", "TRACKER_ORG"],
+                    false,
+                ),
                 server(2, "build-runner", "Local", &[], true),
             ],
             targets: ClientId::ALL.into_iter().map(target).collect(),

@@ -7,9 +7,7 @@
 
 use super::collisions;
 use super::fake::{Behavior, FakeService};
-use super::fakesetup::{
-    CANARY, ExMode, FakePicker, FakeSetup, ImMode, QueueWrite,
-};
+use super::fakesetup::{CANARY, ExMode, FakePicker, FakeSetup, ImMode, QueueWrite};
 use super::fakewrite::{FakeWrite, WBehavior};
 use super::harness::{self as h, ColorSet, Config, InlineRunner, ManualRunner, init, settle};
 use crate::AppWindow;
@@ -200,7 +198,11 @@ fn inventory_offers_both_buttons_for_mcp_servers_only_and_in_both_modes() {
         assert!(h::find(&r.ui, "Export setup file").is_some(), "{standard}");
         assert!(h::find(&r.ui, "Import setup file").is_some(), "{standard}");
         let e = h::find(&r.ui, "Export setup file").expect("button");
-        assert_eq!(e.accessible_enabled(), Some(true), "an export changes no client file");
+        assert_eq!(
+            e.accessible_enabled(),
+            Some(true),
+            "an export changes no client file"
+        );
     }
     let r = PRig::open(ExMode::Ok, ImMode::Ok, &cfg());
     r.ui.global::<crate::generated::Store>().set_inv_kind(1);
@@ -229,7 +231,10 @@ fn a_client_with_no_servers_offers_import_on_the_clients_page() {
     r.read("setup-sample.amssetup.json");
     r.next();
     let targets = r.store().get_im_targets();
-    assert!(targets.row_data(2).expect("Codex").selected, "Codex is picked");
+    assert!(
+        targets.row_data(2).expect("Codex").selected,
+        "Codex is picked"
+    );
 }
 
 // ---- Export: every state -------------------------------------------------------------------------------
@@ -258,18 +263,14 @@ fn export_empty_loading_and_error_states() {
     assert!(h::find(&r.ui, "Close").is_some() || h::find(&r.ui, "Cancel").is_some());
 
     let runner = Arc::new(ManualRunner::default());
-    let r = PRig::open_with(
-        ExMode::Ok,
-        ImMode::Ok,
-        &cfg(),
-        runner.clone(),
-        true,
-        true,
-    );
+    let r = PRig::open_with(ExMode::Ok, ImMode::Ok, &cfg(), runner.clone(), true, true);
     r.open_export();
     assert_eq!(r.store().get_ex_phase(), ExportPhase::Loading);
     assert!(r.has("Reading the MCP servers"));
-    assert!(h::find(&r.ui, "Cancel").is_some(), "Cancel is offered while loading");
+    assert!(
+        h::find(&r.ui, "Cancel").is_some(),
+        "Cancel is offered while loading"
+    );
     runner.run_all();
     settle();
     assert_eq!(r.store().get_ex_phase(), ExportPhase::Ready);
@@ -285,7 +286,8 @@ fn export_blocked_lists_every_finding_at_once_and_focus_lands_on_the_first() {
     let r = PRig::open(ExMode::Blocked, ImMode::Ok, &cfg());
     r.open_export();
     r.actions().invoke_export_path_edited("x".into());
-    r.store().set_ex_path("C:\\Exports\\team.amssetup.json".into());
+    r.store()
+        .set_ex_path("C:\\Exports\\team.amssetup.json".into());
     r.actions().invoke_export_run();
     settle();
     settle();
@@ -307,7 +309,8 @@ fn export_blocked_lists_every_finding_at_once_and_focus_lands_on_the_first() {
 fn export_existing_file_asks_for_the_replacement_before_it_writes() {
     let r = PRig::open(ExMode::Exists, ImMode::Ok, &cfg());
     r.open_export();
-    r.store().set_ex_path("C:\\Exports\\team.amssetup.json".into());
+    r.store()
+        .set_ex_path("C:\\Exports\\team.amssetup.json".into());
     r.actions().invoke_export_run();
     settle();
     assert_eq!(r.store().get_ex_phase(), ExportPhase::Error);
@@ -318,13 +321,23 @@ fn export_existing_file_asks_for_the_replacement_before_it_writes() {
     let before = r.setup.called("export");
     r.actions().invoke_export_run();
     settle();
-    assert_eq!(r.setup.called("export"), before, "no export without the confirmation");
+    assert_eq!(
+        r.setup.called("export"),
+        before,
+        "no export without the confirmation"
+    );
     r.store().set_ex_overwrite(true);
     settle();
     r.actions().invoke_export_run();
     settle();
     assert_eq!(r.store().get_ex_phase(), ExportPhase::Done);
-    let last = r.setup.last_export.lock().expect("lock").clone().expect("request");
+    let last = r
+        .setup
+        .last_export
+        .lock()
+        .expect("lock")
+        .clone()
+        .expect("request");
     assert!(last.overwrite, "the request carries the confirmation");
 }
 
@@ -336,7 +349,8 @@ fn export_refusals_show_four_parts_and_the_code_as_text() {
     ] {
         let r = PRig::open(mode, ImMode::Ok, &cfg());
         r.open_export();
-        r.store().set_ex_path("C:\\Exports\\team.amssetup.json".into());
+        r.store()
+            .set_ex_path("C:\\Exports\\team.amssetup.json".into());
         r.actions().invoke_export_run();
         settle();
         assert_eq!(r.store().get_ex_phase(), ExportPhase::Error, "{code}");
@@ -351,7 +365,8 @@ fn export_refusals_show_four_parts_and_the_code_as_text() {
         r.actions().invoke_export_toggle(i);
     }
     settle();
-    r.store().set_ex_path("C:\\Exports\\team.amssetup.json".into());
+    r.store()
+        .set_ex_path("C:\\Exports\\team.amssetup.json".into());
     r.actions().invoke_export_run();
     settle();
     assert_eq!(r.setup.called("export"), 0);
@@ -361,7 +376,8 @@ fn export_refusals_show_four_parts_and_the_code_as_text() {
 #[test]
 fn export_success_shows_name_size_checksum_as_text_and_the_no_secret_note() {
     let r = ex_ready();
-    r.store().set_ex_path("C:\\Exports\\team.amssetup.json".into());
+    r.store()
+        .set_ex_path("C:\\Exports\\team.amssetup.json".into());
     r.actions().invoke_export_run();
     settle();
     assert_eq!(r.store().get_ex_phase(), ExportPhase::Done);
@@ -405,7 +421,11 @@ fn import_file_step_idle_reading_ready_and_every_refusal_code() {
     assert!(r.has("No file chosen yet."));
     assert_eq!(h::focus_label(&r.ui), "Step 1 of 4: File, heading");
     let next = h::find(&r.ui, "Next").expect("Next");
-    assert_eq!(next.accessible_enabled(), Some(false), "Next is in the tree and inert");
+    assert_eq!(
+        next.accessible_enabled(),
+        Some(false),
+        "Next is in the tree and inert"
+    );
     r.read("setup-sample.amssetup.json");
     assert_eq!(r.store().get_im_phase(), ImportPhase::Ready);
     assert!(r.has("File read and checked"));
@@ -476,14 +496,22 @@ fn the_stepper_cannot_skip_a_step_and_each_step_heading_takes_focus() {
     r.actions().invoke_import_pick_target(2);
     settle();
     r.next();
-    assert_eq!(r.store().get_im_step(), 2, "the second server has no target yet");
+    assert_eq!(
+        r.store().get_im_step(),
+        2,
+        "the second server has no target yet"
+    );
     r.actions().invoke_import_focus_server(1);
     r.actions().invoke_import_pick_target(3);
     settle();
     assert_eq!(r.store().get_im_with_target(), 2);
     r.next();
     assert_eq!(r.store().get_im_step(), 3);
-    assert_eq!(h::focus_label(&r.ui), "Cancel", "the review opens on Cancel");
+    assert_eq!(
+        h::focus_label(&r.ui),
+        "Cancel",
+        "the review opens on Cancel"
+    );
     // Back goes one step at a time
     r.actions().invoke_import_back();
     settle();
@@ -498,8 +526,14 @@ fn targets_that_cannot_be_picked_stay_in_the_tree_with_their_reason_in_text() {
     r.next();
     r.next();
     for (label, reason) in [
-        ("Copilot CLI. Read only: no verified write row", "Read only: no verified write row"),
-        ("Kilo. Unverified version: writes blocked", "Unverified version: writes blocked"),
+        (
+            "Copilot CLI. Read only: no verified write row",
+            "Read only: no verified write row",
+        ),
+        (
+            "Kilo. Unverified version: writes blocked",
+            "Unverified version: writes blocked",
+        ),
         ("Cline. Not detected", "Not detected"),
     ] {
         let e = h::find(&r.ui, label).unwrap_or_else(|| panic!("{label}"));
@@ -509,7 +543,11 @@ fn targets_that_cannot_be_picked_stay_in_the_tree_with_their_reason_in_text() {
     let before = r.store().get_im_with_target();
     r.actions().invoke_import_pick_target(0);
     settle();
-    assert_eq!(r.store().get_im_with_target(), before, "a read-only client cannot be picked");
+    assert_eq!(
+        r.store().get_im_with_target(),
+        before,
+        "a read-only client cannot be picked"
+    );
     for ok in ["Codex", "Kiro", "Claude Code", "Cursor"] {
         let e = h::find(&r.ui, ok).unwrap_or_else(|| panic!("{ok}"));
         assert_eq!(e.accessible_enabled(), Some(true), "{ok}");
@@ -566,7 +604,8 @@ fn apply_waits_for_the_review_acknowledgement() {
     let rows = r.store().get_im_rv_warnings();
     for i in 0..rows.row_count() {
         if rows.row_data(i).expect("row").needs_ack {
-            r.actions().invoke_import_ack_toggle(i32::try_from(i).expect("index"));
+            r.actions()
+                .invoke_import_ack_toggle(i32::try_from(i).expect("index"));
         }
     }
     settle();
@@ -588,7 +627,10 @@ fn three_plans_apply_one_by_one_each_with_its_own_review_and_restore_point() {
         assert_eq!(r.store().get_im_n(), n);
         assert!(r.has(&format!("Plan {n} of 3")));
         // every plan needs its own acknowledgement
-        assert!(!r.store().get_im_ack_files(), "plan {n} starts unacknowledged");
+        assert!(
+            !r.store().get_im_ack_files(),
+            "plan {n} starts unacknowledged"
+        );
         r.acknowledge();
         r.apply();
     }
@@ -598,7 +640,13 @@ fn three_plans_apply_one_by_one_each_with_its_own_review_and_restore_point() {
     assert_eq!(r.store().get_im_done().row_count(), 3);
     assert!(r.has("3 of 3 plans applied and verified"));
     for i in 0..3 {
-        assert!(r.store().get_im_done().row_data(i).expect("row").can_restore);
+        assert!(
+            r.store()
+                .get_im_done()
+                .row_data(i)
+                .expect("row")
+                .can_restore
+        );
     }
     assert!(h::find(&r.ui, "Restore").is_some());
     // the secrets the target still needs: names only
@@ -606,7 +654,7 @@ fn three_plans_apply_one_by_one_each_with_its_own_review_and_restore_point() {
     assert!(r.has("Needs a binding in the target client. Value hidden."));
     assert!(h::find(&r.ui, "Close").is_some());
     // Back is gone once something was applied
-    assert!(h::find(&r.ui, "Back").map_or(true, |b| b.accessible_enabled() != Some(true)));
+    assert!(h::find(&r.ui, "Back").is_none_or(|b| b.accessible_enabled() != Some(true)));
 }
 
 #[test]
@@ -620,7 +668,11 @@ fn a_refused_plan_stops_the_queue_and_leaves_the_earlier_plan_applied() {
     assert_eq!(r.store().get_im_n(), 2);
     assert!(r.has("Error code AMS-SET-012"));
     assert!(r.has("Stopped at the first refusal."));
-    assert_eq!(r.w.called("apply"), 1, "plan 1 applied, nothing after the refusal");
+    assert_eq!(
+        r.w.called("apply"),
+        1,
+        "plan 1 applied, nothing after the refusal"
+    );
     assert_eq!(r.q.plan_count(), 2, "plan 3 was never built");
     assert_eq!(r.store().get_im_done().row_count(), 1);
     // nothing more can be applied
@@ -708,18 +760,25 @@ fn escape_closes_each_sheet_and_focus_returns_to_the_button_that_opened_it() {
 #[test]
 fn the_keyboard_walk_stays_inside_each_sheet_and_wraps() {
     let r = ex_ready();
-    r.store().set_ex_path("C:\\Exports\\team.amssetup.json".into());
+    r.store()
+        .set_ex_path("C:\\Exports\\team.amssetup.json".into());
     settle();
     let mut seen = Vec::new();
     for _ in 0..40 {
         h::tab(&r.ui);
         seen.push(h::focus_label(&r.ui));
     }
-    for must in ["Output file path", "Cancel", "Export", "Servers and output file, heading"] {
+    for must in [
+        "Output file path",
+        "Cancel",
+        "Export",
+        "Servers and output file, heading",
+    ] {
         assert!(seen.iter().any(|s| s == must), "{must} in {seen:?}");
     }
     assert!(
-        seen.iter().all(|s| s != "Skip to content" && s != "Export setup file"),
+        seen.iter()
+            .all(|s| s != "Skip to content" && s != "Export setup file"),
         "the page behind the sheet is out of the walk: {seen:?}"
     );
     // Shift+Tab walks back
@@ -814,13 +873,18 @@ fn text_size_2_25_and_the_narrow_layout_leave_nothing_clipped_or_overlapping() {
             );
             open_all_states(&r, step);
             if step == 0 {
-                r.store().set_ex_path("C:\\Exports\\team.amssetup.json".into());
+                r.store()
+                    .set_ex_path("C:\\Exports\\team.amssetup.json".into());
                 r.actions().invoke_export_run();
                 settle();
             }
             h::settle();
             let wide = boxes_inside(&r, size.0);
-            assert!(wide.is_empty(), "scale {scale}, width {}, step {step}: {wide:?}", size.0);
+            assert!(
+                wide.is_empty(),
+                "scale {scale}, width {}, step {step}: {wide:?}",
+                size.0
+            );
             let (pairs, _, n) = collisions::collisions(&r.ui, true);
             assert!(n > 4, "the sheet is in the tree");
             assert!(
@@ -862,11 +926,17 @@ fn no_secret_value_reaches_a_rendered_string_or_an_accessible_name_in_any_state(
             assert!(!s.contains("Bearer "), "{what}: {s}");
         }
     };
-    for mode in [ExMode::Ok, ExMode::Blocked, ExMode::Exists, ExMode::WriteFailed] {
+    for mode in [
+        ExMode::Ok,
+        ExMode::Blocked,
+        ExMode::Exists,
+        ExMode::WriteFailed,
+    ] {
         let r = PRig::open(mode, ImMode::Ok, &cfg());
         r.open_export();
         leaks(&r, "export ready");
-        r.store().set_ex_path("C:\\Exports\\team.amssetup.json".into());
+        r.store()
+            .set_ex_path("C:\\Exports\\team.amssetup.json".into());
         r.actions().invoke_export_run();
         settle();
         leaks(&r, "export result");
@@ -901,7 +971,10 @@ fn every_control_of_the_sheets_has_an_accessible_name_and_disabled_ones_stay_in_
     let r = ex_ready();
     for e in h::all(&r.ui) {
         let role = h::role_of(&e);
-        if matches!(role.as_str(), "Button" | "Checkbox" | "TextInput" | "RadioButton") {
+        if matches!(
+            role.as_str(),
+            "Button" | "Checkbox" | "TextInput" | "RadioButton"
+        ) {
             assert!(
                 e.accessible_label().is_some_and(|l| !l.is_empty()),
                 "unnamed {role}"
@@ -914,7 +987,10 @@ fn every_control_of_the_sheets_has_an_accessible_name_and_disabled_ones_stay_in_
     r.open_import(-1);
     for e in h::all(&r.ui) {
         let role = h::role_of(&e);
-        if matches!(role.as_str(), "Button" | "Checkbox" | "TextInput" | "RadioButton") {
+        if matches!(
+            role.as_str(),
+            "Button" | "Checkbox" | "TextInput" | "RadioButton"
+        ) {
             assert!(
                 e.accessible_label().is_some_and(|l| !l.is_empty()),
                 "unnamed {role}"
@@ -946,7 +1022,11 @@ fn the_file_chooser_fills_the_import_path_and_never_reads_the_file_itself() {
     h::press_in_sheet(&r.ui, "Browse");
     settle();
     assert_eq!(r.store().get_im_path(), "C:\\Imports\\sample.amssetup.json");
-    assert_eq!(r.setup.called("import_read"), 0, "choosing a file reads nothing");
+    assert_eq!(
+        r.setup.called("import_read"),
+        0,
+        "choosing a file reads nothing"
+    );
     // a path typed after a read drops the read
     r.read("a.amssetup.json");
     assert_eq!(r.store().get_im_phase(), ImportPhase::Ready);
@@ -965,7 +1045,11 @@ fn the_file_chooser_fills_the_import_path_and_never_reads_the_file_itself() {
 fn p7_screenshots() {
     let dir = std::env::temp_dir().join("ams-p7-shots");
     for set in [ColorSet::Dark, ColorSet::Light] {
-        let tag = if set == ColorSet::Dark { "dark" } else { "light" };
+        let tag = if set == ColorSet::Dark {
+            "dark"
+        } else {
+            "light"
+        };
         let c = Config {
             set,
             size: (1280.0, 900.0),
@@ -980,13 +1064,15 @@ fn p7_screenshots() {
         shoot(&r, "inventory");
         r.open_export();
         shoot(&r, "export-ready");
-        r.store().set_ex_path("C:\\Exports\\team.amssetup.json".into());
+        r.store()
+            .set_ex_path("C:\\Exports\\team.amssetup.json".into());
         r.actions().invoke_export_run();
         settle();
         shoot(&r, "export-done");
         let r = PRig::open(ExMode::Blocked, ImMode::Ok, &c);
         r.open_export();
-        r.store().set_ex_path("C:\\Exports\\team.amssetup.json".into());
+        r.store()
+            .set_ex_path("C:\\Exports\\team.amssetup.json".into());
         r.actions().invoke_export_run();
         settle();
         shoot(&r, "export-blocked");

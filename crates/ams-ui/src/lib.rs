@@ -191,11 +191,14 @@ pub fn run_complete(
     )
 }
 
+/// The setup service and the host's file chooser, as the window takes them.
+pub(crate) type SetupPort = (Arc<dyn SetupService>, Option<Arc<dyn FilePicker>>);
+
 fn run_inner(
     service: Arc<dyn Service>,
     write: Option<Arc<dyn WriteService>>,
     skills: Option<Arc<dyn SkillsService>>,
-    setup: Option<(Arc<dyn SetupService>, Option<Arc<dyn FilePicker>>)>,
+    setup: Option<SetupPort>,
     appearance: Appearance,
     host: Host,
 ) -> Result<(), slint::PlatformError> {

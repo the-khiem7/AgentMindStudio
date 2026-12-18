@@ -99,11 +99,7 @@ pub(crate) fn server_rows(
                     .collect::<Vec<_>>()
                     .join(", ")
                     .into(),
-                warning: sv
-                    .warnings
-                    .first()
-                    .map(s)
-                    .unwrap_or_default(),
+                warning: sv.warnings.first().map(s).unwrap_or_default(),
                 picked: picked.get(i).copied().unwrap_or(false),
                 target: target
                     .get(i)
@@ -154,7 +150,12 @@ pub(crate) fn merge<T: Clone + 'static>(current: ModelRc<T>, items: ModelRc<T>) 
 }
 
 pub(crate) fn names(items: &[String]) -> ModelRc<SharedString> {
-    model(items.iter().map(|x| SharedString::from(x.as_str())).collect())
+    model(
+        items
+            .iter()
+            .map(|x| SharedString::from(x.as_str()))
+            .collect(),
+    )
 }
 
 pub(crate) fn done_rows(items: &[(v::OpId, String, bool)]) -> ModelRc<g::SetupDone> {

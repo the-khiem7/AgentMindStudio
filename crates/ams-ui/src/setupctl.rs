@@ -125,8 +125,7 @@ impl SetupController {
             picker,
             state: Mutex::new(SState::default()),
         });
-        ui.global::<SetupStore>()
-            .set_can_browse(c.picker.is_some());
+        ui.global::<SetupStore>().set_can_browse(c.picker.is_some());
         let a = ui.global::<SetupActions>();
         let k = || Arc::clone(&c);
         a.on_open_export({
@@ -326,10 +325,7 @@ impl SetupController {
     fn export_edited(self: &Arc<Self>) {
         self.with_ui(|ui| {
             let s = ui.global::<SetupStore>();
-            if matches!(
-                s.get_ex_phase(),
-                ExportPhase::Blocked | ExportPhase::Error
-            ) {
+            if matches!(s.get_ex_phase(), ExportPhase::Blocked | ExportPhase::Error) {
                 s.set_ex_phase(ExportPhase::Ready);
                 s.set_ex_findings(cs::findings(&[]));
             }
@@ -685,7 +681,9 @@ impl SetupController {
     }
 
     fn focus_server(self: &Arc<Self>, pos: i32) {
-        let Ok(pos) = usize::try_from(pos) else { return };
+        let Ok(pos) = usize::try_from(pos) else {
+            return;
+        };
         {
             let mut st = self.lock();
             let idx = st
@@ -815,9 +813,7 @@ impl SetupController {
         let m = {
             let mut st = self.lock();
             let queue: Vec<usize> = (0..st.im.picked.len())
-                .filter(|i| {
-                    st.im.picked[*i] && st.im.target.get(*i).copied().flatten().is_some()
-                })
+                .filter(|i| st.im.picked[*i] && st.im.target.get(*i).copied().flatten().is_some())
                 .collect();
             st.im.queue = queue;
             st.im.pos = 0;
@@ -917,11 +913,7 @@ impl SetupController {
         match r {
             Ok(review) => {
                 let acked = vec![false; review.warnings.len()];
-                let pending = review
-                    .warnings
-                    .iter()
-                    .filter(|w| cw::needs_ack(w))
-                    .count();
+                let pending = review.warnings.iter().filter(|w| cw::needs_ack(w)).count();
                 let summary = format!(
                     "{} field change(s) in {} file(s).",
                     review.changes.len(),
@@ -972,9 +964,7 @@ impl SetupController {
             let s = ui.global::<SetupStore>();
             s.set_im_plan_error(cv::error_info(e));
             s.set_im_queue(QueuePhase::Refused);
-            s.set_im_live(
-                format!("Plan refused ({}). Nothing was written for it.", e.code).into(),
-            );
+            s.set_im_live(format!("Plan refused ({}). Nothing was written for it.", e.code).into());
         });
     }
 
@@ -1015,7 +1005,9 @@ impl SetupController {
         if !ready {
             return;
         }
-        let Some(write) = self.write.clone() else { return };
+        let Some(write) = self.write.clone() else {
+            return;
+        };
         let (plan, token, kinds, seq) = {
             let mut st = self.lock();
             if st.im.applying {
@@ -1051,11 +1043,7 @@ impl SetupController {
         );
     }
 
-    fn on_applied(
-        self: &Arc<Self>,
-        seq: u64,
-        r: Result<ams_view::ApplyOutcome, ServiceError>,
-    ) {
+    fn on_applied(self: &Arc<Self>, seq: u64, r: Result<ams_view::ApplyOutcome, ServiceError>) {
         if self.lock().im.seq != seq {
             return;
         }
@@ -1150,7 +1138,9 @@ impl SetupController {
         if !can || !self.writable() {
             return;
         }
-        let Some(writes) = self.writes.clone() else { return };
+        let Some(writes) = self.writes.clone() else {
+            return;
+        };
         self.import_closed();
         self.with_ui(|ui| ui.global::<Nav>().invoke_close_sheet());
         writes.restore_operation(op, text);

@@ -121,8 +121,15 @@ fn the_import_sheet_reads_the_file_and_applies_two_plans_one_after_the_other() {
             assert_eq!(std::fs::read(b.codex_path()).unwrap(), before);
             ui.setup_acknowledge_all();
             ui.setup_import_apply();
-            assert!(has(&ui, "Plan 2 of 2"), "the next plan is shown for its own review");
-            assert_ne!(std::fs::read(b.codex_path()).unwrap(), before, "plan 1 wrote");
+            assert!(
+                has(&ui, "Plan 2 of 2"),
+                "the next plan is shown for its own review"
+            );
+            assert_ne!(
+                std::fs::read(b.codex_path()).unwrap(),
+                before,
+                "plan 1 wrote"
+            );
             ui.setup_acknowledge_all();
             ui.setup_import_apply();
             assert!(has(&ui, "2 of 2 plans applied and verified"));

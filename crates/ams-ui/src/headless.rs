@@ -144,7 +144,7 @@ impl Headless {
         service: Arc<dyn Service>,
         write: Option<Arc<dyn WriteService>>,
         skills: Option<Arc<dyn SkillsService>>,
-        setup: Option<(Arc<dyn SetupService>, Option<Arc<dyn crate::FilePicker>>)>,
+        setup: Option<crate::SetupPort>,
         appearance: Appearance,
     ) -> Self {
         init();
