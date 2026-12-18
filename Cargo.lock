@@ -320,6 +320,7 @@ dependencies = [
  "proptest",
  "regex",
  "secrecy",
+ "serde",
  "serde_json",
  "sha2",
  "similar 3.3.0",

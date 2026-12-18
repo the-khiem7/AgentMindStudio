@@ -29,6 +29,7 @@ pub mod reload;
 pub mod retention;
 pub mod scan;
 pub mod service;
+pub mod setup;
 pub mod skills;
 pub mod snapshot;
 pub mod tree;
