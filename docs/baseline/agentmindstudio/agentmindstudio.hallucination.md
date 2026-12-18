@@ -145,6 +145,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D128 | The three MCP write rows declare restore_snapshot | closed | AMS-D88, AMS-D117 |
 | AMS-D129 | The three new clients on the Clients, Inventory and Coverage screens | closed | AMS-D115, AMS-D118, AMS-D119, AMS-D125, AMS-D130 |
 | AMS-D130 | Display facts of a source declared in the adapter descriptor | closed | AMS-D116, AMS-D118, AMS-D129 |
+| AMS-D131 | Kilo shows its proved MCP write row on the Clients and Coverage screens | closed | AMS-D27, AMS-D73, AMS-D129 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -1203,6 +1204,15 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - What breaks if ignored: a screen that hard-codes source ids of one client drifts from the descriptor when a source is added.
 - Rejected: hard-code the facts in the application service by adapter source id, because the descriptor already owns every other fact of a source. [agent]
 - Evidence: `crates/ams-adapter-api/src/model.rs` (`descriptor_new_fields_default_so_old_descriptors_still_parse`, `source_display_facts_parse_when_given`); the existing contract tests pass unchanged.
+### AMS-D131: Kilo shows its proved MCP write row on the Clients and Coverage screens
+
+- Decision: the Kilo card chip and the Kilo Coverage column header read the proved MCP write row, as for Claude Code, Cursor and Cline: inside the verified range (7.8.40) the chip is Ready, the version line reads "Verified for 7.8.40" and the column reads "verified 7.8.40"; outside the range or with no version read they stay Unverified and writes stay blocked. The three instruction rows stay unverified (AMS-D27) and the card says so on its note line. Layer rows keep the lowest confidence of their rows (AMS-D73).
+- Decided: 2026-12-19, product decision.
+- Why: the lowest confidence over all rows of Kilo is unknown because of the instruction rows, so the chip read Unverified at 7.8.40 although its MCP write row is proved for that version. [agent]
+- What breaks if ignored: a proved write row of Kilo reads as unproved.
+- Rejected: add Kilo to the clients with access lines, because that also changes its write gating and its Inventory screens. [agent]
+- Evidence: `crates/ams-bin/src/app/phase6.rs` (`shows_proved`, `column_state`); `crates/ams-bin/src/app/clients.rs`; `crates/ams-bin/tests/p6_screens.rs` (3 Kilo tests).
+
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle
 
