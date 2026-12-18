@@ -14,10 +14,12 @@
 mod controller;
 mod convert;
 mod convert_p3;
+mod convert_setup;
 mod convert_write;
 #[cfg(feature = "headless")]
 pub mod headless;
 mod placement;
+mod setupctl;
 mod skillsctl;
 mod writectl;
 
@@ -38,8 +40,9 @@ mod generated {
 
 pub use generated::AppWindow;
 pub use placement::{Geometry, Screen};
+pub use setupctl::FilePicker;
 
-use ams_service_api::{Service, SkillsService, WriteService};
+use ams_service_api::{Service, SetupService, SkillsService, WriteService};
 use generated::Tokens;
 use slint::ComponentHandle;
 use std::sync::Arc;
@@ -126,7 +129,7 @@ pub fn run_hosted(
     appearance: Appearance,
     host: Host,
 ) -> Result<(), slint::PlatformError> {
-    run_inner(Arc::new(service), None, None, appearance, host)
+    run_inner(Arc::new(service), None, None, None, appearance, host)
 }
 
 /// [`run_hosted`] with the write side: Compare, Plan, Activity, Restore, Raw Config and the apply
@@ -140,6 +143,7 @@ pub fn run_writable(
     run_inner(
         Arc::new(service),
         Some(Arc::new(write)),
+        None,
         None,
         appearance,
         host,
@@ -159,6 +163,29 @@ pub fn run_full(
         Arc::new(service),
         Some(Arc::new(write)),
         Some(Arc::new(skills)),
+        None,
+        appearance,
+        host,
+    )
+}
+
+/// [
+/// [`run_full`] with the setup file sheets: Export and Import reach the setup service through `setup`, an
+/// import plan is applied through write, and picker is the host's file chooser (none: path field only).
+pub fn run_complete(
+    service: impl Service,
+    write: impl WriteService,
+    skills: impl SkillsService,
+    setup: impl SetupService,
+    picker: Option<Arc<dyn FilePicker>>,
+    appearance: Appearance,
+    host: Host,
+) -> Result<(), slint::PlatformError> {
+    run_inner(
+        Arc::new(service),
+        Some(Arc::new(write)),
+        Some(Arc::new(skills)),
+        Some((Arc::new(setup), picker)),
         appearance,
         host,
     )
@@ -168,6 +195,7 @@ fn run_inner(
     service: Arc<dyn Service>,
     write: Option<Arc<dyn WriteService>>,
     skills: Option<Arc<dyn SkillsService>>,
+    setup: Option<(Arc<dyn SetupService>, Option<Arc<dyn FilePicker>>)>,
     appearance: Appearance,
     host: Host,
 ) -> Result<(), slint::PlatformError> {
@@ -175,7 +203,18 @@ fn run_inner(
     apply_appearance(&ui, appearance);
     let controller =
         controller::Controller::install(&ui, service, Arc::new(controller::ThreadRunner));
+    let write_port = write.clone();
     let writes = write.map(|w| writectl::WriteController::install(&ui, Arc::clone(&controller), w));
+    let _setup = setup.map(|(s, picker)| {
+        setupctl::SetupController::install(
+            &ui,
+            Arc::clone(&controller),
+            s,
+            write_port,
+            writes.clone(),
+            picker,
+        )
+    });
     let _skills = skills.map(|s| {
         skillsctl::SkillsController::install(&ui, Arc::clone(&controller), s, writes.clone())
     });

@@ -103,6 +103,7 @@ pub struct AppService {
     inner: Arc<Mutex<Inner>>,
     write: Arc<WriteSide>,
     skills: Arc<SkillsSide>,
+    setup: Arc<SetupSide>,
 }
 
 impl std::fmt::Debug for AppService {
@@ -233,6 +234,20 @@ impl AppService {
                 .map_or_else(PathBuf::new, Path::to_path_buf),
             skills_opts,
         ));
+        let data_dir = cfg
+            .db_path
+            .parent()
+            .map_or_else(PathBuf::new, Path::to_path_buf);
+        let setup_opts = SetupOptions::for_profile(
+            &cfg.home,
+            &cfg.appdata,
+            &data_dir.to_string_lossy(),
+            &cfg.version,
+        );
+        let setup_port = Arc::new(ams_platform::setupfile::RealSetupFile::new(
+            setup_opts.forbidden.clone(),
+        ));
+        let setup = SetupSide::new(Arc::clone(&write), setup_port, setup_opts);
         Ok(AppService {
             registry,
             cfg,
@@ -242,6 +257,7 @@ impl AppService {
             inner,
             write,
             skills,
+            setup,
         })
     }
 
@@ -298,6 +314,12 @@ impl AppService {
     /// The skills command center, as the UI takes it. It refuses every call until the mode is Standard.
     pub fn skills_service(&self) -> Arc<SkillsSide> {
         Arc::clone(&self.skills)
+    }
+
+    /// The setup file side, as the UI takes it: export of MCP servers to one file and the read of such a
+    /// file. An import is planned through the write side, so it needs Standard mode.
+    pub fn setup_service(&self) -> Arc<SetupSide> {
+        Arc::clone(&self.setup)
     }
 
     /// The declared roots of a scan: the profile, the roaming data folder, every override folder

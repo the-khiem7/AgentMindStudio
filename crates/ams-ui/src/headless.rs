@@ -13,11 +13,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::controller::{Controller, Reply, Runner};
-use crate::generated::{Actions, Nav, Route, SheetKind, SkillsActions, SkillsStore, Store};
+use crate::generated::{
+    Actions, Nav, Route, SetupActions, SetupStore, SheetKind, SkillsActions, SkillsStore, Store,
+};
+use crate::setupctl::SetupController;
 use crate::skillsctl::SkillsController;
 use crate::writectl::WriteController;
 use crate::{AppWindow, Appearance, apply_appearance};
-use ams_service_api::{Service, SkillsService, WriteService};
+use ams_service_api::{Service, SetupService, SkillsService, WriteService};
 use ams_view::ArtifactKind;
 use i_slint_backend_testing::{ElementHandle, ElementRoot, TestingBackend, TestingBackendOptions};
 use slint::ComponentHandle;
@@ -74,6 +77,7 @@ pub struct Headless {
     _controller: Arc<Controller>,
     _writes: Option<Arc<WriteController>>,
     _skills: Option<Arc<SkillsController>>,
+    _setup: Option<Arc<SetupController>>,
 }
 
 impl Drop for Headless {
@@ -94,7 +98,7 @@ impl std::fmt::Debug for Headless {
 impl Headless {
     /// Opens the window with the service and the appearance of the host and runs the first loads.
     pub fn open(service: Arc<dyn Service>, appearance: Appearance) -> Self {
-        Self::open_inner(service, None, None, appearance)
+        Self::open_inner(service, None, None, None, appearance)
     }
 
     /// [Headless::open] with the write side: Compare, Plan, Activity and the apply review call write.
@@ -103,7 +107,7 @@ impl Headless {
         write: Arc<dyn WriteService>,
         appearance: Appearance,
     ) -> Self {
-        Self::open_inner(service, Some(write), None, appearance)
+        Self::open_inner(service, Some(write), None, None, appearance)
     }
 
     /// [Headless::open_with_writes] with the skills command center: the Skills page calls `skills`, and a
@@ -114,20 +118,51 @@ impl Headless {
         skills: Arc<dyn SkillsService>,
         appearance: Appearance,
     ) -> Self {
-        Self::open_inner(service, Some(write), Some(skills), appearance)
+        Self::open_inner(service, Some(write), Some(skills), None, appearance)
+    }
+
+    /// [Headless::open_with_skills] with the setup file sheets: Export and Import call `setup`, an import plan
+    /// is applied through the apply flow of `write`, and `picker` is the file chooser (a fake in tests).
+    pub fn open_with_setup(
+        service: Arc<dyn Service>,
+        write: Arc<dyn WriteService>,
+        skills: Arc<dyn SkillsService>,
+        setup: Arc<dyn SetupService>,
+        picker: Option<Arc<dyn crate::FilePicker>>,
+        appearance: Appearance,
+    ) -> Self {
+        Self::open_inner(
+            service,
+            Some(write),
+            Some(skills),
+            Some((setup, picker)),
+            appearance,
+        )
     }
 
     fn open_inner(
         service: Arc<dyn Service>,
         write: Option<Arc<dyn WriteService>>,
         skills: Option<Arc<dyn SkillsService>>,
+        setup: Option<(Arc<dyn SetupService>, Option<Arc<dyn crate::FilePicker>>)>,
         appearance: Appearance,
     ) -> Self {
         init();
         let ui = AppWindow::new().expect("create the window");
         apply_appearance(&ui, appearance);
         let controller = Controller::install(&ui, service, Arc::new(InlineRunner));
+        let write_port = write.clone();
         let writes = write.map(|w| WriteController::install(&ui, Arc::clone(&controller), w));
+        let setup = setup.map(|(s, p)| {
+            SetupController::install(
+                &ui,
+                Arc::clone(&controller),
+                s,
+                write_port,
+                writes.clone(),
+                p,
+            )
+        });
         let skills = skills
             .map(|s| SkillsController::install(&ui, Arc::clone(&controller), s, writes.clone()));
         ui.show().expect("show on the testing backend");
@@ -140,6 +175,7 @@ impl Headless {
             _controller: controller,
             _writes: writes,
             _skills: skills,
+            _setup: setup,
         }
     }
 
@@ -335,6 +371,106 @@ impl Headless {
         settle();
     }
 
+    /// The Export setup file button of Inventory.
+    pub fn setup_open_export(&self) {
+        self.ui.global::<SetupActions>().invoke_open_export();
+        settle();
+    }
+
+    /// The Import setup file button: -1 from Inventory, the client index from the Clients page.
+    pub fn setup_open_import(&self, client: i32) {
+        self.ui.global::<SetupActions>().invoke_open_import(client);
+        settle();
+    }
+
+    /// Types the output path of the Export sheet.
+    pub fn setup_export_path(&self, path: &str) {
+        self.ui.global::<SetupStore>().set_ex_path(path.into());
+        self.ui
+            .global::<SetupActions>()
+            .invoke_export_path_edited(path.into());
+        settle();
+    }
+
+    /// Ticks or unticks the server `index` of the Export sheet.
+    pub fn setup_export_toggle(&self, index: i32) {
+        self.ui.global::<SetupActions>().invoke_export_toggle(index);
+        settle();
+    }
+
+    /// Confirms the replacement of an existing output file.
+    pub fn setup_export_overwrite(&self, on: bool) {
+        self.ui.global::<SetupStore>().set_ex_overwrite(on);
+        settle();
+    }
+
+    /// The Export button.
+    pub fn setup_export_run(&self) {
+        self.ui.global::<SetupActions>().invoke_export_run();
+        settle();
+    }
+
+    /// Types the setup file path of the Import sheet and presses Read file.
+    pub fn setup_import_read(&self, path: &str) {
+        self.ui.global::<SetupStore>().set_im_path(path.into());
+        self.ui
+            .global::<SetupActions>()
+            .invoke_import_path_edited(path.into());
+        self.ui.global::<SetupActions>().invoke_import_read();
+        settle();
+    }
+
+    /// Next on the Import sheet.
+    pub fn setup_import_next(&self) {
+        self.ui.global::<SetupActions>().invoke_import_next();
+        settle();
+    }
+
+    /// Back on the Import sheet.
+    pub fn setup_import_back(&self) {
+        self.ui.global::<SetupActions>().invoke_import_back();
+        settle();
+    }
+
+    /// Ticks or unticks a server of the Servers step.
+    pub fn setup_toggle_server(&self, index: i32) {
+        self.ui
+            .global::<SetupActions>()
+            .invoke_import_toggle_server(index);
+        settle();
+    }
+
+    /// Picks a target client of the Targets step for the server in focus.
+    pub fn setup_pick_target(&self, index: i32) {
+        self.ui
+            .global::<SetupActions>()
+            .invoke_import_pick_target(index);
+        settle();
+    }
+
+    /// Acknowledges every warning and the file list of the plan on screen.
+    pub fn setup_acknowledge_all(&self) {
+        use slint::Model;
+        let rows = self.ui.global::<SetupStore>().get_im_rv_warnings();
+        for i in 0..rows.row_count() {
+            if let Some(r) = rows.row_data(i)
+                && r.needs_ack
+                && !r.acked
+            {
+                self.ui
+                    .global::<SetupActions>()
+                    .invoke_import_ack_toggle(i32::try_from(i).unwrap_or(0));
+            }
+        }
+        self.ui.global::<SetupStore>().set_im_ack_files(true);
+        settle();
+    }
+
+    /// The Apply button of the plan on screen.
+    pub fn setup_import_apply(&self) {
+        self.ui.global::<SetupActions>().invoke_import_apply();
+        settle();
+    }
     /// Skills page: chooses the view, 0 Discover, 1 Installed, 2 Initialize.
     pub fn skills_view(&self, index: i32) {
         self.ui.global::<SkillsActions>().invoke_set_view(index);

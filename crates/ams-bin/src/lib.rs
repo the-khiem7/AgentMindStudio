@@ -82,7 +82,9 @@ pub fn ui_entry(ctx: shell::AppContext) -> shell::UiOutcome {
     };
     let write = service.write_service();
     let skills = service.skills_service();
-    let result = ams_ui::run_full(service, write, skills, appearance(), host);
+    let setup = service.setup_service();
+    // no native file chooser yet (AMS-Q26): the sheets take the path in a field
+    let result = ams_ui::run_complete(service, write, skills, setup, None, appearance(), host);
     ctx.shutdown.request();
     match result {
         Ok(()) => shell::UiOutcome::Quit,

@@ -1486,6 +1486,11 @@ impl WriteController {
             start(op);
             return;
         }
+        self.restore_operation(op, name);
+    }
+
+    /// Opens the restore review of one operation (an Activity row, or an applied plan of a setup file import).
+    pub(crate) fn restore_operation(self: &Arc<Self>, op: OpId, name: String) {
         self.drop_review();
         let seq = {
             let mut st = self.lock();
