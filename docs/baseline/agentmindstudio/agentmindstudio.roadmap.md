@@ -3,8 +3,8 @@ baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "roadmap"
 status: "active"
-updated: "2026-12-18"
-code_ref: "uncommitted"
+updated: "2026-12-19"
+code_ref: "a877e2d"
 ---
 
 # AgentMindStudio (AMS) - Roadmap and gates
@@ -599,17 +599,41 @@ Decisions: `AMS-D115` to `AMS-D120` (surfaces, layers, the Claude Code file rule
 
 - Full check on the reference host, 2026-12-18: `cargo xtask check` exit 0, 1295 tests run and passed, 26 skipped (ignored owner-run), doctests 1 passed, 3 slow (two of them in the snapshot store, one random-edit run of Cline), 314.0 s in total; TST-42: 27 tests (9 per client) beside the 9 of the shared matrix.
 - No client program was started and no real client file was read or written in Phase 6.
-## Phase 7 - Optional profiles and portable bundles (post-MVP)
+## Phase 7 - Portable setup file of MCP servers (post-MVP)
 
-Status: planned; need check done, decision open (AMS-Q85). Depends on: Phase 5. Goal: validate the need first (FR-PROF-1), then create, rename, duplicate and delete profiles; versioned manifest, content, checksums, provenance and declared secret dependencies; staged import through a normal plan. Exit: exported bundles contain no detected secret by default; older bundle versions upgrade by an explicit testable path; import never directly overwrites active config. Requires TST-S5.
+Status: planned; shrunk to one setup file of MCP servers (`AMS-D132`, which closes `AMS-Q85`); the design decisions are closed (`AMS-D133` to `AMS-D138`); core, sketch and UI are open. Depends on: Phase 5 and the MCP write rows of Phases 3 and 6. Goal: export selected MCP servers to one versioned `.amssetup.json` file with secrets replaced by declared names, and import such a file as a read-only source into the existing Add plan, so a setup can move to a machine without the source client or be handed to another person. Not in this phase: named profiles and their create, rename, duplicate, delete and switch, skill and instruction content, provenance beyond the tool name and version, a staging area and an upgrade path between format versions (one format version exists). These stay in the Backlog. No store schema step, no new dependency (`sha2` and `serde_json` are pinned) and no engine rule changes: an import is an Add plan.
 
+Exit: an export of a config that holds a plaintext secret or a user-profile path is refused for every position, with a finding that names server and field and never the value, and no file is written (TST-61, TST-62); a file that is tampered, truncated, of another format number or oversized is refused with its stable code `AMS-SET-001` to `AMS-SET-004` (TST-63 to TST-66); an import writes only through a confirmed Add plan with snapshot, is refused over a changed target, and Restore returns the target bytes (TST-67 to TST-69); a name conflict is never overwritten silently (TST-72); only the six proved MCP rows receive an import and every other client shows its reason (TST-74); the round trip on sandbox profiles gives the same servers (TST-71); the screens and the accessibility tree hold no secret value (TST-70, TST-S5). Gates: TST-S5 blocks the Export action (it ships only after TST-61, TST-62 and TST-70 pass); TST-S1, TST-S2 and TST-S6 already hold for the Add plan and are re-run unchanged in TST-67 and TST-68; TST-S7 bounded read is re-proved for the file in TST-66 and TST-75; TST-53, TST-55 and TST-59 apply to the two sheets. Every test runs on sandbox profiles under `%TEMP%` with no client started. Estimate: 5 steps and about 40 tests.
+
+| Step | Work | Status |
+|---|---|---|
+| 1 | Need check and the owner decision on `AMS-Q85` | done (`AMS-D132`) |
+| 2 | Decisions: file format, export rule, import rule, receiving clients, tests, screens (`AMS-D133` to `AMS-D138`) | done |
+| 3 | Core: format, scanner, ports, platform file port, view and service API, service wiring, journeys (sub-steps below) | open |
+| 4 | Sketch of the Export sheet and the Import sheet on the design board, from `AMS-D138`; no code | open |
+| 5 | UI: the two sheets, the controller, the headless tests, the screenshots (sub-steps below) | open |
+
+Step 3 sub-steps, each owned by one worker, with disjoint files (a shared file gets one line from one owner only):
+
+- 3.1 Format and scanner: owns `crates/ams-core/src/setup/` (`mod.rs`, `error.rs` with `AMS-SET-001` to `AMS-SET-012` and their four-part texts, `format.rs` strict parse and limits, `canon.rs` canonical bytes and SHA-256, `scan.rs` secret and user-path scan over `Redactor`, `ports.rs` the `SetupFilePort` trait, `fakes.rs`), the one `pub mod setup;` line in `crates/ams-core/src/lib.rs`, and `crates/ams-core/tests/setup_format.rs` and `setup_scan.rs` (TST-61, TST-63 to TST-66 at unit level). First, no dependency.
+- 3.2 Platform file port: owns `crates/ams-platform/src/setupfile.rs` (bounded read of at most 262,145 bytes with no reparse follow, create-new and atomic replace write, output path validator), its one `mod` line in `lib.rs`, and `crates/ams-platform/tests/setupfile.rs` (the file halves of TST-66, TST-73 and TST-75). After 3.1.
+- 3.3 View and service API: owns `crates/ams-view/src/setup.rs` (redacted setup view types, `SafeText` only) and `crates/ams-service-api/src/setup.rs` (the `SetupService` trait with a not-available default, as `skills.rs` and `write.rs` do), their `mod` lines, and `WritePlanRequest::AddFromSetup` in `crates/ams-view/src/write.rs`. After 3.1, in parallel with 3.2.
+- 3.4 Service wiring and journeys: owns `crates/ams-bin/src/app/setup.rs` and its `mod` line, the smallest edit of the existing Add plan builder in `crates/ams-core/src/plan.rs` and `ops.rs` that lets an in-memory read-only source stand for an inventory item (more than that goes to the coordinator first), `crates/ams-bin/tests/setup_journeys.rs` and `tests/common/setup.rs` (TST-62, TST-67 to TST-69, TST-71, TST-72, TST-74, TST-76). After 3.2 and 3.3.
+- Step 3 exit: narrow `cargo test -p <crate>` per sub-step; one full `cargo xtask check` by the coordinator at the end; `agentmindstudio.sourcecode.md` 7.3 and 5.9 updated with the real file names and counts.
+
+Step 5 sub-steps:
+
+- 5.1 Slint: owns `crates/ams-ui/ui/setup.slint` (both sheets and their states), plus one import line in `app.slint` and the two action buttons in the Inventory part of `screens.slint`.
+- 5.2 Controller and conversion: owns `crates/ams-ui/src/setupctl.rs` and `crates/ams-ui/src/convert_setup.rs`, their `mod` lines in `lib.rs`, the smallest wiring edit in `controller.rs` and the wiring of the service into the UI entry of `ams-bin`.
+- 5.3 Headless tests and screenshots: owns `crates/ams-ui/src/tests/p7.rs` and `fakesetup.rs` (states, keyboard route and focus return, 200% and 400% scaling, redaction of the screen and the accessibility tree, TST-70) and the ignored evidence render. After 5.1 and 5.2.
+- Step 5 exit: the sheets pass TST-53, TST-55, TST-59 and TST-70 on the testing backend; the use guide gains one section for the setup file (what it holds, what blocks an export, the six clients, Restore after an import).
 ## Phase 8 - Release hardening (post-MVP)
 
 Status: planned. Depends on: Phase 5. Goal: external security review of process execution and file operations; accessibility and keyboard review repeated; performance test with large skill inventories; published supported-client matrix; opt-in privacy-preserving crash reporting; a revisit of paid or foundation code signing and of an installer when the audience grows (AMS-D24 reopening trigger); the first upgrade between two different released versions, unzipped over each other on a sandbox profile (AMS-D114). Exit: no unresolved Critical or High findings; upgrade and uninstall preserve user-owned configuration; a recovery path exists for every mutating feature.
 
 ## Backlog beyond Phase 8
 
-Automatic sync for selected clients and assets (FR-AUTO-1); hooks, agents, prompts, plugins, model/provider settings and permissions as artifact kinds; macOS then Linux; encrypted cloud or Git sync and team policy (FR-TEAM-1); project-scope discovery; self-update (rejected for now, AMS-D25).
+Automatic sync for selected clients and assets (FR-AUTO-1); hooks, agents, prompts, plugins, model/provider settings and permissions as artifact kinds; macOS then Linux; encrypted cloud or Git sync and team policy (FR-TEAM-1); project-scope discovery; self-update (rejected for now, AMS-D25); named profiles and profile switching (FR-PROF-1), skill and instruction content in a portable file, provenance beyond the tool version, a signed file and an upgrade path between setup format versions (FR-PROF-2 and FR-PROF-3 beyond the Phase 7 slice, AMS-D132).
 
 ## Gates
 

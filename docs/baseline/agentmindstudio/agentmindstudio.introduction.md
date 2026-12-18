@@ -3,8 +3,8 @@ baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "introduction"
 status: "active"
-updated: "2026-12-18"
-code_ref: "uncommitted"
+updated: "2026-12-19"
+code_ref: "a877e2d"
 ---
 
 # AgentMindStudio (AMS) - Introduction
@@ -382,9 +382,9 @@ Each row is a user-visible behaviour with acceptance criteria. "MVP" means the f
 
 | Id | Intent |
 |---|---|
-| FR-PROF-1 | Optional named profiles of logical assets; validate that profiles solve a real need beyond client-to-client operations before building them. |
-| FR-PROF-2 | Export a versioned manifest plus portable content, checksums and provenance, secrets replaced by declared dependencies. Export is blocked if a detected plaintext secret would be included. Authentication state, sessions, caches, histories and logs never go into a profile. |
-| FR-PROF-3 | Import into a staging area; show provenance, version, checksum, artifacts, secret dependencies, target compatibility; apply only through a normal dry-run plan; never write straight into active config. Older bundle versions are upgraded by an explicit, testable path. |
+| FR-PROF-1 | Backlog. Optional named profiles of logical assets; the need beyond client-to-client operations was not shown, so no profile is built (`AMS-D132`). |
+| FR-PROF-2 | Phase 7 slice (`AMS-D133`, `AMS-D134`): export selected MCP servers to one versioned `.amssetup.json` file with a SHA-256 checksum, the tool version and the names of the secrets each server needs. Export is blocked if a detected plaintext secret or user-profile path would be included; the finding names server and field and never the value. Authentication state, sessions, caches, histories and logs never go into the file. Backlog beyond the slice: skill and instruction content, portable content with per-file checksums, provenance beyond the tool version. |
+| FR-PROF-3 | Phase 7 slice (`AMS-D135`, `AMS-D136`): import reads the file as a read-only source, checks the format number, the checksum and the limits, shows each server with its secret names and its compatibility per client, and applies only through the normal Add plan with snapshot and Restore, never straight into active config, for the six proved MCP rows. Backlog beyond the slice: a staging area and an upgrade path for older format versions (one format version exists). |
 | FR-ADPT-1 | Additional adapters (Claude Code, Cursor, Cline): global config, MCP, instruction/rule and skill adapters; deprecated-path warnings without silently moving files; per-version fixtures; unsupported features stay visible and do not vanish during unrelated writes. |
 | FR-AUTO-1 | Automatic synchronization for explicitly selected clients and assets. |
 | FR-TEAM-1 | Team policy, approved catalogs, managed deployment, encrypted cloud or Git sync. |

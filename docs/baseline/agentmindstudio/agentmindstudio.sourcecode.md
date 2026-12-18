@@ -3,8 +3,8 @@ baseline_schema: "3.1.0"
 pack: "agentmindstudio"
 document: "sourcecode"
 status: "active"
-updated: "2026-12-18"
-code_ref: "uncommitted"
+updated: "2026-12-19"
+code_ref: "a877e2d"
 ---
 
 # AgentMindStudio (AMS) - Architecture, safety model and verification scenarios
@@ -252,6 +252,28 @@ Reopen this model when any of these occur: a new mutating capability or recursiv
 |---|---|
 | TST-60 | Update check (FR-UPD-1 to FR-UPD-3): a saved latest-release response is evaluated with no network for these cases: current older than latest gives `update_available` with the release page address; current equal gives `up_to_date`; current newer gives `ahead`; a release candidate is older than its release; a draft, a prerelease, a non-semver tag and an empty object are ignored; a page address outside the repository's `releases/` path is rebuilt from the tag; an invalid current version gives an error and makes no request. A code search finds no timer, thread or start-up call that reaches the check. In read-only mode no request happens until the user presses "Check for updates". Reference implementation: `spikes/update-check/` (6 unit tests pass). |
 
+### 5.9 Setup file scenarios (Phase 7, planned; `AMS-D137`)
+
+Every scenario runs on sandbox profiles under `%TEMP%` with `AMS_NO_WINDOW` and a timeout; none starts a client or reads the real profile.
+
+| Id | Scenario and expected result |
+|---|---|
+| TST-61 | Secret block: one positive control per position (header value, env value, argument after a sensitive flag, address credential, query secret, token shape, private-key block, user-profile path) refuses the export with `AMS-SET-005` or `AMS-SET-006` and writes no file; negative controls (reference-form env and header values, plain arguments) export. |
+| TST-62 | A finding names server, field and rule and never the planted value, its length or a part of it, in the view, the accessibility tree, the log, the journal, the audit record and a diagnostics export. |
+| TST-63 | Tamper: one changed byte of content, or an edited `sha256`, gives `AMS-SET-002`; nothing is shown as importable. |
+| TST-64 | Truncated: a file cut at every eighth of its length gives `AMS-SET-004`. |
+| TST-65 | Wrong format number (0, 2, missing, a string) gives `AMS-SET-001`, checked before the checksum. |
+| TST-66 | Oversized: 262,145 bytes and 65 servers give `AMS-SET-003`, the file is not read past the limit; the exact limits pass. |
+| TST-67 | Import over a changed target config: the target is edited after the plan was built; apply is refused by the external-change rule and the target is byte identical. |
+| TST-68 | Restore after import returns the target to its bytes before the plan and records the restore. |
+| TST-69 | An unconfirmed plan, a cancelled export and a read of a file change no byte of any client file, the store or the filesystem. |
+| TST-70 | TST-S5 on the two sheets: a canary secret in the source config is absent from every text, accessible name and accessibility-tree node. |
+| TST-71 | Round trip: export on sandbox A, import on sandbox B into each of the six writable clients; the servers are equal by portable fields, secrets are named and carry no value. |
+| TST-72 | A name conflict is shown in the plan, the target entry is kept by default and replaced only by an explicit choice for that server. |
+| TST-73 | Output rules: an existing file is refused (`AMS-SET-007`) unless confirmed; failure injection in the write leaves no partial file and the old file intact (`AMS-SET-009`); a relative path, a wrong extension, a client or data folder and a reserved name are refused (`AMS-SET-008`). |
+| TST-74 | A client with an unproved or unread version and the read-only clients cannot be picked and show their reason (`AMS-ADP-002`, read only, not detected). |
+| TST-75 | The source file is read only: hash unchanged, nothing written beside it, a reparse point refused (`AMS-SET-010`), a file changed after the read refused at plan time (`AMS-SET-012`). |
+| TST-76 | Named secrets appear in the credential binding view with hidden values; the new target entry holds no credential (`CredentialsNotCopied`). |
 ## 6. Phase 0 spike workspaces and what they prove
 
 Each workspace is a standalone Cargo workspace or package with its own `Cargo.lock`, built on the reference host (rustc 1.100.1, cargo 1.100.1, `stable-x86_64-pc-windows-msvc`, Visual Studio Build Tools 2022 with MSVC 14.44.35207). Results and procedures are under `docs/spikes/spk-NN-*/`.
@@ -600,3 +622,34 @@ The product Cargo workspace sits at the repository root (`Cargo.toml`, `resolver
 - Tests that need the product owner and are ignored by default: `owner_checks.rs` `real_profile` and `real_window` (both passed once on the reference host on 2026-12-17), the public-internet tests of `ams-platform` (`p17_net`), the real clipboard test, the browser test of `window.rs` and the 100,000-file snapshot test of `ams-store`. Phase 3 adds the owner-run tests that read the real profile or start a real client: `owner_checks.rs` `real_write_rows` (read-only), `owner_run.rs` (starts the Codex CLI and the Kiro CLI against a sandbox home) and `folder_engine_real.rs` `a_real_client_lists_the_installed_skill`; their commands, effects and rollback are in the roadmap, Phase 3 exit status.
 - `deny.toml` keeps the rules of section 6.1 and adds the licence `CDLA-Permissive-2.0` (the root certificate data of `webpki-roots` behind `RealNet`) and `process-wrap` as a wrapper of the banned `windows@0.101.0` edge.
 - Clippy: every crate has a `clippy.toml`. The pure crates (`ams-domain`, `ams-view`, `ams-adapter-*`) share one copy with the full list of banned filesystem, environment, process, network, clock, thread and unordered-collection entry points; `ams-core`, `ams-registry` and `ams-service-api` share a second copy; `ams-ui` has its own list; all copies allow `unwrap`, `expect`, `panic` and printing in tests. `xtask clippy-copies` fails when the copies in a group differ.
+
+### 7.3 Setup file module outline (Phase 7, planned; `AMS-D133` to `AMS-D138`)
+
+No new crate, no store step and no new dependency (`sha2` and `serde_json` are pinned). The layering rules of 7.1 hold unchanged.
+
+| Place | Content | Step |
+|---|---|---|
+| `crates/ams-core/src/setup/` | `format.rs` strict parse of format 1 and the limits; `canon.rs` canonical bytes and `SHA256("ams.setup.v1\n" + canonical)`; `scan.rs` the secret, reference and user-path scan over `Redactor`; `error.rs` `SetupError`; `ports.rs` `SetupFilePort` (bounded read, create-new write) and `fakes.rs` | 3.1 |
+| `crates/ams-platform/src/setupfile.rs` | the real `SetupFilePort`: read of at most 262,145 bytes with no reparse follow, atomic same-folder write with an overwrite flag, output path validator | 3.2 |
+| `crates/ams-view/src/setup.rs`, `crates/ams-service-api/src/setup.rs` | redacted view types and the `SetupService` trait (not-available default); `WritePlanRequest::AddFromSetup` in `write.rs` | 3.3 |
+| `crates/ams-bin/src/app/setup.rs` | the service: export preview and export, import read, the per-client compatibility, the plan through `WriteSide` | 3.4 |
+| `crates/ams-ui/ui/setup.slint`, `src/setupctl.rs`, `src/convert_setup.rs` | the Export and Import sheets and their controller | 5.1, 5.2 |
+
+Error codes of the layer `SET` (stable; each has the four-part user text of INV-13 written in step 3.1, and none carries a path, a value or file text):
+
+| Code | Meaning |
+|---|---|
+| `AMS-SET-001` | Unknown format: the `format` number is missing, not an integer or not 1 |
+| `AMS-SET-002` | Bad checksum: the content does not match `sha256` |
+| `AMS-SET-003` | Too large: more than 262,144 bytes, more than 64 servers or a field over its limit |
+| `AMS-SET-004` | Malformed: not JSON, truncated, wrong shape, unknown member or duplicate server name |
+| `AMS-SET-005` | Export blocked: a plaintext secret was found (server and field named, no value) |
+| `AMS-SET-006` | Export blocked: a path under the user profile was found (server and field named) |
+| `AMS-SET-007` | The output file exists and the overwrite was not confirmed |
+| `AMS-SET-008` | The output path is refused (relative, wrong extension, a client or data folder, a reserved name) |
+| `AMS-SET-009` | The output file could not be written; no partial file remains |
+| `AMS-SET-010` | The setup file cannot be opened or read, or it is a reparse point |
+| `AMS-SET-011` | No server is selected |
+| `AMS-SET-012` | The setup file changed on disk after it was read; read it again |
+
+An import that reaches the plan uses the existing codes of the plan and the engine (`AMS-ADP-002` for a version outside the proved range, the external-change refusal for a changed target).
