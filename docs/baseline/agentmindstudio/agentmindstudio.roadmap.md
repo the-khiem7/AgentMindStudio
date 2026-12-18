@@ -609,7 +609,7 @@ Exit: an export of a config that holds a plaintext secret or a user-profile path
 |---|---|---|
 | 1 | Need check and the owner decision on `AMS-Q85` | done (`AMS-D132`) |
 | 2 | Decisions: file format, export rule, import rule, receiving clients, tests, screens (`AMS-D133` to `AMS-D138`) | done |
-| 3 | Core: format, scanner, ports, platform file port, view and service API, service wiring, journeys (sub-steps below) | open |
+| 3 | Core: format, scanner, ports, platform file port, view and service API, service wiring, journeys (sub-steps below) | built; narrow tests green; the full check is pending (an import is one Add plan per server, `AMS-D139`) |
 | 4 | Sketch of the Export sheet and the Import sheet on the design board, from `AMS-D138`; no code | open |
 | 5 | UI: the two sheets, the controller, the headless tests, the screenshots (sub-steps below) | open |
 

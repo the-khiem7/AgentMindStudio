@@ -252,7 +252,7 @@ Reopen this model when any of these occur: a new mutating capability or recursiv
 |---|---|
 | TST-60 | Update check (FR-UPD-1 to FR-UPD-3): a saved latest-release response is evaluated with no network for these cases: current older than latest gives `update_available` with the release page address; current equal gives `up_to_date`; current newer gives `ahead`; a release candidate is older than its release; a draft, a prerelease, a non-semver tag and an empty object are ignored; a page address outside the repository's `releases/` path is rebuilt from the tag; an invalid current version gives an error and makes no request. A code search finds no timer, thread or start-up call that reaches the check. In read-only mode no request happens until the user presses "Check for updates". Reference implementation: `spikes/update-check/` (6 unit tests pass). |
 
-### 5.9 Setup file scenarios (Phase 7, planned; `AMS-D137`)
+### 5.9 Setup file scenarios (Phase 7; `AMS-D137`, import wording amended by `AMS-D139`)
 
 Every scenario runs on sandbox profiles under `%TEMP%` with `AMS_NO_WINDOW` and a timeout; none starts a client or reads the real profile.
 
@@ -265,7 +265,7 @@ Every scenario runs on sandbox profiles under `%TEMP%` with `AMS_NO_WINDOW` and 
 | TST-65 | Wrong format number (0, 2, missing, a string) gives `AMS-SET-001`, checked before the checksum. |
 | TST-66 | Oversized: 262,145 bytes and 65 servers give `AMS-SET-003`, the file is not read past the limit; the exact limits pass. |
 | TST-67 | Import over a changed target config: the target is edited after the plan was built; apply is refused by the external-change rule and the target is byte identical. |
-| TST-68 | Restore after import returns the target to its bytes before the plan and records the restore. |
+| TST-68 | Restore after import returns the target to its bytes before the plan and records the restore (one server per plan, `AMS-D139`). |
 | TST-69 | An unconfirmed plan, a cancelled export and a read of a file change no byte of any client file, the store or the filesystem. |
 | TST-70 | TST-S5 on the two sheets: a canary secret in the source config is absent from every text, accessible name and accessibility-tree node. |
 | TST-71 | Round trip: export on sandbox A, import on sandbox B into each of the six writable clients; the servers are equal by portable fields, secrets are named and carry no value. |
@@ -623,9 +623,22 @@ The product Cargo workspace sits at the repository root (`Cargo.toml`, `resolver
 - `deny.toml` keeps the rules of section 6.1 and adds the licence `CDLA-Permissive-2.0` (the root certificate data of `webpki-roots` behind `RealNet`) and `process-wrap` as a wrapper of the banned `windows@0.101.0` edge.
 - Clippy: every crate has a `clippy.toml`. The pure crates (`ams-domain`, `ams-view`, `ams-adapter-*`) share one copy with the full list of banned filesystem, environment, process, network, clock, thread and unordered-collection entry points; `ams-core`, `ams-registry` and `ams-service-api` share a second copy; `ams-ui` has its own list; all copies allow `unwrap`, `expect`, `panic` and printing in tests. `xtask clippy-copies` fails when the copies in a group differ.
 
-### 7.3 Setup file module outline (Phase 7, planned; `AMS-D133` to `AMS-D138`)
+### 7.3 Setup file module outline (Phase 7; core built in step 3, sheets planned; `AMS-D133` to `AMS-D139`)
 
-No new crate, no store step and no new dependency (`sha2` and `serde_json` are pinned). The layering rules of 7.1 hold unchanged.
+No new crate, no store step and no new package: `sha2` and `serde_json` were already pinned, `ams-core` now names `serde` directly (the strict reader refuses a repeated member) and `ams-bin` names `toml_edit` (it reads the value maps of a Codex file for the export scan), both already in the lock file. The layering rules of 7.1 hold unchanged.
+
+Built files and their tests (step 3, narrow runs green):
+
+| Place | Files | Tests |
+|---|---|---|
+| `crates/ams-core/src/setup/` | `mod.rs`, `error.rs`, `canon.rs`, `format.rs`, `scan.rs`, `ports.rs`, `fakes.rs`; one `pub mod setup;` line in `lib.rs` | `tests/setup_format.rs` 25 (TST-63 to TST-66, member rules, canonical form, codes), `tests/setup_scan.rs` 25 (TST-61, TST-62 at unit level) |
+| `crates/ams-platform/src/setupfile.rs` | `RealSetupFile`, `validate_output`, a write hook for failure injection | `tests/setupfile.rs` 13 (TST-66, TST-73, TST-75 file halves) |
+| `crates/ams-view/src/setup.rs`, `crates/ams-service-api/src/setup.rs` | view types, `SetupService` with a not-available default, `WritePlanRequest::AddFromSetup` | 1 unit test of the default |
+| `crates/ams-bin/src/app/setup.rs` | `SetupSide` (export preview and export, import read, per-client cells, the targets of `AMS-D136`, the import plan through the engine), `SetupOptions`; a raw-server reader and the setup hook in `writeside.rs` | `tests/setup_journeys.rs` 14 (TST-61 to TST-63 through the service, TST-64 to TST-69, TST-71 into Codex and Kilo, TST-72, TST-74, TST-76) |
+
+Limits of the first build, each a decision for a later step: an import plans one server per Add plan (`AMS-D139`); a reference is only the four forms of `AMS-D134`, so Kilo's own `{env:NAME}` form, a bare variable name in Codex `env_http_headers` and a Codex `bearer_token_env_var` are not exported as secret names (the first two block the export); the compatibility cell of a server for a client is the worst class of the matrix over every source client; the round trip is run into the clients the sandbox registry makes writable (Codex and Kilo) and the six proved rows are checked in the shipped registry.
+
+Planned shape of the whole slice:
 
 | Place | Content | Step |
 |---|---|---|
