@@ -104,8 +104,14 @@ impl Drop for Guard {
     }
 }
 
-/// The installed editor program.
+/// The installed editor program: the per-user install, or the program named by `AMS_VSCODE_EXE`
+/// when VS Code is installed elsewhere.
 fn installed_editor() -> PathBuf {
+    if let Some(custom) = std::env::var_os("AMS_VSCODE_EXE") {
+        let exe = PathBuf::from(custom);
+        assert!(exe.is_file(), "AMS_VSCODE_EXE is not a file");
+        return exe;
+    }
     let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA is not set"));
     let exe = local
         .join("Programs")
