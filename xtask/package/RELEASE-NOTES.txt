@@ -22,9 +22,15 @@ This build
   the new version over the old folder). The data folder %LOCALAPPDATA%\AgentMindStudio (history, snapshots, log) is
   kept, and the database gets the new schema steps at the first start.
   An upgrade from 0.1.0 to 0.2.0 was checked on a test profile, with the limit
-  that the write itself ran through the current service. An upgrade from 0.2.0
-  to this version has NOT been checked in this file; the release page states
-  the result if it was run.
+  that the write itself ran through the current service.
+  The upgrade from 0.2.0 to 0.3.0 was checked on a sandbox profile on 2026-12-30: the published
+  0.2.0 exe started without a window, a store at schema step 9 with one reviewed Codex write, its
+  snapshot and the dark theme was made through the application service of this source (the 0.2.0 exe
+  has no window-free write, and the store schema is unchanged since 0.2.0, so no new schema step
+  ran), the 0.3.0 exe then started on the same data folder and exited 0, and the history row, the
+  snapshot, the theme and a restore to the exact old bytes were read back through the service, which
+  proves store, snapshot and settings compatibility and not bytes written by 0.2.0 code or a check
+  in a window.
 - To remove AMS, close it and delete its folder. Client configuration files
   are not touched. The data folder stays until you delete it yourself:
   restore anything you still want from Activity first.
