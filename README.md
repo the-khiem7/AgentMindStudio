@@ -2,7 +2,7 @@
 
 AgentMindStudio is a local-first desktop control plane for understanding and deliberately changing global (user-level) AI development configuration across several AI harnesses. It shows what each AI client uses (MCP servers, skills, instructions and rules), lets a capability be reused across compatible clients, and makes every change reviewable and reversible: nothing is written without a dry run, an explicit confirmation and a snapshot to restore from. The product is a Windows desktop application written in Rust with the Slint UI toolkit.
 
-The current release (version 0.2.0) reads the settings of eight AI client surfaces and has the whole write path (preview, apply, snapshot, rollback, activity and Raw Config) and a Skills screen. It can write six client configurations and four skill folders, each for the one client version it was proved on (see "What this release can write"); everything else stays read-only.
+The current release (version 0.3.0) reads the settings of eight AI client surfaces and has the whole write path (preview, apply, snapshot, rollback, activity and Raw Config) and a Skills screen. It can write six client configurations and four skill folders, each for the one client version it was proved on (see "What this release can write"); everything else stays read-only.
 
 ## What this release does
 
@@ -17,6 +17,7 @@ The current release (version 0.2.0) reads the settings of eight AI client surfac
 - Checks for a newer release only when you ask (one request to the GitHub Releases API, through the fixed proxy of your Windows Internet Options when one is set) and opens the release page only after you confirm.
 - Writes a client file only through the rows listed under "What this release can write", only for the client version each row was proved on, and only after you review the plan and confirm it.
 - Finds, previews, installs, updates, removes and creates skills in the Skills screen, through the official `skills` command line runner, for the two verified skill roots only (see "Skills").
+- Exports selected MCP servers to one setup file (.amssetup.json) and imports such a file as a read-only source: each server becomes one Add plan with its own review, snapshot and Restore, and only the six writable client rows can receive it. An export is blocked when a plaintext secret or a user path is found. The sheets take a typed path (there is no native file chooser), and they were checked on the Slint testing backend, not in a real window.
 
 ## What this release can write
 

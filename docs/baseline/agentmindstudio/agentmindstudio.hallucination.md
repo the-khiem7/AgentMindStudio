@@ -155,6 +155,7 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 | AMS-D138 | What the Export sheet and the Import sheet show | closed | AMS-D135, AMS-D136, AMS-D137 |
 | AMS-D139 | An import is a queue of one-server Add plans; a multi-server single write is Backlog | closed | AMS-D135, AMS-D137 |
 | AMS-D140 | The setup file sheets: one-scroll Export, four-step Import with a queue line, the entry points and the conflict choices | closed | AMS-D135, AMS-D138, AMS-D139 |
+| AMS-D141 | Release 0.3.0 carries the setup file and is published as one exe with a .sha256 file | closed | AMS-D140 |
 | AMS-Q4 | Application shell and lifecycle | open | AMS-D69 |
 | AMS-Q6 | Process model | open | AMS-D36 |
 | AMS-Q16 | Slint component set and enforcing the component API rules | open | AMS-D26, AMS-D46, AMS-D50 |
@@ -1299,6 +1300,15 @@ The why of the product: closed decisions with reasons and rejected alternatives,
 - What breaks if ignored: a stepper that can be skipped reaches the Review without a target; an Apply offered before the acknowledgements breaks INV-3; a button disabled by colour or by absence hides its reason.
 - Rejected: Export in two steps and Export with findings on the server rows (the findings would be far from the summary at large text); Import in one scroll (over two screens tall at 225 percent) and Import as a servers-by-clients grid (needs two layouts); a strip under the Inventory tabs for the two buttons (a new component, always on screen); a Coverage entry link and an Activity row for an export (outside AMS-D138); a merge choice. [user]
 - Evidence: crates/ams-ui/ui/setup.slint, crates/ams-ui/src/setupctl.rs, crates/ams-ui/src/convert_setup.rs, crates/ams-ui/src/tests/p7.rs (31 tests) and akesetup.rs; light and dark renders of every state in docs/spikes/spk-10-slint-design/shots/ (*-p7-*.png). The two Inventory buttons sit in the heading row of the page, not under the filter row, so the row adds no height to the list at 225 percent text (collisions.rs stays green). WrapTabs gained an in-sheet switch so its choices stay usable while a sheet is open.
+
+### AMS-D141: Release 0.3.0 carries the setup file and is published as one exe with a .sha256 file
+
+- Decision: version 0.3.0 is the first release with the setup file of MCP servers (Phase 7). The GitHub release publishes `ams-0.3.0-windows-x64.exe` and `ams-0.3.0-windows-x64.exe.sha256`, not a zip; `cargo xtask package` still builds and verifies the zip, whose notes and readme say so. The release notes state what was not run: the setup file sheets in a real window, a real import into a client, a native file chooser (the sheets take a typed path), a clean machine without the Visual C++ redistributable and the other deferred virtual-machine rows. No upgrade check from 0.2.0 to 0.3.0 is claimed in the source; the packaging step records its result.
+- Decided: 2026-12-19, release step 1 (source, notes and the full check; no push, no tag).
+- Why: the 0.2.0 notes claimed only what was run, and the same rule holds for 0.3.0; an exe with a hash file is what the release page offers, so the shipped text must not tell the reader to unzip it. [agent]
+- What breaks if ignored: a release note that claims an upgrade check or a window check that was not run, or tells the reader to unzip a single exe.
+- Rejected: claiming the 0.2.0 to 0.3.0 upgrade in the source before the packaging step runs it. [agent]
+- Evidence: `Cargo.toml` version, `xtask/package/RELEASE-NOTES.txt`, `xtask/package/README.txt`, the full `cargo xtask check` of this commit (stage results in the Phase 7 exit status of the roadmap are from the UI head).
 
 ## Open questions
 ### AMS-Q4: Application shell and lifecycle

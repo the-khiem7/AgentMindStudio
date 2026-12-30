@@ -220,7 +220,7 @@ impl Profile {
 
     pub fn config(&self) -> AppConfig {
         AppConfig {
-            version: "0.2.0".into(),
+            version: "0.3.0".into(),
             db_path: self.data.join("ams.db"),
             home: self.home.to_string_lossy().into_owned(),
             appdata: self.appdata.to_string_lossy().into_owned(),

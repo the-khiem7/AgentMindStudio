@@ -4,22 +4,27 @@ AgentMindStudio {version} release notes
 This build
 ----------
 - The build is NOT code-signed. Windows shows an "Unknown publisher" prompt
-  the first time you start ams.exe (AMS-D24). Each GitHub release attaches a .sha256 file with the SHA-256 hash of the zip.
+  the first time you start ams.exe (AMS-D24). The GitHub release publishes the
+  single ams.exe and a .sha256 file with its SHA-256 hash (this zip holds no
+  checksum file).
 - Windows SmartScreen may show "Windows protected your PC" for an unsigned
-  download. To check what you start: right-click the zip, choose Properties,
+  download. To check what you start: right-click the file, choose Properties,
   and look at the Digital Signatures tab (there is none) and at the note
   "This file came from another computer". Download only from the project's
   GitHub Releases page. If you trust the file, tick Unblock in Properties
-  before you unzip it, or choose More info and Run anyway in SmartScreen.
+  before you start it (or unzip it, for a zip), or choose More info and Run
+  anyway in SmartScreen.
 - The exe holds no folder path of the build host.
-- It is a portable zip: no installer, no registry entry, no service.
-- To upgrade, close AMS and unzip the new version over the old folder. The
-  data folder %LOCALAPPDATA%\AgentMindStudio (history, snapshots, log) is
+- It is portable: no installer, no registry entry, no service. The GitHub
+  release publishes ams.exe on its own (no zip); the zip form holds ams.exe
+  with the licence files and these notes.
+- To upgrade, close AMS and replace the old ams.exe with the new one (or unzip
+  the new version over the old folder). The data folder %LOCALAPPDATA%\AgentMindStudio (history, snapshots, log) is
   kept, and the database gets the new schema steps at the first start.
-  An upgrade from the published 0.1.0 zip to 0.2.0 was checked on a test
-  profile: a store, snapshot and settings from 0.1.0 open and restore under
-  0.2.0. The limit: the 0.1.0 exe has no window-free write, so the write itself
-  ran through the current service, not 0.1.0 code.
+  An upgrade from 0.1.0 to 0.2.0 was checked on a test profile, with the limit
+  that the write itself ran through the current service. An upgrade from 0.2.0
+  to this version has NOT been checked in this file; the release page states
+  the result if it was run.
 - To remove AMS, close it and delete its folder. Client configuration files
   are not touched. The data folder stays until you delete it yourself:
   restore anything you still want from Activity first.
@@ -31,6 +36,20 @@ This build
 - The update check runs only when you press it, asks GitHub once for the
   latest release and opens the release page only after you confirm. AMS
   downloads and installs nothing by itself.
+
+What is new: the setup file
+---------------------------
+AMS can move MCP servers to another machine or hand them to another person as
+one setup file (extension .amssetup.json). It covers MCP servers only.
+- Export: select servers and write them to one file. The export is blocked when
+  a plaintext secret or a user path is found in a selected server.
+- Import: AMS reads the file as a read-only source and applies one Add plan per
+  server. Each plan has its own review, snapshot and Restore. Nothing is
+  written before you confirm a plan.
+- Only the six client rows listed under "What it can write" are writable as
+  import targets.
+- NOT run: a check of the setup file sheets in a real window, a real import
+  into a client, and a native file chooser (the sheets take a typed path).
 
 What it shows
 -------------
@@ -81,6 +100,9 @@ Known limitations
   release).
 - The Skills screen needs Node 22.20 or later. The skills runner is installed
   only when you ask for it and confirm the command.
+- The setup file sheets were checked on the Slint testing backend only, not in
+  a real window; no real import into a client was run; the sheets take a typed
+  path because there is no native file chooser.
 - Proofs that need a virtual machine have not been run: a machine without the
   Visual C++ redistributable, Windows with long paths turned off, a machine
   without a GPU, a Windows contrast theme with a changed text size, and a

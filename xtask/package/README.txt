@@ -12,8 +12,8 @@ Run ams.exe. There is no installer and nothing is written to the registry.
 AMS refuses to run as administrator: start it from a normal session.
 
 The build is not code-signed. Windows may show an "Unknown publisher" prompt
-the first time you start it. Each GitHub release attaches a .sha256 file with the
-SHA-256 hash of the zip; the zip holds no checksum file.
+the first time you start it. The GitHub release publishes ams.exe on its own with a
+.sha256 file holding its SHA-256 hash; this zip holds no checksum file.
 
 AMS needs Windows 11 x64. The C runtime is linked into ams.exe, so no Visual
 C++ redistributable is needed.
@@ -23,6 +23,9 @@ Where AMS keeps its data
 Database, snapshots and logs live in %LOCALAPPDATA%\AgentMindStudio. AMS
 starts read-only on every launch; switching to Standard mode is a setting.
 Nothing is written next to ams.exe.
+
+Version 0.3.0 adds a setup file: export MCP servers to one .amssetup.json file and
+import it again through reviewed Add plans (see RELEASE-NOTES.txt).
 
 Remove AMS
 ----------
